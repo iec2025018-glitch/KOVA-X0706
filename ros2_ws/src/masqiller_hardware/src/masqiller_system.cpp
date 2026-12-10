@@ -624,10 +624,16 @@ bool MasqillerSystem::homing_step(Clock::time_point now)
       }
       homing_sent_ = true;
       homing_t0_ = now;
+      homing_rx0_ = 0;
+      for (const auto & bd : boards_) {homing_rx0_ += bd.rx_states;}
       RCLCPP_INFO(get_logger(), "Homing phase %zu: %s", homing_phase_ + 1, group.c_str());
       return true;
     }
-    if (all_homed) {
+    // the boards answer HOME within one CMD cycle: judge only STATE frames that left the board after it (an
+    // absolute-encoder axis is homed at once, so a stale "HOMED" must not end the phase before HOME acted)
+    uint64_t rx = 0;
+    for (const auto & bd : boards_) {rx += bd.rx_states;}
+    if (all_homed && rx >= homing_rx0_ + 2 * boards_.size()) {
       RCLCPP_INFO(get_logger(), "Homing phase %s done", group.c_str());
       for (auto & a : axes_) {
         if (a.group == group) {a.target = a.pos;}

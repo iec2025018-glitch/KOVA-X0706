@@ -935,7 +935,10 @@ def main():
     except Exception:
         if rclpy.ok():
             raise
-    rclpy.try_shutdown()
+    try:
+        rclpy.try_shutdown()
+    except (KeyboardInterrupt, ExternalShutdownException):    # a second SIGINT while shutting down
+        pass
 
 
 if __name__ == '__main__':

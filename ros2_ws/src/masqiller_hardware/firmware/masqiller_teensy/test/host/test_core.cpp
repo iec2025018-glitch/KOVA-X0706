@@ -291,6 +291,8 @@ static void test_estop()
     r.flags = P::CMD_ENABLE | P::CMD_CLEAR_FAULTS;
     r.run(200);
     CHECK((r.st.status & P::STATUS_LATCHED) && r.h.pwm_duty(0) == 0.0, "CLEAR with a non-zero wheel command is refused");
+    CHECK(!(r.st.status & P::STATUS_HW_ESTOP) && r.st.fsm == P::FSM_ESTOP && (r.st.faults & 1u),
+      "released loop: HW_ESTOP bit clear (loop closed), latch still reported (fsm ESTOP, fault ESTOP_HW)");
     for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, 0.f);}
     r.flags = P::CMD_ENABLE | P::CMD_CLEAR_FAULTS;
     r.run(200);

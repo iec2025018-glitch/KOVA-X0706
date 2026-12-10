@@ -721,3 +721,8 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - **Sim tests queued:** T1 cmd watchdog, T1b heartbeat, T2/T2b E-stop stopping distance, T4 stall I²t, T5 DIAG, T3 battery stages. Results go to `safety/results/safety_tests.json`.
 - **Gap I closed:** the dashboard sim check was not queued anywhere. Added `safety/queue_dash.sh`, which runs it after the test harness exits and writes `results/dashboard_check.json` plus a top-down PNG (no RViz screenshot possible here).
 - **Note:** the 5 A / 20 ms peak limit can never trigger with the modelled JGB37 (stall about 1.2 A at 12 V). The continuous I²t limit (0.8 A, 2 A²s) is the effective one, tripping at about 2.2 s of stall. Both are to be checked on the bench.
+
+### 11 Dec ~03:55: E-stop reset bug fixed (found by the Stage F agent's software-in-the-loop test)
+- **Bug:** in the bench firmware `teensy_drive/src/main.cpp`, `status_bits()` reported HW_ESTOP whenever the E-stop was *latched*, not only while the loop was *open*. The supervisor refuses every reset while that bit is set, so a robot that had been E-stopped could never be reset, even after the mushroom was released (still latched 30 s after release in the SIL).
+- **Fix:** HW_ESTOP now comes only from the live pin. The latch is still reported via ST_LATCHED and the F_ESTOP_HW fault bit. The same fix is in the Stage F production firmware. Host tests: 44/44 and 223/223.
+- **Dashboard check:** already queued by me (`safety/queue_dash.sh`).

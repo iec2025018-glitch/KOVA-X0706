@@ -210,22 +210,13 @@ void Firmware::isr_control()
     for (int i = 0; i < N_STEPPER; ++i) {lost[i] = lost_[i]; lost_[i] = 0;}
   }
   for (int i = 0; i < N_STEPPER; ++i) {
-    // pulses dropped by a flush were already counted by the planner: open loop -> take them back off the counter
-    // (closed loop re-homes from the encoder below)
+    // pulses dropped by a flush were already counted by the planner: take them back off the step counter.
+    // (An axis moved by hand / by load while the drivers were off is corrected by the closed-loop encoder trim and
+    // loss re-sync of masq_steer_enc; the open-loop width relies on this count.)
     StepAxis & a = ax_[i];
-    if (lost[i] != 0 && !a.ctl.config().closed_loop) {
-      a.ctl.set_counter_units(static_cast<double>(a.ctl.counter() - lost[i]) / a.cpu);
-    }
+    if (lost[i] != 0) {a.ctl.set_counter_units(static_cast<double>(a.ctl.counter() - lost[i]) / a.cpu);}
   }
   if (on != steppers_on_) {
-    if (on) {
-      // the drivers were unpowered / disabled: an axis may have been moved by hand or by load. Re-home every
-      // closed-loop axis from its absolute encoder (~20 ms) before it moves again.
-      for (int i = 0; i < N_STEPPER; ++i) {
-        if (ax_[i].ctl.config().closed_loop && !ax_[i].seeking && !ax_[i].need_seek) {ax_[i].ctl.request_rehome();}
-        ax_[i].target = static_cast<double>(ax_[i].ctl.counter()) / ax_[i].cpu;
-      }
-    }
     hal_.stepper_enable(on);
     steppers_on_ = on;
   }
@@ -321,7 +312,10 @@ void Firmware::stepper_tick(int i, uint32_t now, bool run)
         a.home_req = false;
       }
     } else {
-      a.ctl.request_rehome();
+      // an axis that is already referenced (absolute encoder / EEPROM) and healthy keeps its reference: HOME is
+      // then a no-op, so a host homing sequence never sees HOMED drop and re-start itself
+      const uint8_t f = a.ctl.flags();
+      if (!(f & masq_enc::FLAG_HOMED) || (f & (masq_enc::FLAG_LOSS | masq_enc::FLAG_ENC_FAULT))) {a.ctl.request_rehome();}
       a.home_req = false;
     }
   }
@@ -455,7 +449,9 @@ void Firmware::fill_snapshot(uint32_t now_us)
   const SafetyOutputs & o = core_.out();
   Snap s;
   uint8_t st = 0;
-  if ((o.faults & F_ESTOP_HW) || hal_.estop_open()) {st |= ST_HW_ESTOP;}
+  // HW_ESTOP = the loop is open NOW (pressed / broken wire). After release the latch is reported by LATCHED (+ fault
+  // ESTOP_HW, fsm ESTOP) only: the safety supervisor accepts /safety/reset once the loop reads closed.
+  if (hal_.estop_open()) {st |= ST_HW_ESTOP;}
   if (o.faults & (F_HEARTBEAT | F_DISABLED | F_ESTOP_SW | F_NO_HOST_YET)) {st |= ST_WATCHDOG;}
   if (o.faults & F_LV_STOP) {st |= ST_UNDERVOLT;}
   if ((o.faults & F_DIAG) || polarity_latched_) {st |= ST_FAULT;}

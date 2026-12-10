@@ -18,7 +18,7 @@ from diagnostic_msgs.msg import DiagnosticArray
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Bool, Empty
 
@@ -32,7 +32,7 @@ class Demo(Node):
         self.create_subscription(DiagnosticArray, '/diagnostics', self.on_diag, 10)
         self.create_subscription(JointState, '/joint_states', self.on_js, 50)
         self.create_subscription(Odometry, '/odom', lambda m: setattr(self, 'odom', m), 10)
-        self.create_subscription(Imu, '/imu/a/data', self.on_imu, 50)
+        self.create_subscription(Imu, '/imu/a/data', self.on_imu, qos_profile_sensor_data)
         self.cmd = self.create_publisher(Twist, '/cmd_vel', 10)
         rel = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.estop = self.create_publisher(Bool, '/estop', rel)

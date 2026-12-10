@@ -130,7 +130,9 @@ static uint8_t status_bits(const masq::SafetyOutputs & o)
 {
   using namespace masq;
   uint8_t s = 0;
-  if ((o.faults & F_ESTOP_HW) || digitalReadFast(pins::ESTOP) == HIGH) {s |= ST_HW_ESTOP;}
+  // HW_ESTOP = loop open NOW (live pin), not the latch: the latch is reported by ST_LATCHED / F_ESTOP_HW, and the
+  // host refuses /safety/reset while HW_ESTOP is set, so mirroring the latch here would make reset impossible.
+  if (digitalReadFast(pins::ESTOP) == HIGH) {s |= ST_HW_ESTOP;}
   if (o.faults & (F_HEARTBEAT | F_DISABLED | F_ESTOP_SW | F_NO_HOST_YET)) {s |= ST_WATCHDOG;}
   if (o.faults & F_LV_STOP) {s |= ST_UNDERVOLT;}
   if (o.faults & F_DIAG) {s |= ST_FAULT;}

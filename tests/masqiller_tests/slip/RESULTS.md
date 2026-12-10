@@ -108,8 +108,9 @@ and the wheel speed falls faster than the motors can brake the body (`a_body_max
 the IMU shows no impact (> 1 m/s^2 raw: a real hard stop, e.g. on mu >= 0.4 or a kerb), the reference becomes the
 body speed decayed by the IMU-measured deceleration (accurate while sliding: no wheel torque), clamped to
 [0.3 m/s^2 - downhill gravity, a_lim], until the wheels catch up, an impact, or 3 s. Slips at ramp rates are not
-seen: in this sim the IMU under-reads the body deceleration while the wheels grip (next section), so nothing
-separates an ordinary ramp stop from a slide. Closing that needs an absolute speed source (VIO from the D435i,
+seen: in this sim the IMU samples the 50 Hz actuation impulses phase-locked, so it under-reads (v330) or
+over-reads (v330L) the body deceleration (IMU section below). Nothing reliable then separates an ordinary ramp stop
+from a slide. Closing that needs an absolute speed source (VIO from the D435i,
 or a correctly reading IMU on the real robot: then decaying by the IMU at every braking would work).
 
 ## Finding: this motor is torque-limited — on most surfaces it stalls before it slips
@@ -120,16 +121,79 @@ wheel = 2.7 N per wheel against ~37 N normal load, i.e. it can only break tracti
   slip >= 0.3 s. Real slip appeared only when braking (hard stops brake at 2-3 m/s^2 through the driver's reverse
   drive, far above the stall torque) and in the ditch/pit (wheel unloaded).
 - It cannot climb 5, 10 or 15 deg at mu 1 (12.8 N needed at 5 deg vs 10.8 N) and stalls in the flat
-  0.2 m/s + 0.3 rad/s arc (GT stalls; but see "Arc stall" — the arc load is a sim artefact).
+  0.2 m/s + 0.3 rad/s arc in v330 (GT stalls). The arc load was a motor-model artefact, now fixed; see "Arc stall".
 - Consequence for the detector: on this robot the important class is BLOCKED (stall), not SLIPPING; BLOCKED needs
   the torque/current signal (load > 0.45 of tau_avail) to separate a stall from a stop, which the VNH5019 current
   sense gives; with an L298N (no current) it falls back to slip-only rules (latency +0.1 s).
 
 ETA06_PLACEHOLDER
 
-## IMU under-read (sim) — IMU_PLACEHOLDER
+## IMU "under-read" (sim) — it is aliasing of 50 Hz actuation impulses, not attenuation
 
-## Arc stall — ARC_PLACEHOLDER
+`diag_imu_arc.py` (v330L flat; `results/diag_v330L_flat.json`; traces `results/imu_trace_v330L_flat.csv` and
+`results/imu_trace_v330_flat.csv`), ordinary 0.6 m/s^2 ramp stops on flat mu 1. Each window runs from GT speed 90 % to
+10 %; values are mean specific-force change vs the 0.5 s before the stop, projected on GT:
+
+| source | stop from 0.3 m/s (x), ratio to GT | stop from 0.2 m/s (y), ratio |
+|---|---|---|
+| GT (gz pose, R^T(a + g), incl. the 0.9 deg nose-down pitch) | 0.74 m/s^2 (body decel 0.59) = 1 | 0.63 (0.58) = 1 |
+| wheel joint deceleration x r | 0.60 = 0.82 | 0.60 = 0.95 |
+| /imu/data (100 Hz), v330 (earlier run) | 0.28 = **0.38** | 0.14 = 0.22 |
+| /imu/data (100 Hz), v330L | 4.91 = **6.7** | 5.17 = 8.2 |
+| BMI088 imu_a (200 Hz; b and c read the same in their rotated frames) | 2.05 = 2.8 | 2.28 = 3.6 |
+| /imu/data_fused | 1.17 = 1.6 (mostly 0.5-0.7, a few 6 m/s^2 spikes) | 1.31 = 2.1 |
+
+Cause:
+- `/wheel_controller/commands` changes value every 20 ms (50 Hz, measured).
+- The velocity-servo wheel joints reach each new command within one 1 ms physics step, so the body's deceleration
+  arrives as one impulsive step every 20 ms.
+- A gz IMU sample is the instantaneous link acceleration of one physics step, with no integration over the sample
+  period. 100 Hz and 200 Hz are integer multiples of 50 Hz, so the sample phase is fixed for the whole run.
+- In v330L, /imu/data samples alternate -8.1 / -1.4 m/s^2 (it lands on the impulse step). imu_a/b/c repeat
+  [5.7, 0.2, 1.1, 0.2] per 20-ms cycle.
+- In v330 the phase fell between impulses: a smooth -0.30, the "under-read".
+- Re-weighting the impulse to 1 step in 20 (not 1 sample in 4) gives about 0.29 + 0.48 = 0.77 vs GT 0.74. The physics
+  is right; the sampling is wrong.
+- Cruise is clean (fx -0.01), and static gravity is right (slope_10 f_x 1.145 vs 1.146; side_15 f_y 2.661 vs 2.663).
+
+Traces were handed to the sensor agent for a fix (average the acceleration over each sample period, like the
+BMI088's own filter, or decouple the rates).
+
+Detector impact: hard-stop skid detection is unchanged across both phases (v330 vs v330L: mu 0.05 flat 0.21 vs
+0.19 s, spin 0.18 vs 0.18 s, 3 deg slide 0.21 vs 0.22 s). On low mu the impulses are friction-limited, and the impact
+gate only suppresses the skid reference on high-mu stops, where a skid is not possible. Ramp-rate skids stay
+invisible: in neither phase is the IMU a usable speed reference.
+
+## Arc stall: a motor-model artefact, fixed (`ratio_preserving_limit`)
+
+Flat, 0.2 m/s + 0.3 rad/s arc (default eta 0.297), GT and motor state per wheel, from `diag_imu_arc.py`:
+
+| | v330 (old `load_sharing: common` clip) | v330L (coordinator's ratio-preserving limit) |
+|---|---|---|
+| body speed / yaw rate (cmd 0.2 / 0.3) | 0.061 m/s / 0.081 rad/s: stalls | **0.195 / 0.294** |
+| steer cmd = actual = ideal (FL, RL / FR, RR) | 18.1 / 8.8 deg (all equal) | 18.1 / 8.8 deg (all equal) |
+| inner/outer wheel speed ratio (ideal 0.493) | 0.54-0.57 (clipped toward equal) | 0.489-0.493 |
+| per-wheel joint effort FL / FR / RL / RR [N m] | +0.39 / -0.04 / +0.33 / -0.30 (servos fight) | -0.19 / -0.22 / +0.12 / +0.36 |
+| tau_load (common) vs tau_avail | 0.090 > 0.077-0.080: all limited 100 % | 0.015-0.017 vs 0.083-0.094: limited 5 % |
+| GT lateral wheel slip | <= 0.014 m/s | <= 0.0016 m/s |
+
+The steering control is right; this is not a controller bug. It was the motor model: `load_sharing: common`
+gives every wheel the mean wheel joint effort, and with the rigid velocity servos fighting in an arc, that mean
+exceeded tau_avail. Clipping each wheel to w_max then broke the inner/outer ratio. The fight got worse, and the robot
+stalled. With the ratio-preserving limit the arc holds.
+
+Spin in place (0.6 rad/s) in v330L:
+- Steady state (15.2-17.0 s) is clean: 0.596 rad/s, wheel speed = request, not limited.
+- At spin start (13.6-15.0 s), while the modules swing to +-30.5 deg, the servos saturate at +-1.5 N m and fight.
+  Efforts at 14.23 s: FL +1.51, FR -0.01, RL +0.08, RR +1.51.
+- tau_load reached 0.15-0.19 > tau_avail 0.10-0.11, so all four were capped (cmd 0 at 14.2 s) for about 1 s.
+- The detector flags FR/RR BLOCKED for 0.82 s there. That is correct for what the sim does (commanded, not turning)
+  but is an artefact of the fight-in-the-mean load.
+- The steady-state efforts also swing +-1.5 N m but cancel in the mean. A tau_load from only the wheels whose effort
+  opposes their request would remove this (reported to the coordinator).
+
+Slopes are not affected by the arc fix. They have equal requests, and v330L slope_5 still stalls at 6.84 s, flagged
+BLOCKED +0.12 s. That stall is the motor's real torque limit (next section, eta band).
 
 ## Input degradation (offline, `analyze.py --matrix 330`)
 
@@ -159,10 +223,12 @@ none (L298N).
 
 ## Limits / caveats
 
-- Sim IMU: under-reads gripping decelerations (section above) and aliases contact impulses (100 Hz, no
-  anti-alias); the IMU observer may therefore only say "stopped", and ramp-rate skids are invisible.
+- Sim IMU: samples the 50 Hz wheel-command impulses phase-locked (no integration over the sample period), so it
+  reads gripping decelerations at 0.4x or 3-7x GT depending on the run (IMU section). The IMU observer may therefore
+  only say "stopped", and ramp-rate skids are invisible. The sensor agent has the traces.
 - motor_model `load_sharing: common` gives every wheel the same load (mean joint effort) and its state comes at
-  10 Hz: per-wheel load does not separate wheels in sim (the real VNH5019 per-channel current will).
+  10 Hz: per-wheel load does not separate wheels in sim (the real VNH5019 per-channel current will). v330/v330s ran
+  before the coordinator's `ratio_preserving_limit` fix (arc stall artefact); v330L and v06 ran after it.
 - No rolling resistance in sim (straight driving at 0.3 m/s shows tau_load = 0).
 - Ground truth was missing for pit_drive_in and the first 1.8 s of pit_wheel_in in v330 (gt_logger started late;
   slip_test now waits for GT before the first scenario); pit_drive_in re-run in v330s.
@@ -177,4 +243,32 @@ none (L298N).
   recorded inputs (same code path, `Core`); the live validation run is below.
 - No scenario hit the 600 s wall guard (max 167 s wall) in the 01:27-01:29 window or later.
 
-LIVE_PLACEHOLDER
+## Live node validation (v330L, 02:3x, new motor_model)
+
+v330L ran the node live (`ros2 run masqiller_recovery terrain_proprioception.py`, default config, ideal inputs) next
+to the recorder, on 11 scenarios: flat, mu05_flat, mu10_flat, mu05_spin, split_mu, mu06_slope3, mu10_slope5, step_60,
+ditch_250, pit_wheel_in, slope_5.
+- No crash: 9888 `/terrain/wheel_states` messages over the run. The log has only state-change lines, plus one
+  traceback at teardown: a second SIGINT inside `rclpy.try_shutdown()`. That is now caught; the source is edited, and
+  it takes effect on the next build/launch through the symlink install.
+- swerve_odometry was the fixed one throughout (/odom alive).
+- Live vs replay of the same recording (`results/v330L_live.json`, `results/v330L_replay.json`):
+
+| scenario | expect | GT event / stall [s] | live first states | live latency | replay latency | slip episodes detected (live), latency |
+|---|---|---|---|---|---|---|
+| flat | none | - | BLOCKED +14.16 (spin-start motor cap, see Arc) | - | - | 0/4 GT skids (0.2-0.4 s, spin start/stop) |
+| mu05_flat | SLIPPING | - | SLIPPING +10.81 | - | - | 4/16 (hard-stop skid 0.18 s; ramp-stop skids missed) |
+| mu10_flat | none | - | none | - | - | 0/4 (0.24 s hard-stop skid, missed) |
+| mu05_spin | SLIPPING | - | SLIPPING +2.83 | - | - | 4/6, 0.19 s |
+| split_mu | SLIPPING | - | none | - | - | GT: no slip episode |
+| mu06_slope3 | SLIPPING | - | BLOCKED +0.20, SLIPPING +9.32 | - | - | 8/12, slide 0.19 s; 1.97 s ramp-stop slide missed |
+| mu10_slope5 | BLOCKED | 0.307 | BLOCKED +0.18 | -0.12 | -0.13 | - |
+| step_60 | BLOCKED | 4.354 | BLOCKED +4.59 | 0.24 | 0.23 | - |
+| ditch_250 | STUCK | 5.607 | STUCK +5.75 (/terrain/stuck), BLOCKED +5.79 | 0.14 | 0.17 | 2/2, 0.16 s |
+| pit_wheel_in | HANGING | 0.0 (starts in pit) | HANGING -0.50 (/terrain/stuck), BLOCKED +0.78 | -0.50 | -0.49 | - |
+| slope_5 | none | stall 6.839 | BLOCKED +6.96 | stall +0.12 | +0.11 | - |
+
+Live and replay agree within 0.03 s; the differences come from the live node's 50 Hz timer phase and message
+arrival. Zero false alarms live. pit_wheel_in now has full GT (logger running before the drive): FL is already in the
+pit at the start (HANGING 0.5 s before the drive), and the robot stalls against the pit edge at 0.65 s. BLOCKED
+follows at 0.78 s, +0.13 s after the GT stall.

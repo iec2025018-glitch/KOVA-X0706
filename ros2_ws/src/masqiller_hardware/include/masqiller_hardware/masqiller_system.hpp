@@ -133,6 +133,7 @@ private:
   bool have_written_ = false;
   size_t homing_phase_ = 0;
   bool homing_sent_ = false;
+  uint64_t homing_rx0_ = 0;     // STATE frames received when HOME was sent (decide on fresh states only)
   Clock::time_point homing_t0_{};
   bool homing_done_ = true;
   bool estop_prev_ = false;
