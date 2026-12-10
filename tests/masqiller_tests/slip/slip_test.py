@@ -55,7 +55,61 @@ SCEN = {
     'low_mu': ((0.0, -25.0, 0.12, 0.0), 3.0, [(12, 0.3, 0, 0), (2, 0, 0, 0)], [(6.5, 1.5)], 'SLIPPING'),
     'low_mu_centre': ((2.0, -25.0, 0.121, 0.0), 3.0,
                       [(4, 0, 0, 1.0), (1.5, 0, 0, 0), (4, 0, 0.4, 0), (2, 0, 0, 0)], [(8.0, 1.0)], 'SLIPPING'),
+    # ---- true-slip cases on runtime pads (PADS below; the course itself only has mu 0.4, where the 330 rpm motor
+    # (0.108 N m stall -> 2.7 N per wheel vs ~37 N normal load) cannot break traction: it needs mu < ~0.074).
+    # Hard acceleration = the driver's ramp (0.6 m/s^2 = 0.061 g, already above mu 0.05) up to the motor torque cap
+    # (~0.073 g); hard stops (ramp bypassed) lock the wheels at the 2.7 N torque cap.
+    'mu05_flat': ((0.0, -35.0, 0.121, 0.0), 3.0,
+                  [(3, 0.3, 0, 0), (1.5, 0, 0, 0), (3, -0.3, 0, 0), (1.5, 0, 0, 0), (3, 0.3, 0, 0), (2, 0, 0, 0)],
+                  [(10.5, 1.0)], 'SLIPPING'),
+    'mu10_flat': ((0.0, -37.5, 0.121, 0.0), 3.0,
+                  [(3, 0.3, 0, 0), (1.5, 0, 0, 0), (3, -0.3, 0, 0), (1.5, 0, 0, 0), (3, 0.3, 0, 0), (2, 0, 0, 0)],
+                  [(10.5, 1.0)], 'none'),
+    'mu05_spin': ((3.0, -35.0, 0.121, 0.0), 3.0,
+                  [(4, 0, 0, 1.0), (1.5, 0, 0, 0), (4, 0, 0, -1.0), (2, 0, 0, 0)], [(2.5, 1.0)], 'SLIPPING'),
+    'split_mu': ((0.0, -40.0, 0.121, 0.0), 3.0,
+                 [(3, 0.3, 0, 0), (1.5, 0, 0, 0), (3, -0.3, 0, 0), (1.5, 0, 0, 0), (3, 0.3, 0, 0), (2, 0, 0, 0)],
+                 [(10.5, 1.0)], 'SLIPPING'),
+    # 3 deg, mu 0.06: parks (tan 3 = 0.052), uphill the wheels can push 10.8 N > friction 8.8 N (spin, robot creeps
+    # or slides back), hard stop downhill skids. Spawned on the slope (pitch).
+    'mu06_slope3': ((0.3, -42.5, 0.190, 0.0, 3.0), 3.0,
+                    [(5, 0.2, 0, 0), (1.5, 0, 0, 0), (4, -0.2, 0, 0), (2, 0, 0, 0)], [(9.0, 1.0)], 'SLIPPING'),
+    # 5 deg, mu 0.10: friction (3.6 N per wheel) above the motor cap (2.7 N): the robot stalls uphill without
+    # slipping -> BLOCKED, not SLIPPING/STUCK (classification check)
+    'mu10_slope5': ((-11.0, -35.0, 0.209, 0.0, 5.0), 3.0,
+                    [(5, 0.2, 0, 0), (1.5, 0, 0, 0), (4, -0.2, 0, 0), (2, 0, 0, 0)], [], 'BLOCKED'),
 }
+
+
+def _slope(x0, y, deg, length, width, mu, h=0.018):
+    th = math.radians(deg)
+    return (x0 + length / 2 * math.cos(th) + h / 2 * math.sin(th), y, length / 2 * math.sin(th) - h / 2 * math.cos(th),
+            0.0, -th, 0.0, length, width, h, mu)
+
+
+# runtime test pads (gz create; nothing in the world file changes): name: (x, y, z, roll, pitch, yaw, sx, sy, sz, mu)
+# flat pads: 10 mm slabs with their top 1 mm above the floor (as C7)
+PADS = {
+    'slip_pad_mu05': (2.0, -35.0, -0.004, 0, 0, 0, 7.0, 1.2, 0.01, 0.05),
+    'slip_pad_mu10': (2.0, -37.5, -0.004, 0, 0, 0, 7.0, 1.2, 0.01, 0.10),
+    'slip_pad_split': (2.0, -39.67, -0.004, 0, 0, 0, 7.0, 0.6, 0.01, 0.05),     # under the left wheels only
+    'slip_pad_slope3': _slope(-1.0, -42.5, 3.0, 3.0, 1.22, 0.06),
+    'slip_pad_slope5': _slope(-12.0, -35.0, 5.0, 3.0, 1.22, 0.10),
+}
+PAD_OF = {'mu05_flat': 'slip_pad_mu05', 'mu05_spin': 'slip_pad_mu05', 'mu10_flat': 'slip_pad_mu10',
+          'split_mu': 'slip_pad_split', 'mu06_slope3': 'slip_pad_slope3', 'mu10_slope5': 'slip_pad_slope5'}
+
+
+def make_pad(name):
+    x, y, z, r, pch, yw, sx, sy, sz, mu = PADS[name]
+    g = f"<geometry><box><size>{sx} {sy} {sz}</size></box></geometry>"
+    sdf = (f"<sdf version='1.9'><model name='{name}'><static>true</static><pose>{x} {y} {z} {r} {pch} {yw}</pose>"
+           f"<link name='l'><collision name='c'>{g}<surface><friction><ode><mu>{mu}</mu><mu2>{mu}</mu2></ode>"
+           f"</friction></surface></collision><visual name='v'>{g}</visual></link></model></sdf>")
+    out = subprocess.run(['gz', 'service', '-s', f'/world/{WORLD}/create', '--reqtype', 'gz.msgs.EntityFactory',
+                          '--reptype', 'gz.msgs.Boolean', '--timeout', '5000', '--req', f'sdf: "{sdf}"'],
+                         capture_output=True, text=True, timeout=30)
+    return 'true' in out.stdout
 
 
 def start(cmd, name):
@@ -100,9 +154,11 @@ def stop(p):
     p._log.close()
 
 
-def set_pose(x, y, z, yaw):
+def set_pose(x, y, z, yaw, pitch_up_deg=0.0):
+    p = -math.radians(pitch_up_deg) / 2           # nose up = negative pitch (as the C1 slopes); q = q_yaw * q_pitch
+    cy, sy, cp, sp = math.cos(yaw / 2), math.sin(yaw / 2), math.cos(p), math.sin(p)
     req = (f'name: "masqiller", position: {{x: {x}, y: {y}, z: {z}}}, '
-           f'orientation: {{x: 0, y: 0, z: {math.sin(yaw / 2)}, w: {math.cos(yaw / 2)}}}')
+           f'orientation: {{x: {-sy * sp}, y: {cy * sp}, z: {sy * cp}, w: {cy * cp}}}')
     out = subprocess.run(['gz', 'service', '-s', f'/world/{WORLD}/set_pose', '--reqtype', 'gz.msgs.Pose',
                           '--reptype', 'gz.msgs.Boolean', '--timeout', '5000', '--req', req],
                          capture_output=True, text=True, timeout=30)
@@ -223,12 +279,24 @@ def main():
         while n.live is None and time.time() < t_end:
             time.sleep(0.5)
         print(f'live output: {n.live is not None}', flush=True)
+        gtf = os.path.join(HERE, 'data', f'{TAG}_gt.jsonl')     # ground truth flowing before the first scenario
+        t_end = time.time() + 90
+        while time.time() < t_end and (not os.path.exists(gtf) or os.path.getsize(gtf) < 2000):
+            time.sleep(0.5)
+        print(f'gt logging: {os.path.exists(gtf) and os.path.getsize(gtf)} bytes', flush=True)
+        made = set()
         for name in names:
-            (x, y, z, yaw), settle, segs, hstops, expect = SCEN[name]
+            pose, settle, segs, hstops, expect = SCEN[name]
+            x, y, z, yaw = pose[:4]
+            pitch = pose[4] if len(pose) > 4 else 0.0
+            pad = PAD_OF.get(name)
+            if pad and pad not in made:
+                print(f'pad {pad}: {make_pad(pad)}', flush=True)
+                made.add(pad)
             sim_sleep(0.5)
-            ok = set_pose(x, y, z, yaw)
+            ok = set_pose(x, y, z, yaw, pitch)
             n.drain()
-            out.write(json.dumps([round(n.now(), 4), 'scenario', dict(name=name, pose=[x, y, z, yaw], expect=expect,
+            out.write(json.dumps([round(n.now(), 4), 'scenario', dict(name=name, pose=list(pose), pad=pad and PADS[pad], expect=expect,
                                                                        segs=segs, hstops=hstops, set_pose=ok), name]) + '\n')
             w0 = time.time()
             sim_sleep(settle)

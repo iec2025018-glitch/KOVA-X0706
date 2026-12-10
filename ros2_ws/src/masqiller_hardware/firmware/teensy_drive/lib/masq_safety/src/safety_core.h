@@ -166,6 +166,7 @@ public:
   const SafetyOutputs & step(const SafetyInputs & in);
   const SafetyOutputs & out() const {return out_;}
   const SafetyConfig & config() const {return c_;}
+  void set_heartbeat_timeout(uint32_t ms) {c_.heartbeat_timeout_ms = ms;}
   float motor_temp(int ch) const {return motor_t_[ch].temp();}
   float driver_temp(int ch) const {return driver_t_[ch].temp();}
   float i2t(int ch) const {return i2t_[ch].energy();}

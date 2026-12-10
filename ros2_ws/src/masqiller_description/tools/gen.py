@@ -204,6 +204,18 @@ def color_of(name):
     if 'carrier' in name or 'steer' in name or '_arm' in name: return 'metal'
     return 'printed'
 
+# ---------------- calibration overrides (masqiller_calibration, opt-in) ----------------
+# xacro arg calibration:=<yaml> (or env MASQILLER_CALIBRATION). Empty (default) = output identical to the nominal URDF.
+# The YAML may set   joints: {<joint>: {xyz: [x, y, z], rpy: [r, p, y]}}   for the sensor frames and the 4 steer joints
+# (a steer-joint rpy yaw = steering zero offset, used for sim truth), wheel_radius: <m> or wheel_radii: {front_left: <m>, ..}
+# (wheel collision radius), fixtures: [width_rods] (calibration fixture: vertical rods on the arms crossing the lidar plane).
+def calo(jname, xyz, rpy):
+    """origin attributes of joint jname with the calibration override (defaults kept as the literal strings)"""
+    return ('xyz="${\' \'.join(str(v) for v in calj[\'%s\'][\'xyz\']) if \'xyz\' in calj.get(\'%s\', dict()) else \'%s\'}" '
+            'rpy="${\' \'.join(str(v) for v in calj[\'%s\'][\'rpy\']) if \'rpy\' in calj.get(\'%s\', dict()) else \'%s\'}"'
+            % (jname, jname, xyz, jname, jname, rpy))
+
+
 out = []
 w = out.append
 w('<?xml version="1.0"?>')
@@ -230,6 +242,7 @@ w('  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/
 w('  <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>')
 w('  <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>')
 w('  <xacro:arg name="battery" default="small"/>')
+w('  <xacro:arg name="calibration" default="$(optenv MASQILLER_CALIBRATION)"/>')
 w('  <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with')
 w('       HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->')
 for an, av in (('camera_rear_width', '640'), ('camera_rear_height', '480'), ('camera_rear_hfov', '1.9548'), ('camera_rear_rate', '15')):
@@ -253,6 +266,8 @@ w('  <xacro:property name="tof_obstacle_half" value="${%s if mount_v2 else %s}"/
 w('  <xacro:property name="tof_cliff_half" value="${%s if mount_v2 else %s}"/>' % (f(TOF_HALF['v2'][1]), f(TOF_HALF['v1'][1])))
 w('  <xacro:property name="sim" value="$(arg sim)"/>')
 w('  <xacro:property name="mesh_dir" value="package://masqiller_description/meshes/visual"/>')
+w('  <xacro:property name="cal" value="${xacro.load_yaml(\'$(arg calibration)\') if \'$(arg calibration)\' else dict()}"/>')
+w('  <xacro:property name="calj" value="${cal.get(\'joints\', dict()) if cal else dict()}"/>')
 for cname, rgba in (('printed', '0.30 0.36 0.45 1'), ('alu', '0.75 0.76 0.78 1'), ('metal', '0.45 0.46 0.48 1'), ('rubber', '0.08 0.08 0.08 1'), ('sensor', '0.1 0.5 0.9 1')):
     w('  <material name="%s"><color rgba="%s"/></material>' % (cname, rgba))
 w('')
@@ -322,6 +337,10 @@ for name, lk in LINKS.items():
         w('    <collision>')
         w('      <origin xyz="%s" rpy="%s"/>' % (vec(cen), vec(rpy)))
         if typ == 'box': w('      <geometry><box size="%s"/></geometry>' % vec(size))
+        elif name.endswith('_wheel'):
+            wn = name[:-len('_wheel')]
+            w('      <geometry><cylinder radius="${cal[\'wheel_radii\'][\'%s\'] if \'%s\' in cal.get(\'wheel_radii\', dict()) else '
+              '(cal[\'wheel_radius\'] if \'wheel_radius\' in cal else \'%s\')}" length="%s"/></geometry>' % (wn, wn, f(size[0]), f(size[1])))
         else: w('      <geometry><cylinder radius="%s" length="%s"/></geometry>' % (f(size[0]), f(size[1])))
         w('    </collision>')
     w('  </link>')
@@ -346,7 +365,10 @@ for j in JOINTS:
     right_mimic = j['name'] == 'width_right_joint'
     w('  <joint name="%s" type="%s">' % (j['name'], j['type']))
     w('    <parent link="%s"/><child link="%s"/>' % (j['parent'], j['child']))
-    w('    <origin xyz="%s" rpy="0 0 0"/>' % vec(xyz))
+    if j['name'].endswith('_steer_joint'):
+        w('    <origin %s/>' % calo(j['name'], vec(xyz), '0 0 0'))
+    else:
+        w('    <origin xyz="%s" rpy="0 0 0"/>' % vec(xyz))
     w('    <axis xyz="%s"/>' % vec(j['axis']))
     li = j['lim']
     if j['type'] == 'continuous':
@@ -368,24 +390,30 @@ for (name, parent, xyz, rpy) in SENSOR_FRAMES:
     w('  <link name="%s"/>' % name)
     if name in V2_FRAMES:
         w('  <xacro:unless value="${mount_v2}">')
-    w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin xyz="%s" rpy="%s"/></joint>' % (name, parent, name, vec(xyz), vec(rpy)))
+    if name in ('imu_link', 'lidar_link', 'camera_link'):
+        w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin %s/></joint>' % (name, parent, name, calo(name + '_joint', vec(xyz), vec(rpy))))
+    else:
+        w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin xyz="%s" rpy="%s"/></joint>' % (name, parent, name, vec(xyz), vec(rpy)))
     if name in V2_FRAMES:
         x2, r2 = V2_FRAMES[name]
         w('  </xacro:unless>')
         w('  <xacro:if value="${mount_v2}">')
-        w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin xyz="%s" rpy="%s"/></joint>' % (name, parent, name, vec(x2), vec(r2)))
+        if name in ('imu_link', 'lidar_link', 'camera_link'):
+            w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin %s/></joint>' % (name, parent, name, calo(name + '_joint', vec(x2), vec(r2))))
+        else:
+            w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin xyz="%s" rpy="%s"/></joint>' % (name, parent, name, vec(x2), vec(r2)))
         w('  </xacro:if>')
     if name == 'lidar_link':        # kept in lidar:=2d too (unused frame at the old L2 spot)
         w('  <xacro:if value="${lidar_2d}">')
         w('  <link name="laser_link"/>')
-        w('  <joint name="laser_link_joint" type="fixed"><parent link="base_link"/><child link="laser_link"/><origin xyz="$(arg lidar2d_x) 0 $(arg lidar2d_plane_z)" rpy="0 0 0"/></joint>')
+        w('  <joint name="laser_link_joint" type="fixed"><parent link="base_link"/><child link="laser_link"/><origin %s/></joint>' % calo('laser_link_joint', '$(arg lidar2d_x) 0 $(arg lidar2d_plane_z)', '0 0 0'))
         w('  </xacro:if>')
     if name == 'imu_link':
         w('  <xacro:if value="${imu_triple}">')
         for k, (xyz3, rpy3) in IMU3.items():
             w('  <link name="imu_%s_link"/>' % k)
-            w('  <joint name="imu_%s_link_joint" type="fixed"><parent link="base_link"/><child link="imu_%s_link"/><origin xyz="%s" rpy="%s"/></joint>'
-              % (k, k, vec(xyz3), ' '.join('%.9g' % (0.0 if abs(v) < 1e-12 else v) for v in rpy3)))
+            w('  <joint name="imu_%s_link_joint" type="fixed"><parent link="base_link"/><child link="imu_%s_link"/><origin %s/></joint>'
+              % (k, k, calo('imu_%s_link_joint' % k, vec(xyz3), ' '.join('%.9g' % (0.0 if abs(v) < 1e-12 else v) for v in rpy3))))
         w('  </xacro:if>')
 w('  <link name="camera_optical_frame"/>')
 w('  <joint name="camera_optical_joint" type="fixed"><parent link="camera_link"/><child link="camera_optical_frame"/><origin xyz="0 0 0" rpy="%s"/></joint>' % vec((-math.pi / 2, 0, -math.pi / 2)))
@@ -393,7 +421,7 @@ w('  <xacro:if value="${cam_rear}">')
 w('  <link name="camera_rear_link">')
 w('    <visual><origin xyz="-0.006 0 0" rpy="0 0 0"/><geometry><box size="0.012 0.025 0.025"/></geometry><material name="sensor"/></visual>')
 w('  </link>')
-w('  <joint name="camera_rear_link_joint" type="fixed"><parent link="base_link"/><child link="camera_rear_link"/><origin xyz="%s" rpy="%s"/></joint>' % (vec(REAR_CAM[0]), vec(REAR_CAM[1])))
+w('  <joint name="camera_rear_link_joint" type="fixed"><parent link="base_link"/><child link="camera_rear_link"/><origin %s/></joint>' % calo('camera_rear_link_joint', vec(REAR_CAM[0]), vec(REAR_CAM[1])))
 w('  <link name="camera_rear_optical_frame"/>')
 w('  <joint name="camera_rear_optical_joint" type="fixed"><parent link="camera_rear_link"/><child link="camera_rear_optical_frame"/><origin xyz="0 0 0" rpy="%s"/></joint>' % vec((-math.pi / 2, 0, -math.pi / 2)))
 w('  </xacro:if>')
@@ -411,6 +439,15 @@ for en, (exyz, esz, em, emat, econd) in ELEC.items():
     w('  <joint name="elec_%s_joint" type="fixed"><parent link="base_link"/><child link="elec_%s_link"/><origin xyz="%s" rpy="0 0 0"/></joint>' % (en, en, vec(exyz)))
     if econd:
         w('  </xacro:if>')
+w('  </xacro:if>')
+ROD_Y, ROD_X, ROD_Z0, ROD_Z1 = 0.30, -0.06, 0.16, 0.50    # base_link at width 0: rod axis (x, y), bottom / top z
+w('  <xacro:if value="${\'width_rods\' in cal.get(\'fixtures\', [])}">')
+for side, sg in (('left', 1), ('right', -1)):
+    arm_o = P(LINKS['%s_arm' % side]['o']) - P(LINKS['base_link']['o'])
+    rc = (ROD_X - arm_o[0], sg * ROD_Y - arm_o[1], (ROD_Z0 + ROD_Z1) / 2 - arm_o[2])
+    w('  <link name="calib_rod_%s"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.01"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>' % side)
+    w('    <visual><geometry><cylinder radius="0.01" length="%s"/></geometry><material name="sensor"/></visual></link>' % f(ROD_Z1 - ROD_Z0))
+    w('  <joint name="calib_rod_%s_joint" type="fixed"><parent link="%s_arm"/><child link="calib_rod_%s"/><origin xyz="%s" rpy="0 0 0"/></joint>' % (side, side, side, vec(rc)))
 w('  </xacro:if>')
 w('')
 w('  <xacro:if value="$(arg sim)">')

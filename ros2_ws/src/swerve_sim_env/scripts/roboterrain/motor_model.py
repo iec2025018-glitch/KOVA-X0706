@@ -9,7 +9,15 @@ Topics
   out  /battery_state               sensor_msgs/BatteryState    pack voltage, current, SoC (motor V comes from it)
   out  /motor_model/state           std_msgs/String (JSON)      per wheel: current, winding temp, load / available
                                                                 torque, max speed, limited flag; load breakdown
-Parameters: config (path of motor_model.yaml), variant (overrides the yaml `variant`, '' = keep).
+Parameters: config (path of motor_model.yaml), variant (overrides the yaml `variant`, '' = keep),
+            fault_topic ('' = off, the default: no fault code runs). Set (e.g. /fault_injector/state, by
+            fault_injector.py) to inject per-wheel drive faults, std_msgs/String JSON
+            {"faults": {"<corner>": {"mode": "free" | "locked"}}, "free_speed": {"<corner>": rad/s}}:
+              free    open circuit: no motor torque, current 0; the wheel is commanded to the free-rolling speed the
+                      injector computes (the sim wheel joint is a velocity servo, so free rolling is emulated)
+              locked  gearbox jam / shorted motor: the wheel is held at 0 rad/s (servo effort cap 1.5 N m = the
+                      sliding torque mu N r, i.e. it skids); the driver still pushes stall current into it
+            Faulted wheels are left out of the common load share (3 motors carry the traction load).
 
 Model (per wheel, gearbox-output quantities; N ratio, eta gearbox efficiency, T winding temperature)
   R(T)  = R25 (1 + a_cu (T - 25)) + R_driver         Kt(T) = Kt25 (1 + a_mag (T - 25)),  Ko = Kt N
@@ -225,6 +233,8 @@ class MotorModel(Node):
         super().__init__('motor_model')
         path = self.declare_parameter('config', '').value
         var_over = self.declare_parameter('variant', '').value
+        fault_topic = self.declare_parameter('fault_topic', '').value
+        self.faults = {}; self.free_speed = {}
         if not path or not os.path.exists(path):
             path = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'config', 'masqiller_models',
                                 'motor_model.yaml')
@@ -247,6 +257,9 @@ class MotorModel(Node):
         self.pub_s = self.create_publisher(String, '/motor_model/state', 10)
         self.create_subscription(Float64MultiArray, '/wheel_controller/commands', self.on_cmd, 10)
         self.create_subscription(JointState, '/joint_states', self.on_js, 20)
+        if fault_topic:      # opt-in fault injection (off by default: nothing below runs without it)
+            self.create_subscription(String, fault_topic, self.on_fault, 10)
+            self.get_logger().info(f'fault injection input on {fault_topic}')
         self.mass = c.get('vehicle_mass_kg', 14.96)
         if c.get('vehicle_mass_from_urdf', True):    # includes the payload_kg box the spawn launch adds
             self.create_subscription(String, '/robot_description', self.on_urdf,
@@ -269,6 +282,35 @@ class MotorModel(Node):
 
     def on_cmd(self, m):
         if len(m.data) == 4: self.req = list(m.data)
+
+    def on_fault(self, m):
+        try:
+            d = json.loads(m.data)
+        except ValueError:
+            return
+        names = [w.replace('_wheel_joint', '') for w in self.W]
+        f = {names.index(k): v.get('mode') for k, v in d.get('faults', {}).items()
+             if k in names and v.get('mode') in ('free', 'locked')}
+        if f != self.faults:
+            self.get_logger().warning(f'drive faults now: {({names[k]: v for k, v in f.items()}) or "none"}')
+        self.faults = f
+        self.free_speed = {names.index(k): float(v) for k, v in d.get('free_speed', {}).items() if k in names}
+
+    def apply_faults(self, out, V):
+        """Override the faulted wheels' output speed and current (called only when self.faults is non-empty)."""
+        for k, mode in self.faults.items():
+            m, w_meas = self.m[k], self.g(self.W[k])[0]
+            m.w_c = m.w_out = w_meas; m.limited = False; m.p_cu = 0.0
+            if mode == 'free':
+                out[k] = self.free_speed.get(k, w_meas)
+                m.i = 0.0; m.p_batt = 0.0
+            else:                                              # locked: stalled motor, driver still drives it
+                out[k] = 0.0
+                Rm, R, Ko = m.consts()
+                duty = max(-1.0, min(1.0, self.req[k] / max((m.vn - m.I0 * R) / Ko, 1e-3)))
+                m.i = max(-m.ilim, min(m.ilim, duty * max(V - m.drop, 0.0) / R)) if abs(self.req[k]) > 0.1 else 0.0
+                m.p_batt = m.i * m.i * R / self.c.get('driver_efficiency', 0.95)
+        return out
 
     def on_js(self, m):
         n = len(m.name)
@@ -296,10 +338,16 @@ class MotorModel(Node):
                 if self.share == 'common':
                     # rigid velocity servos make the wheels of one rigid chassis fight (front +1.4 / rear -1.4 N m
                     # seen in sim); the fight cancels in the sum, which is the real traction load
-                    cm = sum(s * m.eff_f for s, m in zip(sg, self.m)) / 4.0
+                    if self.faults:      # injected drive fault: the healthy motors share the load
+                        ok = [k for k in range(4) if k not in self.faults] or [0]
+                        cm = sum(sg[k] * self.m[k].eff_f for k in ok) / len(ok)
+                    else:
+                        cm = sum(s * m.eff_f for s, m in zip(sg, self.m)) / 4.0
                     out = [m.step(dt, r, self.g(w)[0], V, cm) for m, r, w in zip(self.m, self.req, self.W)]
                 else:
                     out = [m.step(dt, r, self.g(w)[0], V) for m, r, w in zip(self.m, self.req, self.W)]
+                if self.faults:
+                    out = self.apply_faults(out, V)
             else:
                 out = list(self.req)
                 for m, w in zip(self.m, self.W): m.i = 0.0; m.p_batt = 0.0

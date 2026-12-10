@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+"""Slip-aware wheel odometry for the masqiller swerve rover (opt-in companion of swerve_odometry.py).
+
+swerve_odometry.py fits one rigid-body twist (vx, vy, wz) to the 4 module velocities by plain least squares and
+inflates its covariance with the fit residual. On loose ground that is not enough: one wheel spinning in sand pulls
+the fit, and when all wheels slip together the fit is self-consistent and reports a confident, wrong speed.
+This node keeps the same kinematics and adds, per joint_states message (100 Hz):
+
+  1. per-wheel consistency with the gyro: with the IMU yaw rate wz_g, every module i on its own implies a body
+     translation b_i = u_i - wz_g x p_i (u_i = r omega_i [cos th_i, sin th_i], p_i = module position). The 4 b_i must
+     agree; an IRLS (Cauchy weights, scale max(tau_abs, tau_rel |v|)) finds the consensus and down-weights (or drops,
+     beyond k_reject scales) the wheels that disagree;
+  2. wheels flagged by terrain_proprioception (/terrain/wheel_states: SLIPPING / STUCK / BLOCKED / HANGING) are
+     down-weighted or dropped before the fit (optional input, read only);
+  3. weighted least-squares twist from the remaining wheels (wheel-only wz: the gyro is fused by the EKF itself, so
+     it is not folded into the published wz unless fewer than 2 wheels are left);
+  4. common-mode slip cues, used for the covariance (they cannot be corrected from the wheels alone):
+       - IMU velocity observer: body-frame specific force minus gravity (attitude from a small complementary filter)
+         integrated and pulled toward the wheel twist (gain k_obs). Wheels spinning up faster than the body moves
+         (slip onset, digging in) show as an innovation |v_wheel - v_obs| above the accelerometer-bias floor;
+       - traction demand: |tau_load| / (r Fz) per wheel from /motor_model/state (sim stand-in for the VNH5019 current
+         sense), or slope (IMU pitch/roll) + rolling resistance without it. Expected slip = c_slip * demand
+         (linear tyre model, see grip_presets.yaml);
+       - yaw consistency: |wz_wheels - wz_gyro| (scrub, lateral sliding);
+  5. covariance: base sigma^2 * (1 + (rms/rms_ref)^2) + (expected slip * |v|)^2 + observer term + per-dropped-wheel
+     term, so the EKF trusts this source less exactly when the wheels are least reliable.
+
+Optional (off by default) slip learning: with learn_slip true and a reference twist topic (lidar/visual odometry)
+the node learns the common-mode slip ratio s_hat = 1 - v_ref/v_wheel (straight driving, both confident) as a linear
+function of traction demand and applies v *= (1 - s_hat) when the reference is absent. It is a source of
+correlation between inputs of the same EKF, hence opt-in.
+
+Topics in : /joint_states, imu_topic (default /imu/data_fused: 3 x BMI088, bias-corrected), /terrain/wheel_states
+            (String JSON, optional), /motor_model/state (String JSON, optional), learn_ref_topic (Odometry, optional)
+Topics out: out_topic (default /odom_slip, nav_msgs/Odometry, odom -> base_footprint, no TF),
+            out_topic + '/info' (String JSON at info_rate: weights, residuals, flags, slip cues)
+The core (class SlipOdomCore) has no ROS dependency; `--selftest` runs it on synthetic slip cases.
+"""
+import json
+import math
+import sys
+
+import numpy as np
+
+NAMES = ['front_left', 'front_right', 'rear_left', 'rear_right']
+SIGNS = [(1, 1), (1, -1), (-1, 1), (-1, -1)]   # (x sign, y sign), same as swerve_driver.py
+G = 9.80665
+
+DEFAULTS = dict(
+    wheel_radius=0.040, half_wheelbase=0.1403, half_track_home=0.238,
+    twist_sigma=[0.02, 0.03, 0.05],       # 1-sigma (vx, vy, wz) for a clean fit, as swerve_odometry.py
+    rms_ref=0.01,                         # m/s: fit residual that doubles the variance
+    tau_abs=0.03, tau_rel=0.12,           # consistency scale: max(tau_abs, tau_rel * |v|) (m/s)
+    k_reject=3.0,                         # a wheel beyond k_reject scales from the consensus is dropped
+    state_weight=dict(OK=1.0, SLIPPING=0.15, STUCK=0.0, BLOCKED=0.0, HANGING=0.0),
+    state_timeout=0.5,                    # s
+    imu_timeout=0.1,                      # s
+    gyro_bias_learn=True,                 # learn a residual gyro z bias while all wheels stand still
+    still_v=0.004, still_s=0.5, bias_tau_s=4.0,
+    att_tau_s=1.5,                        # complementary filter time constant (accel tilt correction)
+    k_obs=1.5,                            # 1/s, observer pull toward the wheel twist
+    innov_floor=0.04,                     # m/s: observer innovation below this is accel bias / vibration
+    k_innov=1.0,                          # sigma added per m/s of innovation above the floor
+    c_slip=0.30,                          # expected slip = c_slip * traction demand (linear tyre, soft-ish ground)
+    crr=0.05,                             # rolling resistance (demand when no motor torque is known)
+    wheel_fz=36.7,                        # N per wheel (static)
+    motor_timeout=0.5,
+    drop_sigma_rel=0.10,                  # extra sigma per dropped wheel, fraction of |v|
+    yaw_gate=0.05, yaw_gate_rel=0.15,     # |wz_wheel - wz_gyro| allowed before the yaw variance grows
+    max_dt=0.2,
+    learn_slip=False, learn_tau_s=8.0, learn_ref_var=0.0025, learn_min_v=0.08,
+)
+
+
+def _wrap(a):
+    return math.atan2(math.sin(a), math.cos(a))
+
+
+class SlipOdomCore:
+    def __init__(self, **kw):
+        self.P = dict(DEFAULTS)
+        self.P.update({k: v for k, v in kw.items() if v is not None})
+        P = self.P
+        self.sig2 = np.square(np.asarray(P['twist_sigma'], float))
+        self.t_last = None
+        self.x = self.y = self.yaw = 0.0
+        self.var_xy = self.var_yaw = 0.0
+        # IMU
+        self.gz = None
+        self.t_imu = -1e9
+        self.acc = None
+        self.roll = self.pitch = 0.0
+        self.att_init = False
+        self.bias_z = 0.0
+        self.still_t = 0.0
+        # observer
+        self.v_obs = np.zeros(2)
+        self.innov = 0.0
+        self.v_prev = np.zeros(2)
+        # optional inputs
+        self.states = None
+        self.t_states = -1e9
+        self.demand_motor = None
+        self.t_motor = -1e9
+        # slip learning (s = a0 + a1 * demand) by recursive least squares
+        self.ref = None
+        self.t_ref = -1e9
+        self.th = np.zeros(2)
+        self.Pth = np.eye(2) * 0.05
+        self.n_learn = 0
+
+    # ------------------------------------------------------------------ inputs
+    def on_imu(self, t, gyro, acc):
+        P = self.P
+        if self.gz is not None and acc is not None and self.att_init:
+            dt = min(max(t - self.t_imu, 0.0), 0.05)
+            # roll/pitch: gyro integration (Euler-rate kinematics) + accel tilt correction (complementary)
+            p, q, r = gyro
+            cr, sr = math.cos(self.roll), math.sin(self.roll)
+            tp = math.tan(self.pitch)
+            self.roll += dt * (p + (q * sr + r * cr) * tp)
+            self.pitch += dt * (q * cr - r * sr)
+            ax, ay, az = acc
+            nrm = math.sqrt(ax * ax + ay * ay + az * az)
+            if abs(nrm - G) < 0.15 * G:       # skip the correction during shocks / strong manoeuvres
+                k = dt / P['att_tau_s']
+                self.roll += k * _wrap(math.atan2(ay, az) - self.roll)
+                self.pitch += k * _wrap(math.atan2(-ax, math.hypot(ay, az)) - self.pitch)
+        elif acc is not None and not self.att_init:
+            ax, ay, az = acc
+            self.roll, self.pitch = math.atan2(ay, az), math.atan2(-ax, math.hypot(ay, az))
+            self.att_init = True
+        self.gz = float(gyro[2])
+        self.acc = None if acc is None else np.asarray(acc, float)
+        self.t_imu = t
+
+    def on_states(self, t, states):
+        self.states, self.t_states = list(states), t
+
+    def on_motor(self, t, tau_load):
+        P = self.P
+        self.demand_motor = [abs(x) / (P['wheel_radius'] * P['wheel_fz']) for x in tau_load]
+        self.t_motor = t
+
+    def on_ref(self, t, vx, vy, var):
+        self.ref, self.t_ref = (vx, vy, var), t
+
+    # ------------------------------------------------------------------ main step
+    def step(self, t, omega, steer, xy):
+        """omega: 4 wheel speeds (rad/s), steer: 4 steering angles (rad), xy: 4 module positions (x, y) in base."""
+        P = self.P
+        if self.t_last is None or t <= self.t_last:
+            self.t_last = t
+            return None
+        dt = min(t - self.t_last, P['max_dt'])
+        self.t_last = t
+        r = P['wheel_radius']
+        xy = np.asarray(xy, float)
+        u = np.array([[r * w * math.cos(th), r * w * math.sin(th)] for w, th in zip(omega, steer)])
+        imu_ok = self.gz is not None and t - self.t_imu < P['imu_timeout']
+        moving = np.abs(np.asarray(omega)) * r > P['still_v']
+
+        # residual gyro bias while every wheel stands still (imu_fusion already removes most of it)
+        if imu_ok and P['gyro_bias_learn'] and not moving.any():
+            self.still_t += dt
+            if self.still_t > P['still_s'] and abs(self.gz) < 0.05:
+                self.bias_z += (dt / P['bias_tau_s']) * (self.gz - self.bias_z)
+        else:
+            self.still_t = 0.0
+        gz = self.gz - self.bias_z if imu_ok else None
+
+        # prior weights from terrain_proprioception
+        w0 = np.ones(4)
+        st = None
+        if self.states is not None and t - self.t_states < P['state_timeout']:
+            st = self.states
+            w0 = np.array([P['state_weight'].get(s, 1.0) for s in st])
+
+        # unweighted rigid fit (what swerve_odometry.py publishes), for reference / fallback
+        A = np.zeros((8, 3))
+        A[0::2, 0] = 1.0
+        A[1::2, 1] = 1.0
+        A[0::2, 2] = -xy[:, 1]
+        A[1::2, 2] = xy[:, 0]
+        bvec = u.reshape(-1)
+        raw, *_ = np.linalg.lstsq(A, bvec, rcond=None)
+        wz_ref = gz if gz is not None else raw[2]
+
+        # 1. per-wheel implied body translation and IRLS consensus
+        b = u + wz_ref * np.column_stack([xy[:, 1], -xy[:, 0]])
+        cand = w0 > 0
+        c = np.median(b[cand], axis=0) if cand.sum() >= 2 else np.median(b, axis=0)
+        w = w0.copy()
+        for _ in range(4):
+            e = np.linalg.norm(b - c, axis=1)
+            tau = max(P['tau_abs'], P['tau_rel'] * float(np.linalg.norm(c)))
+            w = w0 / (1.0 + (e / tau) ** 2)
+            w[e > P['k_reject'] * tau] = 0.0
+            if w.sum() < 1e-6:
+                w = w0.copy()
+                break
+            c = (w[:, None] * b).sum(axis=0) / w.sum()
+        e = np.linalg.norm(b - c, axis=1)
+        n_in = int((w > 0.3).sum())
+        dropped = 4 - n_in
+
+        # 2. weighted rigid fit from the wheels that are left
+        if n_in >= 2:
+            W = np.repeat(w, 2)
+            sw = np.sqrt(W)
+            sol, *_ = np.linalg.lstsq(A * sw[:, None], bvec * sw, rcond=None)
+            res = (A @ sol - bvec) * sw
+            rms = math.sqrt(float(res @ res) / max(float(W.sum()), 1e-6))
+            vx, vy, wz = map(float, sol)
+            wz_from_gyro = False
+        else:                                   # < 2 wheels trustworthy: translation from the consensus, wz from gyro
+            vx, vy = map(float, c)
+            wz = float(wz_ref)
+            rms = float(np.median(e))
+            wz_from_gyro = True
+        v = np.array([vx, vy])
+        speed = float(np.linalg.norm(v))
+
+        # 3. slip cues
+        # 3a IMU velocity observer (body frame, planar)
+        innov = 0.0
+        if imu_ok and self.acc is not None and self.att_init:
+            sr, cr = math.sin(self.roll), math.cos(self.roll)
+            sp, cp = math.sin(self.pitch), math.cos(self.pitch)
+            g_b = G * np.array([-sp, sr * cp, cr * cp])
+            a_b = self.acc - g_b
+            wzz = gz if gz is not None else wz
+            dv = np.array([a_b[0] + wzz * self.v_obs[1], a_b[1] - wzz * self.v_obs[0]])
+            self.v_obs = self.v_obs + dt * dv + (P['k_obs'] * dt) * (v - self.v_obs)
+            if not moving.any() and speed < P['still_v']:
+                self.v_obs[:] = 0.0                     # zero-velocity update at rest
+            innov = float(np.linalg.norm(v - self.v_obs))
+        else:
+            self.v_obs = v.copy()
+        self.innov += min(1.0, dt / 0.1) * (innov - self.innov)
+        # 3b traction demand
+        motor_ok = self.demand_motor is not None and t - self.t_motor < P['motor_timeout']
+        slope = math.hypot(math.sin(self.pitch), math.sin(self.roll)) if self.att_init else 0.0
+        if motor_ok:
+            dm = [d for d, ww in zip(self.demand_motor, w) if ww > 0.3] or self.demand_motor
+            demand = float(np.mean(dm))
+        else:
+            demand = (slope + P['crr']) if speed > P['still_v'] else 0.0
+        s_exp = P['c_slip'] * demand
+        # 3c yaw consistency
+        yaw_err = abs(wz - gz) if (gz is not None and not wz_from_gyro) else 0.0
+        yaw_tol = P['yaw_gate'] + P['yaw_gate_rel'] * abs(gz if gz is not None else wz)
+
+        # optional slip learning / correction
+        s_hat, applied = 0.0, False
+        if P['learn_slip']:
+            s_hat = float(np.clip(self.th[0] + self.th[1] * demand, 0.0, 0.8))
+            ref_ok = self.ref is not None and t - self.t_ref < 0.5 and self.ref[2] < P['learn_ref_var']
+            if ref_ok and speed > P['learn_min_v'] and abs(wz) < 0.15 and n_in >= 3:
+                s_meas = 1.0 - (self.ref[0] * vx + self.ref[1] * vy) / (speed * speed)
+                if -0.3 < s_meas < 0.9:
+                    h = np.array([1.0, demand])
+                    lam = math.exp(-dt / P['learn_tau_s'])
+                    k = self.Pth @ h / (lam + h @ self.Pth @ h)
+                    self.th = self.th + k * (s_meas - h @ self.th)
+                    self.Pth = (self.Pth - np.outer(k, h @ self.Pth)) / lam
+                    self.n_learn += 1
+            elif self.n_learn > 50 and s_hat > 0.0:
+                vx, vy = vx * (1.0 - s_hat), vy * (1.0 - s_hat)
+                applied = True
+
+        # 4. covariance
+        k_rms = 1.0 + (rms / P['rms_ref']) ** 2
+        var = self.sig2 * k_rms
+        extra_v = (s_exp * speed) ** 2 + (P['k_innov'] * max(0.0, self.innov - P['innov_floor'])) ** 2 \
+            + dropped * (P['drop_sigma_rel'] * speed) ** 2
+        if st is not None and any(s in ('STUCK', 'BLOCKED') for s in st):
+            extra_v += (0.5 * speed) ** 2           # the body may be standing while wheels turn
+        if applied:
+            extra_v += (0.5 * s_hat * speed) ** 2
+        var[0] += extra_v
+        var[1] += extra_v
+        if wz_from_gyro:
+            var[2] = 1e3                            # not a wheel measurement: keep it out of the EKF
+        elif yaw_err > yaw_tol:
+            var[2] += (yaw_err - yaw_tol) ** 2 * 4.0
+
+        # pose integration (midpoint) and its growing covariance, as swerve_odometry.py
+        ym = self.yaw + 0.5 * wz * dt
+        cy, sy = math.cos(ym), math.sin(ym)
+        self.x += (cy * vx - sy * vy) * dt
+        self.y += (sy * vx + cy * vy) * dt
+        self.yaw = _wrap(self.yaw + wz * dt)
+        self.var_xy += (var[0] + var[1]) * 0.5 * dt * dt + 1e-6 * speed * dt
+        self.var_yaw += min(var[2], 1.0) * dt * dt + 1e-5 * abs(wz) * dt
+        self.v_prev = np.array([vx, vy])
+        return dict(t=t, vx=vx, vy=vy, wz=wz, var=[float(x) for x in var], x=self.x, y=self.y, yaw=self.yaw,
+                    var_xy=self.var_xy, var_yaw=self.var_yaw, raw=[float(x) for x in raw],
+                    weights=[round(float(x), 3) for x in w], resid=[round(float(x), 4) for x in e],
+                    n_in=n_in, rms=rms, innov=self.innov, demand=demand, s_exp=s_exp, slope=slope,
+                    yaw_err=yaw_err, gz=gz, bias_z=self.bias_z, states=st, s_hat=s_hat, s_applied=applied,
+                    wz_from_gyro=wz_from_gyro)
+
+
+# ------------------------------------------------------------------------------------------------ ROS node
+def main():
+    import rclpy
+    from geometry_msgs.msg import Quaternion
+    from nav_msgs.msg import Odometry
+    from rclpy.executors import ExternalShutdownException
+    from rclpy.node import Node
+    from rclpy.qos import qos_profile_sensor_data
+    from sensor_msgs.msg import Imu, JointState
+    from std_msgs.msg import String
+
+    class SlipOdometry(Node):
+        def __init__(self):
+            super().__init__('slip_odometry')
+            p = lambda k, v: self.declare_parameter(k, v).value  # noqa: E731
+            kw = {k: p(k, v) for k, v in DEFAULTS.items() if not isinstance(v, dict)}
+            sw = dict(DEFAULTS['state_weight'])
+            for k in list(sw):
+                sw[k] = p('state_weight_' + k.lower(), sw[k])
+            kw['state_weight'] = sw
+            self.core = SlipOdomCore(**kw)
+            self.hx, self.hy0 = kw['half_wheelbase'], kw['half_track_home']
+            self.odom_frame = p('odom_frame', 'odom')
+            self.base_frame = p('base_frame', 'base_footprint')
+            self.out = p('out_topic', '/odom_slip')
+            self.info_rate = p('info_rate', 5.0)
+            self.wheels = [n + '_wheel_joint' for n in NAMES]
+            self.steers = [n + '_steer_joint' for n in NAMES]
+            self.pub = self.create_publisher(Odometry, self.out, 20)
+            self.pub_info = self.create_publisher(String, self.out + '/info', 5)
+            self.last_info = -1e9
+            self.create_subscription(JointState, p('joint_states_topic', '/joint_states'), self.on_js, 50)
+            imu_topic = p('imu_topic', '/imu/data_fused')
+            if imu_topic:
+                self.create_subscription(Imu, imu_topic, self.on_imu, qos_profile_sensor_data)
+            st = p('wheel_states_topic', '/terrain/wheel_states')
+            if st:
+                self.create_subscription(String, st, self.on_states, 10)
+            mt = p('motor_state_topic', '/motor_model/state')
+            if mt:
+                self.create_subscription(String, mt, self.on_motor, 10)
+            rt = p('learn_ref_topic', '')
+            if rt and kw['learn_slip']:
+                self.create_subscription(Odometry, rt, self.on_ref, 10)
+            self.get_logger().info(f'slip_odometry: imu {imu_topic or "none"}, states {st or "none"}, '
+                                   f'motor {mt or "none"} -> {self.out}')
+
+        @staticmethod
+        def stamp(m):
+            return m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
+
+        def on_imu(self, m):
+            acc = None if m.linear_acceleration_covariance[0] < 0 else \
+                (m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z)
+            self.core.on_imu(self.stamp(m), (m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z), acc)
+
+        def on_states(self, m):
+            try:
+                d = json.loads(m.data)
+                self.core.on_states(self.stamp_now(), [w['state'] for w in d['wheels']][:4])
+            except (ValueError, KeyError, TypeError):
+                pass
+
+        def on_motor(self, m):
+            try:
+                d = json.loads(m.data)
+                if d.get('enabled', True) and 'tau_load' in d:
+                    self.core.on_motor(self.stamp_now(), d['tau_load'][:4])
+            except (ValueError, KeyError, TypeError):
+                pass
+
+        def on_ref(self, m):
+            self.core.on_ref(self.stamp(m), m.twist.twist.linear.x, m.twist.twist.linear.y,
+                             max(m.twist.covariance[0], m.twist.covariance[7]))
+
+        def stamp_now(self):
+            return self.get_clock().now().nanoseconds * 1e-9
+
+        def on_js(self, m):
+            idx = {n: i for i, n in enumerate(m.name)}
+            if not all(n in idx for n in self.wheels + self.steers) or len(m.velocity) < len(m.name):
+                return
+            wl = m.position[idx['width_left_joint']] if 'width_left_joint' in idx else 0.0
+            wr = m.position[idx['width_right_joint']] if 'width_right_joint' in idx else wl
+            xy = [(sx * self.hx, sy * (self.hy0 + (wl if sy > 0 else wr))) for sx, sy in SIGNS]
+            om = [m.velocity[idx[n]] for n in self.wheels]
+            th = [m.position[idx[n]] for n in self.steers]
+            out = self.core.step(self.stamp(m), om, th, xy)
+            if out is None:
+                return
+            o = Odometry()
+            o.header.stamp = m.header.stamp
+            o.header.frame_id = self.odom_frame
+            o.child_frame_id = self.base_frame
+            o.pose.pose.position.x, o.pose.pose.position.y = out['x'], out['y']
+            o.pose.pose.orientation = Quaternion(z=math.sin(out['yaw'] / 2), w=math.cos(out['yaw'] / 2))
+            pc = [0.0] * 36
+            pc[0] = pc[7] = out['var_xy']
+            pc[14] = pc[21] = pc[28] = 1e6
+            pc[35] = out['var_yaw']
+            o.pose.covariance = pc
+            o.twist.twist.linear.x, o.twist.twist.linear.y = out['vx'], out['vy']
+            o.twist.twist.angular.z = out['wz']
+            tc = [0.0] * 36
+            tc[0], tc[7], tc[35] = out['var']
+            tc[14] = tc[21] = tc[28] = 1e6
+            o.twist.covariance = tc
+            self.pub.publish(o)
+            if out['t'] - self.last_info >= 1.0 / self.info_rate:
+                self.last_info = out['t']
+                d = {k: (round(v, 5) if isinstance(v, float) else v) for k, v in out.items()
+                     if k not in ('x', 'y', 'yaw', 'var_xy', 'var_yaw')}
+                d['var'] = [round(v, 6) for v in out['var']]
+                d['raw'] = [round(v, 4) for v in out['raw']]
+                self.pub_info.publish(String(data=json.dumps(d)))
+
+    rclpy.init()
+    n = SlipOdometry()
+    try:
+        rclpy.spin(n)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    except Exception:
+        if rclpy.ok():
+            raise
+    rclpy.try_shutdown()
+
+
+# ------------------------------------------------------------------------------------------------ self-test
+def selftest():
+    """Synthetic: straight drive at 0.3 m/s + a turn; one wheel spins at 2x; then all four slip 30 % on a slope."""
+    rng = np.random.default_rng(0)
+    core = SlipOdomCore()
+    r = DEFAULTS['wheel_radius']
+    xy = [(sx * 0.1403, sy * 0.238) for sx, sy in SIGNS]
+    t, ok = 0.0, True
+    res = {}
+
+    def wheel_cmd(vx, vy, wz, slip=(0, 0, 0, 0), spin=None):
+        om, th = [], []
+        for i, (x, y) in enumerate(xy):
+            ux, uy = vx - wz * y, vy + wz * x
+            sp = math.hypot(ux, uy)
+            th.append(math.atan2(uy, ux) if sp > 1e-6 else 0.0)
+            f = 1.0 / (1.0 - slip[i])
+            om.append(sp * f / r * (spin if spin is not None and i == 0 else 1.0) + rng.normal(0, 0.02))
+        return om, th
+
+    def run(name, secs, vx, vy, wz, **kw):
+        nonlocal t
+        errs, vars_ = [], []
+        for _ in range(int(secs * 100)):
+            t += 0.01
+            pitch = kw.get('pitch', 0.0)
+            acc = (-G * math.sin(pitch), 0.0, G * math.cos(pitch))     # specific force at constant speed
+            core.on_imu(t, (0.0, 0.0, wz + rng.normal(0, 0.003)), (acc[0] + rng.normal(0, 0.02), rng.normal(0, 0.02),
+                                                                    acc[2] + rng.normal(0, 0.02)))
+            om, th = wheel_cmd(vx, vy, wz, **{k: v for k, v in kw.items() if k in ('slip', 'spin')})
+            o = core.step(t, om, th, xy)
+            if o is not None:
+                errs.append(math.hypot(o['vx'] - vx, o['vy'] - vy))
+                vars_.append(o['var'][0])
+        res[name] = dict(err_ms=round(float(np.mean(errs[-100:])), 4), sigma_ms=round(math.sqrt(np.mean(vars_[-100:])), 4),
+                         raw_err=round(math.hypot(o['raw'][0] - vx, o['raw'][1] - vy), 4), weights=o['weights'])
+        return res[name]
+
+    run('still', 1.0, 0, 0, 0)
+    a = run('clean', 3.0, 0.3, 0.0, 0.0)
+    b = run('turn', 3.0, 0.25, 0.0, 0.4)
+    c = run('one_wheel_spins_2x', 3.0, 0.3, 0.0, 0.0, spin=2.0)
+    # 12 deg slope: the accelerometer x reads +g sin(pitch) when nose up (body pitched up = negative pitch in REP-103)
+    d = run('all_slip_30pc_slope', 3.0, 0.3, 0.0, 0.0, slip=(0.3, 0.3, 0.3, 0.3), pitch=-math.radians(12))
+    print(json.dumps(res, indent=1))
+    ok &= a['err_ms'] < 0.01 and a['sigma_ms'] < 0.03
+    ok &= b['err_ms'] < 0.02
+    ok &= c['err_ms'] < 0.02 and c['raw_err'] > 0.05 and c['weights'][0] < 0.1
+    ok &= d['sigma_ms'] > 0.5 * d['err_ms']            # honest: sigma covers most of the (uncorrectable) slip error
+    print('SELFTEST', 'PASS' if ok else 'FAIL')
+    return ok
+
+
+if __name__ == '__main__':
+    if '--selftest' in sys.argv:
+        sys.exit(0 if selftest() else 1)
+    main()

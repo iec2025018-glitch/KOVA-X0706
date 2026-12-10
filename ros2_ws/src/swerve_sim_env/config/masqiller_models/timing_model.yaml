@@ -1,0 +1,80 @@
+# Timing / delay model of the real masqiller control computers (opt-in: spawn arg timing:=realistic; default off).
+# Used by scripts/roboterrain/teensy_emulator.py (Teensy 4.1 <-> Jetson link, encoders, IMUs, commands) and
+# scripts/roboterrain/timing_relay.py (RPLIDAR A1M8 scan timing + rotation skew, D435i latency + stamp offset).
+# Every time below is SIM time (both nodes run with use_sim_time and never look at the wall clock).
+# Report: ~/swerve_metrics/research/timing_model/REPORT.md (parameter table with sources, results, what to measure).
+#
+# Real system being modelled:
+#   Jetson Orin Nano Super: ROS 2 (ros2_control 100 Hz, EKF 50 Hz, Nav2 controller 10 Hz, perception)
+#   Teensy 4.1: 1 kHz motor loops, 3 x BMI088 on SPI, wheel encoders, VNH5019 current sense;
+#               USB serial to the Jetson: one STATE frame per 10 ms, CMD frames from the ros2_control write().
+# Values marked SHARED are the same numbers as the slip/stuck detector's input degradation
+# (masqiller_recovery/scripts/terrain_proprioception.py DEFAULTS, ~/swerve_metrics/masqiller_tests/slip):
+# change them there and here together.
+#
+# Topic plumbing when on (spawn_masqiller.launch.py): the plant-side (ideal) topics move to /sim_true/...
+#   gz -> /sim_true/imu/data, /sim_true/imu/{a,b,c}/data, /sim_true/scan, /sim_true/camera/...   (bridge)
+#   joint_state_broadcaster -> /sim_true/joint_states
+#   controllers listen on /sim_true/{wheel,steering}_controller/commands (wheel: via motor_model when on)
+# and the emulator / relay publish the normal names (/joint_states, /imu/data, /scan, /camera/...) the way the real
+# robot would deliver them, so every consumer (driver, odometry, EKF, guard, detector, Nav2, SLAM) is unchanged.
+
+profiles:
+  off: {}                       # not started at all (the default)
+  passthrough:                  # nodes started, every delay 0 and no quantisation (checks the plumbing itself)
+    passthrough: true
+  realistic: {}                 # = the defaults below
+  stress:                       # bad-day USB: 2x latency, 5 % drops, occasional 20-40 ms stalls
+    link: {latency_up: [0.004, 0.010], latency_down: [0.004, 0.010], drop_up: 0.05, drop_down: 0.05,
+           stall_p: 0.01, stall_s: [0.020, 0.040]}
+
+defaults:
+  seed: 1
+  # ---------------------------------------------------------------- Teensy <-> Jetson USB serial link
+  link:
+    frame_rate: 100.0           # Hz STATE frames Teensy -> Jetson                      SHARED link_rate
+    latency_up: [0.002, 0.005]  # s uniform, Teensy -> Jetson (USB CDC + tty + read()) SHARED link_latency
+    drop_up: 0.01               # frame loss (CRC error / overrun)                       SHARED link_drop
+    latency_down: [0.002, 0.005]  # s uniform, Jetson write() -> Teensy parses CMD (same link, same estimate)
+    drop_down: 0.01
+    stall_p: 0.0                # probability a frame hits a scheduler/USB stall (realistic: off; stress: on)
+    stall_s: [0.020, 0.040]     # s extra delay of a stalled frame; later frames queue behind it (FIFO link)
+  # ---------------------------------------------------------------- Teensy firmware
+  teensy:
+    loop_hz: 1000.0             # motor loop: a received command takes effect on the next 1 ms tick
+    enc_cpr: 827.0              # wheel encoder counts / wheel rev: 11 PPR x4 x 18.8 (JGB37 330 rpm)  SHARED enc_cpr
+    enc_window: 0.020           # s: reported wheel speed = counts in the last closed window / window SHARED enc_window
+    steer_lsb: 0.000654         # rad: NEMA17 200 steps x 16 microsteps x 3:1 -> 9600 counts / steering rev
+    stamp_sync_offset: 0.0005   # s: constant error of the Teensy->ROS clock mapping (half the USB asymmetry)
+    stamp_sync_jitter: 0.0002   # s: uniform +- per sample
+  # ---------------------------------------------------------------- 3 x BMI088 (+ the single /imu/data)
+  imu:
+    topics: [/imu/data, /imu/a/data, /imu/b/data, /imu/c/data]
+    filter_delay: 0.003         # s: content lags its Teensy stamp (BMI088 gyro ODR 400 Hz / BW 47 Hz digital LPF,
+                                #    group delay ~ 1/(2 pi 47 Hz) = 3.4 ms; accel OSR2 similar)
+  # ---------------------------------------------------------------- Jetson ros2_control loop
+  jetson:
+    cycle_hz: 100.0             # controller_manager update_rate (ros2_controllers.yaml): /joint_states are stamped
+                                # at read() and carry the newest STATE frame received by then
+    cycle_jitter: 0.001         # s: uniform [0, x] lateness of each read() (non-RT kernel, loaded Jetson)
+  # ---------------------------------------------------------------- RPLIDAR A1M8 (timing_relay.py)
+  lidar:
+    enabled: true
+    topic: /scan
+    scan_period: 0.1818         # s: 5.5 Hz rotation (datasheet typical), samples spread over the whole turn
+    direction: cw               # A1 rotates clockwise seen from above; rplidar_ros maps device angle a -> pi - a
+    start_angle: 3.14159        # rad (laser frame) where a revolution starts (device 0 deg = ROS +-pi)
+    skew: true                  # motion distortion: beam i is measured from the pose at its own time
+    mount_xy: [-0.06, 0.0]      # m laser_link in base_footprint (xacro lidar2d_x), lever arm of a spin
+    stamp: start                # rplidar_ros stamps the scan at (about) its start; 'end' / 'middle' also possible
+    latency: [0.005, 0.015]     # s after the last beam: express packet at 115200 baud (~7 ms) + CP2102 + driver
+    drop: 0.0
+  # ---------------------------------------------------------------- RealSense D435i (timing_relay.py)
+  camera:
+    enabled: true
+    topics: [/camera/image_raw, /camera/camera_info, /camera/depth/image_raw, /camera/depth/camera_info,
+             /camera/points]
+    latency: [0.030, 0.060]     # s exposure + readout + USB 3 + librealsense (Intel: 30-60 ms glass-to-host)
+    stamp_offset: 0.010         # s: published stamp minus the true (mid-exposure) capture time; global-time
+                                # stamps sit at frame start/readout, ~exposure/2 off. CALIBRATE (LED test)
+    drop: 0.0

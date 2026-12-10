@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Validate terramechanics.py against published small-wheel test data; calibrate a Toyoura-sand parameter set.
+
+Data (digitised by reading the published figures / tables; reading error ~ +-0.02 slip, +-0.2 N):
+  [S10] M. Sutoh, J. Yusa, K. Nagatani, K. Yoshida, "Traveling performance evaluation for planetary rovers on weak
+        soil", i-SAIRAS 2010 (Tohoku Univ.). Two-wheeled testbed, 6 kg (29.4 N per wheel), Toyoura sand
+        (rho 1.49 g/cm3), v = 2 cm/s, slope-climbing tests 0..20 deg; the slip ratio s = 1 - v / v_d measured on each
+        slope; DP per wheel = (m g / 2) sin(theta) (their eq. 10). Wheels with parallel lugs (h = 5 / 9 / 15 mm for
+        D = 116 / 202 / 327 mm). Figs. 3 (b = 100 mm, three diameters) and 4 (D = 202 mm, three widths).
+  [A23] A. Abubakar, R. Alhammadi, Y. Zweiri, L. Seneviratne, "Advance simulation method for wheel-terrain
+        interactions of space rovers: a case study on the UAE Rashid rover", arXiv:2308.12431 (2023). Single-wheel
+        rig, D = 0.1 m, 12 grousers 10 mm, lunar regolith simulant, W ~ 62 N. Table III: DP and sinkage at slip
+        0 / 0.25 / 0.5 / 0.75 (their eq. 4: s = (omega R - V) / V). Width printed as 0.0075 m (taken as 0.075 m).
+
+Method:
+  1. "blind": the literature library sets (Wong 2008 Table 2.3 dry sand) for the S10 wheels.
+  2. "calibrated": grid search of (phi, K, kphi scale, n) on the D = 116 mm / b = 100 mm wheel ONLY (the wheel
+     closest in size to masqiller's D = 80 mm), then prediction of the other four S10 wheels (out of sample).
+  3. slip-sinkage n1: fitted to the A23 sinkage-vs-slip shape z(s)/z(s_ref) with the calibrated soil.
+Lugs: modelled with the equivalent radius r_eq = r_rim + h/2 (lug half height).
+Outputs: validation.json, fig_dp_slip.png, fig_sinkage_slip.png, fig_masqiller_soils.png (this directory).
+"""
+import json
+import math
+import os
+import sys
+from dataclasses import replace
+from multiprocessing import Pool
+
+import numpy as np
+
+sys.path.insert(0, os.path.expanduser('~/ros2_ws/src/swerve_sim_env/scripts/roboterrain'))
+import terramechanics as tm  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+W_S10 = 3.0 * tm.G          # 29.4 N per wheel (paper: 6 kg testbed, F = m g / 2 sin theta)
+
+# S10: (D mm, b mm, lug h mm) -> [(slope deg, slip)]
+S10 = {
+    (116, 100, 5): [(0, 0.07), (4, 0.21), (6, 0.31), (8, 0.47), (10, 0.62), (12, 0.74)],
+    (202, 100, 9): [(0, 0.04), (4, 0.06), (8, 0.10), (10, 0.18), (12, 0.23), (14, 0.32), (16, 0.50), (18, 0.60),
+                    (20, 0.74)],
+    (327, 100, 15): [(0, 0.02), (4, 0.03), (8, 0.05), (10, 0.06), (14, 0.08), (16, 0.16), (18, 0.22), (20, 0.33)],
+    (202, 50, 9): [(0, 0.03), (5, 0.07), (7, 0.11), (8, 0.16), (10, 0.18), (12, 0.33), (14, 0.48), (16, 0.69)],
+    (202, 150, 9): [(0, 0.03), (6, 0.04), (10, 0.07), (12, 0.18), (14, 0.25), (16, 0.43), (18, 0.50), (20, 0.57)],
+}
+CAL_KEY = (116, 100, 5)
+# A23 Table III: slip (their definition), DP N, sinkage m, normal force N
+A23 = [(0.0, 5.2, 0.0100, 62.0), (0.25, 10.10, 0.0158, 62.3), (0.5, 16.77, 0.0169, 62.1), (0.75, 24.1, 0.0192, 62.1)]
+
+SLIPS = np.array([0.0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9])
+
+
+def wheel_of(key):
+    D, b, h = key
+    return tm.Wheel(r=D / 2000.0 + h / 2000.0, b=b / 1000.0)   # r_rim + h/2 (h in mm)
+
+
+def slope_dp(theta_deg):
+    return W_S10 * math.sin(math.radians(theta_deg))
+
+
+def pred_slip(soil, key):
+    """Model slip for each S10 slope point: DP(s; W cos theta) = W sin theta (interpolated on SLIPS)."""
+    wh = wheel_of(key)
+    out = []
+    for th, _ in S10[key]:
+        Wn = W_S10 * math.cos(math.radians(th))
+        dp = np.array([tm.solve(Wn, float(s), soil, wh).DP for s in SLIPS])
+        target = slope_dp(th)
+        out.append(slip_at(dp, target))
+    return np.array(out)
+
+
+def slip_at(dp, target):
+    """first slip where the (monotone part of) DP curve reaches target; 1.0 if never (= stuck)."""
+    for i in range(len(SLIPS) - 1):
+        a, b = dp[i] - target, dp[i + 1] - target
+        if a <= 0 <= b:
+            return float(SLIPS[i] + (SLIPS[i + 1] - SLIPS[i]) * (-a) / (b - a + 1e-12))
+    return 0.0 if dp[0] >= target else 1.0
+
+
+def dp_curve(soil, key, Wn=W_S10):
+    wh = wheel_of(key)
+    return np.array([tm.solve(Wn, float(s), soil, wh).DP for s in SLIPS])
+
+
+def base_soil():
+    return replace(tm.SOILS['loose_sand'], n1=0.0, mp_alpha=0.0, c=0.0, name='toyoura_cal')
+
+
+def cost(params):
+    phi, K, ks, n = params
+    so = replace(base_soil(), phi_deg=phi, K=K, kphi=1528.43e3 * ks, kc=0.0, n=n)
+    meas = np.array([s for _, s in S10[CAL_KEY]])
+    pred = pred_slip(so, CAL_KEY)
+    return float(np.sqrt(np.mean((pred - meas) ** 2))), params
+
+
+def main():
+    res = {'data_sources': {'S10': 'Sutoh et al., i-SAIRAS 2010', 'A23': 'Abubakar et al., arXiv:2308.12431'}}
+    # ---------------------------------------------------------------- 1. blind
+    blind = {}
+    for nm in ('dry_sand', 'loose_sand'):
+        so = replace(tm.SOILS[nm], n1=0.0, mp_alpha=0.0)
+        e = {}
+        for key in S10:
+            meas = np.array([s for _, s in S10[key]])
+            e[str(key)] = float(np.sqrt(np.mean((pred_slip(so, key) - meas) ** 2)))
+        blind[nm] = e
+    res['blind_rmse_slip'] = blind
+    print('blind RMSE (slip):', json.dumps(blind, indent=1))
+    # ---------------------------------------------------------------- 2. calibrate on D116/b100
+    grid = [(phi, K, ks, n) for phi in (30, 32, 34, 36, 38, 40, 42)
+            for K in (0.003, 0.005, 0.008, 0.012, 0.018, 0.025, 0.035)
+            for ks in np.geomspace(0.2, 50, 13) for n in (0.7, 0.9, 1.1, 1.3)]
+    with Pool(6) as p:
+        costs = p.map(cost, grid, chunksize=20)
+    costs.sort(key=lambda t: t[0])
+    best_e, (phi, K, ks, n) = costs[0]
+    print(f'best fit on D116/b100: rmse slip {best_e:.3f} phi {phi} K {K} kphi x{ks:.2f} n {n}')
+    print('runner-ups:', [(round(c, 3), p) for c, p in costs[1:6]])
+    cal = replace(base_soil(), phi_deg=phi, K=K, kphi=1528.43e3 * ks, kc=0.0, n=n)
+    # ---------------------------------------------------------------- 3. n1 from A23 sinkage shape
+    whA = tm.Wheel(r=0.05 + 0.005, b=0.075)
+    sA = np.array([q[0] / (1 + q[0]) for q in A23])     # their s=(wR-V)/V -> standard 1 - V/(wR)
+    zA = np.array([q[2] for q in A23])
+    WA = float(np.mean([q[3] for q in A23]))
+    best_n1 = None
+    for n1 in np.arange(0.0, 1.51, 0.05):
+        so = replace(cal, n1=float(n1))
+        zm = np.array([tm.solve(WA, float(s), so, whA).z for s in sA])
+        # shape only (soil differs): compare z(s)/z(s=0.2) for the three driven points
+        e = float(np.sqrt(np.mean((zm[1:] / zm[1] - zA[1:] / zA[1]) ** 2)))
+        if best_n1 is None or e < best_n1[1]:
+            best_n1 = (float(n1), e, zm.tolist())
+    print(f'n1 fit (A23 sinkage shape): n1 {best_n1[0]:.2f}, rmse of ratio {best_n1[1]:.3f}, z model {best_n1[2]}')
+    cal = replace(cal, n1=best_n1[0])
+    res['calibrated'] = dict(phi_deg=phi, K=K, kphi=cal.kphi, kc=0.0, n=n, c=0.0, n1=best_n1[0],
+                             c1=cal.c1, c2=cal.c2, rmse_slip_D116=best_e)
+    res['A23_sinkage'] = dict(slip_std=sA.tolist(), z_meas=zA.tolist(), z_model=best_n1[2],
+                              rmse_ratio=best_n1[1], note='shape only: z(s)/z(s=0.2); soil differs (lunar simulant)')
+    # ---------------------------------------------------------------- 4. out-of-sample errors
+    oos = {}
+    pred_all = {}
+    for key in S10:
+        meas = np.array([s for _, s in S10[key]])
+        pred = pred_slip(replace(cal, n1=0.0), key)
+        pred_n1 = pred_slip(cal, key)
+        dps = np.array([slope_dp(t) for t, _ in S10[key]])
+        oos[str(key)] = dict(rmse_slip=float(np.sqrt(np.mean((pred - meas) ** 2))),
+                             rmse_slip_with_n1=float(np.sqrt(np.mean((pred_n1 - meas) ** 2))),
+                             mae_slip=float(np.mean(np.abs(pred - meas))), n=len(meas))
+        pred_all[key] = (dps, meas, pred, pred_n1)
+    res['calibrated_errors'] = oos
+    print('calibrated errors:', json.dumps(oos, indent=1))
+    # DP error at measured slip for the calibration wheel (N)
+    dpm = []
+    for (th, s) in S10[CAL_KEY]:
+        Wn = W_S10 * math.cos(math.radians(th))
+        dpm.append(tm.solve(Wn, s, replace(cal, n1=0.0), wheel_of(CAL_KEY)).DP - slope_dp(th))
+    res['D116_dp_error_N'] = dict(rmse=float(np.sqrt(np.mean(np.square(dpm)))), per_point=[round(x, 2) for x in dpm])
+    json.dump(res, open(os.path.join(HERE, 'validation.json'), 'w'), indent=1)
+    # ---------------------------------------------------------------- plots
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    cols = {(116, 100, 5): '#1f77b4', (202, 100, 9): '#d62728', (327, 100, 15): '#2ca02c',
+            (202, 50, 9): '#9467bd', (202, 150, 9): '#ff7f0e'}
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.8))
+    for key, (dps, meas, pred, _) in pred_all.items():
+        D, b, h = key
+        lab = f'D{D} b{b}' + (' (calibration)' if key == CAL_KEY else '')
+        a = ax[0] if b == 100 else ax[1]
+        a.plot(dps, meas, 'o', color=cols[key], label=f'{lab} measured [S10]')
+        Wn = W_S10
+        dp = dp_curve(replace(cal, n1=0.0), key, Wn)
+        a.plot(dp, SLIPS, '-', color=cols[key], label=f'{lab} model (calibrated)')
+        dpb = dp_curve(replace(tm.SOILS['dry_sand'], n1=0.0, mp_alpha=0.0), key, Wn)
+        a.plot(dpb, SLIPS, ':', color=cols[key], alpha=0.7, label=f'{lab} model (blind, Wong dry sand)')
+    for a, t in zip(ax, ('b = 100 mm, three diameters', 'D = 202 mm, three widths (b 100 in left panel)')):
+        a.set_xlabel('drawbar pull per wheel (N)  [slope tests: (m g/2) sin theta]')
+        a.set_ylabel('slip ratio s')
+        a.set_xlim(-12, 12)
+        a.set_ylim(0, 1)
+        a.grid(alpha=0.3)
+        a.set_title(t, fontsize=10)
+        a.legend(fontsize=6.5, loc='upper left')
+    fig.suptitle('Wong-Reece model vs Sutoh et al. 2010 (Toyoura sand, 29.4 N/wheel); calibrated on D116/b100 only',
+                 fontsize=10)
+    fig.tight_layout()
+    fig.savefig(os.path.join(HERE, 'fig_dp_slip.png'), dpi=130)
+    # sinkage vs slip
+    fig, ax = plt.subplots(figsize=(6, 4.2))
+    ax.plot(sA, zA * 1e3, 'ks', label='A23 measured (Rashid wheel, lunar simulant)')
+    ss = np.linspace(0, 0.9, 19)
+    for n1, sty in ((0.0, ':'), (best_n1[0], '-')):
+        so = replace(cal, n1=n1)
+        zm = np.array([tm.solve(WA, float(s), so, whA).z for s in ss])
+        scale = zA[1] / tm.solve(WA, float(sA[1]), so, whA).z
+        ax.plot(ss, zm * 1e3 * scale, sty, label=f'model n1={n1:.2f} (scaled to z(0.2))')
+    wm = tm.Wheel()
+    for nm, sty in (('loose_sand', 'C3-'),):
+        so = replace(cal, n1=best_n1[0])
+        zm = np.array([tm.solve(tm.masqiller_load(), float(s), so, wm).z for s in ss])
+        ax.plot(ss, zm * 1e3, sty, label='masqiller wheel, calibrated loose sand (absolute)')
+    ax.set_xlabel('slip ratio s (standard definition)')
+    ax.set_ylabel('sinkage (mm)')
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=7)
+    ax.set_title('slip-sinkage', fontsize=10)
+    fig.tight_layout()
+    fig.savefig(os.path.join(HERE, 'fig_sinkage_slip.png'), dpi=130)
+    print('wrote', HERE)
+    return res
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,81 @@
+# Stepper + absolute encoder model for the masqiller steering and lift axes (stepper_model.py, opt-in:
+#   spawn_masqiller.launch.py stepper_model:=true [steer_encoders:=true] [lift_encoders:=true]).
+# Study and results: ~/swerve_metrics/research/steer_encoders/REPORT.md
+#
+# Motor: PR42HS40-1504-D, NEMA17 42 x 40 mm, 1.8 deg (200 full steps/rev), 1.5 A/phase, D-cut shaft.
+# The vendor torque-speed curve was not available offline: the numbers below are typical 42x40 / 1.5 A class values
+# (holding 0.40 N m, ~1.6 ohm, ~3 mH, rotor 54 g cm^2) and the pull-out curve is the 12 V (3S pack) chopper curve
+# derived from them (flat to ~600 full steps/s, then falling as the winding inductance and back-EMF limit the
+# current; checked against V^2 >= (I R + k_e w)^2 + (50 w L I)^2). REPLACE with the datasheet curve when available.
+stepper_model:
+  rate_hz: 100.0            # board control cycle as seen by the sim (the ros2_control rate)
+  seed: 7
+  motor:
+    full_steps_per_rev: 200
+    holding_torque_nm: 0.40
+    rotor_inertia_kgm2: 5.4e-6
+    pullout_sps: [0, 200, 400, 600, 1000, 1500, 2000, 3000, 4000]       # full steps / s
+    pullout_nm: [0.34, 0.33, 0.31, 0.29, 0.24, 0.18, 0.14, 0.09, 0.06]  # motor shaft, 12 V, rated current
+  driver:                   # TMC2209 (STEP/DIR + UART), SpreadCycle
+    microsteps: 16
+    run_current_scale: 0.80   # IRUN = 1.2 A rms of the 1.5 A rating (heat); torque ~ current
+    hold_current_scale: 0.50  # IHOLD = 50 % at standstill (TMC default-style power-down)
+  plant:
+    load_lag: true            # elastic load angle (up to 1 full step) besides the lost steps
+    refractory_s: 0.03        # one slip event per 30 ms at most (the rotor needs a few ms to re-lock)
+  steer:
+    joints: [front_left_steer_joint, front_right_steer_joint, rear_left_steer_joint, rear_right_steer_joint]
+    gear_ratio: 3.0           # NEMA17 through 3:1
+    gear_efficiency: 0.90
+    effort_sign: 1.0          # gz effort = torque the actuator applies (+ = along +joint)
+    effort_scale: 1.0         # sim scrub torque -> real (1.0 = trust the sim contact)
+    effort_filter_s: 0.03
+    initial_deg: [0.0, 0.0, 0.0, 0.0]     # true module angles at power-up (closed loop homes from the encoder)
+    controller:
+      max_vel: 3.0            # rad/s (hardware.yaml max_velocity)
+      max_acc: 30.0           # rad/s^2
+      min_deg: -88.5
+      max_deg: 88.5
+      deadband_deg: 0.5       # encoder error budget (eccentricity + noise) + normal load angle
+      corr_gain: 5.0          # 1/s, slow outer-loop trim of the step counter
+      loss_threshold_deg: 1.8 # > one full step at the motor (0.6 deg output) + error budget: a real loss is 2.4 deg
+      slow_factor: 0.5
+      slow_hold_s: 2.0
+      home_samples: 5
+      home_tol_deg: 0.5
+      enc_fail_limit: 3
+    encoder:                  # AS5600 on the steering shaft (diametric magnet on the module axis)
+      rate_hz: 500.0          # read rate per sensor (4 sensors behind a TCA9548A at 400 kHz: ~1.6 kHz possible)
+      noise_deg: 0.05         # rms (slow filter 2x, fast filter threshold 6 LSB)
+      ecc1_deg: 0.30          # 1st harmonic error from ~0.2 mm magnet / sensor misalignment
+      ecc2_deg: 0.10
+      calib_err_deg: 0.20     # residual of the zero calibration at assembly (rms)
+      dropout: 0.0            # probability of a failed I2C read
+  lift:
+    joints: [front_left_lift_joint, front_right_lift_joint, rear_left_lift_joint, rear_right_lift_joint]
+    lead_m: 0.002             # T8x2
+    screw_efficiency: 0.30    # self-locking trapezoidal screw
+    effort_sign: 1.0
+    sim_friction_n: 150.0     # LIFT_SELF_LOCK in spawn_masqiller.launch.py: a sim artefact, taken out of the load
+    effort_filter_s: 0.03
+    initial_m: [0.0, 0.0, 0.0, 0.0]
+    controller:
+      max_vel: 0.012
+      max_acc: 0.1
+      min_m: 0.0
+      max_m: 0.080
+      deadband_m: 0.00002
+      corr_gain: 5.0
+      loss_threshold_m: 0.00006     # 1.5 electrical periods (one period = 4 full steps = 0.04 mm)
+      slow_factor: 0.5
+      slow_hold_s: 2.0
+      home_samples: 5
+      home_tol_m: 0.00001
+      enc_fail_limit: 3
+    encoder:                  # AS5600 on the lead screw end (multi-turn counted by the board)
+      rate_hz: 500.0
+      noise_deg: 0.05
+      ecc1_deg: 0.30
+      ecc2_deg: 0.10
+      calib_err_deg: 0.20
+      dropout: 0.0

@@ -22,6 +22,113 @@ sys.path.insert(0, os.path.expanduser('~/ros2_ws/src/masqiller_recovery/scripts'
 import terrain_proprioception as TP  # noqa: E402
 
 
+def qmul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
+
+
+GT_SLIP_ON, GT_SLIP_MIN_S, GT_CLEAN = 0.30, 0.15, 0.20
+
+
+def gt_wheel_slip(sr, t0, t1, r=0.04):
+    """Ground-truth longitudinal slip per wheel: rim speed (true wheel joint velocity x r) vs the wheel link's own
+    velocity (gz pose, central difference over +-40 ms) along its rolling direction (spin axis x up), 0.1 s mean.
+    Returns {corner: [(t, slip, rim, v_long)]}."""
+    js = [(t, d) for t, k, d, sc in sr if k == 'js' and t0 - 0.2 <= t <= t1]
+    out = {}
+    for i, c in enumerate(TP.CORNERS):
+        key = f'{c}_wheel'
+        g = []
+        for t, k, d, sc in sr:
+            if k == 'gt' and key in d and t0 - 0.3 <= t <= t1 + 0.1 and (not g or t > g[-1][0] + 0.004):
+                g.append((t, d[key]))
+        if len(g) < 10 or not js:
+            continue
+        jn = f'{c}_wheel_joint'
+        ser, j, a, b = [], 0, 0, 0
+        for n, (t, p) in enumerate(g):
+            while a < len(g) and g[a][0] < t - 0.04:
+                a += 1
+            while b + 1 < len(g) and g[b + 1][0] <= t + 0.04:
+                b += 1
+            if b <= a or g[b][0] - g[a][0] < 0.03:
+                continue
+            dt = g[b][0] - g[a][0]
+            v = [(g[b][1][q] - g[a][1][q]) / dt for q in range(3)]
+            ax = TP.qrot(tuple(p[3:7]), (0.0, 1.0, 0.0))
+            f = (ax[1], -ax[0])
+            nf = math.hypot(*f)
+            if nf < 0.3:
+                continue
+            vl = (v[0] * f[0] + v[1] * f[1]) / nf
+            while j + 1 < len(js) and js[j + 1][0] <= t:
+                j += 1
+            dj = js[j][1]
+            try:
+                rim = dj['v'][dj['n'].index(jn)] * r
+            except (ValueError, KeyError):
+                continue
+            den = max(abs(rim), abs(vl))
+            ser.append((t, (rim - vl) / den if den > 0.03 else 0.0, rim, vl))
+        sm, a = [], 0
+        for n, (t, sl, rim, vl) in enumerate(ser):
+            while ser[a][0] < t - 0.1:
+                a += 1
+            w = [x[1] for x in ser[a:n + 1]]
+            sm.append((t, sum(w) / len(w), rim, vl))
+        out[c] = sm
+    return out
+
+
+def slip_metrics(gs, eps, sp, t_drive):
+    """GT slip episodes (|slip| > GT_SLIP_ON for >= GT_SLIP_MIN_S) vs the detector's per-wheel episodes."""
+    res = dict(gt_episodes=[], false_slip=[], n_gt=0, n_detected=0, n_correct_class=0)
+    for c, ser in gs.items():
+        on = None
+        ge = []
+        for t, sl, rim, vl in ser:
+            if abs(sl) > GT_SLIP_ON and t >= t_drive:
+                on = t if on is None else on
+                last = t
+            elif on is not None and t - last > 0.1:
+                if last - on >= GT_SLIP_MIN_S:
+                    ge.append((on, last))
+                on = None
+        if on is not None and last - on >= GT_SLIP_MIN_S:
+            ge.append((on, last))
+        for a, b in ge:
+            seg = [x for x in ser if a <= x[0] <= b]
+            body = [v for t, v in sp if a <= t <= b]
+            still = bool(body) and sum(body) / len(body) < 0.02
+            kind = 'spin' if still else ('skid' if sum(x[1] for x in seg) < 0 else 'slip')
+            want = 'STUCK' if kind == 'spin' else 'SLIPPING'
+            det = [(w, st, ea, eb) for w, st, ea, eb in eps if w == c and st in ('SLIPPING', 'STUCK', 'BLOCKED')
+                   and eb >= a - 0.1 and ea <= b + 0.3]
+            first = min(det, key=lambda e: e[2]) if det else None
+            d = dict(wheel=c, t=round(a - t_drive, 2), dur=round(b - a, 2), kind=kind,
+                     peak=round(max(abs(x[1]) for x in seg), 2), body_v=round(sum(body) / len(body), 3) if body else None,
+                     detected=first[1] if first else None, latency=round(first[2] - a, 3) if first else None,
+                     states=sorted(set(e[1] for e in det)))
+            d['class_ok'] = bool(first) and (want in d['states'])
+            res['gt_episodes'].append(d)
+    for w, st, ea, eb in eps:
+        if st not in ('SLIPPING', 'STUCK') or w not in gs:
+            continue
+        seg = [abs(x[1]) for x in gs[w] if ea - 0.3 <= x[0] <= eb]
+        if seg and max(seg) < GT_CLEAN:
+            res['false_slip'].append((w, st, round(ea - t_drive, 2), round(eb - ea, 2), round(max(seg), 2)))
+    ge = res['gt_episodes']
+    res['n_gt'] = len(ge)
+    res['n_detected'] = sum(1 for d in ge if d['detected'])
+    res['n_correct_class'] = sum(1 for d in ge if d['class_ok'])
+    lat = [d['latency'] for d in ge if d['latency'] is not None]
+    res['max_latency'] = max(lat) if lat else None
+    res['median_latency'] = sorted(lat)[len(lat) // 2] if lat else None
+    return res
+
+
 def load(path):
     rows = [json.loads(l) for l in open(path)]
     gtp = path.replace('.jsonl', '_gt.jsonl')
@@ -39,7 +146,7 @@ def load(path):
             for k, v in list(d.items()):       # wheel links: pose relative to the model -> world
                 if k != 'masqiller':
                     w = TP.qrot(tuple(m[3:7]), tuple(v[:3]))
-                    d[k] = [m[0] + w[0], m[1] + w[1], m[2] + w[2]] + v[3:]
+                    d[k] = [m[0] + w[0], m[1] + w[1], m[2] + w[2]] + list(qmul(m[3:7], v[3:7]))
             rows.append(r)
     rows.sort(key=lambda r: r[0])
     # rows without a scenario (ground truth) belong to the scenario running at that time
@@ -209,7 +316,15 @@ def scenario_metrics(name, rows, outs, live=False):
         if not g or not c:
             return 'false'
         return 'stall' if sum(g) / len(g) < 0.5 * max(sum(c) / len(c), 0.02) else 'false'
-    res['episodes'] = [(w, s, round(a - t_drive, 2), round(b - a, 2), cls(a, b)) for w, s, a, b in eps]
+    gs = gt_wheel_slip(sr, t_drive, t_end)
+    res['slip'] = slip_metrics(gs, eps, sp, t_drive) if gs else None
+
+    def gt_slip_ok(w, a, b):      # GT confirms wheel slip during a SLIPPING / STUCK episode
+        seg = [abs(x[1]) for x in gs.get(w, []) if a - 0.3 <= x[0] <= b]
+        return bool(seg) and max(seg) >= GT_CLEAN
+    res['episodes'] = [(w, s, round(a - t_drive, 2), round(b - a, 2),
+                        'slip' if s in ('SLIPPING', 'STUCK') and gt_slip_ok(w, a, b) else cls(a, b))
+                       for w, s, a, b in eps]
     stuck_eps = []
     on = None
     for t, d in o:
@@ -301,7 +416,19 @@ def summarize(res):
                 false_alarms_normal=sum(r['false_alarms'] for r in normal),
                 false_alarm_s_normal=round(sum(r['false_alarm_s'] for r in normal), 2),
                 false_alarms_before_event=sum(r['false_alarms'] for r in stuck),
-                normal_drive_s=round(sum(r['drive_s'] for r in normal), 1))
+                normal_drive_s=round(sum(r['drive_s'] for r in normal), 1),
+                slip=slip_summary(res))
+
+
+def slip_summary(res):
+    ge = [dict(d, scenario=r['scenario']) for r in res if r.get('slip') for d in r['slip']['gt_episodes']]
+    fs = [(r['scenario'],) + tuple(f) for r in res if r.get('slip') for f in r['slip']['false_slip']]
+    lat = sorted(d['latency'] for d in ge if d['latency'] is not None)
+    return dict(n_gt=len(ge), detected=sum(1 for d in ge if d['detected']),
+                class_ok=sum(1 for d in ge if d['class_ok']),
+                max_latency=lat[-1] if lat else None, median_latency=lat[len(lat) // 2] if lat else None,
+                missed=[(d['scenario'], d['wheel'], d['t'], d['dur'], d['kind']) for d in ge if not d['detected']],
+                false_slip=fs)
 
 
 def matrix(files, motor, seeds, extra):
@@ -324,6 +451,10 @@ def matrix(files, motor, seeds, extra):
             print(f"{cname:15s} seed {rr['seed']}: detected {sm['detected']}/{sm['n_stuck']} max latency "
                   f"{sm['max_latency']} | false alarms normal {sm['false_alarms_normal']} ({sm['false_alarm_s_normal']} s of "
                   f"{sm['normal_drive_s']} s), before event {sm['false_alarms_before_event']} | {sm['latencies']}", flush=True)
+            ss = sm['slip']
+            print(f"{'':15s} GT slip episodes {ss['n_gt']}: detected {ss['detected']}, class ok {ss['class_ok']}, "
+                  f"latency median {ss['median_latency']} max {ss['max_latency']} | false slip alarms "
+                  f"{len(ss['false_slip'])} {ss['false_slip'][:6]} | missed {ss['missed'][:6]}", flush=True)
     return out
 
 

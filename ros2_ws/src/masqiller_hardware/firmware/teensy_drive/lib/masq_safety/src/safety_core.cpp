@@ -54,7 +54,8 @@ bool BatteryMonitor::clear()
   if (v_eff_ < c.v_stop + c.v_hyst) {return false;}
   floor_trip_ = false;
   t_floor_ = 0.0f;
-  stage_ = v_eff_ < c.v_limit ? 2 : v_eff_ < c.v_warn ? 1 : 0;
+  // back to the stage the hysteresis band puts it in (coming from above: LIMIT until v_limit + hyst)
+  stage_ = v_eff_ < c.v_limit + c.v_hyst ? 2 : v_eff_ < c.v_warn + c.v_hyst ? 1 : 0;
   pending_ = stage_;
   t_pending_ = 0.0f;
   return true;

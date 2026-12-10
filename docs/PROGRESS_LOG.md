@@ -25,6 +25,34 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 | Docs | ROADMAP, REPORT §13, Status Report draft 2, Research Plan draft 3 (11 Dec); RQ5 JOSS draft done |
 | GitHub | **Public**, Apache-2.0: https://github.com/iec2025018-glitch/KOVA-X0706 (synced after every result) |
 
+## Stage tracker (before RL), 11 Dec
+
+Every roadmap item before Stage G has an owner. All sims share one launch gate (`masqiller_tests/sim_gate.sh`), so work runs in parallel without overloading the machine.
+
+| Stage | Item | Owner (work stream) | State |
+|---|---|---|---|
+| A1–A3 | Model = CAD, every DoF, numerics | done | Pass |
+| A4 | Sim speed (RTF) | RTF optimisation + Yosemite queue | Running: profiling; exclusive-gate RTF runs; `yosemite_core_fast` |
+| A5 | Real motors | System identification + PID | Model done; PI pre-tuned; bench procedure in progress (user's 330 rpm encoder motor) |
+| A6 | Contact and terrain | Yosemite queue (ODE vs Bullet), soft-soil agent, sysid (grip) | Running |
+| A7 | Stability envelope | Tip-over-with-electronics agent | Running |
+| A8 | Sensor realism | Sensor fixes, timing-model agent, calibration tools | Running |
+| A9 | Environment | Wind done; battery done; lighting via vision | Partial |
+| A10 | Validation courses + regression | Regression-suite agent | Running |
+| B1/B3 | EKF + localisation for rough ground | Localisation agent (slip-corrected odometry, lidar odometry, visual odometry) | Running |
+| B2 | 2D lidar + SLAM with the A1M8 | Planning agent | Queued |
+| B4 | Elevation map | Planning agent | Built; accuracy 2 mm RMSE; slope/climb/ditch runs |
+| B5/D3 | Slip/stuck detection | Slip agent | Stalls PASS (< 0.22 s); true-slip tests running |
+| C1–C5 | Nav2 + terrain layer + footprint + Rubicon/Yosemite gates | Planning agent | Running |
+| D1 | Stability guard | done (limits updating for electronics) | Pass |
+| D2/D5, E3 | Width/height policy, behaviour tree, anticipation | Reconfiguration/BT agent | Started |
+| D4 | Stuck-wheel extraction (RQ2) | RQ2 agent | Running |
+| D extra | 3-wheel fault tolerance; lift load balancing | Fault-tolerance and load-balancing agents | Running |
+| E1/E2/E4 | Terrain classes, μ ahead, felt labels | Vision agent | Capture queued |
+| F | Integrated Teensy firmware + hardware interface + bring-up | Firmware agent (merges PID, safety, AS5600 and timing pieces) | Started |
+| F extra | Safety layer, dashboard, calibration tools, AS5600 steering | Separate agents | Running |
+| G prep | Fast simulator for RL (MuJoCo model + numpy batch sim) | Fast-sim agent | Running; MuJoCo needs the user's install |
+
 ## Waiting on you
 
 - **LiPo capacity** (mAh). 2.2 Ah is assumed.
