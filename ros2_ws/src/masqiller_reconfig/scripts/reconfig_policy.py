@@ -252,7 +252,7 @@ class ReconfigPolicy(Node):
             else:
                 heading = pose[2]
             P = dict(self.P)
-            P['half_track_home'] = self.P['half_track_home']
+            P['width_now'] = w_m
             bins, _ = rc.features(self.cells, pose, heading, P)
             summary = self.summarize(bins)
         mu = self.mu if (self.t_mu is not None and (now - self.t_mu).nanoseconds * 1e-9 < self.mu_timeout) else None

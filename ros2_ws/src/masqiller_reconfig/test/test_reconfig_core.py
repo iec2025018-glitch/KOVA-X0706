@@ -59,6 +59,12 @@ o = run('gap 560, close, wide now', lambda x, y: np.where((x > 0.5) & (np.abs(y)
 assert o['speed_limit'] == 0.0
 o = run('margin 6 deg', flat, st=dict(margin=6.0, h=0.06, worst_edge='+y')); assert 'margin_critical' in o['flags'] and o['height'] <= 0.04
 o = run('fixed', side20, mode='fixed', fixed_width=-0.12, fixed_height=0.08); assert o['width'] == -0.12
+rock = lambda x, y: np.where((np.abs(x - 1.5) < 0.15) & (np.abs(y) < 0.08), 0.06, 0.0)
+o = run('belly rock 60 mm at 1.5', rock); assert 'rough' in o['reasons'] and 'step_too_high' not in o['flags'] and o['height'] >= 0.025, o
+rock_slope = lambda x, y: rock(x, y) + np.clip((x - 2.6) / 0.4, 0, 1) * np.tan(math.radians(25)) * y
+o = run('rock then 25 deg slope', rock_slope); assert o['height'] >= 0.025, o   # nearer rock wins
+o = run('past rock, slope ahead', lambda x, y: np.clip((x - 1.2) / 0.4, 0, 1) * np.tan(math.radians(25)) * y, st=dict(h=0.03))
+assert o['height'] == 0.0, o
 print('tip table (analytic fallback) side tip narrow/home/wide at lift 0:',
       [round(rc.TipTable().side_tip(w, 0.0), 1) for w in (-0.12, 0.0, 0.108)])
 print('ALL OK')

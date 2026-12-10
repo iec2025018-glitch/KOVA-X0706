@@ -102,7 +102,8 @@ def slip_metrics(gs, eps, sp, t_drive):
             seg = [x for x in ser if a <= x[0] <= b]
             body = [v for t, v in sp if a <= t <= b]
             still = bool(body) and sum(body) / len(body) < 0.02
-            kind = 'spin' if still else ('skid' if sum(x[1] for x in seg) < 0 else 'slip')
+            kind = 'spin' if still else ('skid' if sum(abs(x[2]) for x in seg) < sum(abs(x[3]) for x in seg)
+                                         else 'slip')            # skid: rim slower than the ground
             want = 'STUCK' if kind == 'spin' else 'SLIPPING'
             det = [(w, st, ea, eb) for w, st, ea, eb in eps if w == c and st in ('SLIPPING', 'STUCK', 'BLOCKED')
                    and eb >= a - 0.1 and ea <= b + 0.3]

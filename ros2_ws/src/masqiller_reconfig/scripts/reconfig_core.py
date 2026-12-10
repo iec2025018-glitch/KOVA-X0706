@@ -38,6 +38,8 @@ DEFAULTS = dict(
     default_width=0.0, default_height=0.0,
     half_wheelbase=0.1403, half_track_home=0.238, half_body_home=0.353, half_length=0.24,
     belly_clearance=0.066,            # m at lift 0 (battery tray)
+    belly_half_width=0.12,            # m, chassis underside (fixed, not telescopic)
+    wheel_band=0.06,                  # m either side of the wheel track where an edge counts as a step
     clearance=0.035,                  # m wanted under belly / bumper (static + spring bounce + pitch)
     gap_clearance=0.017,              # m per side in a passage (C6 envelope)
     w_rate=0.05, h_rate=0.012,        # m/s width offset and lift actuator speeds
@@ -144,7 +146,9 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
     b = P['bin']
     edges = np.arange(-P['behind'], u_max + 1e-9, b)
     out = []
-    belly = np.abs(v) < P['half_track_home'] - 0.07
+    hy = P['half_track_home'] + P.get('width_now', 0.0)
+    wheels = np.abs(np.abs(v) - hy) <= P['wheel_band']          # where the wheels roll at the current width
+    belly = np.abs(v) < P['belly_half_width']                   # the fixed chassis / battery tray
     prev_ground = None
     for e0 in edges:
         mg = (u >= e0) & (u < e0 + b)
@@ -168,7 +172,7 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
             zd_m = (z - v * tilt)[m]
             ground = float(np.median(zd_m))
             d['side_deg'], d['grade_deg'] = side, grade
-            st = step[m]
+            st = step[m & wheels]
             st = st[np.isfinite(st)]
             smax = float(st.max()) if len(st) else 0.0
             ref = prev_ground if prev_ground is not None else ground
@@ -339,8 +343,7 @@ class Policy:
             lo, hi = max(Hlo, r.get('h_min', H_MIN)), min(Hhi, r.get('h_max', H_MAX))
             if lo <= hi + 1e-9:
                 Hlo, Hhi = lo, hi
-            else:   # conflicting: lowering for stability wins over raising for clearance
-                Hhi = min(Hhi, r.get('h_max', H_MAX)); Hlo = min(Hlo, Hhi)
+            else:   # conflicting: the nearer feature wins, the farther one waits until it is passed
                 flags.add('height_conflict')
         h = min(max(P['default_height'], Hlo), Hhi)
         R = self.requirements(bins, mu, h)
@@ -375,7 +378,8 @@ class Policy:
                 flags.add('width_conflict'); r['pending'] = True
                 continue
             if hlo > hhi + 1e-9:
-                hhi = min(Hhi, r.get('h_max', H_MAX)); hlo = min(hlo, hhi)
+                flags.add('height_conflict'); r['pending'] = True
+                continue
             Wlo, Whi, Hlo, Hhi = wlo, whi, hlo, hhi
             active.append(r)
             if r.get('flag'):

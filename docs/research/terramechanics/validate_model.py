@@ -191,6 +191,9 @@ def main():
     keys = list(S10)
     npts = np.array([len(S10[k]) for k in keys])
     fits = {}
+    if os.environ.get('REUSE'):       # reuse the grid search of the last run (validation.json), redo the rest
+        fits = json.load(open(os.path.join(HERE, 'validation.json')))['fits']
+        grids = {}
     for form, grid in grids.items():
         with Pool(6) as p:
             costs = p.map(cost, [(form, g) for g in grid], chunksize=10)
@@ -215,12 +218,13 @@ def main():
               ', '.join(f"{k}: {v['rmse_slip']:.3f}" for k, v in loo.items()) +
               f"\n   D116-only fit {small['params']}: " + ', '.join(f'{k}: {v:.3f}' for k, v in small['rmse_per_wheel'].items()))
     res['fits'] = fits
-    # the simulator keeps the Bekker form (the library and TerrainZones use it); the other forms give the band
-    form = 'bekker'
-    res['chosen_form'] = form
+    # the form with the lowest leave-one-wheel-out error is used (mgs2011 in the 2026-12-11 run: the small-wheel
+    # diameter-dependent pressure-sinkage of Meirion-Griffith & Spenko 2011); the other forms give the band
     res['best_loo_form'] = min(fits, key=lambda f: fits[f]['loo_rmse_all'])
-    phi, K, kk, n = fits[form]['joint']['params']
-    cal = make_soil(form, phi, K, kk, n)
+    form = res['best_loo_form']
+    res['chosen_form'] = form
+    phi, K, kk, n = fits[form]['joint']['params'][:4]
+    cal = make_soil(form, *fits[form]['joint']['params'])
     res['masqiller_band'] = masqiller_band(fits)
     best_e = fits[form]['joint']['rmse_all']
     print(f'chosen form {form}: phi {phi} K {K} k {kk:.4g} n {n}  (joint rmse {best_e:.3f})')
@@ -240,7 +244,7 @@ def main():
     print(f'n1 fit (A23 sinkage shape): n1 {best_n1[0]:.2f}, rmse of ratio {best_n1[1]:.3f}, z model {best_n1[2]}')
     cal = replace(cal, n1=best_n1[0])
     res['calibrated'] = dict(form=form, phi_deg=phi, K=K, kphi=cal.kphi, kphi_r=cal.kphi_r, gamma=cal.gamma, kc=0.0,
-                             n=n, c=0.0, n1=best_n1[0], c1=cal.c1, c2=cal.c2, rmse_slip_joint=best_e)
+                             k_hat=cal.k_hat, m_hat=cal.m_hat, n=n, c=0.0, n1=best_n1[0], c1=cal.c1, c2=cal.c2, rmse_slip_joint=best_e)
     res['A23_sinkage'] = dict(slip_std=sA.tolist(), z_meas=zA.tolist(), z_model=best_n1[2],
                               rmse_ratio=best_n1[1], note='shape only: z(s)/z(s=0.2); soil differs (lunar simulant)')
     # ---------------------------------------------------------------- 4. out-of-sample errors
@@ -278,7 +282,7 @@ def main():
         a.plot(dps, meas, 'o', color=cols[key], label=f'{lab} measured [S10]')
         Wn = W_S10
         dp = dp_curve(replace(cal, n1=0.0), key, Wn)
-        a.plot(dp, SLIPS, '-', color=cols[key], label=f'{lab} model (joint fit)')
+        a.plot(dp, SLIPS, '-', color=cols[key], label=f'{lab} model ({FORM[0]} joint fit)')
         dpb = dp_curve(replace(tm.SOILS['dry_sand'], n1=0.0, mp_alpha=0.0), key, Wn)
         a.plot(dpb, SLIPS, ':', color=cols[key], alpha=0.7, label=f'{lab} model (blind, Wong dry sand)')
     for a, t in zip(ax, ('b = 100 mm, three diameters', 'D = 202 mm, three widths (b 100 in left panel)')):

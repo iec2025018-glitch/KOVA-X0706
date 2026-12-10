@@ -589,3 +589,12 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - **My slip:** queue_gates2/3 waited on the old PID of queue_gates.sh. The agent rebuilt its queues with new PIDs, so my gentle gate was released early on the same domain and partition (88 / plan1) as elev_ditch.
   - Both were still waiting at sim_gate, so no sim had launched and nothing was disturbed.
   - Stopped mine by PID. Replaced with `queue_gates23.sh`, which waits until no planning queue is running, matched by command line rather than PID. It runs the gentle Yosemite gate (ideal motor), then the gentle Yosemite and Rubicon gates with motor_model:=true.
+
+### 11 Dec ~02:45: D2/D5 reconfiguration package (offline) + throughput note
+- **New package `masqiller_reconfig`:**
+  - `reconfig_policy`: chooses width, lift and a speed governor from elevation-map features, stability margin, slip and μ.
+  - `lift_arbiter`: the only writer of lift commands; runs corner_leveler through remaps.
+  - `mission_bt`: a minimal Python behaviour tree (py_trees is not installed).
+- **Tests:** offline 12/12. In the ROS plumbing test, the robot narrowed about 1.2 m before a 560 mm gap and capped speed on a side slope.
+- **Integration issue I sent back:** the load-balancing agent's new corner_leveler modes (including its own width_command) must pass through lift_arbiter, with one width writer only. Capability probes use motor_model:=true.
+- **Throughput:** 21 harnesses are waiting at sim_gate. While the vision run (full Yosemite with cameras, about 6 GB) loads, only about 2 GB is free, so this is the real 15 GB limit, not a leak (/dev/shm is 110 MB). The queue will drain as runs finish.
