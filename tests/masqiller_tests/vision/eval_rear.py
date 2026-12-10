@@ -56,7 +56,7 @@ def march(L, o, d, tmax=8.0, step=0.03):
 
 def main():
     L = LabelMap()
-    clf = TerrainClassifier(MD / 'terrain_rtrees_rgb.yml', MD / 'terrain_model.json', max_range=6.0)
+    clf = TerrainClassifier(MD / 'terrain_rtrees_rgb.yml.gz', MD / 'terrain_model.json', max_range=6.0)
     ys, ps = [], []
     for mp in sorted((HERE / 'dataset/rear').glob('*.json')):
         m = json.load(open(mp))

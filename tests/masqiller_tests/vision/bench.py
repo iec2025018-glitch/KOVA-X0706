@@ -26,7 +26,7 @@ def main():
     ap.add_argument('--n', type=int, default=200)
     a = ap.parse_args()
     cv2.setNumThreads(1)
-    clf = TerrainClassifier(MD / f'terrain_rtrees_{a.model}.yml', MD / 'terrain_model.json', use_depth=a.model == 'rgbd')
+    clf = TerrainClassifier(MD / f'terrain_rtrees_{a.model}.yml.gz', MD / 'terrain_model.json', use_depth=a.model == 'rgbd')
     fr = sorted((HERE / 'dataset/frames').glob('[0-9][0-9][0-9][0-9].json'))[:40]
     imgs = []
     for f in fr:

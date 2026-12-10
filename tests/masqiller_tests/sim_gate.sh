@@ -27,7 +27,24 @@ sim_gate_heavy() {
   done
   return 1
 }
+# HOLD (11 Dec, user-ordered priority): ~/swerve_metrics/.sim_gate.hold holds one extended regex per line (managed by
+# sim_sched.sh). A caller whose ancestor command lines match any of them waits BEFORE taking the lock, so held groups
+# never block the active one. Empty / missing file = no hold.
+sim_gate_held() {
+  local HF=$HOME/swerve_metrics/.sim_gate.hold re p i a
+  [ -s "$HF" ] || return 1
+  re=$(grep -vE '^(#|$)' "$HF" | paste -sd'|'); [ -n "$re" ] || return 1
+  p=$PPID
+  for i in 1 2 3 4 5 6 7 8; do
+    [ -z "$p" ] || [ "$p" -le 1 ] && return 1
+    a=$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null)
+    echo "$a" | grep -qE "$re" && return 0
+    p=$(ps -o ppid= -p $p 2>/dev/null | tr -d ' ')
+  done
+  return 1
+}
 sim_gate_main() {
+  while sim_gate_held; do echo "$(date +%T) sim_gate: held by user priority order (sim_sched.sh)" >&2; sleep 30; done
   NEED=${1:-7500}; MAX=${2:-4}; LOCK=$HOME/swerve_metrics/.sim_gate.lock; HOLD=${SIM_GATE_HOLD:-90}
   if ! sim_gate_heavy; then LIGHT=${SIM_GATE_LIGHT_MB:-5000}; [ "$NEED" -gt "$LIGHT" ] && NEED=$LIGHT; fi
   EXF=$HOME/swerve_metrics/.sim_gate.exclusive

@@ -68,7 +68,7 @@ class FeelLogger(Node):
                 from ament_index_python.packages import get_package_share_directory
                 from .terrain_model import TerrainClassifier
                 md = model_dir or get_package_share_directory('masqiller_perception') + '/models'
-                self.clf = TerrainClassifier(f'{md}/terrain_rtrees_rgb.yml', f'{md}/terrain_model.json')
+                self.clf = TerrainClassifier(f'{md}/terrain_rtrees_rgb.yml.gz', f'{md}/terrain_model.json')
             except Exception as e:                                       # noqa: BLE001
                 self.get_logger().warning(f'no classifier ({e}): patches are logged without predictions')
         self.tf_buf = Buffer()

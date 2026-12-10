@@ -1,5 +1,10 @@
 {
  "scale": 0.5,
+ "rtrees": {
+  "trees": 50,
+  "depth": 14,
+  "min_count": 10
+ },
  "patch_full_px": 32,
  "n_rgb": 39,
  "n_depth": 3,
@@ -60,20 +65,12 @@
  "trained_on": "Yosemite sim (yosemite_core), D435i colour",
  "eval": {
   "rtrees_rgb": {
-   "accuracy": 0.8782130981639439,
-   "macro_f1": 0.8558766116651322
-  },
-  "svm_rgb": {
-   "accuracy": 0.8579441954604597,
-   "macro_f1": 0.8322286426797989
+   "accuracy": 0.8710712736735579,
+   "macro_f1": 0.8477683864502142
   },
   "rtrees_rgbd": {
-   "accuracy": 0.8830996096573659,
-   "macro_f1": 0.8628771383512286
-  },
-  "svm_rgbd": {
-   "accuracy": 0.8631198496458002,
-   "macro_f1": 0.838882084811311
+   "accuracy": 0.8791094405088912,
+   "macro_f1": 0.858523389121653
   }
  }
 }

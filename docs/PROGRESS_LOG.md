@@ -1011,3 +1011,10 @@ RL then starts without asking again (memory: rl-start-condition).
 - μ error: MAE 0.034 per patch. In the 0.5–2 m corridor: 0.027 mean, 0.065 at p90, overestimate in 1.6 % of frames.
 - Fixed during the work: labels re-projected after the sensor_mount v2 URDF change (D435i at x 0.215 m, 30° pitch); a water-surface map added.
 - Next: a compact model (the current files are 150 MB), the 1-core speed bench, a live sim drive, then RESULTS.md.
+
+## 11 Dec 04:40 — reboot recovery, everything relaunched in your order, parallel agents
+- **Reboot at 04:27** (cause unknown; machine restarted). Every queue, sim and agent died. Note: my earlier entries labelled "~04:xx" were really ~03:xx (my clock estimate was off by ~1 h).
+- Rebuilt the whole queue (`masqiller_tests/prio_all.sh`) in your order: 1 SLAM+Nav2 → 2 timing, localisation, soil, load balancing, calibration, steer encoders, reconfig course, fastsim Rubicon, safety, regress, elevation → 3 RQ2, 3-wheel chain, Yosemite penetration/rock queue, RTF batch, slope ladders, spin gate, sysid. RL after.
+- **Bug found and fixed in the scheduler** (`sim_sched.sh`): it started before the chains existed, saw "nothing alive" and skipped groups 1 and 2 straight to group 3. Now a group counts as finished only after it has been seen running (or 180 s with nothing). Restarted: SLAM+Nav2 active, group 2 backfills, group 3 paused (nothing killed).
+- IMU check runner was lost in the reboot → handed to a new agent (writes a durable `masqiller_tests/imu_check/`).
+- Parallel agents (your request): (1) slip detector false alarms under realistic timing (offline), (2) wind test publisher fix (one-shot `gz topic -p` likely lost), (3) IMU check rebuild + run. All sims via sim_gate.

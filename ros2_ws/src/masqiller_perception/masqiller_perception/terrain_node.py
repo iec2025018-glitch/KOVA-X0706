@@ -71,7 +71,7 @@ class TerrainNode(Node):
         self.base_frame = p('base_frame', 'base_footprint').value
         self.camera_frame = p('camera_frame', '').value          # '' = header.frame_id of the image
         model_dir = p('model_dir', share + '/models').value
-        model_name = p('model', 'terrain_rtrees_rgbd.yml' if self.use_depth else 'terrain_rtrees_rgb.yml').value
+        model_name = p('model', 'terrain_rtrees_rgbd.yml.gz' if self.use_depth else 'terrain_rtrees_rgb.yml.gz').value
         classes_file = p('classes_file', share + '/config/terrain_classes.yaml').value
         grip_file = p('grip_presets_file', grip).value
         mu_source = p('mu_source', 'preset').value

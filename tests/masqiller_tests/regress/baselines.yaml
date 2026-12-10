@@ -1561,14 +1561,17 @@ checks:
       motor model load (bug 1: effort_scale 2.0 read 0.255 at 5 deg)'
     pinned: true
   vc.effort_rest.10deg.pitch_deg:
-    baseline: 10.0
+    baseline: 12.405
     mode: tol
-    tol: 1.0
+    tol: 0.5
     tiers:
     - quick
     unit: deg
-    source: robot resting on the board
+    source: 'first measured, regress quick run 11 Dec 03:4x (work/20261211_020444): body pitch on the 10 deg board is 12.405 deg, more than the board because the
+      suspension compresses unevenly. The board angle is confirmed by the wheel effort matching m g r sin(a) / 4 to 0.1 %. No logged static value exists (slope_vnh_330rpm
+      max_pitch is a climb-attempt maximum and saturates at ~12.2 deg). The old +-1 deg band around the board angle was wrong'
     pinned: true
+    previous: 10.0
   vc.effort_rest.5deg.joint_effort_nm:
     baseline: 0.127908
     mode: rel
@@ -1589,14 +1592,17 @@ checks:
       model load (bug 1: effort_scale 2.0 read 0.255 at 5 deg)'
     pinned: true
   vc.effort_rest.5deg.pitch_deg:
-    baseline: 5.0
+    baseline: 6.144
     mode: tol
-    tol: 1.0
+    tol: 0.5
     tiers:
     - quick
     unit: deg
-    source: robot resting on the board
+    source: 'first measured, regress quick run 11 Dec 03:4x (work/20261211_020444): body pitch on the 5 deg board is 6.144 deg, more than the board because the suspension
+      compresses unevenly. The board angle is confirmed by the wheel effort matching m g r sin(a) / 4 to 0.1 %. No logged static value exists (slope_vnh_330rpm max_pitch
+      is a climb-attempt maximum and saturates at ~12.2 deg). The old +-1 deg band around the board angle was wrong'
     pinned: true
+    previous: 5.0
   vc.ekf.drift_20s_m:
     baseline: 0.01
     mode: max
