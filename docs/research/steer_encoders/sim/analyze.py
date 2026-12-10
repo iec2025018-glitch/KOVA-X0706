@@ -161,15 +161,23 @@ def metrics(tag, ref_paths=None):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    ref = sys.argv[sys.argv.index('--ref') + 1] if '--ref' in sys.argv else 'A_ideal'
-    out = sys.argv[sys.argv.index('--json') + 1] if '--json' in sys.argv else None
-    args = [a for a in args if a not in (ref, out)] if '--ref' in sys.argv else args
-    ref_res, ref_paths = metrics(ref)
-    allr = {ref: ref_res}
-    for tag in args:
-        if tag == ref:
-            continue
+    """analyze.py [run ...] [--ref A_ideal,A_kerb] [--json out.json]: the reference may be several runs; a later one
+    replaces the earlier one's scenarios (A_kerb is the clean re-run of A_ideal's kerb scenario)."""
+    argv = sys.argv[1:]
+    ref = 'A_ideal,A_kerb'
+    out = None
+    if '--ref' in argv:
+        k = argv.index('--ref'); ref = argv[k + 1]; del argv[k:k + 2]
+    if '--json' in argv:
+        k = argv.index('--json'); out = argv[k + 1]; del argv[k:k + 2]
+    ref_res, ref_paths = {}, {}
+    for r in ref.split(','):
+        if os.path.exists(os.path.join(HERE, 'data', f'{r}.jsonl')):
+            rr, rp = metrics(r)
+            ref_res.update({k: v for k, v in rr.items() if not k.startswith('_')})
+            ref_paths.update(rp)
+    allr = {'A_ideal': ref_res}
+    for tag in argv:
         allr[tag] = metrics(tag, ref_paths)[0]
     print(json.dumps(allr, indent=1))
     if out:

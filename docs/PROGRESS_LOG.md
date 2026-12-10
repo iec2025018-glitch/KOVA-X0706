@@ -984,3 +984,7 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - It stalled at 0.85 m; the front wheels got ~27 mm up the face; pitch 8.8°; tip margin ≥ 26.8°.
   - So the motor torque is the limit, not tipping. The step is h/r = 0.75 of the 40 mm wheel.
   - `step_climb_max` (0.040 m) is too optimistic for this motor. I will set it from the full probe, including the η 0.6 pass.
+- **04:20 — D2 probe, row 2:** the 45 mm step is not crossed either.
+  - The front wheels never left the ground; pitch 2.4°; margin ≥ 33.2°.
+  - This is expected: the step is taller than the 40 mm wheel radius, so the wheel cannot roll over it. It needs the lift/inchworm manoeuvre (D4).
+  - Remaining: lift-80 steps, 60 mm, ditch, 20° side slope, gap, 5° slope, and the η 0.6 pass.
