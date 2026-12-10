@@ -33,7 +33,7 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 - GitHub: done. Ask iec2025005-hue to accept the invitation (email or github.com/notifications).
 - Motors: answered (JGB37-520 12 V 330 rpm; NEMA 17 PR42HS40-1504-D). Still useful: the battery voltage, and if possible a quick bench test of one drive motor (stall current and torque) with `tests/masqiller_tests/a5/fit_motor.py`.
 - IMU: answered (11 Dec): **3 × BMI088**, cross-checked. Still needed: how they connect (SPI/I2C to which board).
-- **Which 2D lidar model?** (RPLIDAR A1/A2/C1, LD19/LD06, YDLIDAR …). The sim uses RPLIDAR A1-class placeholder specs until then.
+- 2D lidar: answered (11 Dec): **RPLIDAR A1M8** (360°, 0.15–12 m, 8000 samples/s, 5.5 Hz, USB serial at 115200 baud). Driver: no apt package for ROS Lyrical was found here, so build Slamtec `sllidar_ros2` from source in ~/ros2_ws/src when the lidar is connected.
 - Sensor mounting decisions (from the audit, details in `masqiller_bringup/docs/SENSOR_MOUNTS.md`):
   1. The camera cradle blocks the L2 lidar straight ahead (±18° wide). Raise the L2 by ≥ 62 mm or move the camera.
   2. The L2 cannot see the ground closer than 4.5 m (its lowest beam is 37 cm high at 1 m). Tilt or invert it before Nav2?

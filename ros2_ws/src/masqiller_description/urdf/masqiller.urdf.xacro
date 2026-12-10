@@ -5,6 +5,30 @@
 <robot name="masqiller" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="sim" default="false"/>
   <xacro:arg name="rigid_suspension" default="false"/>
+  <!-- Mount-study options (MOUNT_STUDY.md). Defaults = the CAD robot. Launches that do not pass these args can set the
+       environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG.
+       sensor_mount: v1 | v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI)
+       lidar: l2 (Unitree L2 3D, /lidar/points) | 2d (generic 360 deg 2D lidar, /scan, laser_link)
+       imu_config: single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link, /imu/{a,b,c}/data) -->
+  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v1)"/>
+  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR l2)"/>
+  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG single)"/>
+  <!-- 2D lidar parameters: RPLIDAR A1M8-class PLACEHOLDER until the model is named (360 deg, 0.15-12 m, 1 deg, ~1 % noise).
+       lidar2d_plane_z = scan plane in base_link (0.415: 535 mm above ground at lift 0, 8 mm over the camera cradle top);
+       lidar2d_plane_above_mount = scan plane above the lidar mounting face (spacer length follows from it). -->
+  <xacro:arg name="lidar2d_samples" default="360"/>
+  <xacro:arg name="lidar2d_rate" default="10"/>
+  <xacro:arg name="lidar2d_range_min" default="0.15"/>
+  <xacro:arg name="lidar2d_range_max" default="12.0"/>
+  <xacro:arg name="lidar2d_noise" default="0.02"/>
+  <xacro:arg name="lidar2d_x" default="-0.06"/>
+  <xacro:arg name="lidar2d_plane_z" default="0.415"/>
+  <xacro:arg name="lidar2d_plane_above_mount" default="0.04"/>
+  <xacro:property name="mount_v2" value="${'$(arg sensor_mount)' == 'v2'}"/>
+  <xacro:property name="lidar_2d" value="${'$(arg lidar)' == '2d'}"/>
+  <xacro:property name="imu_triple" value="${'$(arg imu_config)' == 'triple'}"/>
+  <xacro:property name="tof_obstacle_half" value="${0.1745 if mount_v2 else 0.2356}"/>
+  <xacro:property name="tof_cliff_half" value="${0.1309 if mount_v2 else 0.2356}"/>
   <xacro:property name="sim" value="$(arg sim)"/>
   <xacro:property name="mesh_dir" value="package://masqiller_description/meshes/visual"/>
   <material name="printed"><color rgba="0.30 0.36 0.45 1"/></material>
@@ -25,11 +49,25 @@
       <geometry><mesh filename="${mesh_dir}/fixed_1.stl" scale="0.001 0.001 0.001"/></geometry>
       <material name="printed"/>
     </visual>
+    <xacro:unless value="${lidar_2d}">
     <visual name="Lidar_L2_1">
       <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
       <geometry><mesh filename="${mesh_dir}/Lidar_L2_1.stl" scale="0.001 0.001 0.001"/></geometry>
       <material name="printed"/>
     </visual>
+    </xacro:unless>
+    <xacro:if value="${lidar_2d}">
+    <visual name="lidar2d_body">
+      <origin xyz="$(arg lidar2d_x) 0 ${$(arg lidar2d_plane_z) - $(arg lidar2d_plane_above_mount) + 0.0275}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.035" length="0.055"/></geometry>
+      <material name="sensor"/>
+    </visual>
+    <visual name="lidar2d_spacer">
+      <origin xyz="$(arg lidar2d_x) 0 ${(0.323 + $(arg lidar2d_plane_z) - $(arg lidar2d_plane_above_mount)) / 2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.02" length="${max(0.001, $(arg lidar2d_plane_z) - $(arg lidar2d_plane_above_mount) - 0.323)}"/></geometry>
+      <material name="alu"/>
+    </visual>
+    </xacro:if>
     <visual name="Under_tray_1">
       <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
       <geometry><mesh filename="${mesh_dir}/Under_tray_1.stl" scale="0.001 0.001 0.001"/></geometry>
@@ -1377,26 +1415,78 @@
   <!-- ===== sensor frames ===== -->
   <link name="lidar_link"/>
   <joint name="lidar_link_joint" type="fixed"><parent link="base_link"/><child link="lidar_link"/><origin xyz="-0.06 0 0.3585" rpy="0 0 0"/></joint>
+  <xacro:if value="${lidar_2d}">
+  <link name="laser_link"/>
+  <joint name="laser_link_joint" type="fixed"><parent link="base_link"/><child link="laser_link"/><origin xyz="$(arg lidar2d_x) 0 $(arg lidar2d_plane_z)" rpy="0 0 0"/></joint>
+  </xacro:if>
   <link name="camera_link"/>
   <joint name="camera_link_joint" type="fixed"><parent link="base_link"/><child link="camera_link"/><origin xyz="0.102474 0 0.386315" rpy="0 0.261799 0"/></joint>
   <link name="imu_link"/>
   <joint name="imu_link_joint" type="fixed"><parent link="base_link"/><child link="imu_link"/><origin xyz="0 0 -0.0495" rpy="0 0 0"/></joint>
+  <xacro:if value="${imu_triple}">
+  <link name="imu_a_link"/>
+  <joint name="imu_a_link_joint" type="fixed"><parent link="base_link"/><child link="imu_a_link"/><origin xyz="0 0 0.03" rpy="0 0 0"/></joint>
+  <link name="imu_b_link"/>
+  <joint name="imu_b_link_joint" type="fixed"><parent link="base_link"/><child link="imu_b_link"/><origin xyz="0 0.03 0.03" rpy="0 0 1.57079633"/></joint>
+  <link name="imu_c_link"/>
+  <joint name="imu_c_link_joint" type="fixed"><parent link="base_link"/><child link="imu_c_link"/><origin xyz="0 -0.03 0.03" rpy="0 -1.57079633 -1.57079633"/></joint>
+  </xacro:if>
   <link name="tof_fl_obstacle_link"/>
+  <xacro:unless value="${mount_v2}">
   <joint name="tof_fl_obstacle_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_fl_obstacle_link"/><origin xyz="0.23296 0.17496 -0.01998" rpy="0 0.261786 0.785398"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_fl_obstacle_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_fl_obstacle_link"/><origin xyz="0.23296 0.17496 -0.01998" rpy="0 -0.0698132 0.785398"/></joint>
+  </xacro:if>
   <link name="tof_fl_cliff_link"/>
+  <xacro:unless value="${mount_v2}">
   <joint name="tof_fl_cliff_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_fl_cliff_link"/><origin xyz="0.23171 0.17371 -0.04029" rpy="0 1.04713 0.785398"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_fl_cliff_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_fl_cliff_link"/><origin xyz="0.23171 0.07 -0.04029" rpy="0 1.0472 0"/></joint>
+  </xacro:if>
   <link name="tof_fr_obstacle_link"/>
+  <xacro:unless value="${mount_v2}">
   <joint name="tof_fr_obstacle_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_fr_obstacle_link"/><origin xyz="0.23296 -0.17496 -0.01998" rpy="0 0.261786 -0.785398"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_fr_obstacle_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_fr_obstacle_link"/><origin xyz="0.23296 -0.17496 -0.01998" rpy="0 -0.0698132 -0.785398"/></joint>
+  </xacro:if>
   <link name="tof_fr_cliff_link"/>
+  <xacro:unless value="${mount_v2}">
   <joint name="tof_fr_cliff_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_fr_cliff_link"/><origin xyz="0.23171 -0.17371 -0.04029" rpy="0 1.04713 -0.785398"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_fr_cliff_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_fr_cliff_link"/><origin xyz="0.23171 -0.07 -0.04029" rpy="0 1.0472 0"/></joint>
+  </xacro:if>
   <link name="tof_bl_obstacle_link"/>
+  <xacro:unless value="${mount_v2}">
   <joint name="tof_bl_obstacle_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_bl_obstacle_link"/><origin xyz="-0.23296 0.17496 -0.01998" rpy="0 0.261786 2.35619"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_bl_obstacle_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_bl_obstacle_link"/><origin xyz="-0.23296 0.17496 -0.01998" rpy="0 -0.0698132 2.35619"/></joint>
+  </xacro:if>
   <link name="tof_bl_cliff_link"/>
+  <xacro:unless value="${mount_v2}">
   <joint name="tof_bl_cliff_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_bl_cliff_link"/><origin xyz="-0.23171 0.17371 -0.04029" rpy="0 1.04713 2.35619"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_bl_cliff_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_bl_cliff_link"/><origin xyz="-0.23171 0.07 -0.04029" rpy="0 1.0472 3.14159"/></joint>
+  </xacro:if>
   <link name="tof_br_obstacle_link"/>
+  <xacro:unless value="${mount_v2}">
   <joint name="tof_br_obstacle_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_br_obstacle_link"/><origin xyz="-0.23296 -0.17496 -0.01998" rpy="0 0.261786 -2.35619"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_br_obstacle_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_br_obstacle_link"/><origin xyz="-0.23296 -0.17496 -0.01998" rpy="0 -0.0698132 -2.35619"/></joint>
+  </xacro:if>
   <link name="tof_br_cliff_link"/>
+  <xacro:unless value="${mount_v2}">
   <joint name="tof_br_cliff_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_br_cliff_link"/><origin xyz="-0.23171 -0.17371 -0.04029" rpy="0 1.04713 -2.35619"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_br_cliff_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_br_cliff_link"/><origin xyz="-0.23171 -0.07 -0.04029" rpy="0 1.0472 3.14159"/></joint>
+  </xacro:if>
   <link name="camera_optical_frame"/>
   <joint name="camera_optical_joint" type="fixed"><parent link="camera_link"/><child link="camera_optical_frame"/><origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/></joint>
 

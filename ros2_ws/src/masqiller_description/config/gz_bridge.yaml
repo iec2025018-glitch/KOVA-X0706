@@ -12,6 +12,9 @@
   gz_type_name: gz.msgs.PointCloudPacked
   direction: GZ_TO_ROS
 
+# lidar:=2d generic 2D lidar (A1M8-class placeholder), frame laser_link; idle with the default L2
+- {ros_topic_name: /scan, gz_topic_name: /scan, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+
 # RealSense D435i style camera: colour (69 deg HFOV, sensor d435i_color) and depth (87 deg, rgbd sensor d435i)
 - ros_topic_name: /camera/image_raw
   gz_topic_name: /camera/image
@@ -45,6 +48,10 @@
   ros_type_name: sensor_msgs/msg/Imu
   gz_type_name: gz.msgs.IMU
   direction: GZ_TO_ROS
+# imu_config:=triple (3 x BMI088, frames imu_{a,b,c}_link); idle with the default single IMU
+- {ros_topic_name: /imu/a/data, gz_topic_name: /imu/a, ros_type_name: sensor_msgs/msg/Imu, gz_type_name: gz.msgs.IMU, direction: GZ_TO_ROS}
+- {ros_topic_name: /imu/b/data, gz_topic_name: /imu/b, ros_type_name: sensor_msgs/msg/Imu, gz_type_name: gz.msgs.IMU, direction: GZ_TO_ROS}
+- {ros_topic_name: /imu/c/data, gz_topic_name: /imu/c, ros_type_name: sensor_msgs/msg/Imu, gz_type_name: gz.msgs.IMU, direction: GZ_TO_ROS}
 
 # VL53L1X corner sensors (5x5 rays over 27 deg each). ros_gz_bridge keeps only the middle row of the grid;
 # swerve_sim_env spawn_masqiller.launch.py (tof_output:=cone_min, default) bridges <topic>/points instead and

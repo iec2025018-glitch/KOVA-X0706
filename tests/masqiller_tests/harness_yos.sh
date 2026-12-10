@@ -8,7 +8,7 @@ SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 DOM=${DOM:-96}; PART=${PART:-yospen}; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART; TAG=${TAG:-$WN}
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
-export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
+export GZ_SIM_RESOURCE_PATH=${EXTRA_RES:+$EXTRA_RES:}$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
 export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json
 cleanup() {

@@ -63,6 +63,20 @@ def raster(tri, origin):
     p = p[keep]
     if not len(p):
         return img[:, :NA].astype(bool)
+    # subdivide triangles spanning more than 2 deg: in (az, el) a triangle edge is a great-circle arc, not a
+    # straight line, so a large near triangle filled as a straight polygon covers the wrong directions
+    for _ in range(10):
+        u = p / np.linalg.norm(p, axis=2, keepdims=True)
+        ang = np.degrees(np.arccos(np.clip(np.stack([(u[:, 0] * u[:, 1]).sum(1), (u[:, 1] * u[:, 2]).sum(1),
+                                                     (u[:, 2] * u[:, 0]).sum(1)], 1), -1, 1))).max(1)
+        big = ang > 2.0
+        if not big.any():
+            break
+        q = p[big]
+        m01, m12, m20 = (q[:, 0] + q[:, 1]) / 2, (q[:, 1] + q[:, 2]) / 2, (q[:, 2] + q[:, 0]) / 2
+        sub = np.concatenate([np.stack([q[:, 0], m01, m20], 1), np.stack([m01, q[:, 1], m12], 1),
+                              np.stack([m20, m12, q[:, 2]], 1), np.stack([m01, m12, m20], 1)])
+        p = np.concatenate([p[~big], sub])
     hor = np.hypot(p[..., 0], p[..., 1])
     az = np.degrees(np.arctan2(p[..., 1], p[..., 0]))
     el = np.degrees(np.arctan2(p[..., 2], hor))
