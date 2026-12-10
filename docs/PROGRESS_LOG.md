@@ -347,6 +347,26 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   - Shortcomings: 31 false lethal cells beside edges (window spreads the edge); sim depth has no noise yet.
   - Built, not yet run in Nav2: C++ traversability costmap layer (step/slope/uphill/roughness, limits from the measured width and lift) and a dynamic footprint. The BT server timeout was 20 ms, raised to 300 ms.
   - Slope, climb and ditch accuracy runs are queued.
+- **Wheel-speed PI pre-tuned offline** for the user's 330 rpm encoder motor + VNH5019 + Teensy 4.1 at 1 kHz (`masqiller_tests/pid/`; L298N and other gearings are in the tables for comparison only).
+
+  | Gearbox efficiency | Gains (low / high speed) | Worst-case margins |
+  |---|---|---|
+  | η 0.30 (datasheet) | Kp 12.9 / Ki 62.6 and Kp 20.4 / Ki 154 | 45° / 6.9 dB |
+  | η 0.6 | Kp 6.18 / Ki 30.7 and Kp 9.86 / Ki 75.3 | 48° / 6.8 dB |
+
+  The margins hold over ±30 % in R, Kt and η.
+  - **Met:** overshoot ≤ 3 %, steady error < 0.3 %, stable in all 27 robustness runs, no limit cycle at 0.05 m/s.
+  - **Limited by the motor, not the controller:** with datasheet η 0.30 it cannot climb 5° (0.099 vs 0.158 N·m needed); with η 0.6 it climbs 5° up to about 0.26 m/s.
+
+    **The bench measurement of gearbox efficiency (η) is the most important input.**
+  - Fixes found:
+    - **Encoder speed:** speed from counts per 1 ms window had 9–49 % error and limit-cycled. Measuring the time between encoder edges (Hall-cycle period) fixes it.
+    - **Braking:** the gearbox raises loop gain by 1/η² while braking (11× at η 0.3). Gains are scaled by η² when braking.
+    - **Anti-windup:** clamping beats back-calculation (1 % vs 4.6 % overshoot).
+    - **Current sense:** used as an uphill load feed-forward (5° dip 14 % → 9.3 %), and as a load-torque estimate for the stuck detector.
+  - Teensy reference firmware written (QuadEncoder, VNH5019 pins, 20 kHz PWM, timeout and 9.9 V cut-off). **Not compiled** (no toolchain) and not tested on hardware. The pin choices must be checked.
+  - Shortcomings: every plant constant is a datasheet value; the rotor inertia is a placeholder; the 0.4 m wheelbase is assumed.
+  - Corrected `motor_model.yaml` comment: L/R is 0.2–0.5 ms, not 2 ms. The value is kept as conservative until the bench test.
 - **Slip/stuck detection on the new hardware: PASS on stalls.** Every stall caught within 0.22 s. Configuration: 330 rpm, VNH5019; realistic inputs are Teensy encoder 827 counts at 20 ms, current sense through the ADC with noise and ±10 % gain, 100 Hz USB with drops.
 
   | Scenario | Perfect readings | Realistic readings |

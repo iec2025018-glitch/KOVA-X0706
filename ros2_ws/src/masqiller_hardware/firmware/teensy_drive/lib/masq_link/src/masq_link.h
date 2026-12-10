@@ -49,19 +49,21 @@ bool decode_home(const uint8_t * p, size_t len, uint16_t & mask);
 bool decode_config(const uint8_t * p, size_t len, uint16_t & watchdog_ms, AxisCfg * out, uint8_t & n);
 
 // Incremental parser (same state machine as protocol::Parser): push() one byte at a time; returns true when a
-// complete CRC-checked frame is ready (type(), seq(), payload(), len() valid until the next push()).
+// complete CRC-checked frame is ready (type(), seq(), payload(), len() valid until the next frame completes).
 class Parser
 {
 public:
   bool push(uint8_t c);
-  uint8_t type() const {return buf_[3];}
-  uint8_t seq() const {return buf_[4];}
-  const uint8_t * payload() const {return buf_ + HEADER;}
-  size_t len() const {return buf_[2];}
+  uint8_t type() const {return frame_[3];}
+  uint8_t seq() const {return frame_[4];}
+  const uint8_t * payload() const {return frame_ + HEADER;}
+  size_t len() const {return frame_[2];}
   uint32_t crc_errors() const {return crc_errors_;}
 
 private:
+  void drop(size_t k);
   uint8_t buf_[MAX_FRAME];
+  uint8_t frame_[MAX_FRAME];
   size_t n_ = 0;
   uint32_t crc_errors_ = 0;
 };

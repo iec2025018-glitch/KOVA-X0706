@@ -52,7 +52,7 @@ motor_model:
   wheel_inertia: 1.45e-4        # kg m^2, wheel link iyy in the URDF (0.223 kg)
   rotor_inertia: 1.5e-6         # kg m^2 at the MOTOR shaft, 520-size armature (uncalibrated: placeholder;
                                 #   bench: no-load spin-up time constant, fit_motor.py)
-  electrical_time_constant_s: 0.002   # L/R of a 520 can (~2-5 mH / 10 ohm); first-order lag on the output
+  electrical_time_constant_s: 0.002   # first-order lag on the output. Conservative: L/R of a 520 can is ~0.2-0.5 ms (2-5 mH / 10 ohm); 2 ms kept until the bench test measures L and R (sysid)
   # false: a load above stall torque stops the wheel but never drives it backwards. With true, the kerb impact
   # (fight-saturated effort spike) made the model reverse the wheels and the robot bounced off the kerb. Cost: on
   # a slope steeper than the stall torque allows, the sim holds instead of rolling back.
