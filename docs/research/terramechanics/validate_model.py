@@ -90,12 +90,35 @@ def base_soil():
     return replace(tm.SOILS['loose_sand'], n1=0.0, mp_alpha=0.0, c=0.0, name='toyoura_cal')
 
 
-def cost(params):
-    phi, K, ks, n = params
-    so = replace(base_soil(), phi_deg=phi, K=K, kphi=1528.43e3 * ks, kc=0.0, n=n)
-    meas = np.array([s for _, s in S10[CAL_KEY]])
-    pred = pred_slip(so, CAL_KEY)
-    return float(np.sqrt(np.mean((pred - meas) ** 2))), params
+def pred_slip_fast(soil, key):
+    """pred_slip with the DP curve evaluated at two loads (W, W cos 20 deg) and interpolated in load."""
+    wh = wheel_of(key)
+    W0, W1 = W_S10, W_S10 * math.cos(math.radians(20.0))
+    d0 = np.array([tm.solve(W0, float(s), soil, wh).DP for s in SLIPS])
+    d1 = np.array([tm.solve(W1, float(s), soil, wh).DP for s in SLIPS])
+    out = []
+    for th, _ in S10[key]:
+        Wn = W_S10 * math.cos(math.radians(th))
+        t = (W0 - Wn) / (W0 - W1)
+        out.append(slip_at((1 - t) * d0 + t * d1, slope_dp(th)))
+    return np.array(out)
+
+
+def make_soil(form, phi, K, k, n):
+    if form == 'reece':   # p = gamma b k'phi (z/b)^n, gamma of Toyoura sand at 1.49 g/cm3
+        return replace(base_soil(), form='reece', phi_deg=phi, K=K, kphi_r=k, kc_r=0.0, n=n, gamma=1490 * tm.G)
+    return replace(base_soil(), phi_deg=phi, K=K, kphi=1528.43e3 * k, kc=0.0, n=n)
+
+
+def cost(args):
+    """per-wheel sum of squared slip errors for one parameter set (all S10 wheels)."""
+    form, params = args
+    so = make_soil(form, *params)
+    sse = []
+    for key in S10:
+        meas = np.array([s for _, s in S10[key]])
+        sse.append(float(np.sum((pred_slip_fast(so, key) - meas) ** 2)))
+    return np.array(sse), args
 
 
 def main():
@@ -111,17 +134,44 @@ def main():
         blind[nm] = e
     res['blind_rmse_slip'] = blind
     print('blind RMSE (slip):', json.dumps(blind, indent=1))
-    # ---------------------------------------------------------------- 2. calibrate on D116/b100
-    grid = [(phi, K, ks, n) for phi in (30, 32, 34, 36, 38, 40, 42)
-            for K in (0.003, 0.005, 0.008, 0.012, 0.018, 0.025, 0.035)
-            for ks in np.geomspace(0.2, 50, 13) for n in (0.7, 0.9, 1.1, 1.3)]
-    with Pool(6) as p:
-        costs = p.map(cost, grid, chunksize=20)
-    costs.sort(key=lambda t: t[0])
-    best_e, (phi, K, ks, n) = costs[0]
-    print(f'best fit on D116/b100: rmse slip {best_e:.3f} phi {phi} K {K} kphi x{ks:.2f} n {n}')
-    print('runner-ups:', [(round(c, 3), p) for c, p in costs[1:6]])
-    cal = replace(base_soil(), phi_deg=phi, K=K, kphi=1528.43e3 * ks, kc=0.0, n=n)
+    # ---------------------------------------------------------------- 2. calibrate: joint fit + leave-one-wheel-out
+    grids = {'bekker': [(phi, K, ks, n) for phi in (30, 33, 36, 39, 42) for K in (0.002, 0.004, 0.007, 0.012, 0.02, 0.03)
+                        for ks in np.geomspace(0.05, 50, 13) for n in (0.5, 0.7, 0.9, 1.1, 1.3, 1.5)],
+             'reece': [(phi, K, kr, n) for phi in (30, 33, 36, 39, 42) for K in (0.002, 0.004, 0.007, 0.012, 0.02, 0.03)
+                       for kr in np.geomspace(20, 20000, 13) for n in (0.5, 0.7, 0.9, 1.1, 1.3, 1.5)]}
+    keys = list(S10)
+    npts = np.array([len(S10[k]) for k in keys])
+    fits = {}
+    for form, grid in grids.items():
+        with Pool(6) as p:
+            costs = p.map(cost, [(form, g) for g in grid], chunksize=10)
+        S = np.array([c for c, _ in costs])            # (combos, wheels)
+        P = [a[1] for _, a in costs]
+        jbest = int(np.argmin(S.sum(1)))
+        joint = dict(params=[float(x) for x in P[jbest]], rmse_all=float(math.sqrt(S[jbest].sum() / npts.sum())),
+                     rmse_per_wheel={str(k): float(math.sqrt(S[jbest, i] / npts[i])) for i, k in enumerate(keys)})
+        loo = {}
+        for i, k in enumerate(keys):
+            mask = np.ones(len(keys), bool)
+            mask[i] = False
+            b = int(np.argmin(S[:, mask].sum(1)))
+            loo[str(k)] = dict(rmse_slip=float(math.sqrt(S[b, i] / npts[i])), params=[float(x) for x in P[b]])
+        loo_all = float(math.sqrt(sum(loo[str(k)]['rmse_slip'] ** 2 * npts[i] for i, k in enumerate(keys)) / npts.sum()))
+        # calibration on the small wheel only, then predict the rest
+        bs = int(np.argmin(S[:, 0]))
+        small = dict(params=[float(x) for x in P[bs]],
+                     rmse_per_wheel={str(k): float(math.sqrt(S[bs, i] / npts[i])) for i, k in enumerate(keys)})
+        fits[form] = dict(joint=joint, loo=loo, loo_rmse_all=loo_all, small_only=small)
+        print(f'[{form}] joint {joint}\n   LOO rmse all {loo_all:.3f}: ' +
+              ', '.join(f"{k}: {v['rmse_slip']:.3f}" for k, v in loo.items()) +
+              f"\n   D116-only fit {small['params']}: " + ', '.join(f'{k}: {v:.3f}' for k, v in small['rmse_per_wheel'].items()))
+    res['fits'] = fits
+    form = min(fits, key=lambda f: fits[f]['loo_rmse_all'])
+    res['chosen_form'] = form
+    phi, K, kk, n = fits[form]['joint']['params']
+    cal = make_soil(form, phi, K, kk, n)
+    best_e = fits[form]['joint']['rmse_all']
+    print(f'chosen form {form}: phi {phi} K {K} k {kk:.4g} n {n}  (joint rmse {best_e:.3f})')
     # ---------------------------------------------------------------- 3. n1 from A23 sinkage shape
     whA = tm.Wheel(r=0.05 + 0.005, b=0.075)
     sA = np.array([q[0] / (1 + q[0]) for q in A23])     # their s=(wR-V)/V -> standard 1 - V/(wR)
@@ -137,8 +187,8 @@ def main():
             best_n1 = (float(n1), e, zm.tolist())
     print(f'n1 fit (A23 sinkage shape): n1 {best_n1[0]:.2f}, rmse of ratio {best_n1[1]:.3f}, z model {best_n1[2]}')
     cal = replace(cal, n1=best_n1[0])
-    res['calibrated'] = dict(phi_deg=phi, K=K, kphi=cal.kphi, kc=0.0, n=n, c=0.0, n1=best_n1[0],
-                             c1=cal.c1, c2=cal.c2, rmse_slip_D116=best_e)
+    res['calibrated'] = dict(form=form, phi_deg=phi, K=K, kphi=cal.kphi, kphi_r=cal.kphi_r, gamma=cal.gamma, kc=0.0,
+                             n=n, c=0.0, n1=best_n1[0], c1=cal.c1, c2=cal.c2, rmse_slip_joint=best_e)
     res['A23_sinkage'] = dict(slip_std=sA.tolist(), z_meas=zA.tolist(), z_model=best_n1[2],
                               rmse_ratio=best_n1[1], note='shape only: z(s)/z(s=0.2); soil differs (lunar simulant)')
     # ---------------------------------------------------------------- 4. out-of-sample errors
@@ -146,7 +196,7 @@ def main():
     pred_all = {}
     for key in S10:
         meas = np.array([s for _, s in S10[key]])
-        pred = pred_slip(replace(cal, n1=0.0), key)
+        pred = pred_slip(replace(cal, n1=0.0), key)  # joint-fit parameters (in-sample)
         pred_n1 = pred_slip(cal, key)
         dps = np.array([slope_dp(t) for t, _ in S10[key]])
         oos[str(key)] = dict(rmse_slip=float(np.sqrt(np.mean((pred - meas) ** 2))),
@@ -171,12 +221,12 @@ def main():
     fig, ax = plt.subplots(1, 2, figsize=(12, 4.8))
     for key, (dps, meas, pred, _) in pred_all.items():
         D, b, h = key
-        lab = f'D{D} b{b}' + (' (calibration)' if key == CAL_KEY else '')
+        lab = f'D{D} b{b}'
         a = ax[0] if b == 100 else ax[1]
         a.plot(dps, meas, 'o', color=cols[key], label=f'{lab} measured [S10]')
         Wn = W_S10
         dp = dp_curve(replace(cal, n1=0.0), key, Wn)
-        a.plot(dp, SLIPS, '-', color=cols[key], label=f'{lab} model (calibrated)')
+        a.plot(dp, SLIPS, '-', color=cols[key], label=f'{lab} model (joint fit)')
         dpb = dp_curve(replace(tm.SOILS['dry_sand'], n1=0.0, mp_alpha=0.0), key, Wn)
         a.plot(dpb, SLIPS, ':', color=cols[key], alpha=0.7, label=f'{lab} model (blind, Wong dry sand)')
     for a, t in zip(ax, ('b = 100 mm, three diameters', 'D = 202 mm, three widths (b 100 in left panel)')):
@@ -187,7 +237,7 @@ def main():
         a.grid(alpha=0.3)
         a.set_title(t, fontsize=10)
         a.legend(fontsize=6.5, loc='upper left')
-    fig.suptitle('Wong-Reece model vs Sutoh et al. 2010 (Toyoura sand, 29.4 N/wheel); calibrated on D116/b100 only',
+    fig.suptitle('Wong-Reece model vs Sutoh et al. 2010 (Toyoura sand, 29.4 N/wheel); joint fit on all 5 wheels (LOO errors in validation.json)',
                  fontsize=10)
     fig.tight_layout()
     fig.savefig(os.path.join(HERE, 'fig_dp_slip.png'), dpi=130)

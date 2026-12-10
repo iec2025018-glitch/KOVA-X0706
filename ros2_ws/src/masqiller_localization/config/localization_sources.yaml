@@ -1,0 +1,37 @@
+# Parameters of the localization_mode:=fused inputs (masqiller_localization). Same file for sim and real robot;
+# only the topics that differ are overridden by the launch (sim_depth_topic). Key values are documented in each
+# script's docstring; the covariance scales were calibrated in sim against Gazebo ground truth (REPORT.md).
+imu_fusion:
+  ros__parameters:
+    out_topic: /imu/data_fused
+
+slip_odometry:
+  ros__parameters:
+    out_topic: /odom_slip
+    imu_topic: /imu/data_fused
+    wheel_states_topic: /terrain/wheel_states     # terrain_proprioception (optional; read only)
+    motor_state_topic: /motor_model/state         # sim motor model / real VNH5019 current sense (optional)
+    twist_sigma: [0.02, 0.03, 0.05]
+    c_slip: 0.30
+    k_innov: 1.0
+
+lidar_odometry:
+  ros__parameters:
+    out_topic: /lidar_odom
+    scan_topic: /scan
+    twist_topic: /odom_slip
+    imu_topic: /imu/data_fused
+    assume_scan_time: 0.0          # real A1M8 driver fills time_increment; set ~0.18 only if it does not
+    cov_scale: 4.0
+
+visual_odometry:
+  ros__parameters:
+    out_topic: /visual_odom
+    color_topic: /camera/image_raw
+    color_info_topic: /camera/camera_info
+    depth_topic: /camera/depth/image_raw          # real robot: /camera/aligned_depth_to_color/image_raw
+    depth_info_topic: /camera/depth/camera_info   # real robot: /camera/aligned_depth_to_color/camera_info
+    imu_topic: /imu/data_fused
+    max_rate: 10.0
+    scale: 0.5
+    cov_scale: 4.0

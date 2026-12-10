@@ -1,0 +1,1025 @@
+# masqiller regression baselines (regress/run_regress.sh). Edit by hand or with run_regress.sh --accept.
+# Each check: baseline, mode (tol|rel|eq|max|min|range), tol, tiers, source (result file / hand formula),
+# pinned (never rewritten by --accept), warn_only, accepted (dated note of the last --accept).
+created: 2026-12-11 02:03 by hand from PROGRESS_LOG / result files (sources per check)
+checks:
+  offline.compile.failures:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    source: every .py in ~/ros2_ws/src and masqiller_tests compiles
+    pinned: true
+  offline.compile.files:
+    baseline: 160
+    mode: info
+    tiers:
+    - offline
+    source: count on 11 Dec (info)
+  offline.imu_fusion.b_fault_flagged_fraction:
+    baseline: 0.95
+    mode: tol
+    tol: 0.03
+    tiers:
+    - offline
+    source: 'imu_fusion.py --selftest output; PROGRESS_LOG: 5 deg/s step fault on B flagged 95 % of the time'
+  offline.imu_fusion.fused_gyro_err_dps_rms:
+    baseline: 0.1436
+    mode: tol
+    tol: 0.02
+    tiers:
+    - offline
+    unit: deg/s
+    source: imu_fusion.py --selftest output 11 Dec 01:50 (seeded)
+  offline.imu_fusion.selftest:
+    baseline: PASS
+    mode: eq
+    tiers:
+    - offline
+    source: 'imu_fusion.py --selftest (PROGRESS_LOG 11 Dec: fusion node passes self-test)'
+    pinned: true
+  offline.lint.get_logger_warn:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    source: 'bug 11 Dec: rclpy here has no .warn(); it killed swerve_odometry on the first joint_states gap'
+    pinned: true
+  offline.mesh.collision_obj_bad:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    source: 'bug 11 Dec: yosemite_core rock collision meshes without normals -> CustomMeshShape submesh ignored, ODE abort'
+    pinned: true
+  offline.mesh.collision_obj_count:
+    baseline: 544
+    mode: info
+    tiers:
+    - offline
+    source: count on 11 Dec (info)
+  offline.mesh.collision_obj_missing:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    source: every <collision> mesh uri resolves to a file
+    pinned: true
+  offline.motor.cfg.default_driver:
+    baseline: vnh5019
+    mode: eq
+    tiers:
+    - offline
+    source: 'motor_model.yaml: 2 x Pololu VNH5019 (user approved 11 Dec)'
+  offline.motor.cfg.default_variant:
+    baseline: jgb37_520_12v_330rpm
+    mode: eq
+    tiers:
+    - offline
+    source: 'motor_model.yaml: the real drive motor (user, 10 Dec)'
+  offline.motor.cfg.effort_scale:
+    baseline: 1.0
+    mode: eq
+    tiers:
+    - offline
+    source: 'fix of 11 Dec (PROGRESS_LOG problems table): effort_scale 2.0 doubled static loads, 5 deg stalled'
+    pinned: true
+  offline.motor.cfg.inertial_effort_ratio:
+    baseline: 0.5
+    mode: eq
+    tiers:
+    - offline
+    source: 'fix of 11 Dec: only the inertial part is ~0.5x in the sim effort (a5 data 0.43-0.54)'
+    pinned: true
+  offline.motor.hold_slope.107rpm.vnh5019:
+    baseline: 11.503
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.107rpm_enc.vnh5019:
+    baseline: 18.603
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.330rpm.l298n:
+    baseline: 3.267
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.330rpm.nodriver:
+    baseline: 4.215
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.330rpm.vnh5019:
+    baseline: 4.193
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.330rpm_eta06.vnh5019:
+    baseline: 8.489
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.preset.l298n:
+    baseline: drop 1.9 V, R 0.65 ohm, I_lim 2.0 A
+    mode: eq
+    tiers:
+    - offline
+    source: 'PROGRESS_LOG 11 Dec: L298N 1.9 V + 0.65 ohm I, 2 A per channel'
+  offline.motor.preset.vnh5019:
+    baseline: drop 0.0 V, R 0.05 ohm, I_lim 12.0 A
+    mode: eq
+    tiers:
+    - offline
+    source: 'PROGRESS_LOG 11 Dec: VNH5019 ~0.05 ohm, 12 A continuous; motor_model.yaml drivers:'
+  offline.motor.stall_torque.107rpm.vnh5019:
+    baseline: 0.292659
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.107rpm_enc.vnh5019:
+    baseline: 0.468164
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.330rpm.l298n:
+    baseline: 0.083636
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.330rpm.nodriver:
+    baseline: 0.107873
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.330rpm.vnh5019:
+    baseline: 0.107297
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.330rpm_eta06.vnh5019:
+    baseline: 0.216632
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.static_load.10deg:
+    baseline: 0.254842
+    mode: rel
+    tol: 0.02
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula m g r sin(10 deg) / 4 (a held static load must reach the model in full; effort_scale 2.0 gave 2x). Measured in sim: 0.128 N m at 5 deg (results/motor_diag_fixed.txt)'
+    pinned: true
+  offline.motor.static_load.5deg:
+    baseline: 0.127908
+    mode: rel
+    tol: 0.02
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula m g r sin(5 deg) / 4 (a held static load must reach the model in full; effort_scale 2.0 gave 2x). Measured in sim: 0.128 N m at 5 deg (results/motor_diag_fixed.txt)'
+    pinned: true
+  offline.slip.v330.max_latency_s:
+    baseline: 0.5
+    mode: max
+    tiers:
+    - offline
+    unit: s
+    source: 'slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s'
+    pinned: true
+  offline.slope_classifier.rocking:
+    baseline: stall
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.slope_classifier.slide:
+    baseline: slide
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.slope_classifier.stall:
+    baseline: stall
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.slope_classifier.steady_climb:
+    baseline: slow
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.slope_classifier.success:
+    baseline: success
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.xacro.v1.joints:
+    baseline: 49
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v1) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v1.links:
+    baseline: 50
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v1) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v1.mass_kg:
+    baseline: 14.957046
+    mode: tol
+    tol: 0.001
+    tiers:
+    - offline
+    unit: kg
+    source: xacro masqiller.urdf.xacro sim:=true (v1) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v1.ok:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: URDF parses, one root, every joint parent/child exists
+    pinned: true
+  offline.xacro.v1.sensors:
+    baseline: 12
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v1) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v1_matches_masqiller_urdf:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: 'PROGRESS_LOG mount study: sensor_mount:=v1 restores the old URDF byte for byte'
+    pinned: true
+  offline.xacro.v2.joints:
+    baseline: 55
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v2.links:
+    baseline: 56
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v2.mass_kg:
+    baseline: 14.957046
+    mode: tol
+    tol: 0.001
+    tiers:
+    - offline
+    unit: kg
+    source: xacro masqiller.urdf.xacro sim:=true (v2) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v2.ok:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: URDF parses, one root, every joint parent/child exists
+    pinned: true
+  offline.xacro.v2.sensors:
+    baseline: 16
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v2_electronics.joints:
+    baseline: 60
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2_electronics) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount
+      study)
+  offline.xacro.v2_electronics.links:
+    baseline: 61
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2_electronics) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount
+      study)
+  offline.xacro.v2_electronics.mass_kg:
+    baseline: 15.377046
+    mode: tol
+    tol: 0.001
+    tiers:
+    - offline
+    unit: kg
+    source: xacro masqiller.urdf.xacro sim:=true (v2_electronics) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount
+      study)
+  offline.xacro.v2_electronics.ok:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: URDF parses, one root, every joint parent/child exists
+    pinned: true
+  offline.xacro.v2_electronics.sensors:
+    baseline: 16
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2_electronics) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount
+      study)
+  rubicon.controllers_active:
+    baseline: 6
+    mode: eq
+    tiers:
+    - full
+    source: robot spawned on rt_rubicon
+    pinned: true
+  rubicon.log.process_died:
+    baseline: 0
+    mode: max
+    tiers:
+    - full
+    source: clean world load
+    pinned: true
+  rubicon.log.traceback:
+    baseline: 0
+    mode: max
+    tiers:
+    - full
+    source: clean world load
+    pinned: true
+  rubicon.log.world_custommeshshape:
+    baseline: 0
+    mode: max
+    tiers:
+    - full
+    source: clean world load
+    pinned: true
+  rubicon.log.world_submesh_ignored:
+    baseline: 0
+    mode: max
+    tiers:
+    - full
+    source: clean world load
+    pinned: true
+  rubicon.settle_dz_mm:
+    baseline: 5.0
+    mode: max
+    tiers:
+    - full
+    unit: mm
+    source: robot settled
+    pinned: true
+  tip.narrow_h0_roll_right_deg:
+    baseline: 31.249
+    mode: tol
+    tol: 1.0
+    tiers:
+    - full
+    unit: deg
+    source: a7/a7_results.json sim nw roll_right lift 0 (31.25 deg); analytic with springs 31.7 deg
+  tip.narrow_h0_vs_analytic_deg:
+    baseline:
+    - -2.0
+    - 2.0
+    mode: range
+    tiers:
+    - full
+    unit: deg
+    source: 'A7 gate: sim within 2 deg of the spring-aware model (a7/RESULTS.md)'
+    pinned: true
+  vc.controllers_active:
+    baseline: 6
+    mode: eq
+    tiers:
+    - quick
+    source: 'spawn_masqiller.launch.py: jsb, width, steering, follower, lift, wheel (harness logs "controllers active: 6/6")'
+    pinned: true
+  vc.effort_rest.10deg.joint_effort_nm:
+    baseline: 0.254842
+    mode: rel
+    tol: 0.1
+    tiers:
+    - quick
+    unit: N m
+    source: 'hand formula m g r sin(10 deg) / 4 (m 14.96, r 0.040: 1.467 sin a); sim at 5 deg: 0.128 N m (results/motor_diag_fixed.txt, PROGRESS_LOG 11 Dec)'
+    pinned: true
+  vc.effort_rest.10deg.motor_tau_load_nm:
+    baseline: 0.254842
+    mode: rel
+    tol: 0.1
+    tiers:
+    - quick
+    unit: N m
+    source: 'hand formula m g r sin(10 deg) / 4 (m 14.96, r 0.040: 1.467 sin a); sim at 5 deg: 0.128 N m (results/motor_diag_fixed.txt, PROGRESS_LOG 11 Dec); the
+      motor model load (bug 1: effort_scale 2.0 read 0.255 at 5 deg)'
+    pinned: true
+  vc.effort_rest.10deg.pitch_deg:
+    baseline: 10.0
+    mode: tol
+    tol: 1.0
+    tiers:
+    - quick
+    unit: deg
+    source: robot resting on the board
+    pinned: true
+  vc.effort_rest.5deg.joint_effort_nm:
+    baseline: 0.127908
+    mode: rel
+    tol: 0.1
+    tiers:
+    - quick
+    unit: N m
+    source: 'hand formula m g r sin(5 deg) / 4 (m 14.96, r 0.040: 1.467 sin a); sim at 5 deg: 0.128 N m (results/motor_diag_fixed.txt, PROGRESS_LOG 11 Dec)'
+    pinned: true
+  vc.effort_rest.5deg.motor_tau_load_nm:
+    baseline: 0.127908
+    mode: rel
+    tol: 0.1
+    tiers:
+    - quick
+    unit: N m
+    source: 'hand formula m g r sin(5 deg) / 4 (m 14.96, r 0.040: 1.467 sin a); sim at 5 deg: 0.128 N m (results/motor_diag_fixed.txt, PROGRESS_LOG 11 Dec); the motor
+      model load (bug 1: effort_scale 2.0 read 0.255 at 5 deg)'
+    pinned: true
+  vc.effort_rest.5deg.pitch_deg:
+    baseline: 5.0
+    mode: tol
+    tol: 1.0
+    tiers:
+    - quick
+    unit: deg
+    source: robot resting on the board
+    pinned: true
+  vc.ekf.drift_20s_m:
+    baseline: 0.01
+    mode: max
+    tiers:
+    - quick
+    unit: m
+    source: 'regression-suite spec (11 Dec): EKF drift at rest < 1 cm in 20 s (bug: dead odometry -> EKF drifted -0.4 m/s)'
+    pinned: true
+  vc.ekf.wheel_odom_drift_20s_m:
+    baseline: 0.01
+    mode: max
+    tiers:
+    - quick
+    unit: m
+    source: wheel odometry at rest
+    pinned: true
+  vc.log.attributeerror:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: regression-suite spec (11 Dec) (bugs 4 and 5)
+    pinned: true
+  vc.log.process_died:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: regression-suite spec (11 Dec) (bugs 4 and 5)
+    pinned: true
+  vc.log.traceback:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: regression-suite spec (11 Dec) (bugs 4 and 5)
+    pinned: true
+  vc.log.world_custommeshshape:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: regression-suite spec (11 Dec) (bugs 4 and 5)
+    pinned: true
+  vc.odom_gap.gap_warning_logged:
+    baseline: true
+    mode: eq
+    tiers:
+    - quick
+    source: the gap branch (logger .warning) really ran
+    pinned: true
+  vc.odom_gap.nodes_lost:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: no node may die on a joint_states gap
+    pinned: true
+  vc.odom_gap.odom_resumed:
+    baseline: true
+    mode: eq
+    tiers:
+    - quick
+    source: 'bug 11 Dec: .warn() crashed swerve_odometry on the first joint_states gap'
+    pinned: true
+  vc.odom_gap.switch_ok:
+    baseline: true
+    mode: eq
+    tiers:
+    - quick
+    source: joint_state_broadcaster deactivated / reactivated through controller_manager
+    pinned: true
+  vc.rate.camera.depth.image_raw:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.camera.image_raw:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.camera_rear.image_raw:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.imu.a.data:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.imu.b.data:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.imu.c.data:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.imu.data:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.joint_states:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.scan:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.bl_cliff:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.bl_obstacle:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.br_cliff:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.br_obstacle:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.fl_cliff:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.fl_obstacle:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.fr_cliff:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.fr_obstacle:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rtf_at_rest_with_sensors:
+    mode: info
+    tiers:
+    - quick
+    source: info
+  vc.rtf_mean:
+    mode: info
+    tiers:
+    - quick
+    source: info
+  vc.sim_s:
+    mode: info
+    tiers:
+    - quick
+    source: info
+  vc.slope.10.max_pitch_deg:
+    baseline: 12.2
+    mode: tol
+    tol: 1.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.10.mean_batt_a:
+    baseline: 5.78
+    mode: tol
+    tol: 1.0
+    tiers:
+    - quick
+    unit: A
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.10.outcome:
+    baseline: stall
+    mode: eq
+    tiers:
+    - quick
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.10.progress_m:
+    baseline: 0.199
+    mode: tol
+    tol: 0.06
+    tiers:
+    - quick
+    unit: m
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.10.v_end_mps:
+    baseline: 0.0
+    mode: tol
+    tol: 0.04
+    tiers:
+    - quick
+    unit: m/s
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.15.max_pitch_deg:
+    baseline: 12.3
+    mode: tol
+    tol: 1.5
+    tiers:
+    - full
+    unit: deg
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.15.mean_batt_a:
+    baseline: 5.79
+    mode: tol
+    tol: 1.0
+    tiers:
+    - full
+    unit: A
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.15.outcome:
+    baseline: stall
+    mode: eq
+    tiers:
+    - full
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.15.progress_m:
+    baseline: 0.056
+    mode: tol
+    tol: 0.06
+    tiers:
+    - full
+    unit: m
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.15.v_end_mps:
+    baseline: 0.0
+    mode: tol
+    tol: 0.04
+    tiers:
+    - full
+    unit: m/s
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.20.max_pitch_deg:
+    baseline: 12.2
+    mode: tol
+    tol: 1.5
+    tiers:
+    - full
+    unit: deg
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.20.mean_batt_a:
+    baseline: 5.84
+    mode: tol
+    tol: 1.0
+    tiers:
+    - full
+    unit: A
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.20.outcome:
+    baseline: stall
+    mode: eq
+    tiers:
+    - full
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.20.progress_m:
+    baseline: 0.0
+    mode: tol
+    tol: 0.06
+    tiers:
+    - full
+    unit: m
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.20.v_end_mps:
+    baseline: 0.0
+    mode: tol
+    tol: 0.04
+    tiers:
+    - full
+    unit: m/s
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.5.max_pitch_deg:
+    baseline: 6.4
+    mode: tol
+    tol: 1.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.5.mean_batt_a:
+    baseline: 5.65
+    mode: tol
+    tol: 1.0
+    tiers:
+    - quick
+    unit: A
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.5.outcome:
+    baseline: slow
+    mode: eq
+    tiers:
+    - quick
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.5.progress_m:
+    baseline: 0.434
+    mode: tol
+    tol: 0.06
+    tiers:
+    - quick
+    unit: m
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.slope.5.v_end_mps:
+    baseline: 0.118
+    mode: tol
+    tol: 0.04
+    tiers:
+    - quick
+    unit: m/s
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+  vc.step75.outcome:
+    baseline: stall
+    mode: eq
+    tiers:
+    - quick
+    source: 'slip/data/v330.jsonl step_75 (330 rpm + VNH5019, analyze.py gt_x_end 0.82, BLOCKED): a 75 mm step is taller than the 40 mm wheel radius (PROGRESS_LOG:
+      no climbing by rolling)'
+  vc.step75.x_end_m:
+    baseline: 0.82
+    mode: tol
+    tol: 0.03
+    tiers:
+    - quick
+    unit: m
+    source: 'slip/data/v330.jsonl step_75 (330 rpm + VNH5019, analyze.py gt_x_end 0.82, BLOCKED): a 75 mm step is taller than the 40 mm wheel radius (PROGRESS_LOG:
+      no climbing by rolling)'
+  vc.wind.drive_20ms.forward_m:
+    baseline: 0.92
+    mode: tol
+    tol: 0.08
+    tiers:
+    - quick
+    unit: m
+    source: 'results_wind2.log: 0.92 m in 4 s (ideal wheels then; motor model on here)'
+  vc.wind.drive_20ms.heading_change_deg:
+    baseline: 0.0
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results_wind2.log: 0 deg heading change'
+  vc.wind.drive_20ms.side_drift_mm:
+    baseline: 0.0
+    mode: tol
+    tol: 5.0
+    tiers:
+    - quick
+    unit: mm
+    source: 'results_wind2.log: drive 0.3 m/s with 37 N: 0 mm side drift'
+  vc.wind.rest_10ms.drift_mm:
+    baseline: 0.0
+    mode: tol
+    tol: 2.0
+    tiers:
+    - quick
+    unit: mm
+    source: 'results_wind2.log (wind.py, force on base_footprint, 11 Dec): 0 mm drift at rest'
+  vc.wind.rest_10ms.max_roll_deg:
+    baseline: 0.0
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results_wind2.log: no measurable roll'
+  vc.wind.rest_20ms.drift_mm:
+    baseline: 0.0
+    mode: tol
+    tol: 2.0
+    tiers:
+    - quick
+    unit: mm
+    source: 'results_wind2.log (wind.py, force on base_footprint, 11 Dec): 0 mm drift at rest'
+  vc.wind.rest_20ms.max_roll_deg:
+    baseline: 0.0
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results_wind2.log: no measurable roll'
+  vc.wind.rest_30ms.drift_mm:
+    baseline: 0.0
+    mode: tol
+    tol: 2.0
+    tiers:
+    - quick
+    unit: mm
+    source: 'results_wind2.log (wind.py, force on base_footprint, 11 Dec): 0 mm drift at rest'
+  vc.wind.rest_30ms.max_roll_deg:
+    baseline: 0.0
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results_wind2.log: no measurable roll'
+  vc.wrench.lowmu_accel_mps2:
+    baseline: 1.637
+    mode: rel
+    tol: 0.35
+    tiers:
+    - quick
+    unit: m/s^2
+    source: hand formula (F - mu m g) / m = (83.2 - 0.4 x 14.96 x 9.81) / 14.96
+    pinned: true
+  vc.wrench.lowmu_disp_mm:
+    baseline: 20.0
+    mode: min
+    tiers:
+    - quick
+    unit: mm
+    source: 'regression-suite spec (11 Dec): prove the wrench is applied (bug 2: wind looked like pushing on nothing); 83.2 N > mu m g = 58.7 N on the C7 mu 0.4 patch'
+    pinned: true
+  yos.controllers_active:
+    baseline: 6
+    mode: eq
+    tiers:
+    - quick
+    source: robot spawned on yosemite_core, all controllers up
+    pinned: true
+  yos.log.process_died:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: 'bug 11 Dec: rock collision tiles without normals (PROGRESS_LOG: a fresh load shows 0 errors)'
+    pinned: true
+  yos.log.traceback:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: 'bug 11 Dec: rock collision tiles without normals (PROGRESS_LOG: a fresh load shows 0 errors)'
+    pinned: true
+  yos.log.world_custommeshshape:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: 'bug 11 Dec: rock collision tiles without normals (PROGRESS_LOG: a fresh load shows 0 errors)'
+    pinned: true
+  yos.log.world_submesh_ignored:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: 'bug 11 Dec: rock collision tiles without normals (PROGRESS_LOG: a fresh load shows 0 errors)'
+    pinned: true
+  yos.settle_dz_mm:
+    baseline: 5.0
+    mode: max
+    tiers:
+    - quick
+    unit: mm
+    source: 'robot settled: < 5 mm height change over 2 s after 6 s at rest'
+    pinned: true

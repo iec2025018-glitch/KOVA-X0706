@@ -29,7 +29,30 @@ drive_level_speed <= still_speed gives the old behaviour (hold whenever moving).
 
 Subscribes : /joint_states, /imu/data, /ride_height (std_msgs/Float64), /cmd_vel, /track_width_offset
 Publishes  : /lift_controller/commands (std_msgs/Float64MultiArray), /corner_leveler/mode (std_msgs/String)
+
+Opt-in load-balancing extensions (12 Dec 2026, ~/swerve_metrics/research/load_balancing/ANALYSIS.md). Every default
+below reproduces the behaviour above exactly; launch profile `leveler_profile:=load_balance` switches them on.
+  imu_topic      ('/imu/data')  e.g. /imu/data_fused (triple-IMU fusion, which carries no orientation)
+  tilt_source    orientation | accel | auto: roll/pitch from the quaternion, from the low-passed accelerometer
+                 (gravity direction, accel_tau; valid for this slow posture loop), or orientation when the message
+                 has one (orientation_covariance[0] != -1) and accel otherwise
+  load_mode      spring | load: twist loop on the spring diagonal (m) or on the per-wheel load estimate
+                 N_i = k (s_i - s_ref) (+ lift-joint effort when a spring is on a stop and lift_effort_load), as the
+                 dimensionless diagonal e_d = (N_FL + N_RR - N_FR - N_RL) / sum N
+  lean_mode      level | centre: IMU levelling only, or levelling plus a slow trim of the roll/pitch targets that
+                 moves the gravity line to the centre of the wheel polygon (lateral / longitudinal load moments
+                 e_y, e_x -> 0). On a slope this is the tip-margin optimum within the lift travel (static model);
+                 with an off-centre CoG it differs from 'level'. Clamped to +-centre_max_deg, no wind-up at the stops.
+  traction_mode  false | true: /terrain/wheel_states (masqiller_recovery) SLIPPING / STUCK on a wheel moves the twist
+                 setpoint so that wheel and its diagonal partner carry more load (traction_shift of the total in
+                 load mode, traction_shift_m of spring diagonal in spring mode), held traction_hold_s after the flag.
+  width_hint     false | true: publish /corner_leveler/width_hint (Float64, width offset) = narrowest track whose
+                 static safe side slope (tip - 10 deg reserve, with leaning) covers the estimated ground roll;
+                 width_command also publishes it on /track_width_offset (widening only).
+Extra topics: /corner_leveler/loads (Float64MultiArray: N_FL N_FR N_RL N_RR e_d e_x e_y, load mode),
+              /corner_leveler/ground_tilt (Float64MultiArray: ground roll, pitch in deg = body tilt - posture)
 """
+import json
 import math
 import rclpy
 from rclpy.executors import ExternalShutdownException
@@ -42,6 +65,7 @@ NAMES = ['front_left', 'front_right', 'rear_left', 'rear_right']
 SIGNS = [(1, 1), (1, -1), (-1, 1), (-1, -1)]
 DIAG = [1, -1, -1, 1]                     # FL and RR form one diagonal, FR and RL the other
 LIFT_MAX = 0.080
+SLIPPY = ('SLIPPING', 'STUCK')
 
 
 class CornerLeveler(Node):
@@ -71,6 +95,34 @@ class CornerLeveler(Node):
         self.width_hold = P('width_hold', True)
         self.width_vel = P('width_moving_speed', 0.01)      # m/s: arm faster than this = width changing
         self.width_settle = P('width_settle_s', 1.0)
+        # ---- opt-in load-balancing extensions (defaults = behaviour above)
+        imu_topic = P('imu_topic', '/imu/data')
+        self.tilt_src = P('tilt_source', 'orientation')       # orientation | accel | auto
+        self.acc_tau = P('accel_tau', 0.5)                     # s
+        self.load_mode = P('load_mode', 'spring')              # spring | load
+        self.k_spring = P('spring_k', 1910.0)                  # N/m (URDF springStiffness)
+        self.s_ref = P('spring_ref', -0.0192053)               # m: spring free position (A7: spring alone carries the corner)
+        self.s_hi = P('spring_bump', 0.0095)                   # m: bump stop
+        self.eff_load = P('lift_effort_load', True)            # use the lift-joint force when a spring is on a stop
+        self.m_below = P('mass_below_lift', 2.17)              # kg per corner below the lift screw (carriage..wheel)
+        self.k_twist_l = P('k_twist_load', 0.03)               # (m lift / s) per unit of e_d
+        self.dead_l = P('deadband_load', 0.04)                 # e_d deadband (rest); x2.5 in the drive band
+        self.load_tau = P('load_tau', 0.3)                     # s: low-pass of the load estimate at rest
+        self.lean_mode = P('lean_mode', 'level')               # level | centre
+        self.k_centre = math.radians(P('k_centre_deg_s', 4.0)) # rad/s of target per unit of e_x / e_y
+        self.dead_c = P('deadband_centre', 0.03)
+        self.c_max = math.radians(P('centre_max_deg', 8.0))
+        self.traction = P('traction_mode', False)
+        self.tr_shift = P('traction_shift', 0.25)              # e_d setpoint (load mode)
+        self.tr_shift_m = P('traction_shift_m', 0.004)         # spring-diagonal setpoint, m (spring mode)
+        self.tr_hold = P('traction_hold_s', 3.0)
+        self.tr_any_speed = P('traction_any_speed', True)      # twist-only correction also in the 'hold' band
+        self.w_hint = P('width_hint', False)
+        self.w_cmd = P('width_command', False)
+        # narrowest-track table: width offset -> static safe side slope with leaning (deg), lb_analysis.py
+        self.w_tab = list(P('width_table_offsets', [-0.120, -0.060, 0.0, 0.054, 0.108]))
+        self.w_safe = list(P('width_table_safe_deg', [31.0, 39.0, 40.0, 40.0, 40.0]))
+        self.w_margin = P('width_hint_margin_deg', 2.0)
 
         self.T = 0.0; self.theta = 0.0; self.phi = 0.0     # twist (m), pitch and roll of the lift plane (rad)
         self.susp = None; self.width = 0.0; self.rp = (0.0, 0.0); self.t_prev = None
@@ -79,10 +131,20 @@ class CornerLeveler(Node):
         self.w_target = None; self.w_vel = [0.0, 0.0]; self.t_width = -1e9
         self.rp_f = None; self.d_f = None; self.rp_last = None; self.rate_f = [0.0, 0.0]
         self.t_guard = -1e9; self.t_drive = None
+        self.lift = None; self.lift_eff = None; self.acc_f = None; self.t_acc = None
+        self.N_f = None; self.ref = [0.0, 0.0]                 # centre trim of the (roll, pitch) targets, rad
+        self.tr_target = 0.0; self.t_slip = -1e9; self.slip_wheel = None
         self.pub = self.create_publisher(Float64MultiArray, '/lift_controller/commands', 10)
         self.pub_mode = self.create_publisher(String, '/corner_leveler/mode', 10)
+        ext = self.load_mode != 'spring' or self.lean_mode != 'level' or self.traction or self.w_hint
+        self.pub_loads = self.create_publisher(Float64MultiArray, '/corner_leveler/loads', 10) if ext else None
+        self.pub_gt = self.create_publisher(Float64MultiArray, '/corner_leveler/ground_tilt', 10) if ext else None
+        self.pub_wh = self.create_publisher(Float64, '/corner_leveler/width_hint', 10) if self.w_hint else None
+        self.pub_wc = self.create_publisher(Float64, '/track_width_offset', 10) if self.w_hint and self.w_cmd else None
+        if self.traction:
+            self.create_subscription(String, '/terrain/wheel_states', self.on_wheels, 10)
         self.create_subscription(JointState, '/joint_states', self.on_js, 20)
-        self.create_subscription(Imu, '/imu/data', self.on_imu, 20)
+        self.create_subscription(Imu, imu_topic, self.on_imu, 20)
         self.create_subscription(Float64, '/ride_height', self.on_height, 10)
         self.create_subscription(Twist, '/cmd_vel', self.on_cmd, 10)
         self.create_subscription(Float64, '/track_width_offset', self.on_width, 10)
@@ -93,6 +155,11 @@ class CornerLeveler(Node):
         names = [n + '_suspension_joint' for n in NAMES]
         if all(n in idx for n in names):
             self.susp = [m.position[idx[n]] for n in names]
+        ln = [n + '_lift_joint' for n in NAMES]
+        if all(n in idx for n in ln):
+            self.lift = [m.position[idx[n]] for n in ln]
+            if len(m.effort) == len(m.name):
+                self.lift_eff = [m.effort[idx[n]] for n in ln]
         if 'width_left_joint' in idx:
             self.width = m.position[idx['width_left_joint']]
         for k, n in enumerate(('width_left_joint', 'width_right_joint')):
@@ -100,10 +167,25 @@ class CornerLeveler(Node):
                 self.w_vel[k] = m.velocity[idx[n]]
 
     def on_imu(self, m):
-        q = m.orientation
-        roll = math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y))
-        pitch = math.asin(max(-1.0, min(1.0, 2 * (q.w * q.y - q.z * q.x))))
-        self.rp = (roll, pitch)
+        use_acc = self.tilt_src == 'accel' or (self.tilt_src == 'auto' and m.orientation_covariance[0] == -1.0)
+        if not use_acc:
+            q = m.orientation
+            roll = math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y))
+            pitch = math.asin(max(-1.0, min(1.0, 2 * (q.w * q.y - q.z * q.x))))
+            self.rp = (roll, pitch)
+            return
+        # quasi-static tilt from the specific force (at rest a = +g along the body's up direction)
+        a = (m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z)
+        t = self.get_clock().now().nanoseconds * 1e-9
+        if self.acc_f is None or self.t_acc is None:
+            self.acc_f = list(a)
+        else:
+            dt = min(max(t - self.t_acc, 0.0), 0.2)
+            k = dt / (self.acc_tau + dt) if self.acc_tau > 0 else 1.0
+            self.acc_f = [f + k * (v - f) for f, v in zip(self.acc_f, a)]
+        self.t_acc = t
+        ax, ay, az = self.acc_f
+        self.rp = (math.atan2(ay, az), math.atan2(-ax, math.hypot(ay, az)))
 
     def on_cmd(self, m):
         self.cmd = (m.linear.x, m.linear.y, m.angular.z)
@@ -112,6 +194,51 @@ class CornerLeveler(Node):
         if self.w_target is None or abs(m.data - self.w_target) > 1e-4:
             self.t_width = self.get_clock().now().nanoseconds * 1e-9     # new width target: hold
         self.w_target = m.data
+
+    def on_wheels(self, m):
+        try:
+            d = json.loads(m.data)
+            states, wheels = d.get('states', []), d.get('wheels', [])
+        except (ValueError, AttributeError):
+            return
+        worst, idx = 0.0, None
+        for i, st in enumerate(states[:4]):
+            if st in SLIPPY:
+                sl = abs(float(wheels[i].get('slip', 1.0))) if i < len(wheels) and isinstance(wheels[i], dict) else 1.0
+                if idx is None or sl > worst:
+                    worst, idx = sl, i
+        if idx is not None:
+            self.slip_wheel = idx
+            self.t_slip = self.get_clock().now().nanoseconds * 1e-9
+
+    def loads(self):
+        """per-wheel normal load estimate (N): spring force, or the lift-screw force + the mass below it when the
+        spring sits on a stop (its force is then unknown) and the lift effort is available"""
+        N = []
+        for i, s in enumerate(self.susp):
+            n = self.k_spring * (s - self.s_ref)
+            sat = s >= self.s_hi - 0.0005 or s <= self.s_ref + 0.0005
+            if sat and self.eff_load and self.lift_eff is not None:
+                n = abs(self.lift_eff[i]) + self.m_below * 9.81
+            N.append(max(0.0, n))
+        return N
+
+    def ground_tilt(self):
+        """ground roll / pitch (rad) = body tilt minus the posture (leg lengths lift - spring) relative to the ground"""
+        if self.lift is None:
+            return None
+        leg = [l - s for l, s in zip(self.lift, self.susp)]
+        hy = self.hy0 + self.width
+        r_rel = math.atan2((leg[0] + leg[2] - leg[1] - leg[3]) / 2, 2 * hy)       # left legs longer: left up (+)
+        p_rel = math.atan2((leg[2] + leg[3] - leg[0] - leg[1]) / 2, 2 * self.hx)  # rear legs longer: nose down (+)
+        return self.rp[0] - r_rel, self.rp[1] - p_rel
+
+    def width_for(self, slope_deg):
+        need = slope_deg + self.w_margin
+        for w, sf in zip(self.w_tab, self.w_safe):
+            if sf >= need:
+                return w
+        return self.w_tab[-1]
 
     def on_height(self, m):
         self.base = min(max(m.data, 0.0), LIFT_MAX)
@@ -175,6 +302,13 @@ class CornerLeveler(Node):
             self.hy_ref = hy
 
         mode, sched = self.schedule(now, dt)
+        N = self.ext_update(now, dt) if self.pub_loads is not None else None
+        twist_only = False
+        if self.traction and now - self.t_slip < self.tr_hold and self.slip_wheel is not None:
+            mode += '+traction'
+            if sched is None and self.tr_any_speed and mode.startswith('hold+') and not mode.startswith(('hold_width', 'hold_guard')):
+                sched = (self.g_drive, self.dead_s_drv, self.dead_t_drv, True)
+                twist_only = True
         self.pub_mode.publish(String(data=mode))
         T, th, ph = self.T, self.theta, self.phi
         if sched is None:                              # hold posture
@@ -183,13 +317,31 @@ class CornerLeveler(Node):
         g, dead_s, dead_t, filt = sched
         dd = self.d_f if filt else d
         roll, pitch = self.rp_f if filt else self.rp
-        if abs(dd) > dead_s:
-            T -= g * self.k_twist * dd * dt            # shorten the loaded diagonal
-        if self.level:
+        if self.load_mode == 'load' and N is not None:
+            ed = (N[0] + N[3] - N[1] - N[2]) / max(sum(N), 1.0)
+            err = ed - self.tr_target
+            if abs(err) > self.dead_l * (1.0 if not filt else 2.5):
+                T -= g * self.k_twist_l * err * dt     # shorten the loaded diagonal
+        elif abs(dd - self.tr_target) > dead_s:
+            T -= g * self.k_twist * (dd - self.tr_target) * dt   # shorten the loaded diagonal
+        if self.level and not twist_only:
+            roll -= self.ref[0]                        # lean_mode centre: trimmed targets (0 otherwise)
+            pitch -= self.ref[1]
             if abs(pitch) > dead_t:
                 th += g * self.k_level * pitch * dt    # nose down (pitch > 0) -> raise the front corners
             if abs(roll) > dead_t:
                 ph += g * self.k_level * roll * dt     # left side up (roll > 0) -> lower the left corners
+            if self.lean_mode == 'centre' and N is not None:
+                ex = (N[0] + N[1] - N[2] - N[3]) / max(sum(N), 1.0)    # > 0: gravity line ahead of the centre
+                ey = (N[0] + N[2] - N[1] - N[3]) / max(sum(N), 1.0)    # > 0: gravity line left of the centre
+                cmd0 = self.lifts(self.T, self.theta, self.phi)
+                sat = max(cmd0) >= LIFT_MAX - 1e-4 and min(cmd0) <= self.base + 1e-4 and max(cmd0) - min(cmd0) >= LIFT_MAX - self.base - 2e-4
+                k = g * self.k_centre * dt
+                if abs(ey) > self.dead_c and not (sat and abs(roll) > dead_t):
+                    self.ref[0] = min(self.c_max, max(-self.c_max, self.ref[0] + k * ey))    # lean left up: CoG right
+                if abs(ex) > self.dead_c and not (sat and abs(pitch) > dead_t):
+                    self.ref[1] = min(self.c_max, max(-self.c_max, self.ref[1] - k * ex))    # nose-up target: CoG back
+
         # anti-windup: take the whole step if it stays inside the travel; otherwise take each axis on its own
         # (pitch, roll, then twist) where it fits, so one saturated corner does not freeze the other loops
         top = max(LIFT_MAX, max(self.lifts(self.T, self.theta, self.phi)))
@@ -203,8 +355,34 @@ class CornerLeveler(Node):
                 if fits(trial):
                     acc = trial
             self.T, self.theta, self.phi = acc
-        cmd =[min(max(c, 0.0), LIFT_MAX) for c in self.lifts(self.T, self.theta, self.phi)]
+        cmd = [min(max(c, 0.0), LIFT_MAX) for c in self.lifts(self.T, self.theta, self.phi)]
         self.pub.publish(Float64MultiArray(data=cmd))
+
+    def ext_update(self, now, dt):
+        """load estimate, traction setpoint, ground tilt and width hint (only with an opt-in extension on)"""
+        N = self.loads()
+        a = dt / (self.load_tau + dt) if self.load_tau > 0 else 1.0
+        self.N_f = list(N) if self.N_f is None else [f + a * (v - f) for f, v in zip(self.N_f, N)]
+        N = self.N_f
+        tot = max(sum(N), 1.0)
+        ed = (N[0] + N[3] - N[1] - N[2]) / tot
+        ex = (N[0] + N[1] - N[2] - N[3]) / tot
+        ey = (N[0] + N[2] - N[1] - N[3]) / tot
+        # traction: move the twist setpoint so the slipping wheel (and its diagonal partner) carries more
+        tgt = 0.0
+        if self.traction and now - self.t_slip < self.tr_hold and self.slip_wheel is not None:
+            tgt = DIAG[self.slip_wheel] * (self.tr_shift if self.load_mode == 'load' else self.tr_shift_m)
+        self.tr_target = tgt
+        self.pub_loads.publish(Float64MultiArray(data=[float(v) for v in N] + [ed, ex, ey]))
+        gt = self.ground_tilt()
+        if gt is not None:
+            self.pub_gt.publish(Float64MultiArray(data=[math.degrees(gt[0]), math.degrees(gt[1])]))
+            if self.pub_wh is not None:
+                w = self.width_for(abs(math.degrees(gt[0])))
+                self.pub_wh.publish(Float64(data=float(w)))
+                if self.pub_wc is not None and w > self.width + 0.002:
+                    self.pub_wc.publish(Float64(data=float(w)))      # widen only (narrowing is the planner's call)
+        return N
 
 
 def main():

@@ -1,0 +1,116 @@
+<?xml version="1.0"?>
+<!-- timing_arena: timing-model evaluation (research/timing_model). 7 x 7 m walled arena around the origin (square / spin /
+     pure-pursuit tests, lidar skew), posts inside; slope lane at y = -6 (15 deg board, low edge at x = 1.0) for the
+     stability-guard reaction test. Plugins, 1 ms physics and light copied from masqiller_tests/tele_world.sdf. -->
+<sdf version="1.9">
+  <world name="timing_arena">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse><specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="c"><geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><plane><normal>0 0 1</normal><size>40 40</size></plane></geometry>
+          <material><ambient>0.6 0.6 0.6 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material></visual>
+      </link>
+    </model>
+
+        <model name="wall_n">
+      <static>true</static><pose>0.0000 3.5500 0.4000 0.000000 0.000000 0.000000</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>7.2000 0.1000 0.8000</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><box><size>7.2000 0.1000 0.8000</size></box></geometry>
+          <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_s">
+      <static>true</static><pose>0.0000 -3.5500 0.4000 0.000000 0.000000 0.000000</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>7.2000 0.1000 0.8000</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><box><size>7.2000 0.1000 0.8000</size></box></geometry>
+          <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_e">
+      <static>true</static><pose>3.5500 0.0000 0.4000 0.000000 0.000000 0.000000</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.1000 7.0000 0.8000</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><box><size>0.1000 7.0000 0.8000</size></box></geometry>
+          <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="wall_w">
+      <static>true</static><pose>-3.5500 0.0000 0.4000 0.000000 0.000000 0.000000</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.1000 7.0000 0.8000</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><box><size>0.1000 7.0000 0.8000</size></box></geometry>
+          <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.7 0.7 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_0">
+      <static>true</static><pose>2.6000 -1.8000 0.4000 0.000000 0.000000 0.000000</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2000 0.2000 0.8000</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><box><size>0.2000 0.2000 0.8000</size></box></geometry>
+          <material><ambient>0.8 0.2 0.2 1</ambient><diffuse>0.8 0.2 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_1">
+      <static>true</static><pose>-1.9000 2.4000 0.4000 0.000000 0.000000 0.000000</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2000 0.2000 0.8000</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><box><size>0.2000 0.2000 0.8000</size></box></geometry>
+          <material><ambient>0.8 0.2 0.2 1</ambient><diffuse>0.8 0.2 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_2">
+      <static>true</static><pose>-2.5000 -2.2000 0.4000 0.000000 0.000000 0.000000</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2000 0.2000 0.8000</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><box><size>0.2000 0.2000 0.8000</size></box></geometry>
+          <material><ambient>0.8 0.2 0.2 1</ambient><diffuse>0.8 0.2 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_3">
+      <static>true</static><pose>2.4000 2.6000 0.4000 0.000000 0.000000 0.000000</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.2000 0.2000 0.8000</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><box><size>0.2000 0.2000 0.8000</size></box></geometry>
+          <material><ambient>0.8 0.2 0.2 1</ambient><diffuse>0.8 0.2 0.2 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="slope_15">
+      <static>true</static><pose>1.5915 -6.0000 0.1492 0.000000 -0.261799 0.000000</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.2200 1.2200 0.0180</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><box><size>1.2200 1.2200 0.0180</size></box></geometry>
+          <material><ambient>0.80 0.68 0.45 1</ambient><diffuse>0.80 0.68 0.45 1</diffuse></material></visual>
+      </link>
+    </model>
+  </world>
+</sdf>

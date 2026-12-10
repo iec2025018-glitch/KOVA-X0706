@@ -13,7 +13,8 @@ Map (frame odom, rows = y, cols = x, square, rolls with the robot)
   variance   sigma = depth_sigma0 + depth_k * d^2 (+ attitude error * d), grows with time (process noise)
   slope_deg  from the median central-difference gradient in a slope_window x slope_window window (robust to
              steps: a kerb is a step, not a slope)
-  step_m     max - min of the 3 x 3 neighbourhood (10 cm) minus the rise the median gradient explains
+  step_m     drop from the cell to the lower of the next 1-2 cells in each of 8 directions, minus the drop the
+             median gradient explains (marks only the high side of an edge, one cell wide)
   rough_m    std of the height minus its 5 x 5 box mean (ramps cancel)
   grad_x/y   median gradient (dz/dx, dz/dy) for direction-dependent (uphill) costs
 
@@ -61,6 +62,16 @@ def windows(a, k, fill=np.nan):
     ap = np.pad(a, p, mode='constant', constant_values=fill)
     w = np.lib.stride_tricks.sliding_window_view(ap, (k, k))
     return w.reshape(a.shape[0], a.shape[1], k * k)
+
+
+def shift(a, dx, dy):
+    """b[iy, ix] = a[iy + dy, ix + dx] (NaN outside)."""
+    b = np.full_like(a, np.nan)
+    H, W = a.shape
+    ys, yd = (slice(dy, H), slice(0, H - dy)) if dy >= 0 else (slice(0, H + dy), slice(-dy, H))
+    xs, xd = (slice(dx, W), slice(0, W - dx)) if dx >= 0 else (slice(0, W + dx), slice(-dx, W))
+    b[yd, xd] = a[ys, xs]
+    return b
 
 
 def win_nanmedian(w):
@@ -297,11 +308,20 @@ class ElevationMapper(Node):
             gym = win_nanmedian(windows(gy, k))
             g = np.hypot(gxm, gym)
             slope = np.degrees(np.arctan(g))
-            w3 = windows(h, 3)
-            n3 = np.sum(np.isfinite(w3), axis=2)
-            mm = np.nanmax(w3, axis=2) - np.nanmin(w3, axis=2)
-            expl = 2 * r * (np.abs(np.nan_to_num(gxm)) + np.abs(np.nan_to_num(gym)))
-            step = np.where(n3 >= 2, np.maximum(mm - expl, 0.0), np.nan)
+            # directional step: drop from this cell to the lower of the next 1-2 cells in the same direction (8
+            # directions), minus the rise the median gradient explains. Only the HIGH side of an edge is marked,
+            # so the band is one cell (the symmetric 3x3 max-min also marked the floor cell beyond the face cell).
+            gxa, gya = np.nan_to_num(gxm), np.nan_to_num(gym)
+            step = np.full_like(h, np.nan)
+            known = np.isfinite(h)
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                for k in (1, 2):
+                    nb = shift(h, dx * k, dy * k)
+                    expected = -(gxa * dx + gya * dy) * k * r   # drop a plane with the median gradient would give
+                    d = (h - nb) - expected
+                    ok = known & np.isfinite(nb)
+                    step = np.where(ok, np.fmax(step, d), step)
+            step = np.where(known, np.maximum(np.nan_to_num(step, nan=0.0), 0.0), np.nan)
             mean, cnt = box_nanmean(h, self.rough_win)
             det = h - mean
             m2, _ = box_nanmean(det * det, self.rough_win)

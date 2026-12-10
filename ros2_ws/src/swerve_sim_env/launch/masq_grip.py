@@ -43,10 +43,19 @@ LONG_GAIN = 2.0
 LOG = os.path.join(os.path.expanduser('~'), '.ros', 'masqiller_sim', 'grip_push.log')
 
 
-def load(cfg_dir):
+def load(cfg_dir, overrides=''):
+    """grip_presets.yaml; overrides (opt-in, launch arg grip_overrides:=<yaml>, written by the sysid exporter
+    ~/swerve_metrics/sysid/export_sim.py): `presets: {name: {mu: .., ...}}` merged key by key over the presets (a new
+    name adds a preset, e.g. asphalt_measured)."""
     import yaml
     with open(os.path.join(cfg_dir, 'grip_presets.yaml')) as f:
-        return yaml.safe_load(f)
+        cfg = yaml.safe_load(f)
+    if overrides:
+        with open(overrides) as f:
+            ov = yaml.safe_load(f) or {}
+        for name, d in (ov.get('presets') or {}).items():
+            cfg['presets'].setdefault(name, {}).update(d)
+    return cfg
 
 
 def _ode_friction(root, link):
@@ -68,12 +77,12 @@ def _set(parent, tag, value):
     e.text = value
 
 
-def apply(root, preset, cfg_dir):
+def apply(root, preset, cfg_dir, overrides=''):
     preset = (preset or 'default').strip()
     name, _, opt = preset.partition(',')
     if name == 'default' and not opt:
         return ''
-    cfg = load(cfg_dir)
+    cfg = load(cfg_dir, overrides)
     presets = cfg['presets']
     if name not in presets:
         raise ValueError(f"surface preset {name!r} unknown; grip_presets.yaml has: {', '.join(presets)}")

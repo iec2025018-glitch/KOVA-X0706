@@ -83,6 +83,8 @@ bool MasqillerSystem::parse_parameters()
   homing_order_ = split(param(hp, "homing_order", "lift,steer,width"));
   watchdog_topic_ = param(hp, "watchdog_topic", "/wheel_controller/commands");
   estop_topic_ = param(hp, "estop_topic", "/estop");
+  heartbeat_topic_ = param(hp, "heartbeat_topic", "/hardware/heartbeat");
+  fault_reset_topic_ = param(hp, "fault_reset_topic", "/safety/hw_reset");
   rearm_threshold_ = paramd(hp, "rearm_threshold", 0.05);
   const auto ports = split(param(hp, "ports", ""));
 
@@ -272,6 +274,7 @@ void MasqillerSystem::poll_links(double dt)
           bd.state = s;
           bd.have_state = true;
           bd.last_rx = Clock::now();
+          ++bd.rx_states;
         }
       } else if (f->type == protocol::ACK && f->payload.size() == 2 && f->payload[1] != 0) {
         RCLCPP_WARN(get_logger(), "Board %s NACK for message 0x%02x, code %d", bd.port.c_str(), f->payload[0],
@@ -365,6 +368,22 @@ CallbackReturn MasqillerSystem::on_configure(const rclcpp_lifecycle::State &)
     }
     diag_pub_ = node->create_publisher<diagnostic_msgs::msg::DiagnosticArray>("/diagnostics", 10);
     diag_timer_ = node->create_wall_timer(std::chrono::milliseconds(500), [this]() {publish_diagnostics();});
+    // Board heartbeat for masqiller_safety: one DiagnosticStatus per 20 ms while fresh STATE frames arrive (silent
+    // when the boards are), with the board status bits, battery and per-axis flags / raw current.
+    if (!heartbeat_topic_.empty()) {
+      hb_pub_ = node->create_publisher<diagnostic_msgs::msg::DiagnosticStatus>(heartbeat_topic_, 10);
+      hb_timer_ = node->create_wall_timer(std::chrono::milliseconds(20), [this]() {publish_heartbeat();});
+    }
+    // Latched board faults (E-stop, VNH DIAG, over-current, battery) are released only by CLEAR_FAULTS, sent in a
+    // few CMD frames after a message on fault_reset_topic (masqiller_safety publishes it on an accepted reset).
+    if (!fault_reset_topic_.empty()) {
+      reset_sub_ = node->create_subscription<std_msgs::msg::Empty>(
+        fault_reset_topic_, rclcpp::QoS(10).reliable(),
+        [this](std_msgs::msg::Empty::ConstSharedPtr) {
+          RCLCPP_WARN(get_logger(), "Fault reset requested: CLEAR_FAULTS to the boards");
+          clear_faults_ = 5;
+        });
+    }
   } else {
     RCLCPP_WARN(get_logger(), "No component node: topic watchdog, %s and diagnostics are disabled "
       "(the board watchdog and the write-gap watchdog still work)", estop_topic_.c_str());
@@ -420,6 +439,9 @@ CallbackReturn MasqillerSystem::on_cleanup(const rclcpp_lifecycle::State &)
   diag_pub_.reset();
   wd_sub_.reset();
   estop_sub_.reset();
+  reset_sub_.reset();
+  hb_timer_.reset();
+  hb_pub_.reset();
   for (auto & bd : boards_) {
     if (bd.link) {bd.link->close(); bd.link.reset(); bd.mock = nullptr;}
   }
@@ -453,6 +475,7 @@ return_type MasqillerSystem::read(const rclcpp::Time &, const rclcpp::Duration &
         a.pos = st.pos / a.scale + a.offset;
         a.vel = st.vel / a.scale;
         a.eff = st.effort * a.effort_scale;
+        a.raw_eff = st.effort;
         a.flags = st.flags;
         a.seen = true;
       }
@@ -634,6 +657,7 @@ return_type MasqillerSystem::write(const rclcpp::Time &, const rclcpp::Duration 
     cmds[a.board].push_back(c);
   }
   uint8_t flags = estop ? 0 : protocol::CMD_ENABLE;
+  if (clear_faults_.load() > 0) {flags |= protocol::CMD_CLEAR_FAULTS; --clear_faults_;}
   if (sw_estop) {flags |= protocol::CMD_SW_ESTOP;}
   for (size_t b = 0; b < boards_.size(); ++b) {
     if (!boards_[b].link->write(protocol::encode_cmd(boards_[b].seq++, flags, cmds[b]))) {
@@ -663,8 +687,60 @@ return_type MasqillerSystem::write(const rclcpp::Time &, const rclcpp::Duration 
       snap_.crc_errors += boards_[b].parser.crc_errors();
     }
     snap_.fault = last_fault_;
+    snap_.rx_states = 0;
+    snap_.status_or = 0;
+    snap_.vbat_min_mv = 0;
+    for (const auto & bd : boards_) {
+      snap_.rx_states += bd.rx_states;
+      if (bd.have_state) {
+        snap_.status_or |= bd.state.status;
+        if (bd.state.vbat_mv > 0 && (snap_.vbat_min_mv == 0 || bd.state.vbat_mv < snap_.vbat_min_mv)) {
+          snap_.vbat_min_mv = bd.state.vbat_mv;
+        }
+      }
+    }
+    snap_.axis_names.resize(axes_.size());
+    snap_.axis_flags.resize(axes_.size());
+    snap_.axis_raw_eff.resize(axes_.size());
+    for (size_t i = 0; i < axes_.size(); ++i) {
+      snap_.axis_names[i] = axes_[i].name;
+      snap_.axis_flags[i] = axes_[i].flags;
+      snap_.axis_raw_eff[i] = axes_[i].raw_eff;
+    }
   }
   return return_type::OK;
+}
+
+void MasqillerSystem::publish_heartbeat()
+{
+  if (!hb_pub_) {return;}
+  Snapshot s;
+  {
+    std::lock_guard<std::mutex> lk(snap_mtx_);
+    s = snap_;
+  }
+  if (s.rx_states == hb_last_rx_) {return;}   // no new STATE from any board: stay silent (that IS the alarm)
+  hb_last_rx_ = s.rx_states;
+  diagnostic_msgs::msg::DiagnosticStatus st;
+  st.name = "masqiller_hardware: heartbeat";
+  st.hardware_id = mock_ ? "mock" : "masqiller";
+  st.level = (s.status_or & (protocol::STATUS_HW_ESTOP | protocol::STATUS_FAULT)) ?
+    diagnostic_msgs::msg::DiagnosticStatus::ERROR : diagnostic_msgs::msg::DiagnosticStatus::OK;
+  st.message = "rx " + std::to_string(s.rx_states);
+  auto kv = [&](const std::string & k, const std::string & v) {
+      diagnostic_msgs::msg::KeyValue p;
+      p.key = k;
+      p.value = v;
+      st.values.push_back(p);
+    };
+  kv("rx_states", std::to_string(s.rx_states));
+  kv("status", std::to_string(s.status_or));
+  kv("vbat_mV", std::to_string(s.vbat_min_mv));
+  for (size_t i = 0; i < s.axis_names.size(); ++i) {
+    kv(s.axis_names[i] + ".flags", std::to_string(s.axis_flags[i]));
+    kv(s.axis_names[i] + ".effort_raw", std::to_string(s.axis_raw_eff[i]));
+  }
+  hb_pub_->publish(st);
 }
 
 void MasqillerSystem::publish_diagnostics()

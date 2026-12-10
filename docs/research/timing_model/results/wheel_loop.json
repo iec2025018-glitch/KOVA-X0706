@@ -1,0 +1,240 @@
+{
+ "gains": {
+  "lo": {
+   "wn": 9.440885054993137,
+   "Kp": 12.929771894196366,
+   "Ki": 62.564203476948634,
+   "brake_scale": 0.08831607233128883,
+   "worst": {
+    "pm": 45.289761695177475,
+    "gm": 6.868177716080562,
+    "Ms": 2.0557051874357026,
+    "pm_case": [
+     {
+      "R": 0.7,
+      "Kt": 1.3,
+      "eta": 1.3
+     },
+     "motor",
+     1.25
+    ],
+    "gm_case": [
+     {
+      "R": 0.7,
+      "Kt": 1.3,
+      "eta": 1.3
+     },
+     "motor",
+     1.25
+    ]
+   },
+   "nominal": {
+    "pm": 68.90416421444641,
+    "gm": 21.573831140996496,
+    "wc": 19.12564362512964,
+    "w180": 206.36270123649678,
+    "Ms": 1.1402447479089797
+   }
+  },
+  "hi": {
+   "wn": 14.791603340398073,
+   "Kp": 20.441547074183323,
+   "Ki": 153.57870591585942,
+   "brake_scale": 0.08831607233128883,
+   "worst": {
+    "pm": 46.34841326294173,
+    "gm": 7.281569181318828,
+    "Ms": 1.9734176818697908,
+    "pm_case": [
+     {
+      "R": 0.7,
+      "Kt": 1.3,
+      "eta": 1.3
+     },
+     "motor",
+     2.5
+    ],
+    "gm_case": [
+     {
+      "R": 0.7,
+      "Kt": 1.3,
+      "eta": 0.7
+     },
+     "brake",
+     2.5
+    ]
+   },
+   "nominal": {
+    "pm": 63.81878439101963,
+    "gm": 17.442907456733884,
+    "wc": 30.1464618081702,
+    "w180": 203.53669135634112,
+    "Ms": 1.233851868776446
+   }
+  },
+  "b": 1.0,
+  "choice": "sched+speed"
+ },
+ "variant": "jgb37_520_12v_330rpm",
+ "driver": "vnh5019",
+ "loop_hz": 1000.0,
+ "results": {
+  "design (MT_fast, no link)": {
+   "case": {},
+   "step": {
+    "overshoot_pct": 0.37,
+    "rise_ms": 698.0,
+    "settle_ms": 826.0,
+    "delay_10pct_ms": 77.0
+   },
+   "step_worst_overshoot": 0.37,
+   "track": {
+    "rms": 0.78,
+    "max": 3.01
+   }
+  },
+  "MT_fast + link": {
+   "case": {
+    "lat": [
+     0.002,
+     0.005
+    ],
+    "drop": 0.01
+   },
+   "step": {
+    "overshoot_pct": 0.37,
+    "rise_ms": 698.0,
+    "settle_ms": 830.6,
+    "delay_10pct_ms": 81.6
+   },
+   "step_worst_overshoot": 0.37,
+   "track": {
+    "rms": 0.78,
+    "max": 3.01
+   }
+  },
+  "MA20 (no link)": {
+   "case": {
+    "est": "MA"
+   },
+   "step": {
+    "overshoot_pct": 0.33,
+    "rise_ms": 698.0,
+    "settle_ms": 826.0,
+    "delay_10pct_ms": 77.0
+   },
+   "step_worst_overshoot": 0.33,
+   "track": {
+    "rms": 0.78,
+    "max": 3.01
+   }
+  },
+  "MA20 + link (timing model)": {
+   "case": {
+    "est": "MA",
+    "lat": [
+     0.002,
+     0.005
+    ],
+    "drop": 0.01
+   },
+   "step": {
+    "overshoot_pct": 0.33,
+    "rise_ms": 698.0,
+    "settle_ms": 830.6,
+    "delay_10pct_ms": 81.6
+   },
+   "step_worst_overshoot": 0.33,
+   "track": {
+    "rms": 0.78,
+    "max": 3.01
+   }
+  },
+  "x2 window MA40 + link": {
+   "case": {
+    "est": "MA",
+    "ma_window": 0.04,
+    "lat": [
+     0.002,
+     0.005
+    ],
+    "drop": 0.01
+   },
+   "step": {
+    "overshoot_pct": 1.39,
+    "rise_ms": 698.0,
+    "settle_ms": 830.6,
+    "delay_10pct_ms": 81.6
+   },
+   "step_worst_overshoot": 1.39,
+   "track": {
+    "rms": 0.78,
+    "max": 3.01
+   }
+  },
+  "x2 latency MA20 + link U(4,10)": {
+   "case": {
+    "est": "MA",
+    "lat": [
+     0.004,
+     0.01
+    ],
+    "drop": 0.01
+   },
+   "step": {
+    "overshoot_pct": 0.33,
+    "rise_ms": 698.0,
+    "settle_ms": 834.6,
+    "delay_10pct_ms": 85.6
+   },
+   "step_worst_overshoot": 0.33,
+   "track": {
+    "rms": 0.79,
+    "max": 3.04
+   }
+  },
+  "x2 Jetson period (50 Hz) MA20 + link": {
+   "case": {
+    "est": "MA",
+    "lat": [
+     0.002,
+     0.005
+    ],
+    "drop": 0.01,
+    "cmd_rate": 50.0
+   },
+   "step": {
+    "overshoot_pct": 0.33,
+    "rise_ms": 698.0,
+    "settle_ms": 849.8,
+    "delay_10pct_ms": 100.8
+   },
+   "step_worst_overshoot": 0.33,
+   "track": {
+    "rms": 0.82,
+    "max": 3.11
+   }
+  },
+  "x2 drops MA20 + link 2 %": {
+   "case": {
+    "est": "MA",
+    "lat": [
+     0.002,
+     0.005
+    ],
+    "drop": 0.02
+   },
+   "step": {
+    "overshoot_pct": 0.33,
+    "rise_ms": 698.0,
+    "settle_ms": 830.8,
+    "delay_10pct_ms": 81.8
+   },
+   "step_worst_overshoot": 0.33,
+   "track": {
+    "rms": 0.78,
+    "max": 3.01
+   }
+  }
+ }
+}

@@ -483,3 +483,9 @@ Every roadmap item before Stage G has an owner. All sims share one launch gate (
 
 ### After everything finishes
 Review every result against the roadmap pass criteria (gate by gate), list what is missing or should not be there, fix it, re-run, and update REPORT.md, ROADMAP.md and both PDFs.
+
+### 11 Dec ~02:06: Shortcoming fixed: Yosemite navigation gate was a motor test, not a navigation test
+- **Problem:** the planning gate `gate_yosemite1` (216.5,-20.5 to 178.5,5.5, 46 m) crosses 8-28 deg slopes on the 1 m DEM. The fixed 330 rpm motor climbs only about 5-8 deg, so a failure there would show the motor's limit, not planner quality.
+- **Research:** searched straight routes from the meadow spawn (9.5,-6.5) on ground_z/classes/river rasters and 7475 trunk positions. Best: heading 75 deg, 45 m, max along-slope 2.6 deg, cross-slope 3.3 deg, dry_meadow + forest_duff, no river, trunks more than 30 m away.
+- **Fix:** added `planning/queue_gates2.sh` → `gate_yosemite_gentle` (10 goals every 4.5 m, same nav stack and stability_guard). It runs after queue_gates.sh; queue_gates.sh itself was not edited. The steep gate is kept as the climb-limit case.
+- **Regression suite (agent):** offline tier 47 s, 51/51 checks pass. Two open items: the slip replay hit an AttributeError mid-edit, and the v330 replay doesn't reproduce two logged pit latencies. Both are being checked.

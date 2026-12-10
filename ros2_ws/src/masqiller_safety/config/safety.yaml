@@ -1,0 +1,53 @@
+# masqiller_safety/safety_supervisor parameters (real robot defaults; the sim launch overrides the sources).
+# The Teensy firmware (masqiller_hardware/firmware/teensy_drive/lib/masq_safety/src/safety_core.h) uses the same
+# numbers; change both together.
+safety_supervisor:
+  ros__parameters:
+    rate: 100.0
+    # ---- watchdogs (s)
+    cmd_topic: /cmd_vel
+    cmd_timeout: 0.25              # no /cmd_vel -> hard stop (state IDLE, clears by itself)
+    heartbeat_topic: /hardware/heartbeat   # masqiller_hardware plugin (real) / teensy_sim.py (sim); '' = off
+    heartbeat_timeout: 0.10        # board link silent -> hard stop
+    input_timeout: 1.0             # battery / current data older than this -> hard stop
+    # ---- sources
+    battery_topic: /battery_state  # sensor_msgs/BatteryState; falls back to the board's vbat when absent
+    current_source: heartbeat      # heartbeat (VNH CS via the board) | motor_model | none
+    base_load_a: 2.0               # electronics current added to the motor currents when only the board vbat is known
+    # ---- 3S LiPo, per cell, on the sag-filtered loaded voltage
+    cells: 3
+    v_warn: 3.50
+    v_limit: 3.40                  # speed x lv_limit_scale
+    v_stop: 3.30                   # controlled stop, then hard stop; latched
+    v_hyst: 0.05
+    v_confirm_s: 0.5
+    r_pack_ohm: 0.09               # sag compensation (motor model: r0 0.06 + r1 0.03)
+    v_filter_tau_s: 2.0
+    v_floor_cell: 3.0              # instantaneous floor ...
+    v_floor_s: 0.3                 # ... held this long -> stop
+    lv_limit_scale: 0.5
+    # ---- per VNH5019 channel (JGB37-520 stall ~1.25 A; the VNH5019 itself is rated 12 A continuous)
+    i_cont_a: 0.8
+    i2t_max: 2.0                   # A^2 s above i_cont^2: a stall trips in ~2.2 s
+    i_peak_a: 5.0
+    i_peak_s: 0.02
+    i2t_rearm_frac: 0.5
+    # ---- thermal (first-order I^2 R; uncalibrated: datasheet / placeholder)
+    ambient_c: 25.0
+    motor_r25_ohm: 10.0            # JGB37-520 12 V: 12 V / 1.2 A stall
+    motor_tempco: 0.00393
+    motor_rth: 15.0                # K/W winding -> ambient (motor_model.yaml placeholder)
+    motor_cth: 15.0                # J/K
+    motor_t_warn: 100.0
+    motor_t_limit: 110.0
+    motor_t_stop: 120.0            # class-E insulation
+    driver_r25_ohm: 0.036          # VNH5019: 2 x 18 mOhm RDS(on) in the current path
+    driver_tempco: 0.006
+    driver_rth: 40.0               # K/W junction -> ambient on the Pololu board (estimate)
+    driver_cth: 2.0
+    driver_t_warn: 110.0
+    driver_t_limit: 125.0
+    driver_t_stop: 140.0           # chip thermal shutdown >= 150 degC (reported separately via DIAG)
+    ot_limit_scale: 0.5
+    soft_stop_s: 1.0
+    estop_reset_holdoff: 0.5

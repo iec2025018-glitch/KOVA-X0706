@@ -14,7 +14,8 @@
 // to know gear ratios, wheel radii or lead-screw pitches. Floats are IEEE-754 binary32.
 //
 // Host -> board
-//   0x01 CMD     u8 flags (bit0 ENABLE, bit1 SW_ESTOP), u8 n, n x {u8 axis, u8 mode, f32 value}
+//   0x01 CMD     u8 flags (bit0 ENABLE, bit1 SW_ESTOP, bit2 CLEAR_FAULTS), u8 n, n x {u8 axis, u8 mode, f32 value}
+//                CLEAR_FAULTS: release latched board faults whose cause is gone (ignored by boards without latches)
 //                mode 0 = STOP/HOLD (DC motor: brake to 0; stepper: hold where it is)
 //                mode 1 = POSITION, value in counts (stepper / servo axes)
 //                mode 2 = VELOCITY, value in counts/s (drive wheels)
@@ -30,8 +31,10 @@
 // Board -> host
 //   0x81 STATE   u8 status, u16 vbat_mv, u8 n, n x {u8 axis, u8 aflags, f32 pos, f32 vel, f32 effort}
 //                status: bit0 HW_ESTOP (E-stop loop open: motor power cut), bit1 WATCHDOG, bit2 UNDERVOLT,
-//                        bit3 FAULT (driver fault, overcurrent, I2C/UART error)
-//                aflags: bit0 HOMED, bit1 HOMING, bit2 LIMIT_LOW, bit3 LIMIT_HIGH, bit4 FAULT, bit5 STALL
+//                        bit3 FAULT (driver fault, overcurrent, I2C/UART error),
+//                        bit4 LATCHED (motors off until CLEAR_FAULTS), bit5 OVERCURRENT, bit6 OVERTEMP, bit7 LOWBATT
+//                aflags: bit0 HOMED, bit1 HOMING, bit2 LIMIT_LOW, bit3 LIMIT_HIGH, bit4 FAULT, bit5 STALL,
+//                        bit6 OVERCURRENT, bit7 OVERTEMP
 //                effort: motor current in mA (DC) or 0 (steppers without current sensing)
 //   0x82 ACK     u8 acked_type, u8 code (0 = ok, 1 = bad axis, 2 = busy, 3 = estop, 4 = bad length)
 //   0x84 PONG    u8 protocol_version, u8 fw_major, u8 fw_minor, u8 n_axes
@@ -66,15 +69,18 @@ enum MsgType : uint8_t
   PONG = 0x84,
 };
 
-enum CmdFlags : uint8_t { CMD_ENABLE = 0x01, CMD_SW_ESTOP = 0x02 };
+enum CmdFlags : uint8_t { CMD_ENABLE = 0x01, CMD_SW_ESTOP = 0x02, CMD_CLEAR_FAULTS = 0x04 };
 enum AxisMode : uint8_t { MODE_STOP = 0, MODE_POSITION = 1, MODE_VELOCITY = 2 };
 enum StatusFlags : uint8_t
 {
-  STATUS_HW_ESTOP = 0x01, STATUS_WATCHDOG = 0x02, STATUS_UNDERVOLT = 0x04, STATUS_FAULT = 0x08
+  STATUS_HW_ESTOP = 0x01, STATUS_WATCHDOG = 0x02, STATUS_UNDERVOLT = 0x04, STATUS_FAULT = 0x08,
+  // Teensy drive firmware (firmware/teensy_drive) additions
+  STATUS_LATCHED = 0x10, STATUS_OVERCURRENT = 0x20, STATUS_OVERTEMP = 0x40, STATUS_LOWBATT = 0x80
 };
 enum AxisFlags : uint8_t
 {
-  AX_HOMED = 0x01, AX_HOMING = 0x02, AX_LIMIT_LOW = 0x04, AX_LIMIT_HIGH = 0x08, AX_FAULT = 0x10, AX_STALL = 0x20
+  AX_HOMED = 0x01, AX_HOMING = 0x02, AX_LIMIT_LOW = 0x04, AX_LIMIT_HIGH = 0x08, AX_FAULT = 0x10, AX_STALL = 0x20,
+  AX_OVERCURRENT = 0x40, AX_OVERTEMP = 0x80   // Teensy drive firmware additions
 };
 
 struct AxisCommand

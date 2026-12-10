@@ -56,10 +56,12 @@ def resolve(uri, share):
 
 def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload=0.0, payload_xyz=(0.0, 0.0, 0.08),
              preload_shift=0.0, surface='default', sensor_noise='off', notes=None, wheel_collision='cylinder',
-             noise_skip=()):
+             noise_skip=(), physics_params='', grip_overrides=''):
     root = ET.fromstring(xml)
     notes = notes if notes is not None else []
     cfg_dir = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models')
+    if physics_params:
+        notes.append(apply_physics_params(root, physics_params))
     if preload_shift:
         # what-if for the coilover preload collar: shift every spring's reference (free position) so the
         # static ride position moves by about preload_shift (negative = sits lower, more bump travel)
@@ -186,9 +188,67 @@ def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload
                     if cyl is not None:
                         g = col.find('geometry'); g.remove(cyl); ET.SubElement(g, 'sphere', {'radius': cyl.get('radius')})
         notes.append('wheel collision: sphere')
-    notes.append(masq_grip.apply(root, surface, cfg_dir))
+    notes.append(masq_grip.apply(root, surface, cfg_dir, overrides=grip_overrides))
     notes.append(masq_sensor_noise.apply(root, sensor_noise, cfg_dir, skip=noise_skip))
     return ET.tostring(root, encoding='unicode'), used, missing, followers
+
+
+def apply_physics_params(root, path):
+    """Opt-in (launch arg physics_params:=<yaml>, default '' = nothing changed): measured physics from the sysid
+    exporter (~/swerve_metrics/sysid/export_sim.py). YAML:
+      joints: {<joint>: {spring_stiffness: N/m, spring_reference: m, damping: N s/m, friction: N}}   (any subset)
+      links:  {<link>: {mass: kg, com: [x, y, z], inertia: {ixx: .., iyy: .., izz: .., ixy: .., ixz: .., iyz: ..}}}
+    Spring keys need the sprung URDF (rigid_suspension:=false); a joint or link that is not in the URDF is an error."""
+    cfg = yaml.safe_load(open(path)) or {}
+    joints = {j.get('name'): j for j in root.findall('joint')}
+    links = {l.get('name'): l for l in root.findall('link')}
+    n = 0
+    for jn, d in (cfg.get('joints') or {}).items():
+        if jn not in joints:
+            raise ValueError(f'physics_params {path}: joint {jn!r} not in the URDF')
+        j = joints[jn]
+        if 'damping' in d or 'friction' in d:
+            dyn = j.find('dynamics')
+            if dyn is None:
+                dyn = ET.SubElement(j, 'dynamics')
+            for k in ('damping', 'friction'):
+                if k in d:
+                    dyn.set(k, f'{float(d[k]):g}')
+        if 'spring_stiffness' in d or 'spring_reference' in d:
+            gz = next((g for g in root.findall('gazebo') if g.get('reference') == jn), None)
+            if gz is None:
+                gz = ET.SubElement(root, 'gazebo', {'reference': jn})
+            for k, tag in (('spring_stiffness', 'springStiffness'), ('spring_reference', 'springReference')):
+                if k in d:
+                    e = gz.find(tag)
+                    if e is None:
+                        e = ET.SubElement(gz, tag)
+                    e.text = f'{float(d[k]):g}'
+        n += 1
+    for ln, d in (cfg.get('links') or {}).items():
+        if ln not in links:
+            raise ValueError(f'physics_params {path}: link {ln!r} not in the URDF')
+        ine = links[ln].find('inertial')
+        if ine is None:
+            ine = ET.SubElement(links[ln], 'inertial')
+        if 'mass' in d:
+            m = ine.find('mass')
+            if m is None:
+                m = ET.SubElement(ine, 'mass')
+            m.set('value', f"{float(d['mass']):g}")
+        if 'com' in d:
+            o = ine.find('origin')
+            if o is None:
+                o = ET.SubElement(ine, 'origin', {'rpy': '0 0 0'})
+            o.set('xyz', ' '.join(f'{float(v):g}' for v in d['com']))
+        if 'inertia' in d:
+            i = ine.find('inertia')
+            if i is None:
+                i = ET.SubElement(ine, 'inertia')
+            for k, v in d['inertia'].items():
+                i.set(k, f'{float(v):g}')
+        n += 1
+    return f'physics_params {os.path.basename(path)}: {n} joint/link overrides'
 
 
 def controller_yaml(share):
@@ -229,7 +289,8 @@ def setup(context):
                                               preload_shift=float(arg('spring_preload_shift')),
                                               surface=arg('surface'), sensor_noise=arg('sensor_noise'), notes=notes,
                                               wheel_collision=arg('wheel_collision'),
-                                              noise_skip=('tof',) if tof_cone else ())
+                                              noise_skip=('tof',) if tof_cone else (),
+                                              physics_params=arg('physics_params'), grip_overrides=arg('grip_overrides'))
     present = {e.get('name') for e in ET.fromstring(urdf).iter('sensor')}
     tofs = sorted(n[len('tof_'):] for n in present if n and n.startswith('tof_'))
     if tof_cone and tofs:
@@ -240,6 +301,28 @@ def setup(context):
              'ros_type_name': 'sensor_msgs/msg/PointCloud2', 'gz_type_name': 'gz.msgs.PointCloudPacked',
              'direction': 'GZ_TO_ROS'} for n in tofs]
         notes.append(f'ToF: cone minimum of the 5x5 grid ({len(tofs)} sensors, tof_cone_min.py)')
+    # opt-in timing layer (timing:=realistic|passthrough|stress, default off = nothing below changes): the plant-side
+    # sensor topics move to /sim_true/..., teensy_emulator.py / timing_relay.py publish the usual names late
+    timing = arg('timing').strip().lower()
+    timing_on = timing not in ('', 'off', 'false')
+    TRUE = '/sim_true'
+    if timing_on:
+        # imported only when used, so the default launch does not depend on it
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', 'scripts', 'roboterrain'))
+        import timing_common  # noqa: E402
+        tm = timing_common.load_model('', timing, arg('timing_overrides'))      # fails early on a bad profile
+        moved = set(tm['imu']['topics'])
+        if tm['lidar'].get('enabled', True):
+            moved.add(tm['lidar']['topic'])
+        if tm['camera'].get('enabled', True):
+            moved |= set(tm['camera']['topics'])
+        for b in bridge_src:
+            if b.get('ros_topic_name') in moved:
+                b['ros_topic_name'] = TRUE + b['ros_topic_name']
+        notes.append(f'timing layer {timing}: {len(moved)} sensor topics via {TRUE}/*, /joint_states + wheel/steering '
+                     'commands via teensy_emulator.py')
+        # own file: ~/.ros/masqiller_sim/bridge.yaml is shared by every launch on this machine (other domains)
+        bridge = OUT / f'bridge_timing_{os.getpid()}.yaml'
     bridge.write_text(yaml.safe_dump(bridge_src, sort_keys=False))
     if followers:
         cy = yaml.safe_load(ctrl.read_text())
@@ -269,42 +352,98 @@ def setup(context):
 
     # Everyone (driver, leveler, demos) keeps publishing lift targets on /lift_controller/commands; lift_actuator.py
     # applies the lead-screw speed and feeds the controller, whose input is remapped to /lift_controller/slewed.
-    lift_spawner = spawner('lift_controller', ('-r /lift_controller/commands:=/lift_controller/slewed',))
+    # Stepper + absolute encoder model (opt-in, stepper_model.py): the board and the motor sit between the commands
+    # and the joints of the axes in stepper_axes; the steering / lift controllers then take /<name>/stepper (true
+    # angles), and the driver, odometry, leveler and guard read /joint_states_hw (what the board reports).
+    stp_on = arg('stepper_model') == 'true'
+    if stp_on and timing_on:
+        raise RuntimeError('stepper_model:=true and timing:=... cannot be combined yet (both re-route the steering '
+                           'commands and /joint_states); run one of them')
+    stp_axes = [a.strip() for a in arg('stepper_axes').split(',') if a.strip()] if stp_on else []
+    lift_spawner = spawner('lift_controller', ('-r /lift_controller/commands:=/lift_controller/stepper',)
+                           if 'lift' in stp_axes else ('-r /lift_controller/commands:=/lift_controller/slewed',))
+    js_hw = [('/joint_states', '/joint_states_hw')] if stp_on else []
+    stepper = [Node(package='swerve_sim_env', executable='stepper_model.py', output='screen',
+                    parameters=[sim, {'config': os.path.join(cfg_dir, 'stepper_model.yaml'),
+                                      'axes': ','.join(stp_axes),
+                                      'steer_encoders': arg('steer_encoders') == 'true',
+                                      'lift_encoders': arg('lift_encoders') == 'true',
+                                      'slip': arg('stepper_slip') == 'true',
+                                      'initial_steer_deg': arg('initial_steer_deg')}])] if stp_on else []
 
-    jsb = spawner('joint_state_broadcaster')
+    jsb = spawner('joint_state_broadcaster', (f'-r /joint_states:={TRUE}/joint_states',) if timing_on else ())
+    js_true = [('/joint_states', f'{TRUE}/joint_states')] if timing_on else []   # plant-side nodes see the ideal states
     # A5 motor model: drivers keep publishing wheel speeds on /wheel_controller/commands; motor_model.py turns them
     # into what the real DC motors can do (torque-speed curve, current limit, battery sag) on /wheel_controller/motor
     motor_on = arg('motor_model') == 'true'
-    wheel_spawner = spawner('wheel_controller', ('-r /wheel_controller/commands:=/wheel_controller/motor',) if motor_on else ())
+    # 3-wheel fault-tolerance study (all off by default): fault_injection starts fault_injector.py (steering relay +
+    # drive faults through the motor model), fault_mode:=aware the driver's / odometry's fault-aware allocation,
+    # fault_detector the detector -> /fault/failed_wheels bridge
+    fault_inj = arg('fault_injection') == 'true'
+    fault_aware = {'fault_mode': arg('fault_mode')} if arg('fault_mode') != 'off' else None
+    faults = ([Node(package='swerve_sim_env', executable='fault_injector.py', output='screen', parameters=[sim])]
+              if fault_inj else []) + \
+             ([Node(package=PKG, executable='fault_detector.py', output='screen',
+                    parameters=[sim, {'steer_cmd_topic': '/steering_controller/commands_raw' if fault_inj
+                                      else '/steering_controller/commands'}])] if arg('fault_detector') == 'true' else [])
+    wheel_spawner = spawner('wheel_controller', ('-r /wheel_controller/commands:=/wheel_controller/motor',) if motor_on else
+                            (f'-r /wheel_controller/commands:={TRUE}/wheel_controller/commands',) if timing_on else ())
     motor = [Node(package='swerve_sim_env', executable='motor_model.py', output='screen',
-                  parameters=[sim, {'config': os.path.join(get_package_share_directory('swerve_sim_env'), 'config',
+                  parameters=[sim, {'config': arg('motor_config') or os.path.join(get_package_share_directory('swerve_sim_env'), 'config',
                                                            'masqiller_models', 'motor_model.yaml'),
-                                      'variant': arg('motor_variant')}])] if motor_on else []
-    others = [spawner(n) for n in ('width_controller', 'steering_controller')
-              + (('follower_controller',) if followers else ())] + [lift_spawner, wheel_spawner]
-    lift_act = Node(package='swerve_sim_env', executable='lift_actuator.py', output='screen', parameters=[sim])
+                                      'variant': arg('motor_variant')}]
+                  + ([{'fault_topic': '/fault_injector/state'}] if fault_inj else []),
+                  remappings=[('/wheel_controller/commands', f'{TRUE}/wheel_controller/commands')] + js_true
+                  if timing_on else [])] if motor_on else []
+    steer_spawner = spawner('steering_controller',
+                            (f'-r /steering_controller/commands:={TRUE}/steering_controller/commands',) if timing_on else
+                            ('-r /steering_controller/commands:=/steering_controller/stepper',) if 'steer' in stp_axes else ())
+    others = [spawner('width_controller'), steer_spawner] + [spawner(n) for n in (
+              ('follower_controller',) if followers else ())] + [lift_spawner, wheel_spawner]
+    lift_act = Node(package='swerve_sim_env', executable='lift_actuator.py', output='screen', parameters=[sim],
+                    remappings=js_true)
     follower = [Node(package='swerve_sim_env', executable='mimic_follower.py', output='screen',
-                     parameters=[sim, {'followers': followers}])] if followers else []
+                     parameters=[sim, {'followers': followers}], remappings=js_true)] if followers else []
+    tparams = [sim, {'profile': timing, 'overrides': arg('timing_overrides')}]
+    timing_nodes = [Node(package='swerve_sim_env', executable='teensy_emulator.py', output='screen', parameters=tparams),
+                    Node(package='swerve_sim_env', executable='timing_relay.py', output='screen', parameters=tparams)
+                    ] if timing_on else []
     # Stage D1 stability guard: live tip margin; slows, blocks narrowing and module swings, stops near the limit.
     # Commands still go to /cmd_vel and /track_width_offset; the driver then listens to the *_safe topics.
     guard_on = arg('stability_guard') == 'true'
-    driver = Node(package=PKG, executable='swerve_driver.py', output='screen', parameters=[sim],
-                  remappings=[('/cmd_vel', '/cmd_vel_safe'), ('/track_width_offset', '/track_width_offset_safe')]
-                  if guard_on else [])
+    driver = Node(package=PKG, executable='swerve_driver.py', output='screen',
+                  parameters=[sim] + ([{'steer_rate_scale_topic': '/stepper_model/steer_rate_scale'}]
+                                      if 'steer' in stp_axes and arg('steer_encoders') == 'true' else [])
+                  + ([fault_aware] if fault_aware else [])
+                  + ([{'speed_scale_topic': '/safety/speed_scale'}] if arg('safety') == 'true' else []),
+                  remappings=([('/cmd_vel', '/cmd_vel_safe'), ('/track_width_offset', '/track_width_offset_safe')]
+                              if guard_on else []) + js_hw
+                  + ([('/steering_controller/commands', '/steering_controller/commands_raw')] if fault_inj else []))
     # wheel odometry -> /odom; it also publishes the odom -> base_footprint TF until an EKF takes that over
     odom = Node(package=PKG, executable='swerve_odometry.py', output='screen',
-                parameters=[sim, {'publish_tf': LaunchConfiguration('odom_tf').perform(context) == 'true'}])
+                parameters=[sim, {'publish_tf': LaunchConfiguration('odom_tf').perform(context) == 'true'}]
+                + ([fault_aware] if fault_aware else []),
+                remappings=js_hw)
     # optional active posture (corner lifts): load balance + body levelling, see corner_leveler.py
     # Gazebo's IMU orientation is ground truth even with noise on; with imu_filter the attitude comes from a
     # complementary filter on the (noisy) gyro + accel instead, as on the real robot. auto = on when sensor_noise != off
     filt = arg('imu_filter') == 'true' or (arg('imu_filter') == 'auto' and arg('sensor_noise') != 'off')
     imu_filt = [Node(package='swerve_sim_env', executable='imu_complementary.py', output='screen',
                      parameters=[sim])] if filt else []
+    # leveler_profile (opt-in, default = unchanged): load_balance = load-space twist, lean to the polygon centre,
+    # traction mode, width hint (~/swerve_metrics/research/load_balancing); leveler_imu: the leveller's IMU topic
+    # (e.g. /imu/data_fused: tilt then comes from the accelerometer, the fused message has no orientation)
+    lev_p = {'level_body': arg('level_body') == 'true'}
+    if arg('leveler_profile') == 'load_balance':
+        lev_p.update({'load_mode': 'load', 'lean_mode': 'centre', 'traction_mode': True, 'width_hint': True,
+                      'tilt_source': 'auto'})
+    if arg('leveler_imu'):
+        lev_p.update({'imu_topic': arg('leveler_imu'), 'tilt_source': 'auto'})
     leveler = [Node(package=PKG, executable='corner_leveler.py', output='screen',
-                    remappings=[('/imu/data', '/imu/data_filtered')] if filt else [],
-                    parameters=[sim, {'level_body': arg('level_body') == 'true'}])] if arg('leveler') == 'true' else []
+                    remappings=([('/imu/data', '/imu/data_filtered')] if filt and not arg('leveler_imu') else []) + js_hw,
+                    parameters=[sim, lev_p])] if arg('leveler') == 'true' else []
     guard = [Node(package=PKG, executable='stability_guard.py', output='screen', parameters=[sim],
-                  remappings=[('/imu/data', '/imu/data_filtered')] if filt else [])] if guard_on else []
+                  remappings=([('/imu/data', '/imu/data_filtered')] if filt else []) + js_hw)] if guard_on else []
     # sensor realism extras
     tof_relay = [Node(package='swerve_sim_env', executable='tof_cone_min.py', output='screen',
                       parameters=[sim, {'sensors': tofs}, {f'noise_{k}': v for k, v in
@@ -318,11 +457,27 @@ def setup(context):
         extras.append(Node(package='swerve_sim_env', executable='depth_noise.py', output='screen', parameters=[sim, dn]))
         msg += f"; depth_noise.py -> {dn['out_topic']} (k {dn['k']:.5f} 1/m)"
     sd = masq_sensor_noise.sensor_delay_params(arg('sensor_noise') if noise_on else 'datasheet', cfg_dir)
-    if want('sensor_delay') and present and sd:
+    if want('sensor_delay') and present and sd and timing_on:
+        msg += '; sensor_delay.py not started (the timing layer models the latency)'
+    elif want('sensor_delay') and present and sd:
         extras.append(Node(package='swerve_sim_env', executable='sensor_delay.py', output='screen', parameters=[sim, sd]))
         msg += f"; sensor_delay.py: {len(sd['topics'])} topics -> *{sd['suffix']}"
-    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + tof_relay + extras + [
-            RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + motor))]
+    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + timing_nodes + tof_relay + extras + [
+            RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + motor + stepper + faults))] \
+        + safety_nodes(arg, sim, motor_on)
+
+
+def safety_nodes(arg, sim, motor_on):
+    """Opt-in (safety:=true) masqiller_safety layer: safety_supervisor.py + teensy_sim.py (board heartbeat stand-in fed
+    by the motor model); swerve_driver then gets speed_scale_topic /safety/speed_scale (speed limit + dead man)."""
+    if arg('safety') != 'true':
+        return []
+    cfg = os.path.join(get_package_share_directory('masqiller_safety'), 'config', 'safety.yaml')
+    over = {} if motor_on else {'current_source': 'none', 'battery_topic': '', 'require_battery': False}
+    return [Node(package='masqiller_safety', executable='safety_supervisor.py', name='safety_supervisor',
+                 output='screen', parameters=[cfg, sim, over]),
+            Node(package='masqiller_safety', executable='teensy_sim.py', name='teensy_sim', output='screen',
+                 parameters=[sim])]
 
 
 def generate_launch_description():
@@ -339,6 +494,11 @@ def generate_launch_description():
         DeclareLaunchArgument('spring_preload_shift', default_value='0', description='what-if: move the static ride position of every spring (m, negative = more bump travel)'),
         DeclareLaunchArgument('leveler', default_value='false', description='true: corner lifts balance wheel loads (and level the body)'),
         DeclareLaunchArgument('level_body', default_value='true', description='with leveler: also level roll/pitch from the IMU'),
+        DeclareLaunchArgument('leveler_profile', default_value='default',
+                              description='with leveler: default (10 Dec behaviour) | load_balance (load-space twist, lean to the '
+                                          'polygon centre, traction mode, width hint; research/load_balancing/ANALYSIS.md)'),
+        DeclareLaunchArgument('leveler_imu', default_value='',
+                              description='with leveler: IMU topic, e.g. /imu/data_fused (empty = /imu/data, or /imu/data_filtered with imu_filter)'),
         DeclareLaunchArgument('drop_sensors', default_value='', description='comma list of sensor-name prefixes to leave out, e.g. tof or tof,d435i'),
         DeclareLaunchArgument('payload_kg', default_value='0', description='extra payload box bolted to base_link (kg)'),
         DeclareLaunchArgument('payload_xyz', default_value='0 0 0.08', description='payload CoG in base_link (m)'),
@@ -359,13 +519,49 @@ def generate_launch_description():
                               description='wheel contact shape: cylinder (CAD) | sphere (robust on heightmaps/meshes)'),
         DeclareLaunchArgument('motor_variant', default_value='',
                               description='with motor_model: JGB37 variant from motor_model.yaml (empty = the yaml default)'),
+        DeclareLaunchArgument('safety', default_value='false',
+                              description='true: masqiller_safety supervisor + teensy_sim (watchdogs, E-stop latch, LiPo '
+                                          'cut-off, over-current); swerve_driver gets speed_scale_topic. Use with motor_model:=true'),
         DeclareLaunchArgument('stability_guard', default_value='false',
                               description='true: stability_guard.py filters /cmd_vel and /track_width_offset by the live tip margin (Stage D1)'),
         DeclareLaunchArgument('imu_filter', default_value='auto',
                               description='attitude from imu_complementary.py on /imu/data_filtered (leveler uses it): auto (on with sensor_noise) | true | false'),
         DeclareLaunchArgument('motor_model', default_value='false',
                               description='A5: true = wheel commands pass through the DC-motor + battery model (motor_model.py)'),
+        DeclareLaunchArgument('fault_injection', default_value='false',
+                              description='3-wheel study: true = fault_injector.py (drive faults via the motor model, needs '
+                                          'motor_model:=true; steering-stuck relay); faults on /fault_injector/command'),
+        DeclareLaunchArgument('fault_mode', default_value='off',
+                              description='off | aware: swerve_driver / swerve_odometry fault-aware allocation (/fault/failed_wheels)'),
+        DeclareLaunchArgument('fault_detector', default_value='false',
+                              description='true = fault_detector.py (current / encoder / steering checks -> /fault/failed_wheels)'),
+        DeclareLaunchArgument('motor_config', default_value='',
+                              description='with motor_model: path of another motor_model.yaml (empty = the package one), e.g. a sysid export'),
+        DeclareLaunchArgument('physics_params', default_value='',
+                              description='sysid: YAML of measured spring / damper / friction / link inertial overrides (empty = URDF unchanged)'),
+        DeclareLaunchArgument('grip_overrides', default_value='',
+                              description='sysid: YAML with measured grip presets merged over grip_presets.yaml (empty = none)'),
         DeclareLaunchArgument('controller_rate', default_value='',
                               description='controller_manager update rate in Hz (empty = ros2_controllers.yaml, 100)'),
+        DeclareLaunchArgument('stepper_model', default_value='false',
+                              description='true = steering / lift commands pass through the NEMA17 stepper + board model '
+                                          '(stepper_model.py: pull-out curve, lost steps; config stepper_model.yaml)'),
+        DeclareLaunchArgument('stepper_axes', default_value='steer,lift',
+                              description='with stepper_model: axes it covers (steer, lift or both)'),
+        DeclareLaunchArgument('steer_encoders', default_value='false',
+                              description='with stepper_model: AS5600 absolute encoders on the steering axes (closed loop, '
+                                          'step-loss re-sync, auto-homing; /steer_encoders)'),
+        DeclareLaunchArgument('lift_encoders', default_value='false',
+                              description='with stepper_model: AS5600 on each lift screw (multi-turn; /lift_encoders)'),
+        DeclareLaunchArgument('stepper_slip', default_value='true',
+                              description='with stepper_model: false = ideal motor (board logic and encoders only)'),
+        DeclareLaunchArgument('initial_steer_deg', default_value='',
+                              description='with stepper_model: true module angles at power-up, e.g. 20,-35,60,-10 (homing test)'),
+        DeclareLaunchArgument('timing', default_value='off',
+                              description='timing layer (config/masqiller_models/timing_model.yaml): off | realistic | '
+                                          'passthrough | stress: Teensy link, encoder windows, IMU batching, command '
+                                          'latency (teensy_emulator.py), lidar scan skew + camera latency (timing_relay.py)'),
+        DeclareLaunchArgument('timing_overrides', default_value='',
+                              description='with timing: JSON merged over the profile, e.g. {"link": {"drop_up": 0.05}}'),
         OpaqueFunction(function=setup),
     ])

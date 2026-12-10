@@ -50,7 +50,7 @@ controller_server:
     general_goal_checker:
       stateful: true
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.15
+      xy_goal_tolerance: 0.07          # was 0.15; ground-truth goal criterion is < 0.10 m
       yaw_goal_tolerance: 0.25
       path_length_tolerance: 1.0
     PathHandler:
@@ -213,11 +213,12 @@ local_costmap:
         side_limit_deg_lift0: [18.0, 30.0, 30.0]
         side_limit_deg_liftmax: [13.0, 30.0, 30.0]
         lift_max_m: 0.08
-        # real JGB37 drive motors hold only ~4-8 deg of climb: grade along robot->cell direction, cost (not lethal)
+        # drive motor (330 rpm JGB37 encoder variant, motor_model default) climbs only ~5-8 deg: grade along the
+        # robot->cell direction costs from 4 deg and is lethal from 7.5 deg (descents are not penalised)
         uphill_free_deg: 4.0
-        uphill_full_deg: 8.0
+        uphill_full_deg: 7.5
         uphill_cost: 180.0
-        uphill_lethal: false
+        uphill_lethal: true
         rough_free_m: 0.01
         rough_full_m: 0.04
         rough_cost: 120.0
@@ -308,11 +309,12 @@ global_costmap:
         side_limit_deg_lift0: [18.0, 30.0, 30.0]
         side_limit_deg_liftmax: [13.0, 30.0, 30.0]
         lift_max_m: 0.08
-        # real JGB37 drive motors hold only ~4-8 deg of climb: grade along robot->cell direction, cost (not lethal)
+        # drive motor (330 rpm JGB37 encoder variant, motor_model default) climbs only ~5-8 deg: grade along the
+        # robot->cell direction costs from 4 deg and is lethal from 7.5 deg (descents are not penalised)
         uphill_free_deg: 4.0
-        uphill_full_deg: 8.0
+        uphill_full_deg: 7.5
         uphill_cost: 180.0
-        uphill_lethal: false
+        uphill_lethal: true
         rough_free_m: 0.01
         rough_full_m: 0.04
         rough_cost: 120.0

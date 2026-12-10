@@ -9,7 +9,8 @@ SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 DOM=89; PART=${PART:-vision}; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART; TAG=${TAG:-$WN}
 MINMEM=${MINMEM:-7500}
-~/swerve_metrics/masqiller_tests/sim_gate.sh $MINMEM || exit 1      # shared machine-wide launch gate
+# shared machine-wide launch gate; run from a snapshot so an edit of sim_gate.sh while we block in it cannot break it
+cp ~/swerve_metrics/masqiller_tests/sim_gate.sh $S/.sim_gate_snapshot.sh && bash $S/.sim_gate_snapshot.sh $MINMEM || exit 1
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}

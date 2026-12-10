@@ -1,0 +1,19 @@
+# ONE exclusive hold: flat 2 ms uncapped profile (robot/sensor/physics factors) + yosemite core vs core_fast
+X_nosens   flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_sens     flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_cams     flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true LAUNCH_EXTRA=drop_sensors:=tof,lidar_2d,imu PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_tof      flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true LAUNCH_EXTRA=drop_sensors:=d435i,camera_rear,lidar_2d,imu PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_lidar    flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true LAUNCH_EXTRA=drop_sensors:=d435i,camera_rear,tof,imu PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_imu      flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true LAUNCH_EXTRA=drop_sensors:=d435i,camera_rear,tof,lidar_2d PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_stages   flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=cascade:=stages PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_nocasc   flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=cascade:=false PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_motor    flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=motor_model:=true PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_cm50     flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=controller_rate:=50 PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_cap      flat_s2cap.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_s1       flat_s1.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_pgs      flat_pgs.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_pgs10    flat_pgs_it10.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_bullet   flat_bullet.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_mc4      flat_mc4.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_core     yosemite_core_masq.sdf yosemite_core 9.5 -6.5 4.40 0 rtf_prof.py SENSORS=true PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12
+X_corefast yosemite_core_fast_masq.sdf yosemite_core_fast 9.5 -6.5 4.40 0 rtf_prof.py SENSORS=true PHASES=settle:5,rest:15,straight:12,arc:12,slalom:12

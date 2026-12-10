@@ -161,7 +161,8 @@ def sec_slip(min_age_s=300):
                 h.update(str(os.path.getsize(p)).encode())
                 with open(p, 'rb') as fh:
                     h.update(fh.read(1 << 20))
-        emit(pre + 'data_fingerprint', h.hexdigest()[:12], 'size + first MB of the jsonl (+ _gt); changes when re-recorded')
+        emit(pre + 'data_fingerprint', h.hexdigest()[:12], 'size + first MB of the jsonl (+ _gt); changes when re-recorded',
+             warn_only=True, source=f'slip/data/{os.path.basename(f)} as recorded by the slip agent')
         t0 = time.time()
         rows = analyze.load(f)
         outs, _ = analyze.replay(rows, {})
@@ -170,14 +171,17 @@ def sec_slip(min_age_s=300):
         for nm in names:
             r = analyze.scenario_metrics(nm, rows, outs)
             if r['expect'] == 'none':
-                emit(pre + f'{nm}.false_alarms', r['false_alarms'], f"normal driving {r.get('drive_s')} s")
+                emit(pre + f'{nm}.false_alarms', r['false_alarms'], f"normal driving {r.get('drive_s')} s", mode='eq')
             else:
                 emit(pre + f'{nm}.detected', r.get('detect') is not None, f"expect {r['expect']}, first {r.get('first')}")
-                emit(pre + f'{nm}.latency_s', r.get('latency'), f"gt_event {r.get('gt_event')} s, detect {r.get('detect')} s", 's')
+                if r.get('detect') is not None:
+                    emit(pre + f'{nm}.detect_s', r['detect'], f"first {r['expect']} after the drive start", 's', tol=0.15)
+                if r.get('latency') is not None:         # undefined without a ground-truth event
+                    emit(pre + f'{nm}.latency_s', r['latency'], f"gt_event {r.get('gt_event')} s, detect {r.get('detect')} s", 's', tol=0.1)
                 if r.get('latency') is not None:
                     lat.append(r['latency'])
         emit(pre + 'max_latency_s', max(lat) if lat else None, f'over {len(lat)} scenarios with a gt event; gate < 0.5 s', 's')
-        emit(pre + 'replay_wall_s', time.time() - t0, 'replay time (info)', 's')
+        emit(pre + 'replay_wall_s', time.time() - t0, 'replay time (info)', 's', mode='info')
 
 
 # ------------------------------------------------------------------------------------------------ lint
@@ -282,7 +286,7 @@ def sec_mesh():
             bad.append(f'{os.path.relpath(p, models)} v {v} vn {vn} f {f}')
     emit('offline.mesh.collision_obj_bad', len(bad), '; '.join(bad[:8]) or f'{len(paths)} collision .obj checked')
     emit('offline.mesh.collision_obj_missing', len(missing), '; '.join(sorted(missing)[:8]) or 'all referenced meshes exist')
-    emit('offline.mesh.collision_obj_count', len(paths), 'collision .obj files checked (info)')
+    emit('offline.mesh.collision_obj_count', len(paths), 'collision .obj files checked (info)', mode='info')
 
 
 # ------------------------------------------------------------------------------------------------ compile
@@ -300,7 +304,7 @@ def sec_compile():
                     except Exception as e:  # noqa: BLE001
                         bad.append(f'{p.replace(HOME, "~")}: {type(e).__name__} {e}'[:160])
     emit('offline.compile.failures', len(bad), '; '.join(bad[:6]) or f'{n} files compile')
-    emit('offline.compile.files', n, 'python files compiled (info)')
+    emit('offline.compile.files', n, 'python files compiled (info)', mode='info')
 
 
 SECTIONS = dict(motor=sec_motor, imu=sec_imu, slope=sec_slope, slip=sec_slip, lint=sec_lint, xacro=sec_xacro,

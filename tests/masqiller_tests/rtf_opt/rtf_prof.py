@@ -160,6 +160,13 @@ def main():
               f"hz {hz}", flush=True)
     cmd['t'] = Twist(); time.sleep(0.5)
     rep['load_end'] = open('/proc/loadavg').read().split()[0]
+    for pid, nm in pmap.items():
+        if nm == 'gz-server':
+            try:
+                st = {l.split(':')[0]: int(l.split()[1]) for l in open(f'/proc/{pid}/status') if l.startswith(('VmRSS', 'VmHWM'))}
+                rep['server_rss_mb'], rep['server_hwm_mb'] = st['VmRSS'] // 1024, st['VmHWM'] // 1024
+            except Exception:
+                pass
     rep['mem_avail_mb'] = int(next(l for l in open('/proc/meminfo') if l.startswith('MemAvailable')).split()[1]) // 1024
     stop.set()
     print('REPORT ' + json.dumps(rep), flush=True)

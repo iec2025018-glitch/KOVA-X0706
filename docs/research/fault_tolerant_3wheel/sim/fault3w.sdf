@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<!-- 3-wheel fault-tolerance study: flat area round the origin (square, figure-8, top speed, spin) and ramps of
+     [2, 4, 6, 8, 10] deg at y = [6.0, 8.0, 10.0, 12.0, 14.0] m, foot at x = 1.0 m, 2.5 m long, rising along +x. mu 1.0. -->
+<sdf version="1.9">
+  <world name="fault3w">
+    <physics name="2ms" type="ignored"><max_step_size>0.002</max_step_size><real_time_factor>1.0</real_time_factor></physics>
+    <gravity>0 0 -9.81</gravity>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <model name="ground_plane"><static>true</static><link name="link">
+      <collision name="c"><geometry><plane><normal>0 0 1</normal><size>60 60</size></plane></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision></link></model>
+    <model name="ramp_2"><static>true</static><pose>2.2510 6.0 -0.0063 0 -0.034907 0</pose><link name="link">
+      <collision name="c"><geometry><box><size>2.5 1.0 0.1</size></box></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+      <visual name="v"><geometry><box><size>2.5 1.0 0.1</size></box></geometry></visual></link></model>
+    <model name="ramp_4"><static>true</static><pose>2.2504 8.0 0.0373 0 -0.069813 0</pose><link name="link">
+      <collision name="c"><geometry><box><size>2.5 1.0 0.1</size></box></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+      <visual name="v"><geometry><box><size>2.5 1.0 0.1</size></box></geometry></visual></link></model>
+    <model name="ramp_6"><static>true</static><pose>2.2484 10.0 0.0809 0 -0.104720 0</pose><link name="link">
+      <collision name="c"><geometry><box><size>2.5 1.0 0.1</size></box></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+      <visual name="v"><geometry><box><size>2.5 1.0 0.1</size></box></geometry></visual></link></model>
+    <model name="ramp_8"><static>true</static><pose>2.2448 12.0 0.1245 0 -0.139626 0</pose><link name="link">
+      <collision name="c"><geometry><box><size>2.5 1.0 0.1</size></box></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+      <visual name="v"><geometry><box><size>2.5 1.0 0.1</size></box></geometry></visual></link></model>
+    <model name="ramp_10"><static>true</static><pose>2.2397 14.0 0.1678 0 -0.174533 0</pose><link name="link">
+      <collision name="c"><geometry><box><size>2.5 1.0 0.1</size></box></geometry>
+        <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+      <visual name="v"><geometry><box><size>2.5 1.0 0.1</size></box></geometry></visual></link></model>
+  </world>
+</sdf>

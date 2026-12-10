@@ -116,7 +116,7 @@ def main():
         rclpy.spin_once(n, timeout_sec=0.1)
     loc = start(['ros2', 'launch', 'masqiller_navigation', 'localization.launch.py', 'sim:=true'], 'localization')
     extra = []
-    if MODE == 'rubicon':
+    if MODE in ('rubicon', 'yosemite'):
         rough = os.path.join(LOGS, f'rough_params_{TAG}.yaml')
         subprocess.run([sys.executable, os.path.join(HERE, 'make_rough_params.py'), rough], check=True)
         extra = ['slam:=false', f'params_file:={rough}']
@@ -236,7 +236,9 @@ def main():
             print('GOAL ' + json.dumps(rec), flush=True)
             n.spin_for(1.0)
         ok = [g for g in rep['goals'] if g.get('status') == 'SUCCEEDED']
-        rep['summary'] = dict(sent=len(GOALS), succeeded=len(ok),
+        gt_ok = [g for g in ok if g['final_err_m'] < 0.10]
+        rep['summary'] = dict(sent=len(GOALS), succeeded=len(ok), succeeded_gt_10cm=len(gt_ok),
+                              total_time_s=round(sum(g.get('time_s', 0) for g in rep['goals']), 1),
                               mean_time_s=round(sum(g['time_s'] for g in ok) / len(ok), 1) if ok else None,
                               mean_final_err_ok_m=round(sum(g['final_err_m'] for g in ok) / len(ok), 3) if ok else None,
                               max_final_err_ok_m=max((g['final_err_m'] for g in ok), default=None),
@@ -252,7 +254,7 @@ def main():
             pass
         stop(nav)
         stop(loc)
-        if MODE == 'rubicon':
+        if MODE in ('rubicon', 'yosemite'):
             stop(tfp)
     try:
         log = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logs', f'nav_{os.environ.get("TAG", "nav")}.log')).read()

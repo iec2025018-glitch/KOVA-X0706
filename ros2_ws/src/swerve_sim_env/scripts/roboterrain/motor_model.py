@@ -85,6 +85,10 @@ class Motor:
     def __init__(self, var, c, dt):
         self.N, self.R25, self.Kt25, self.I0, self.eta, self.vn = motor_constants(var)
         self.rot_in = float(var.get('rotor_inertia', c.get('rotor_inertia', 1.5e-6)))
+        # opt-in variant keys from the sysid bench fit (fit_motor.py --bench); absent = 0 / the global value, so
+        # every datasheet variant behaves exactly as before
+        self.cv = float(var.get('viscous_current_a_per_rad_s', 0.0))    # no-load current per output rad/s
+        self.vb = float(var.get('brush_drop_v', 0.0))                    # brush drop, adds to the driver drop
         r = c.get('wheel_radius', 0.04)
         self.Jw = c.get('wheel_inertia', 1.45e-4)
         self.Jveh = c.get('vehicle_mass_kg', 14.96) * r * r / 4 + self.Jw
@@ -93,7 +97,8 @@ class Motor:
         self.c = c
         self.Rdrv = c.get('driver_resistance_ohm', 0.0); self.drop = c.get('driver_drop_v', 0.0)
         self.ilim = c.get('current_limit_a', 2.5)
-        self.tf = c.get('effort_filter_s', 0.04); self.te = c.get('electrical_time_constant_s', 0.002)
+        self.tf = c.get('effort_filter_s', 0.04)
+        self.te = float(var.get('electrical_time_constant_s', c.get('electrical_time_constant_s', 0.002)))
         self.T = c.get('ambient_c', 25.0)
         self.w_c = None; self.w_out = 0.0; self.acc = 0.0
         self.eff_f = 0.0; self.acc_f = 0.0; self.eff_used = 0.0
@@ -114,7 +119,7 @@ class Motor:
 
     def nominal(self):
         Rm, R, Ko = self.consts()
-        w0 = (self.vn - self.I0 * R) / Ko; ts = Ko * self.eta * (self.vn / R - self.I0)
+        w0 = (self.vn - self.vb - self.I0 * R) / (Ko + self.cv * R); ts = Ko * self.eta * ((self.vn - self.vb) / R - self.I0)
         return dict(R_ohm=round(R, 3), Kt_motor=round(Ko / self.N, 5), Ko_out=round(Ko, 4), eta=round(self.eta, 3),
                     ratio=self.N, I0=self.I0, w0_nom=round(w0, 3), tau_stall_nom=round(ts, 4),
                     J_tot=round(self.Jtot, 6), J_rotor_out=round(self.Jrot, 6),
@@ -136,7 +141,7 @@ class Motor:
         load; None = this wheel's own filtered effort (load_sharing: wheel)."""
         c = self.c
         Rm, R, Ko = self.consts()
-        V = max(V - self.drop, 0.0)
+        V = max(V - self.drop - self.vb, 0.0)
         if self.w_c is None: self.w_c = self.w_out = w_meas
         # ---- direction frame: + = direction of the request
         s = self.direction(req)
@@ -148,16 +153,17 @@ class Motor:
         self.tau_L = s * eff_dir - self.c.get('inertial_effort_ratio', 1.0) * self.Jveh * self.acc_f
         wc, tl, rq = s * self.w_c, s * self.tau_L, abs(req)
         fs = lambda w: math.tanh(w / 0.5)                    # friction (I0) direction, smooth through zero
+        fr = lambda w: self.I0 * fs(w) + self.cv * w         # friction current: Coulomb + (opt-in) viscous
         i_f = max(-self.ilim, min(self.ilim, (V - Ko * wc) / R))
-        tau_av = Ko * self.eta * (i_f - self.I0 * fs(wc))     # full forward drive at speed wc
+        tau_av = Ko * self.eta * (i_f - fr(wc))              # full forward drive at speed wc
         i_r = max(-self.ilim, min(self.ilim, (-V - Ko * wc) / R))
-        tau_brk = Ko * (-i_r + self.I0 * fs(wc))             # full reverse drive (braking) at speed wc
+        tau_brk = Ko * (-i_r + fr(wc))                       # full reverse drive (braking) at speed wc
         # steady max speed under load tl (motoring line, or above w0 when the load pushes)
         i_need = self.I0 + (tl / (Ko * self.eta) if tl >= 0 else tl * self.eta / Ko)
         if i_need > self.ilim:
             w_line = -abs(V / Ko)                            # current limit below the load: cannot hold speed
         else:
-            w_line = (V - i_need * R) / Ko
+            w_line = (V - i_need * R) / (Ko + self.cv * R)
         if not c.get('allow_backdrive', False): w_line = max(w_line, 0.0)
         wm = s * w_meas
         if rq >= wc:
@@ -192,10 +198,10 @@ class Motor:
         tau_m = self.tau_L + self.Jtot * s * acc_dyn
         # bounded by what the motor can make at the wheel's real speed (full forward / full reverse drive)
         i_fm = max(-self.ilim, min(self.ilim, (V - Ko * wm) / R)); i_rm = max(-self.ilim, min(self.ilim, (-V - Ko * wm) / R))
-        t_hi = Ko * self.eta * (i_fm - self.I0 * fs(wm)); t_lo = -Ko * (-i_rm + self.I0 * fs(wm))
+        t_hi = Ko * self.eta * (i_fm - fr(wm)); t_lo = -Ko * (-i_rm + fr(wm))
         tau_m = s * max(t_lo, min(t_hi, s * tau_m))
         drive = tau_m * w_meas >= 0 or abs(w_meas) < 0.3    # stalled / creeping: motoring (stall current)
-        i = self.I0 * fs(w_meas) + (tau_m / (Ko * self.eta) if drive else tau_m * self.eta / Ko)
+        i = fr(w_meas) + (tau_m / (Ko * self.eta) if drive else tau_m * self.eta / Ko)
         self.i = max(-self.ilim, min(self.ilim, i))
         p = (Ko * w_meas + self.i * R) * self.i              # electrical power into motor + driver
         eta_d = c.get('driver_efficiency', 0.95)
@@ -304,11 +310,11 @@ class MotorModel(Node):
             if mode == 'free':
                 out[k] = self.free_speed.get(k, w_meas)
                 m.i = 0.0; m.p_batt = 0.0
-            else:                                              # locked: stalled motor, driver still drives it
+            else:          # locked: stalled motor; the wheel-speed PI saturates, so the driver applies full voltage
                 out[k] = 0.0
                 Rm, R, Ko = m.consts()
-                duty = max(-1.0, min(1.0, self.req[k] / max((m.vn - m.I0 * R) / Ko, 1e-3)))
-                m.i = max(-m.ilim, min(m.ilim, duty * max(V - m.drop, 0.0) / R)) if abs(self.req[k]) > 0.1 else 0.0
+                i_st = min(max(V - m.drop, 0.0) / R, m.ilim)
+                m.i = math.copysign(i_st, self.req[k]) if abs(self.req[k]) > 0.1 else 0.0
                 m.p_batt = m.i * m.i * R / self.c.get('driver_efficiency', 0.95)
         return out
 

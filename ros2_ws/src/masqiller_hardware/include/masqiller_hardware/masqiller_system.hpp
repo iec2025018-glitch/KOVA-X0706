@@ -19,6 +19,7 @@
 #include "masqiller_hardware/transport.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/empty.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
 
 namespace masqiller_hardware
@@ -61,6 +62,7 @@ private:
     std::vector<size_t> joints;  // joints driven by this axis (both width joints share one)
     // runtime
     double pos = 0.0, vel = 0.0, eff = 0.0;
+    float raw_eff = 0.f;         // device effort as sent by the board (mA for DC motors)
     uint8_t flags = 0;
     bool seen = false;
     double target = 0.0;         // slewed position target actually sent (joint units)
@@ -86,6 +88,7 @@ private:
     protocol::StateMsg state;
     bool have_state = false;
     Clock::time_point last_rx{};
+    uint32_t rx_states = 0;      // STATE frames received (heartbeat counter)
     uint8_t seq = 0;
     std::vector<int> axes;       // indices into axes_
   };
@@ -100,6 +103,8 @@ private:
   double homing_timeout_ = 30.0;
   std::vector<std::string> homing_order_;
   std::string watchdog_topic_, estop_topic_;
+  std::string heartbeat_topic_, fault_reset_topic_;
+  std::atomic<int> clear_faults_{0};   // CMD frames still to carry CLEAR_FAULTS
   double rearm_threshold_ = 0.05;   // rad/s: wheels re-arm after an E-stop only once commanded ~0
 
   std::vector<Joint> joints_;
@@ -128,6 +133,13 @@ private:
     std::vector<bool> link_ok;
     uint32_t crc_errors = 0;
     std::string fault;
+    // heartbeat (fresh STATE data, published at 50 Hz while frames arrive)
+    uint32_t rx_states = 0;
+    uint8_t status_or = 0;
+    uint16_t vbat_min_mv = 0;
+    std::vector<std::string> axis_names;
+    std::vector<uint8_t> axis_flags;
+    std::vector<float> axis_raw_eff;
   };
   std::mutex snap_mtx_;
   Snapshot snap_;
@@ -136,6 +148,10 @@ private:
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr estop_sub_;
   rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diag_pub_;
   rclcpp::TimerBase::SharedPtr diag_timer_;
+  rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticStatus>::SharedPtr hb_pub_;
+  rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr reset_sub_;
+  rclcpp::TimerBase::SharedPtr hb_timer_;
+  uint32_t hb_last_rx_ = 0;
 
   bool parse_parameters();
   bool open_links();
@@ -145,6 +161,7 @@ private:
   bool homing_step(Clock::time_point now);
   void send_stop_all(bool enable);
   void publish_diagnostics();
+  void publish_heartbeat();
   static int64_t now_ns();
 };
 

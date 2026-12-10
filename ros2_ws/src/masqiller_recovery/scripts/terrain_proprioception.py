@@ -89,6 +89,11 @@ DEFAULTS = dict(
     cmd_steady_s=0.30,        # s: the observer hard-syncs to the EKF while the wheel commands change and this long
                               # after (accelerometer integration under-reads the ramps in Gazebo: impulsive servo
                               # accelerations sampled at 100 Hz, lever-arm pitch terms)
+    vref_limit=True,          # rate-limit the wheel-derived reference to the physical body acceleration
+    a_body_max=0.8,           # m/s^2: 4 tau_stall / (r m) = 0.72 for the 330 rpm motor at 15 kg, +10 %
+    impact_acc=1.5,           # m/s^2: raw IMU horizontal accel above this (and a_lim) = real hard decel, follow
+    impact_window=0.12,       # s
+    brake_hold=0.5,           # s: the limit stays armed this long after the motors last braked (wheels stop first)
     kmin_ref=True,            # ground reference = EKF twist x min over driven, gripping wheels of rim / predicted
     kmin_apply=0.5,           # ... applied only when that ratio is under this (a wheel really stalling, not motor lag)
     recouple_gate=0.03,       # m/s
@@ -156,6 +161,10 @@ class Observer:
         s.init = False
         s.hist = []
         s.t_over = None
+        s.araw = []                # (t, |horizontal accel|) raw, incl. contact spikes, for the impact test
+
+    def a_peak(s, t):
+        return max((a for tt, a in s.araw if tt > t - s.P['impact_window']), default=0.0)
 
     def imu(s, t, q, f, gyro, v_ekf, ctx):
         """q orientation (x,y,z,w) body->world, f specific force (body), gyro (body), v_ekf (vx, vy) or None.
@@ -172,6 +181,7 @@ class Observer:
         qi = (-q[0], -q[1], -q[2], q[3])
         g_b = qrot(qi, (0.0, 0.0, -P['gravity']))
         a = [f[0] + g_b[0] - s.bias[0], f[1] + g_b[1] - s.bias[1], f[2] + g_b[2]]
+        s.araw = [x for x in s.araw if x[0] > t - P['impact_window']] + [(t, math.hypot(a[0], a[1]))]
         s.hist = (s.hist + [a])[-5:]
         if len(s.hist) >= 3:
             for k in range(3):
@@ -245,6 +255,8 @@ class Detector:
         s.obs = Observer(P)
         s.t = None
         s.slip_f = [0.0] * 4
+        s.vref = None
+        s.t_brake = None
         s.load_f = [None] * 4
         s.state = ['OK'] * 4
         s.since = [0.0] * 4
@@ -326,9 +338,35 @@ class Detector:
         if ekf is None:
             ekf = (lvx, lvy, lwz)
         wz = imu['wz'] if imu is not None and imu.get('wz') is not None else ekf[2]
-        cmd = inp.get('cmd')
         # slowest gripping wheel: k_i = rim_i / (EKF contact speed along the wheel), driven wheels not at full droop,
         # only while the motors drive (not brake). A rigid body cannot outrun a driven wheel that grips.
+        # physical acceleration bound on the wheel-derived reference: the motors cannot accelerate or brake the
+        # body faster than a_body_max (+ gravity on a slope). Wheel odometry changing faster than that while the
+        # IMU shows no impact (kerb, drop: a real hard deceleration) means the wheels left the body: an all-wheel
+        # skid on braking or a spin-up. The reference then follows the wheels at that rate only.
+        ex, ey = ekf[0], ekf[1]
+        cmd = inp.get('cmd')
+        if P['vref_limit']:
+            # only while the motors brake (wheels asked to turn slower than they do): a wheel stopped by an
+            # obstacle while driven forward is a stall (BLOCKED), and the body really stops with it
+            mov = [i for i in range(4) if abs(w[i] * r) > P['slip_v_eps']]
+            brk = cmd is not None and len(mov) >= 2 and sum(
+                1 for i in mov if cmd[i] * w[i] <= 0 or abs(cmd[i] * r) < abs(w[i] * r) - 0.01) * 2 > len(mov)
+            if brk:
+                s.t_brake = t
+            braking = s.t_brake is not None and t - s.t_brake < P['brake_hold']
+            if s.vref is None or dt <= 0 or not braking or math.hypot(ex, ey) > math.hypot(*s.vref):
+                s.vref = [ex, ey]
+            else:
+                rp = (imu['roll'], imu['pitch']) if imu is not None else (0.0, 0.0)
+                a_lim = P['a_body_max'] + P['gravity'] * math.hypot(math.sin(rp[0]), math.sin(rp[1]))
+                dx, dy = ex - s.vref[0], ey - s.vref[1]
+                dn = math.hypot(dx, dy)
+                if s.obs.a_peak(t) > max(a_lim, P['impact_acc']) or dn <= a_lim * dt:
+                    s.vref = [ex, ey]
+                else:
+                    s.vref = [s.vref[0] + dx * a_lim * dt / dn, s.vref[1] + dy * a_lim * dt / dn]
+            ex, ey = s.vref
         kmin, ks = 1.0, []
         if P['kmin_ref'] and cmd is not None:
             for i in range(4):
@@ -340,7 +378,9 @@ class Detector:
                     ks.append(clamp(rim / el, 0.0, 1.0))
             if ks and min(ks) < P['kmin_apply']:
                 kmin = min(ks)
-        vx, vy, src_v = ekf[0] * kmin, ekf[1] * kmin, 'ekf' if kmin > 0.999 else 'ekf*kmin'
+        lim = abs(ex - ekf[0]) + abs(ey - ekf[1]) > 0.005
+        vx, vy = ex * kmin, ey * kmin
+        src_v = ('ekf_lim' if lim else 'ekf') + ('' if kmin > 0.999 else '*kmin')
         if s.obs.t is not None and not s.obs.coupled and math.hypot(*s.obs.v[:2]) < math.hypot(vx, vy):
             vx, vy, src_v = s.obs.v[0], s.obs.v[1], 'observer'
         body_v = math.hypot(vx, vy)

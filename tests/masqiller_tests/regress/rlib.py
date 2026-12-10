@@ -102,3 +102,43 @@ def run_script(argv, env=None, timeout=1200, cwd=None):
             except ValueError:
                 pass
     return rc, txt, rep
+
+
+def ours(pid, dom=None, part=None):
+    """True if /proc/<pid>/environ has exactly our ROS_DOMAIN_ID and GZ_PARTITION."""
+    dom = dom or os.environ.get('ROS_DOMAIN_ID')
+    part = part or os.environ.get('GZ_PARTITION')
+    try:
+        env = open(f'/proc/{pid}/environ', 'rb').read().split(b'\0')
+    except OSError:
+        return False
+    return f'ROS_DOMAIN_ID={dom}'.encode() in env and f'GZ_PARTITION={part}'.encode() in env
+
+
+def kill_group_checked(pgid, grace=8.0):
+    """SIGINT, then SIGKILL, every process of process group pgid whose environ is ours (domain + partition)."""
+    import signal
+    import time
+    pids = []
+    for d in os.listdir('/proc'):
+        if d.isdigit() and int(d) != os.getpid():
+            try:
+                if os.getpgid(int(d)) == pgid and ours(int(d)):
+                    pids.append(int(d))
+            except OSError:
+                pass
+    for p in pids:
+        try:
+            os.kill(p, signal.SIGINT)
+        except OSError:
+            pass
+    end = time.time() + grace
+    while time.time() < end and any(os.path.exists(f'/proc/{p}') for p in pids):
+        time.sleep(0.3)
+    for p in pids:
+        if os.path.exists(f'/proc/{p}') and ours(p):
+            try:
+                os.kill(p, signal.SIGKILL)
+            except OSError:
+                pass
+    return pids

@@ -2,8 +2,9 @@
 """Stepper axis with an absolute magnetic encoder: the board-side logic, the stepper plant and the AS5600 model.
 
 Pure Python, no ROS. Used by stepper_model.py (sim). AxisController is a line-by-line mirror of the Teensy module
-masqiller_hardware/firmware/teensy41/stepper_encoder/stepper_encoder.{h,cpp}; keep the two in step (the C++ host
-tests replay the same vectors, see test_stepper_encoder.cpp / tools/replay_check.py).
+masqiller_hardware/firmware/teensy_drive/lib/masq_steer_enc/src/stepper_encoder.{h,cpp}; keep the two in step: the
+C++ host test (teensy_drive/test/host_steer_enc, `make`) replays vectors generated from this file (gen_vectors.py)
+and requires bit-identical outputs.
 
 AxisController (one steering or lift axis on the board)
   counter      step counter of the step generator (microsteps; what FastAccelStepper calls getCurrentPosition)
@@ -16,7 +17,8 @@ AxisController (one steering or lift axis on the board)
     2. outer loop: err = encoder - counter/cpu
          |err| > loss_threshold  -> STEP LOSS: flag, count, counter := encoder (re-sync), slow the axis to
                                     slow_factor * max_vel for slow_hold_s
-         |err| > deadband        -> counter += (err - deadband) * min(1, corr_gain dt)   (slow trim, no steps sent)
+         |err| > deadband        -> counter += (err - deadband) * min(1, corr_gain dt)   (slow trim, no steps sent;
+                                    accumulated below one microstep so it also works at a 500 Hz loop)
     3. step generator: trapezoidal move of the counter towards target at max_vel (x slow_factor), max_acc;
        every whole microstep moved is a STEP pulse (emitted).
   position reported to the host: the encoder (closed loop) or counter / cpu (open loop / encoder fault).
@@ -66,7 +68,8 @@ class AxisController:
         self.slow_t = 0.0
         self.loss_events = 0
         self.lost_counts = 0      # sum of the re-sync corrections at loss events (signed microsteps)
-        self.trim_counts = 0.0    # sum of the small outer-loop trims (signed microsteps)
+        self.trim_counts = 0      # sum of the small outer-loop trims (signed microsteps)
+        self.trim_acc = 0.0       # sub-microstep remainder of the trims (small trims at 500 Hz are << 1 count)
         self.enc_pos = None       # decoded encoder position, units
         self.saved_pos = saved_pos
         self._home = []
@@ -139,12 +142,14 @@ class AxisController:
                 self.lost_counts += corr
                 self.loss_events += 1
                 self.set_counter_units(self.enc_pos)
+                self.trim_acc = 0.0
                 self.vel = 0.0                                # the rotor stalled: restart the ramp from rest
                 self.slow_t = c.slow_hold_s
                 self.flags |= F_LOSS
             elif abs(err) > c.deadband:
-                trim = (err - math.copysign(c.deadband, err)) * min(1.0, c.corr_gain * dt) * c.counts_per_unit
-                n = int(round(trim))
+                self.trim_acc += (err - math.copysign(c.deadband, err)) * min(1.0, c.corr_gain * dt) * c.counts_per_unit
+                n = int(round(self.trim_acc))
+                self.trim_acc -= n
                 self.counter += n
                 self.trim_counts += n
         # ---- step generator (trapezoidal, the counter moves, every whole microstep is a STEP pulse)

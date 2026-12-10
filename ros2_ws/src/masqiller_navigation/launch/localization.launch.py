@@ -8,6 +8,10 @@ Needs swerve_odometry with publish_tf false (spawn arg odom_tf:=false), robot_st
   scan_impl:=pointcloud_to_laserscan   use the official package once installed (same parameters)
   tof:=false                no ToF clouds
   lidar:=2d                 RPLIDAR A1M8 publishes /scan itself: no cloud_to_scan (SLAM then uses /scan)
+  localization_mode:=fused  (opt-in, package masqiller_localization) EKF on slip-aware wheel odometry + 2D lidar
+                            odometry + D435i visual odometry + triple-IMU gyro (config/ekf_fused.yaml there);
+                            fused_sources:=slip,lidar,visual picks a subset, fused_depth_topic overrides the depth
+                            image (sim with sensor noise: /camera/depth/image_noisy). Default mode is unchanged.
 """
 import os
 
@@ -39,14 +43,25 @@ def setup(context):
                          'imu1_config': [False] * 5 + [True] + [False] * 9,
                          'imu1_relative': True, 'imu1_differential': False, 'imu1_queue_size': 20,
                          'imu1_remove_gravitational_acceleration': True})
+    ekf_cfg, extra_nodes = os.path.join(cfg, 'ekf.yaml'), []
+    if arg('localization_mode') == 'fused':
+        # opt-in: masqiller_localization supplies the EKF parameters and starts its odometry sources
+        import sys
+        sys.path.insert(0, os.path.join(get_package_share_directory('masqiller_localization'), 'launch'))
+        import fused_localization
+        ekf_cfg, extra_nodes = fused_localization.ekf_and_sources(
+            sim=arg('sim') == 'true', sources=arg('fused_sources'), imu_fusion=arg('fused_imu_fusion') == 'true',
+            depth_topic=arg('fused_depth_topic') or None)
+    elif arg('localization_mode') != 'default':
+        raise RuntimeError(f"localization_mode:={arg('localization_mode')} unknown (default | fused)")
     # robot_localization is a lifecycle node in this distribution. launch autostart can leave it INACTIVE when
     # a change_state response is lost, so lifecycle_activate.py configures/activates it with retries.
     nodes = [LifecycleNode(package='robot_localization', executable='ekf_node', name='ekf_filter_node', namespace='',
                            output='screen', autostart=False,
-                           parameters=[os.path.join(cfg, 'ekf.yaml'), sim, ekf_over],
+                           parameters=[ekf_cfg, sim, ekf_over],
                            remappings=[('odometry/filtered', '/odometry/filtered')]),
              Node(package=PKG, executable='lifecycle_activate.py', name='ekf_activate', output='screen',
-                  parameters=[{'node_names': ['ekf_filter_node']}])]
+                  parameters=[{'node_names': ['ekf_filter_node']}])] + extra_nodes
     if arg('scan') == 'true' and arg('lidar') != '2d':
         impl = arg('scan_impl')
         pkg, exe = (PKG, 'cloud_to_scan.py') if impl == 'python' else ('pointcloud_to_laserscan',
@@ -77,5 +92,14 @@ def generate_launch_description():
         DeclareLaunchArgument('tof', default_value='true', description='ToF obstacle/cliff clouds'),
         DeclareLaunchArgument('lidar', default_value=default_lidar(),
                               description='l2: /scan + /scan_slam from /lidar/points; 2d: /scan comes from the RPLIDAR'),
+        DeclareLaunchArgument('localization_mode', default_value='default',
+                              description='default: ekf.yaml (wheel odometry + gyro) | fused: masqiller_localization '
+                                          '(slip-aware wheel + lidar + visual odometry + triple IMU)'),
+        DeclareLaunchArgument('fused_sources', default_value='slip,lidar,visual',
+                              description='with localization_mode:=fused: comma list of slip, lidar, visual'),
+        DeclareLaunchArgument('fused_imu_fusion', default_value='true',
+                              description='with localization_mode:=fused: start imu_fusion.py (/imu/data_fused)'),
+        DeclareLaunchArgument('fused_depth_topic', default_value='',
+                              description='with localization_mode:=fused: depth image for visual odometry (empty = yaml)'),
         OpaqueFunction(function=setup),
     ])

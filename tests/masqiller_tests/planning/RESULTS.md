@@ -23,13 +23,19 @@ from 01:35 on.
 - Queued, not yet read: `elev_slopes` (C1 15/20 deg boards), `elev_climb10` (driving up the 10 deg board: tests
   the z integration), `elev_ditch` (C4/C5) -> results/elev_*.txt (`queue_elev.sh`).
 
+### Edge false positives: fixed (offline check)
+- The step layer is now directional: the drop from a cell to the lower of the next 1-2 cells in each of 8 directions,
+  minus the drop the median gradient explains. Only the high side of an edge is marked.
+- Re-computed on the recorded elev_steps map: false lethal floor cells 31 -> 0. The kerb band is 2 cells on top
+  (74 / 72 cells on the 60 / 75 mm steps). A synthetic 20 deg ramp gives at most 18 mm of step (below the 20 mm free level).
+
 ## Step 2: Traversability layer (C2): built, unit-tested, not yet run in Nav2
 - New package `masqiller_terrain_layer`: C++ `nav2_costmap_2d::CostmapLayer` plugin
   `masqiller_terrain_layer::TraversabilityLayer`. It subscribes to `/elevation_map/cells` and `/joint_states`,
   keeps a rolling memory grid and max-combines into the master costmap.
   - step: lethal >= 50 mm, cost from 20 mm;
   - slope: lethal at (min(fore/aft limit(lift) 24/22/20, side limit(width, lift) narrow 18->13, mid/wide 30) - 2 deg);
-  - uphill: grade along the robot->cell line, 4..8 deg -> cost 180 (parameter, non-lethal by default);
+  - uphill: grade along the robot->cell line, cost from 4 deg and lethal from 7.5 deg (the 330 rpm motor climbs only ~5-8 deg);
   - roughness: 1..4 cm -> 120;
   - the footprint area is cleared.
   - gtest: 3/3 pass.
@@ -54,3 +60,9 @@ from 01:35 on.
   GOALS='-8.5,1.5;-6.5,2.0;-6.5,0.0;-9.5,0.0;-10.5,2.0;-11.5,0.5;-11.0,-1.5;-9.0,-2.0;-7.5,-1.0;-8.5,-1.0'
   ./run.sh rub1 nav_test.py rubicon -8.5 -1.0 4.25 1.5708`.
   These goals sit in the gentle area x -11.5..-6.5, y -2..2 (heightmap slope <= ~13 deg, rocks are at y < -3.9).
+
+## Run queue (sequential, domain 88 / plan1, each through sim_gate.sh)
+queue_elev.sh (climb10, ditch) -> queue_main.sh (elev_slopes, nav_terrain1 with FOOTPRINT_TEST, nav_base1 with
+terrain:=false, slam_a1m8_flat, slam_a1m8_walled) -> queue_gates.sh (gate_rubicon1, gate_yosemite1: 46 m from the
+meadow at (216.5,-20.5) to the talus at (178.5,5.5), 10 goals, stability_guard on). Results go to results/<tag>.txt.
+nav_test.py now also reports succeeded_gt_10cm (xy_goal_tolerance lowered to 0.07 m).

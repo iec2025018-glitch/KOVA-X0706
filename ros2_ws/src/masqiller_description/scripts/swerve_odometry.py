@@ -12,6 +12,12 @@ solved by least squares every joint_states message. The residual of that fit is 
 with each other (slip, scrub, a module still turning); it inflates the published covariance.
 
 The same node runs on the real robot: it only needs /joint_states from the hardware plugin.
+
+Fault-tolerant mode (opt-in, fault_mode 'aware'; default 'off' runs none of it): a wheel listed as free or locked in
+failed_wheels (parameter, runtime-settable) or on fault_topic (/fault/failed_wheels, std_msgs/String
+"corner:mode,...") is left out of the least-squares fit (its encoder no longer measures the ground: a dead
+free-rolling wheel may stop or slip, a locked one skids); 3 modules = 6 equations for 3 unknowns. A steer_stuck
+module keeps its row (its encoder and the measured angle are still right).
 """
 import math
 
@@ -22,6 +28,7 @@ from geometry_msgs.msg import Quaternion, TransformStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
+from std_msgs.msg import String
 from tf2_ros import TransformBroadcaster
 
 NAMES = ['front_left', 'front_right', 'rear_left', 'rear_right']
@@ -49,6 +56,31 @@ class SwerveOdometry(Node):
         self.pub = self.create_publisher(Odometry, '/odom', 20)
         self.tfb = TransformBroadcaster(self) if self.publish_tf else None
         self.create_subscription(JointState, '/joint_states', self.on_js, 50)
+        self.fault_mode = self.declare_parameter('fault_mode', 'off').value    # off (default) | aware
+        self.excluded = set()
+        if self.fault_mode == 'aware':
+            self.set_failed(self.declare_parameter('failed_wheels', '').value)
+            ft = self.declare_parameter('fault_topic', '/fault/failed_wheels').value
+            if ft:
+                self.create_subscription(String, ft, lambda m: self.set_failed(m.data), 10)
+            self.add_on_set_parameters_callback(self.on_params)
+
+    def set_failed(self, spec):
+        ex = set()
+        for part in [p.strip() for p in (spec or '').split(',') if p.strip()]:
+            f = part.split(':')
+            if f[0] in NAMES and len(f) >= 2 and f[1] in ('free', 'locked'):
+                ex.add(NAMES.index(f[0]))
+        if ex != self.excluded:
+            self.get_logger().warning('odometry excludes: ' + (', '.join(NAMES[i] for i in sorted(ex)) or 'none'))
+        self.excluded = ex
+
+    def on_params(self, params):
+        from rcl_interfaces.msg import SetParametersResult
+        for p in params:
+            if p.name == 'failed_wheels':
+                self.set_failed(p.value)
+        return SetParametersResult(successful=True)
 
     def body_twist(self, m):
         idx = {n: i for i, n in enumerate(m.name)}
@@ -59,6 +91,8 @@ class SwerveOdometry(Node):
         wr = m.position[idx['width_right_joint']] if 'width_right_joint' in idx else wl
         A, b = [], []
         for i, (sx, sy) in enumerate(SIGNS):
+            if self.excluded and i in self.excluded and len(self.excluded) < 3:
+                continue
             xi, yi = sx * self.hx, sy * (self.hy0 + (wl if sy > 0 else wr))
             th = m.position[idx[self.steers[i]]]
             v = m.velocity[idx[self.wheels[i]]] * self.r

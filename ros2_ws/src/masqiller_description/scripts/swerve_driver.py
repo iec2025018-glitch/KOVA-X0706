@@ -24,8 +24,32 @@ Safety stops bypass the acceleration ramp (the body velocity and wheel commands 
                                      instead of decelerating at max_accel (0.6 m/s^2 = 0.5 s / 7.5 cm from 0.3 m/s).
   parameters hard_stop_topic, monitor_state_topic ('' disables either), monitor_hard_stop (default true).
 Ordinary stops (zero /cmd_vel, /cmd_vel timeout) still use the ramp.
+Optional (steering encoders, default off): steer_rate_scale_topic (std_msgs/Float64MultiArray, 4 factors, e.g.
+/stepper_model/steer_rate_scale from the board) scales each module's max_steer_rate, so after a detected step loss
+the commands do not run ahead of a module the board has slowed down. '' (default) = not subscribed, unchanged.
+Optional safety speed limit (masqiller_safety, default off): speed_scale_topic (std_msgs/Float64, 0..1) scales the
+body velocity target (ramped: battery / thermal limit stages); with it set, no message for speed_scale_timeout
+(0.3 s) hard-stops the robot (dead man on the safety node). '' (default) = not subscribed, unchanged.
+
+Fault-tolerant 3-wheel mode (opt-in; fault_mode 'off' by default = none of this code runs, no extra parameters or
+subscriptions). fault_mode 'aware': failed_wheels (parameter, settable at runtime) or fault_topic
+(/fault/failed_wheels, std_msgs/String, e.g. from fault_detector.py) = "corner:mode[,corner:mode...]", "" = healthy:
+  free         (drive dead, free-rolling)  the module is still steered along its own contact-point velocity so it
+               rolls instead of scrubbing; it is left out of the wheel-speed normalisation; body acceleration x
+               fault_accel_scale (3 motors carry the load)
+  locked       (drive dead, locked)  treated as a drag constraint: twist limited to fault_locked_vmax /
+               fault_locked_wmax, acceleration x fault_locked_accel_scale, and turns are moved toward the locked
+               wheel: translation correction d = argmin |d|^2 + fault_drag_weight |d + wz x r_k|^2 (the sliding
+               the rotation causes at the locked contact) = -lambda/(1 + lambda) wz x r_k: a spin becomes a turn
+               about a point between the centre and the locked wheel, straight travel is unchanged; its steering is held (a locked wheel skids
+               the same in any direction, steering it only scrubs)
+  steer_stuck[:angle]  steering stuck (measured angle if none given), drive works: the commanded twist is projected
+               (W-weighted least squares, W = diag(1, 1, fault_turn_length^2)) onto the twists whose contact
+               velocity at that module is along the stuck angle, and that wheel is driven along it (no steer gate)
+With no failed wheel the aware mode computes exactly what the default mode does.
 """
 import math
+import numpy as np
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
@@ -58,6 +82,11 @@ class SwerveDriver(Node):
         self.steer_rate = self.declare_parameter('max_steer_rate', 2.7).value    # rad/s: 10 % under the 3 rad/s limit (position loop overshoots)
         hs_topic = self.declare_parameter('hard_stop_topic', '/hard_stop').value
         cm_topic = self.declare_parameter('monitor_state_topic', '/collision_monitor_state').value
+        rs_topic = self.declare_parameter('steer_rate_scale_topic', '').value
+        self.rate_scale = None                    # per-module steer rate factors (only with steer_rate_scale_topic)
+        ss_topic = self.declare_parameter('speed_scale_topic', '').value   # masqiller_safety; '' = off (default)
+        self.ss_timeout = self.declare_parameter('speed_scale_timeout', 0.3).value
+        self.ss_on, self.ss_value, self.ss_last = bool(ss_topic), 0.0, None   # no message yet = stopped
         self.declare_parameter('monitor_hard_stop', True)     # read every cycle: can be changed at runtime
         self.hard_stop = False                    # latched by /hard_stop
         self.monitor_action = 0                   # last CollisionMonitorState.action_type (0 = DO_NOTHING)
@@ -82,13 +111,128 @@ class SwerveDriver(Node):
             self.create_subscription(Bool, hs_topic, self.on_hard_stop, 10)
         if cm_topic and CollisionMonitorState is not None:
             self.create_subscription(CollisionMonitorState, cm_topic, self.on_monitor, 10)
+        if rs_topic:
+            self.create_subscription(Float64MultiArray, rs_topic, self.on_rate_scale, 10)
+        if self.ss_on:
+            self.create_subscription(Float64, ss_topic, self.on_speed_scale, 10)
+        self.fault_mode = self.declare_parameter('fault_mode', 'off').value     # off (default) | aware
+        self.failed = {}                          # module index -> (mode, angle or None); empty = healthy
+        if self.fault_mode == 'aware':
+            P = lambda n, v: self.declare_parameter(n, v).value  # noqa: E731
+            self.f_vmax = P('fault_locked_vmax', 0.15)            # m/s with a locked wheel
+            self.f_wmax = P('fault_locked_wmax', 0.6)             # rad/s with a locked wheel
+            self.f_acc = P('fault_accel_scale', 0.75)             # free-rolling dead wheel: 3 of 4 motors
+            self.f_acc_l = P('fault_locked_accel_scale', 0.5)
+            self.f_drag = P('fault_drag_weight', 1.0)
+            self.f_len = P('fault_turn_length', math.hypot(self.hx, self.hy0))   # m, rotation weight in W
+            self.set_failed(P('failed_wheels', ''))
+            ft = P('fault_topic', '/fault/failed_wheels')
+            if ft:
+                self.create_subscription(String, ft, lambda m: self.set_failed(m.data), 10)
+            self.add_on_set_parameters_callback(self.on_params)
+            self.get_logger().info(f'fault-aware allocation on (fault topic {ft or "none"})')
         self.create_timer(0.02, self.step)
+
+    # ------------------------------------------------------------ fault-tolerant mode (fault_mode aware only)
+    def set_failed(self, spec):
+        new = {}
+        for part in [p.strip() for p in (spec or '').split(',') if p.strip()]:
+            f = part.split(':')
+            if f[0] in NAMES and len(f) >= 2 and f[1] in ('free', 'locked', 'steer_stuck'):
+                new[NAMES.index(f[0])] = (f[1], float(f[2]) if len(f) > 2 and f[2] else None)
+            else:
+                self.get_logger().warning(f'failed_wheels: ignored {part!r}')
+        if new != self.failed:
+            self.get_logger().warning('failed wheels: ' + (', '.join(f'{NAMES[k]} {m}' for k, (m, _) in new.items())
+                                                            or 'none (healthy allocation)'))
+        self.failed = new
+        return True
+
+    def on_params(self, params):
+        from rcl_interfaces.msg import SetParametersResult
+        for p in params:
+            if p.name == 'failed_wheels':
+                self.set_failed(p.value)
+        return SetParametersResult(successful=True)
+
+    def module_xy(self, i):
+        sx, sy = SIGNS[i]
+        return sx * self.hx, sy * (self.hy0 + self.widths[0 if sy > 0 else 1])
+
+    def stuck_angle(self, i):
+        ang = self.failed[i][1]
+        if ang is None:
+            ang = self.steer_pos[i] if self.steer_pos is not None else self.angles[i]
+        return ang
+
+    def fault_target(self, tx, ty, tw):
+        """speed limits for a locked wheel; returns (tx, ty, tw, acceleration scale)."""
+        modes = {m for m, _ in self.failed.values()}
+        k = 1.0
+        if 'free' in modes:
+            k = min(k, self.f_acc)
+        if 'locked' in modes:
+            k = min(k, self.f_acc_l)
+            v = math.hypot(tx, ty)
+            if v > self.f_vmax:
+                tx, ty = tx * self.f_vmax / v, ty * self.f_vmax / v
+            tw = max(-self.f_wmax, min(self.f_wmax, tw))
+        return tx, ty, tw, k
+
+    def fault_twist(self, vx, vy, wz):
+        """least-squares twist allocation under the faults (drag penalty, stuck-steering constraint)."""
+        t = np.array([vx, vy, wz])
+        W = np.diag([1.0, 1.0, self.f_len ** 2])
+        for i, (mode, _) in self.failed.items():
+            if mode == 'locked' and self.f_drag > 0:
+                x, y = self.module_xy(i)
+                k = self.f_drag / (1.0 + self.f_drag)
+                t = t + np.array([k * wz * y, -k * wz * x, 0.0])      # -k (wz x r_k)
+        for i, (mode, _) in self.failed.items():
+            if mode == 'steer_stuck':
+                x, y = self.module_xy(i)
+                ph = self.stuck_angle(i)
+                a = np.array([-math.sin(ph), math.cos(ph), math.sin(ph) * y + math.cos(ph) * x])
+                Wi_a = np.linalg.solve(W, a)
+                t = t - Wi_a * (a @ t) / (a @ Wi_a)
+        return float(t[0]), float(t[1]), float(t[2])
+
+    def fault_module(self, i, mx, my):
+        """wheel speed (rad/s) for a failed module; also sets its steering command."""
+        mode = self.failed[i][0]
+        if mode == 'locked':
+            return 0.0                                        # steering held where it is
+        if mode == 'steer_stuck':
+            ph = self.stuck_angle(i)
+            self.angles[i] = ph
+            return (mx * math.cos(ph) + my * math.sin(ph)) / self.r
+        # free: steer along the contact velocity (nearest equivalent solution, slewed), report the rolling speed
+        v = math.hypot(mx, my)
+        if v < 1e-4:
+            return 0.0
+        a = math.atan2(my, mx)
+        alt = a - math.pi if a > 0 else a + math.pi
+        lim = math.pi / 2
+        cands = [(max(-lim, min(lim, c)), sv) for c, sv in ((a, v), (alt, -v)) if abs(c) <= lim + self.margin]
+        ref = self.steer_pos[i] if self.steer_pos is not None else self.angles[i]
+        a, v = min(cands, key=lambda cs: abs(cs[0] - ref))
+        step = self.steer_rate * 0.02
+        self.angles[i] += max(-step, min(step, a - self.angles[i]))
+        return v / self.r
 
     def on_cmd(self, m):
         self.cmd = m; self.last = self.get_clock().now()
 
     def on_hard_stop(self, m):
         self.hard_stop = bool(m.data)
+
+    def on_rate_scale(self, m):
+        if len(m.data) == 4:
+            self.rate_scale = [min(1.0, max(0.05, float(v))) for v in m.data]
+
+    def on_speed_scale(self, m):
+        self.ss_value = min(max(float(m.data), 0.0), 1.0) if m.data == m.data else 0.0   # NaN -> 0
+        self.ss_last = self.get_clock().now()
 
     def on_monitor(self, m):
         self.monitor_action = m.action_type
@@ -124,7 +268,11 @@ class SwerveDriver(Node):
         now = self.get_clock().now().nanoseconds * 1e-9
         dt = min(max(now - self.t_prev, 0.0), 0.1) if self.t_prev is not None else 0.02
         self.t_prev = now
-        hard = self.hard_stop_active(tx, ty, tw)
+        ss_stop = False
+        if self.ss_on:                            # opt-in safety speed limit / dead man
+            ss_stop = self.ss_last is None or (self.get_clock().now() - self.ss_last).nanoseconds * 1e-9 > self.ss_timeout
+            tx, ty, tw = tx * self.ss_value, ty * self.ss_value, tw * self.ss_value
+        hard = self.hard_stop_active(tx, ty, tw) or ss_stop
         if hard != self.stopped_hard and (not hard or any(abs(c) > 1e-4 for c in self.v)):
             self.get_logger().warning('hard stop (ramp bypassed)' if hard else 'hard stop released')
             self.stopped_hard = hard
@@ -133,13 +281,18 @@ class SwerveDriver(Node):
             self.pub_s.publish(Float64MultiArray(data=list(self.angles)))   # steering held where it is
             self.pub_w.publish(Float64MultiArray(data=[0.0] * 4))
             return
+        ka = 1.0
+        if self.failed:                           # fault_mode aware with a failed wheel only
+            tx, ty, tw, ka = self.fault_target(tx, ty, tw)
         # acceleration ramp (the linear part as a vector, so the direction of travel is kept)
         dx, dy = tx - self.v[0], ty - self.v[1]
-        dn = math.hypot(dx, dy); lim = self.a_lin * dt
+        dn = math.hypot(dx, dy); lim = self.a_lin * dt * ka
         if dn > lim: dx, dy = dx * lim / dn, dy * lim / dn
-        dw = max(-self.a_ang * dt, min(self.a_ang * dt, tw - self.v[2]))
+        dw = max(-self.a_ang * dt * ka, min(self.a_ang * dt * ka, tw - self.v[2]))
         self.v = [self.v[0] + dx, self.v[1] + dy, self.v[2] + dw]
         vx, vy, wz = self.v
+        if self.failed:
+            vx, vy, wz = self.fault_twist(vx, vy, wz)
         # expected arm speed per side (outward +): the actuator runs at w_rate until close to the target
         wdot = [0.0, 0.0]
         if self.ff and self.w_target is not None:
@@ -150,6 +303,8 @@ class SwerveDriver(Node):
             side = 0 if sy > 0 else 1
             x, y = sx * self.hx, sy * (self.hy0 + self.widths[side])
             mx, my = vx - wz * y, vy + wz * x + sy * wdot[side]
+            if self.failed and i in self.failed:
+                speeds.append(self.fault_module(i, mx, my)); continue
             v = math.hypot(mx, my)
             if v < 1e-4:
                 speeds.append(0.0); continue           # hold the last steering angle
@@ -167,12 +322,17 @@ class SwerveDriver(Node):
             # steering command slewed at the motor's real rate; the wheel gate below still compares the
             # measured angle with the final target a
             step = self.steer_rate * dt
+            if self.rate_scale is not None:
+                step *= self.rate_scale[i]
             self.angles[i] += max(-step, min(step, a - self.angles[i]))
             if self.steer_pos is not None:
                 err = abs(a - self.steer_pos[i])
                 v = 0.0 if err > self.gate else v * math.cos(err)   # wait for the module to turn
             speeds.append(v / self.r)
-        top = max([abs(s) for s in speeds] + [1e-9])
+        if self.failed:                           # a dead drive does not limit the others
+            top = max([abs(s) for i, s in enumerate(speeds) if self.failed.get(i, ('',))[0] not in ('free', 'locked')] + [1e-9])
+        else:
+            top = max([abs(s) for s in speeds] + [1e-9])
         if top > self.max_wheel: speeds = [s * self.max_wheel / top for s in speeds]
         self.pub_s.publish(Float64MultiArray(data=list(self.angles)))
         self.pub_w.publish(Float64MultiArray(data=speeds))

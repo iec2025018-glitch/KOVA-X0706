@@ -1,0 +1,8 @@
+design (MT_fast, no link)                overshoot   0.37 % (worst  0.37)  rise  698.0 ms  settle(5%)  826.0 ms  dead  77.0 ms | ramp track rms 0.780 max 3.010 rad/s
+MT_fast + link                           overshoot   0.37 % (worst  0.37)  rise  698.0 ms  settle(5%)  830.6 ms  dead  81.6 ms | ramp track rms 0.780 max 3.010 rad/s
+MA20 (no link)                           overshoot   0.33 % (worst  0.33)  rise  698.0 ms  settle(5%)  826.0 ms  dead  77.0 ms | ramp track rms 0.780 max 3.010 rad/s
+MA20 + link (timing model)               overshoot   0.33 % (worst  0.33)  rise  698.0 ms  settle(5%)  830.6 ms  dead  81.6 ms | ramp track rms 0.780 max 3.010 rad/s
+x2 window MA40 + link                    overshoot   1.39 % (worst  1.39)  rise  698.0 ms  settle(5%)  830.6 ms  dead  81.6 ms | ramp track rms 0.780 max 3.010 rad/s
+x2 latency MA20 + link U(4,10)           overshoot   0.33 % (worst  0.33)  rise  698.0 ms  settle(5%)  834.6 ms  dead  85.6 ms | ramp track rms 0.790 max 3.040 rad/s
+x2 Jetson period (50 Hz) MA20 + link     overshoot   0.33 % (worst  0.33)  rise  698.0 ms  settle(5%)  849.8 ms  dead 100.8 ms | ramp track rms 0.820 max 3.110 rad/s
+x2 drops MA20 + link 2 %                 overshoot   0.33 % (worst  0.33)  rise  698.0 ms  settle(5%)  830.8 ms  dead  81.8 ms | ramp track rms 0.780 max 3.010 rad/s
