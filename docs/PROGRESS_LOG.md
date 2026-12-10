@@ -830,3 +830,47 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - Only one sim is running: the vision capture on Yosemite (3.6 GB, about 9 s per frame, roughly 30 min left). About 25 harnesses are queued behind it.
   - The waiters that started before the light-world rule keep their old 7.5 GB request, so they will drain one at a time.
   - I decided not to kill and re-queue them: they belong to about 12 agents that are parked waiting for those exact processes.
+
+## 11 Dec ~03:15 — slip/stuck detection B5/D3 finished (gate PASS); driver spin-start fight fixed (common steering gate)
+**Slip agent final (gate PASS)**
+- Stuck/stall is flagged in ≤ 0.345 s and STUCK/BLOCKED in ≤ 0.245 s, against the 0.5 s gate.
+- 0 false stuck/blocked/hanging alarms across v330, v330s, v330L and v06, under ideal inputs, degraded inputs (Teensy + VNH5019 current sense + 827-count encoder) and L298N.
+- The live node agrees with offline replay within 0.03 s.
+- Hard-stop skids: SLIPPING in 0.18–0.24 s.
+- Missed: skids at the normal 0.6 m/s² ramp, the μ 0.10 hard stop, and the slide after a stop on 3°. These need an absolute speed source (visual odometry or a correctly sampled IMU).
+- **Band for the fixed motor:**
+
+  | | η 0.297 | η 0.6 |
+  |---|---|---|
+  | climb limit at μ 1 | ~4.2° | ~8.5° |
+  | slope_5 | stalls | climbs |
+  | slope_10 / slope_15 | stall | stall (BLOCKED +0.12 s) |
+  | traction breaks only below | μ 0.074 | μ 0.147 |
+
+  The motor stalls before it slips, so BLOCKED (current sense) matters more than SLIPPING.
+- New `steer_settle` gate in the detector: STUCK/BLOCKED wait until steering has settled for 0.3 s.
+- IMU: run-to-run phase aliasing confirmed. v06 read 0.38× ground truth; the sensor agent has it.
+- Files: masqiller_tests/slip/RESULTS.md and masqiller_recovery.
+
+**Problem → fix: spin-start servo fight in swerve_driver**
+- **Problem.** Each module gated only its own wheel (steer_gate 0.3 rad). At a spin start after an arc or crab, the aligned modules drove while the others were still swinging up to 120°.
+  - Efforts reached ±1.5 N·m and the motor model capped all four wheels for ~0.3 s; the detector saw BLOCKED for 0.44–0.82 s.
+  - The real robot has the same problem: wheels scrub sideways against the ground while others are still steering.
+- **Research / decision.** Every wheel speed has to come from one rigid-body twist. So:
+  - If any working module is more than steer_gate off its target, all wheels hold at 0 and the body ramp waits, so there is no jump at release.
+  - Otherwise every wheel gets the same cos(max error) factor. This preserves speed ratios, consistent with the motor model's ratio-preserving limit.
+  - Failed (fault_mode) wheels are excluded.
+  - Safety valve: if a module still isn't aligned after `common_gate_timeout` (1.5 s, e.g. jammed or lost steps), the driver warns and falls back to the old per-module gate, so the robot never deadlocks.
+  - `common_steer_gate:=false` restores the old behaviour, also switchable at runtime.
+- **Offline check** (driver node with simulated steering at 2.5 rad/s):
+  - Spin from mixed angles: partial-drive time 0.56/0.60 s → 0. The time until all four wheels drive is unchanged (0.66/0.70 s).
+  - Symmetric spin start: no fight in either version; the old version jumped to 3.0 rad/s at release, the new one starts at 1.7.
+  - Slow module: 0.38 s of fight → 0.
+  - Jammed module: hold, then fallback at 1.5 s; the other 3 drive.
+  - Straight driving and steady arcs are bit-identical to the old version.
+- **Live A/B queued:** `masqiller_tests/spin_gate.sh` (domain 92, flat world, the fixed motor with motor_model), with results going to results/spin_gate.txt. It reports fight, saturation, capped time and time to 80 % yaw rate.
+- Backup: results/swerve_driver.py.pre_commongate.
+
+**Regress**
+- Offline: 111 PASS. One check-definition bug fixed: v06 has no stuck scenarios, so `max_latency_s` was `None` and counted as a FAIL. The check now reports the event count and judges latency only when there are events.
+- The 41 new slip baselines are accepted, with split_mu recorded as a known miss.

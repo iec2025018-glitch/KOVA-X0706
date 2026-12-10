@@ -4,10 +4,15 @@ Node: `~/ros2_ws/src/masqiller_recovery/scripts/terrain_proprioception.py` (pack
 launch `terrain_proprioception.launch.py`, parameters `config/terrain_proprioception.yaml` = the script's DEFAULTS).
 Tests: this directory (`slip_test.py` sim runner, `gt_logger.py`, `analyze.py` replay/metrics, `test_detector.py`
 9 synthetic unit tests, all PASS). Raw data `data/*.jsonl` (+ `_gt.jsonl`), harness logs `results/*.txt`,
-replay matrices `results/matrix_v330.json|txt`, per-scenario ideal replay `results/ideal_v330.json`.
+replay matrices `results/matrix_v330.json|txt` (v330 + v330s), `results/matrix_v330L.*`, `results/matrix_v06.*`,
+per-scenario ideal replay `results/ideal_v330.json`, live-vs-replay `results/v330L_live.json|v330L_replay.json`,
+`results/v06_live.json|v06_replay.json`, and IMU/arc ground-truth diagnostics (`diag_imu_arc.py`,
+`results/diag_v330L_flat.json`, `results/diag_v06_flat.json`, `results/imu_trace_*.csv`).
 
 All runs: validation_courses, headless, `motor_model:=true motor_variant:=jgb37_520_12v_330rpm` (the robot's motor;
-spawn log shows driver `vnh5019`), domain 87, one sim at a time through `sim_gate.sh`.
+spawn log shows driver `vnh5019`), domain 87, one sim at a time through `sim_gate.sh`. The v06 band run used
+`motor_variant:=jgb37_520_12v_330rpm_eta06`. Runs v330 and v330s used the old motor_model; v330L and v06 used the
+version with `ratio_preserving_limit`.
 
 ## Gate (ROADMAP B5): stuck wheel flagged in < 0.5 s in sim — PASS
 
@@ -16,6 +21,7 @@ spawn log shows driver `vnh5019`), domain 87, one sim at a time through `sim_gat
 | stuck / stall events detected | 10/10 with a GT event | 10/10 | 10/10 / 10/10 |
 | max latency vs GT | 0.345 s (pit_drive_in, HANGING); stuck/blocked max 0.24 s | 0.345 s; stuck/blocked max 0.22 s | 0.345 s; stuck max 0.25 / 0.27 s |
 | false stuck/blocked/hanging alarms in normal driving | **0** (117 s) | **0** | **0** / **0** |
+| v330L + v06 (new motor model; live node + replay, 147 s normal driving) | max 0.24 s live, 0.225 replay; 0 false | max 0.245 s; 0 false | max 0.245 s; 0 false (ditch_250 as BLOCKED, +0.09-0.11 s) |
 
 Latency = first detector alarm on `/terrain/wheel_states` (STUCK/BLOCKED/HANGING; /terrain/stuck for STUCK/HANGING)
 minus the ground-truth event (gz `dynamic_pose`: robot commanded but < 0.02 m/s for >= 1 s, or the FL wheel
@@ -126,7 +132,38 @@ wheel = 2.7 N per wheel against ~37 N normal load, i.e. it can only break tracti
   the torque/current signal (load > 0.45 of tau_avail) to separate a stall from a stop, which the VNH5019 current
   sense gives; with an L298N (no current) it falls back to slip-only rules (latency +0.1 s).
 
-ETA06_PLACEHOLDER
+### Band: gear efficiency 0.297 (default) vs 0.6 (`jgb37_520_12v_330rpm_eta06`)
+
+The vendor 1.1 kg.cm stall label implies eta 0.297. A physically plausible gearbox efficiency of 0.6 doubles the
+wheel torque (tau_avail at rest 0.117 -> 0.236 N m, about 5.4 N per wheel). v06 ran flat, slope_5/10/15 and mu05_flat
+with that variant. v330L is the 0.297 comparison; both ran with the ratio-preserving motor model.
+
+| | eta 0.297: 2.7 N/wheel, 10.8 N total | eta 0.6: 5.4 N/wheel, 21.8 N total |
+|---|---|---|
+| steepest climbable at mu 1 (14.96 kg; 5 deg needs 12.8 N, 10 deg 25.5 N, 15 deg 38.0 N) | ~4.2 deg | ~8.5 deg |
+| slope_5 | stalls (GT 6.84 s), BLOCKED +0.11 s | **climbs**, no alarm |
+| slope_10 | stalls (v330 GT 5.67 s), BLOCKED +0.12 s | stalls (GT 6.85 s), BLOCKED +0.12 s (live +0.13; degraded +0.14) |
+| slope_15 | stalls (v330 GT 5.14 s), BLOCKED (STUCK first) -0.12 s | stalls (GT 6.36 s), BLOCKED +0.12 s (live +0.14; degraded +0.14) |
+| flat arc 0.2 m/s + 0.3 rad/s | holds: 0.195 m/s / 0.294 rad/s, limited 5 %, tau_load 0.016 vs tau_avail 0.083-0.094 | holds: 0.198 / 0.296, limited 0 %, tau_load 0.006 vs 0.17-0.19 |
+| spin 0.6 rad/s, steady | 0.596 rad/s, not limited | 0.591 rad/s, not limited |
+| spin start (modules swinging, servos fighting) | all wheels capped to 0 for ~0.3 s | same, ~0.3 s |
+| traction-break mu (stall force / ~37 N wheel load) | < ~0.074 | < ~0.147 |
+| mu 0.05 flat: hard-stop skid | SLIPPING 0.19 s | SLIPPING 0.19 s (degraded 0.21 s) |
+| mu 0.05 flat: drive slip | none | none: the driver's 0.6 m/s^2 ramp is only slightly above mu g = 0.49 (GT slip < 0.3) |
+| false alarms (ideal / degraded x3 / L298N) | 0 | 0 |
+
+At either efficiency the robot is torque-limited. At 0.297 it stalls on anything steeper than ~4 deg; at 0.6, on
+anything steeper than ~8.5 deg. Slipping needs mu < 0.07 or < 0.15. BLOCKED, with the current sense, is the state
+that matters most on this robot.
+
+Spin-start fix in the detector (`steer_moving` 0.5 rad/s, `steer_settle` 0.3 s):
+- Before the fix: at spin start the swerve driver drives the aligned modules while the others are still swinging
+  through up to 120 deg. The servos fight, the common-load motor model caps all four wheels to 0, and the detector
+  raised BLOCKED for 0.44-0.82 s (v330L, v06).
+- STUCK and BLOCKED are now raised only after every module has been steering-settled for 0.3 s.
+- Effect: removes those alarms in all configurations. Every other replay result is bit-identical
+  (`results/matrix_v330.*` re-run: no change).
+- The live v330L/v06 runs predate the change; the replay includes it.
 
 ## IMU "under-read" (sim) — it is aliasing of 50 Hz actuation impulses, not attenuation
 
@@ -187,8 +224,9 @@ Spin in place (0.6 rad/s) in v330L:
 - At spin start (13.6-15.0 s), while the modules swing to +-30.5 deg, the servos saturate at +-1.5 N m and fight.
   Efforts at 14.23 s: FL +1.51, FR -0.01, RL +0.08, RR +1.51.
 - tau_load reached 0.15-0.19 > tau_avail 0.10-0.11, so all four were capped (cmd 0 at 14.2 s) for about 1 s.
-- The detector flags FR/RR BLOCKED for 0.82 s there. That is correct for what the sim does (commanded, not turning)
-  but is an artefact of the fight-in-the-mean load.
+- The live detector flagged FR/RR BLOCKED for 0.82 s there. That is correct for what the sim does (commanded, not
+  turning) but is an artefact of the fight-in-the-mean load. It is now suppressed by the steering-settle gate (see the
+  "Band" section).
 - The steady-state efforts also swing +-1.5 N m but cancel in the mean. A tau_load from only the wheels whose effort
   opposes their request would remove this (reported to the coordinator).
 
@@ -202,16 +240,19 @@ counts/rev over 20 ms windows (1 count = 0.015 m/s at the rim); VNH5019 current 
 ADC (~23 mA), +-10 % gain error per channel, 30 mA RMS noise, 1 ms RC; Teensy -> Jetson 100 Hz packets with
 U(2,5) ms latency and 1 % drops; the EKF input is shifted by the degraded-minus-ideal wheel odometry. Effect:
 +0 to +0.04 s on stuck latency, +0.02-0.03 s on slip latency, one extra false SLIPPING (0.98 s, arc, before a real
-stall). L298N = `torque_source: none` (no current): STUCK needs slip > 0.85 for 0.25 s instead of slip > 0.6 +
-load: +0.1 s on the ditch cases; BLOCKED unchanged (rim-speed rule only; load check skipped).
+stall; it does not occur in v330L, where degraded adds +0.02 s on stuck and +0.02 s on slip latency). L298N =
+`torque_source: none` (no current): STUCK needs slip > 0.6 held 0.25 s instead of slip > 0.6 + load for 0.12 s, so
+the ditch cases are +0.1 s. In v330L the rear wheels spun only ~0.2 s before stalling too: with L298N, ditch_250 is
+flagged at +0.09 s as BLOCKED (not STUCK), and /terrain/stuck stays false unless `stuck_states` includes BLOCKED.
+BLOCKED is unchanged (rim-speed rule only; load check skipped).
 
 ## Thresholds (final; all in DEFAULTS / config yaml)
 
 | state | raw condition | t_on / t_off |
 |---|---|---|
 | SLIPPING | low-passed slip (tau 0.04 s) \|s\| > 0.30, released below 0.15 | 0.20 / 0.30 s |
-| STUCK | driven (>= 3 modules), body/corner still (< 0.03 m/s, \|wz\| < 0.06), spin > 0.60 and load > 0.25 (or saturated); or spin > 0.85 without torque | 0.12 s (0.25 s slip-only) / 0.30 s |
-| BLOCKED | driven (>= 3 modules), rim < max(0.25 x requested, 0.012 m/s), still, load > 0.45 (if known) | 0.12 / 0.30 s |
+| STUCK | driven (>= 3 modules, steering settled 0.3 s), body/corner still (< 0.03 m/s, \|wz\| < 0.06), spin > 0.60 and load > 0.25 (or saturated); slip-only fallback: spin > 0.60 with no torque signal (L298N) or > 0.85 with low torque, held 0.25 s | 0.12 s (0.25 s slip-only) / 0.30 s |
+| BLOCKED | driven (>= 3 modules, steering settled 0.3 s), rim < max(0.25 x requested, 0.012 m/s), still, load > 0.45 (if known) | 0.12 / 0.30 s |
 | HANGING | spring within 3 mm (6 mm release) of full droop AND cliff ToF > expected + 30 mm, and per-wheel load < 0.25 if known | 0.12 / 0.30 s |
 
 slip = (rim - ground)/max(\|rim\|, \|ground\|), 0 below 0.03 m/s (robust near zero speed); ground = contact-point
@@ -241,6 +282,8 @@ none (L298N).
 - Live node crashes found and fixed: `.warn` (v330, coordinator fix) and one logger call site used with two
   severities (rclpy refuses; v330s, crashed at mu06_slope3). v330/v330s numbers are therefore from replay of the
   recorded inputs (same code path, `Core`); the live validation run is below.
+- v330L and v06 ran with the fixed swerve_odometry: /odom was alive throughout. The only gaps are 0.6-0.8 s at each
+  scenario teleport, before the drive.
 - No scenario hit the 600 s wall guard (max 167 s wall) in the 01:27-01:29 window or later.
 
 ## Live node validation (v330L, 02:3x, new motor_model)
@@ -256,7 +299,7 @@ ditch_250, pit_wheel_in, slope_5.
 
 | scenario | expect | GT event / stall [s] | live first states | live latency | replay latency | slip episodes detected (live), latency |
 |---|---|---|---|---|---|---|
-| flat | none | - | BLOCKED +14.16 (spin-start motor cap, see Arc) | - | - | 0/4 GT skids (0.2-0.4 s, spin start/stop) |
+| flat | none | - | BLOCKED +14.16 for 0.82 s (spin-start motor cap, see Arc; gone with `steer_settle`, replay) | - | - | 0/4 GT skids (0.2-0.4 s, spin start/stop) |
 | mu05_flat | SLIPPING | - | SLIPPING +10.81 | - | - | 4/16 (hard-stop skid 0.18 s; ramp-stop skids missed) |
 | mu10_flat | none | - | none | - | - | 0/4 (0.24 s hard-stop skid, missed) |
 | mu05_spin | SLIPPING | - | SLIPPING +2.83 | - | - | 4/6, 0.19 s |
@@ -267,6 +310,10 @@ ditch_250, pit_wheel_in, slope_5.
 | ditch_250 | STUCK | 5.607 | STUCK +5.75 (/terrain/stuck), BLOCKED +5.79 | 0.14 | 0.17 | 2/2, 0.16 s |
 | pit_wheel_in | HANGING | 0.0 (starts in pit) | HANGING -0.50 (/terrain/stuck), BLOCKED +0.78 | -0.50 | -0.49 | - |
 | slope_5 | none | stall 6.839 | BLOCKED +6.96 | stall +0.12 | +0.11 | - |
+
+Replay matrix on v330L (`results/matrix_v330L.*`): GT slip episodes detected 18/48 ideal (median 0.19 s, max
+0.22 s) and 14/48 degraded (0.21 / 0.24 s). The misses are the ramp-rate skids and the 0.2-0.4 s skids at
+spin start/stop. 0 false slip and 0 false stuck alarms in every configuration.
 
 Live and replay agree within 0.03 s; the differences come from the live node's 50 Hz timer phase and message
 arrival. Zero false alarms live. pit_wheel_in now has full GT (logger running before the drive): FL is already in the

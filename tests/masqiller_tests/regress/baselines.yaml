@@ -2,11 +2,8 @@
 # Each check: baseline, mode (tol|rel|eq|max|min|range), tol, tiers, source (result file / hand formula),
 # pinned (never rewritten by --accept), warn_only, accepted (dated note of the last --accept).
 created: 2026-12-11 02:03 by hand from PROGRESS_LOG / result files (sources per check)
-updated: '2026-12-11 02:38 (59 changed, from reports/20261211_023712.json): (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
-  (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to come
-  from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator motor_model.py
-  03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old slowest wheel (old
-  1.0/0.967, 1.0/0.512)'
+updated: '2026-12-11 03:04 (41 changed, from reports/20261211_030411.json): 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu
+  SLIPPING is a known miss'
 checks:
   offline.compile.failures:
     baseline: 0
@@ -343,6 +340,100 @@ checks:
     unit: N m
     source: 'hand formula m g r sin(5 deg) / 4 (a held static load must reach the model in full; effort_scale 2.0 gave 2x). Measured in sim: 0.128 N m at 5 deg (results/motor_diag_fixed.txt)'
     pinned: true
+  offline.slip.v06.data_fingerprint:
+    baseline: ae67b3da1a39
+    mode: eq
+    tiers:
+    - offline
+    source: slip/data/v06.jsonl as recorded by the slip agent
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.gt_event_scenarios:
+    baseline: 0
+    mode: info
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.mu05_flat.detect_s:
+    baseline: 10.819
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.mu05_flat.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.replay_wall_s:
+    baseline: 3.716549
+    mode: info
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.scenarios_gt_late:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.scenarios_without_gt:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.slope_10.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.slope_15.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.slope_5.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
   offline.slip.v330.data_fingerprint:
     baseline: 4a2b8daedb42
     mode: eq
@@ -440,6 +531,14 @@ checks:
       come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
       motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
       slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.gt_event_scenarios:
+    baseline: 4
+    mode: info
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
   offline.slip.v330.low_mu.detected:
     baseline: false
     mode: eq
@@ -624,6 +723,258 @@ checks:
       come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
       motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
       slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330L.data_fingerprint:
+    baseline: 1288e68381e8
+    mode: eq
+    tiers:
+    - offline
+    source: slip/data/v330L.jsonl as recorded by the slip agent
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.ditch_250.detect_s:
+    baseline: 5.78
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.ditch_250.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.ditch_250.latency_s:
+    baseline: 0.173
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.gt_event_scenarios:
+    baseline: 4
+    mode: info
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.max_latency_s:
+    baseline: 0.5
+    mode: max
+    tiers:
+    - offline
+    source: 'slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s'
+    pinned: true
+    unit: s
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu05_flat.detect_s:
+    baseline: 10.823
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu05_flat.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu05_spin.detect_s:
+    baseline: 2.813
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu05_spin.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu06_slope3.detect_s:
+    baseline: 9.349
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu06_slope3.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu10_flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu10_slope5.detect_s:
+    baseline: 0.173
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu10_slope5.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu10_slope5.latency_s:
+    baseline: -0.134
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.pit_wheel_in.detect_s:
+    baseline: -0.489
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.pit_wheel_in.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.pit_wheel_in.latency_s:
+    baseline: -0.489
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.replay_wall_s:
+    baseline: 6.424124
+    mode: info
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.scenarios_gt_late:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.scenarios_without_gt:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.slope_5.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.split_mu.detected:
+    baseline: false
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.step_60.detect_s:
+    baseline: 4.579
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.step_60.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.step_60.latency_s:
+    baseline: 0.225
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
   offline.slip.v330s.data_fingerprint:
     baseline: 3b8043e51bcf
     mode: eq
@@ -673,6 +1024,14 @@ checks:
       come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
       motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
       slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.gt_event_scenarios:
+    baseline: 5
+    mode: info
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
   offline.slip.v330s.max_latency_s:
     baseline: 0.5
     mode: max

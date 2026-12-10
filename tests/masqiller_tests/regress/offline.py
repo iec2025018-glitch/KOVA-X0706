@@ -204,8 +204,12 @@ def sec_slip(min_age_s=300):
                 if r.get('latency') is not None and nm not in late:
                     emit(pre + f'{nm}.latency_s', r['latency'], f"gt_event {r.get('gt_event')} s, detect {r.get('detect')} s", 's', tol=0.1)
                     lat.append(r['latency'])
-        emit(pre + 'max_latency_s', max(lat) if lat else None, f'over {len(lat)} scenarios with a gt event; gate < 0.5 s', 's',
-             mode='max', limit=0.5, pinned=True, source='slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s')
+        # a dataset without stuck scenarios (e.g. v06: slopes / flat / low-mu only) has no latency to judge: report the
+        # count instead of a None that would read as a failure (11 Dec)
+        emit(pre + 'gt_event_scenarios', len(lat), 'scenarios with a ground-truth stuck event', mode='info')
+        if lat:
+            emit(pre + 'max_latency_s', max(lat), f'over {len(lat)} scenarios with a gt event; gate < 0.5 s', 's',
+                 mode='max', limit=0.5, pinned=True, source='slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s')
         emit(pre + 'replay_wall_s', time.time() - t0, 'replay time (info)', 's', mode='info')
 
 

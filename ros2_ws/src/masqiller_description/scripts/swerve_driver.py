@@ -82,6 +82,16 @@ class SwerveDriver(Node):
         self.max_wheel = self.declare_parameter('max_wheel_speed', 15.0).value      # rad/s
         self.timeout = self.declare_parameter('cmd_timeout', 0.5).value
         self.gate = self.declare_parameter('steer_gate', 0.3).value            # rad: wheel held until this close
+        # 11 Dec: one gate for all modules (default). Per-module gating let aligned modules drive while others were still
+        # swinging (up to 120 deg at spin start) -> servo fight, +-1.5 N m, motor model capped all wheels ~0.3 s and
+        # slip detection saw BLOCKED. Now: any working module > steer_gate off -> all wheels 0 and the body ramp waits;
+        # otherwise all wheels share one cos(error) factor so the speed ratios stay rigid-body consistent. false = old.
+        self.common_gate = self.declare_parameter('common_steer_gate', True).value
+        # a module that cannot reach its angle (lost steps, jam) must not freeze the robot: after this long held the
+        # driver falls back to per-module gating (old behaviour) until every module is back inside steer_gate
+        self.cg_timeout = self.declare_parameter('common_gate_timeout', 1.5).value
+        self.cg_since = None
+        self.add_on_set_parameters_callback(self.on_params_cg)   # common_steer_gate switchable at runtime (A/B tests)
         self.margin = self.declare_parameter('limit_margin', 0.1).value       # rad, see step()
         self.ff = self.declare_parameter('width_feedforward', True).value
         self.w_rate = self.declare_parameter('width_rate', 0.05).value        # m/s, the width actuator's speed
@@ -161,6 +171,15 @@ class SwerveDriver(Node):
         for p in params:
             if p.name == 'failed_wheels':
                 self.set_failed(p.value)
+        return SetParametersResult(successful=True)
+
+    def on_params_cg(self, params):
+        from rcl_interfaces.msg import SetParametersResult
+        for p in params:
+            if p.name == 'common_steer_gate':
+                self.common_gate = bool(p.value); self.cg_since = None
+            elif p.name == 'common_gate_timeout':
+                self.cg_timeout = float(p.value)
         return SetParametersResult(successful=True)
 
     def module_xy(self, i):
@@ -297,6 +316,7 @@ class SwerveDriver(Node):
         dn = math.hypot(dx, dy); lim = self.a_lin * dt * ka
         if dn > lim: dx, dy = dx * lim / dn, dy * lim / dn
         dw = max(-self.a_ang * dt * ka, min(self.a_ang * dt * ka, tw - self.v[2]))
+        v_prev = list(self.v)
         self.v = [self.v[0] + dx, self.v[1] + dy, self.v[2] + dw]
         vx, vy, wz = self.v
         if self.failed:
@@ -307,6 +327,7 @@ class SwerveDriver(Node):
             wdot = [max(-self.w_rate, min(self.w_rate, (self.w_target - w) / 0.1)) for w in self.widths]
             wdot = [d if abs(d) > 0.005 else 0.0 for d in wdot]
         speeds = []
+        errs = {}                                 # module -> steering error, working modules that drive (common gate)
         for i, (sx, sy) in enumerate(SIGNS):
             side = 0 if sy > 0 else 1
             x, y = sx * self.hx, sy * (self.hy0 + self.widths[side])
@@ -335,8 +356,31 @@ class SwerveDriver(Node):
             self.angles[i] += max(-step, min(step, a - self.angles[i]))
             if self.steer_pos is not None:
                 err = abs(a - self.steer_pos[i])
-                v = 0.0 if err > self.gate else v * math.cos(err)   # wait for the module to turn
+                if self.common_gate:
+                    errs[i] = err                 # scaled after the loop, one factor for all
+                else:
+                    v = 0.0 if err > self.gate else v * math.cos(err)   # wait for the module to turn
             speeds.append(v / self.rs[i])
+        if errs:
+            emax = max(errs.values())
+            if emax <= self.gate:
+                self.cg_since = None
+                c = math.cos(emax)
+                speeds = [s * c if i in errs else s for i, s in enumerate(speeds)]
+            else:
+                if self.cg_since is None:
+                    self.cg_since = now
+                if now - self.cg_since <= self.cg_timeout:   # a module is still turning: every wheel waits, the ramp too
+                    speeds = [0.0 if (i in errs or not self.failed) else s for i, s in enumerate(speeds)]
+                    self.v = v_prev
+                else:                             # fallback: per-module gate, as before 11 Dec
+                    if now - self.cg_since - dt <= self.cg_timeout:
+                        self.get_logger().warning('common steer gate: module(s) %s not aligned after %.1f s, per-module gating'
+                                                  % ([i for i, e in errs.items() if e > self.gate], self.cg_timeout))
+                    speeds = [(0.0 if errs[i] > self.gate else s * math.cos(errs[i])) if i in errs else s
+                              for i, s in enumerate(speeds)]
+        else:
+            self.cg_since = None
         if self.failed:                           # a dead drive does not limit the others
             top = max([abs(s) for i, s in enumerate(speeds) if self.failed.get(i, ('',))[0] not in ('free', 'locked')] + [1e-9])
         else:
