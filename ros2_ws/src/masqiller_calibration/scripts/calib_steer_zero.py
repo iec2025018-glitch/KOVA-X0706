@@ -112,27 +112,41 @@ def solve(a):
         print(f'{L["name"]:10s} meas twist ({L["xi"][0]:+.4f} {L["xi"][1]:+.4f} {L["xi"][2]:+.4f})  '
               f'model@0 ({x0[0]:+.4f} {x0[1]:+.4f} {x0[2]:+.4f})  over {L["dt"]:.1f} s', flush=True)
     M = len(legs); Lc = 0.3
+    # offsets as modes (FL FR RL RR). The 'toe' mode (FL - FR - RL + RR) gives lateral wheel forces that cancel for
+    # ANY rotation centre (sum of toe_i * speed_i * radial_i = 0 on a symmetric rectangle), so driving cannot see it:
+    # it is fixed from the jig (--toe-deg / --jig) or 0.
+    B = np.array([[1, 1, 1, 1], [1, 1, -1, -1], [1, -1, 1, -1], [1, -1, -1, 1]], float).T   # columns: common, fr, lr, toe
+    toe = 0.0; toe_src = 'assumed 0 (not observable by driving)'
+    if a.jig:
+        j = results.read(a.jig)['offsets']; v = np.array([j[n] for n in NAMES]); toe = float(v @ B[:, 3] / 4); toe_src = f'jig {a.jig}'
+    elif a.toe_deg is not None:
+        toe = math.radians(a.toe_deg); toe_src = 'given'
+
+    def delta(x):
+        return B[:, :3] @ x[:3] + B[:, 3] * toe
 
     def resid(x):
-        d = x[:4]; r = []
+        d = delta(x); r = []
         for k, L in enumerate(legs):
-            pred = x[4 + k] * model_twist(L['theta'], L['omr'], L['P'], d)
+            pred = x[3 + k] * model_twist(L['theta'], L['omr'], L['P'], d)
             e = L['xi'] - pred
             r += [e[0], e[1], e[2] * Lc]
         return np.array(r) / 0.002
-    x0 = np.concatenate([np.zeros(4), np.ones(M)])
+    x0 = np.concatenate([np.zeros(3), np.ones(M)])
     x, cov, r = gauss_newton(resid, x0)
-    sig = np.sqrt(np.diag(cov))[:4]
-    # mode decomposition (FL FR RL RR)
-    modes = dict(common=[1, 1, 1, 1], front_rear=[1, 1, -1, -1], left_right=[1, -1, 1, -1], toe=[1, -1, -1, 1])
-    md = {k: float(np.degrees(np.dot(v, x[:4]) / 4)) for k, v in modes.items()}
-    out = dict(tool='steer_zero', offsets=dict(zip(NAMES, x[:4])), offsets_deg=dict(zip(NAMES, np.degrees(x[:4]))),
-               sigma_deg=dict(zip(NAMES, np.degrees(sig))), modes_deg=md, speed_factors=dict(zip([L['name'] for L in legs], x[4:])),
+    d = delta(x)
+    cm = cov[:3, :3]; sig = np.sqrt(np.einsum('ij,jk,ik->i', B[:, :3], cm, B[:, :3]))
+    md = dict(common=math.degrees(x[0]), front_rear=math.degrees(x[1]), left_right=math.degrees(x[2]), toe=math.degrees(toe))
+    msig = dict(zip(['common', 'front_rear', 'left_right'], np.degrees(np.sqrt(np.diag(cm)))))
+    out = dict(tool='steer_zero', offsets=dict(zip(NAMES, d)), offsets_deg=dict(zip(NAMES, np.degrees(d))),
+               sigma_deg=dict(zip(NAMES, np.degrees(sig))), modes_deg=md, modes_sigma_deg=msig, toe_source=toe_src,
+               speed_factors=dict(zip([L['name'] for L in legs], x[3:])),
                residual_rms_mm_s=float(np.sqrt(np.mean(r ** 2)) * 2.0), maneuvers=M,
-               convention='true module angle = reported joint angle + offset; hardware.yaml steer offsets[i] = offset')
+               convention='true module angle = reported joint angle + offset; hardware.yaml steer offsets[i] = offset; '
+                          'modes: common=(FL+FR+RL+RR)/4, front_rear=(FL+FR-RL-RR)/4, left_right=(FL-FR+RL-RR)/4, toe=(FL-FR-RL+RR)/4')
     path = a.out or os.path.join(s.path, 'steer_zero.yaml')
     results.write(path, out, 'calib_steer_zero.py solve')
-    print('steering zero offsets [deg]: ' + ', '.join(f'{n} {math.degrees(v):+.3f} (+-{math.degrees(sg):.3f})' for n, v, sg in zip(NAMES, x[:4], sig)))
+    print('steering zero offsets [deg]: ' + ', '.join(f'{n} {math.degrees(v):+.3f} (+-{math.degrees(sg):.3f})' for n, v, sg in zip(NAMES, d, sig)))
     print('modes [deg]: ' + ', '.join(f'{k} {v:+.3f}' for k, v in md.items()) + f'; residual {out["residual_rms_mm_s"]:.2f} mm/s -> {path}')
 
 
@@ -170,6 +184,8 @@ def main():
     ap.add_argument('--speed', type=float, default=0.15)
     ap.add_argument('--rate', type=float, default=0.3)
     ap.add_argument('--lidar', default='')
+    ap.add_argument('--jig', default='', help='steer_zero_jig.yaml: its toe mode replaces the unobservable one')
+    ap.add_argument('--toe-deg', type=float, default=None)
     ap.add_argument('--module', default='')
     ap.add_argument('--step', type=float, default=0.2)
     ap.add_argument('--out', default='')

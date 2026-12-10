@@ -45,6 +45,7 @@ constexpr float WIDTH_USTEPS_PER_M = 80000.0f;   // MEASURE: placeholder (GT2 20
 constexpr float WIDTH_MIN_M = -0.120f, WIDTH_MAX_M = 0.108f;
 constexpr float WIDTH_MAX_VEL = 0.05f, WIDTH_MAX_ACC = 0.2f;
 constexpr int8_t ENC_SIGN[8] = {1, 1, 1, 1, 1, 1, 1, 1};   // MEASURE: AS5600 direction per steer / lift axis
+constexpr bool STEP_DIR_INVERT[9] = {false, false, false, false, false, false, false, false, false};   // MEASURE
 constexpr bool LIFT_HAS_ENCODER = true;      // false: lifts open loop (persisted position only)
 // lift seek homing (first boot / no valid saved position): down at SEEK speed until the encoder stops (bottom stop)
 constexpr float LIFT_SEEK_M_S = 0.002f;

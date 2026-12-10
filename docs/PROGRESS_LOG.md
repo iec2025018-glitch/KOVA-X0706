@@ -570,3 +570,11 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - ROS tests 10/10; mock-hardware bring-up OK.
   - Sim tests (T1-T5) are queued at the gate.
   - RViz screenshots are impossible here (no GLX/Xvfb).
+
+### 11 Dec ~02:30: B4 elevation map: climb-10 result + 2 shortcomings fixed
+- **elev_steps (flat ground, 60 and 75 mm steps):** off-edge RMSE 2.0 mm, bias 0.1 mm, 100 % of cells within 2 cm. Both steps detected 2.6 m ahead.
+- **elev_climb10 (robot drives up the 10° board):** off-edge RMSE 15 mm. While the robot is pitched about 12°, the floor reads about 12 mm high, and the error grows with range (0-1 m: 2 mm; 1-2 m: 7.5 mm; 2-3 m: 11.5 mm). That is a tilt error of about 0.26° in the map registration while pitched.
+  - Minor: slope cost thresholds (4° / 7.5°) are unaffected.
+  - Logged for B1/B3 (fused attitude) to remove.
+- **Shortcoming 1:** elev_slopes never ran (01:59). My own non-atomic sim_gate.sh edit killed it. queue_main.sh re-runs it first, so no action needed.
+- **Shortcoming 2:** all planning runs use spawn's default `motor_model:=false`, i.e. ideal unlimited torque, so the climb-10 success and the nav gates are only an upper bound. Fix: `planning/queue_gates3.sh` repeats the gentle Yosemite gate and the Rubicon gate with `motor_model:=true` (the fixed 330 rpm + VNH5019 model). It runs after queue_gates2. Ideal vs real-motor can then be compared side by side.

@@ -306,10 +306,12 @@ def grip_fit(tab: dict, W: float, s_fit=(0.0, 0.8), passes: float = 1.0):
 # kc in N/m^(n+1), kphi in N/m^(n+2) (the table's kN values x 1e3). K (shear deformation modulus): Wong 2008 sec. 2.4
 # typical values (firm sandy terrain ~1 cm, loose sand ~2.5 cm, clay at max compaction ~0.6 cm).
 # c1/c2: Wong & Reece (1967) theta_m coefficients as used by Wong 2008 / Ishigami 2007 / Sutoh 2010.
-# n1 (slip-sinkage): Ding et al. 2011 report n rising with slip; 0.6 for sand-like soils is an assumed mid value.
+# n1 (slip-sinkage, n_eff = n + n1 |s|, Ding et al. 2011 form): 0.15 fitted to the sinkage-slip shape of Abubakar et al.
+# 2023 (validate_model.py) and used for all sands / loam; 0 for clays (Reece 1965: slip sinkage matters in sand,
+# not in clay). mp_alpha (multi-pass dig-in exponent): UNCALIBRATED engineering values 0.2-0.35.
 SOILS = {
     'dry_sand': Soil('dry_sand', n=1.1, kc=0.99e3, kphi=1528.43e3, c=1.04e3, phi_deg=28.0, K=0.010,
-                     gamma=15.7e3, n1=0.3, mp_alpha=0.25,
+                     gamma=15.7e3, n1=0.15, mp_alpha=0.25,
                      source='Wong 2008 Tab. 2.3: dry sand (Land Locomotion Lab), 0 % moisture; K firm sand 1 cm'),
     'loose_sand': Soil('loose_sand', n=0.7, kc=0.0, kphi=241.67e3, c=0.0, phi_deg=39.0, K=0.007,
                        gamma=14.6e3, n1=0.15, mp_alpha=0.25,
@@ -322,13 +324,13 @@ SOILS = {
                       source='LETE sand (dense, Wong 2008; Wong & Preston-Thomas): n 0.793, kc 102, kphi 5301, '
                              'c 1.3 kPa, phi 31.1 deg, K 1.2 cm (values as in Project Chrono SCM demo)'),
     'sandy_loam': Soil('sandy_loam', n=0.7, kc=5.27e3, kphi=1515.04e3, c=1.72e3, phi_deg=29.0, K=0.010,
-                       gamma=16.0e3, n1=0.3, mp_alpha=0.2,
+                       gamma=16.0e3, n1=0.15, mp_alpha=0.2,
                        source='Wong 2008 Tab. 2.3: sandy loam (LLL), 15 % moisture; K 1 cm (Wong: firm terrain ~1 cm; small-wheel contact)'),
     'clay': Soil('clay', n=0.5, kc=13.19e3, kphi=692.15e3, c=4.14e3, phi_deg=13.0, K=0.006,
-                 gamma=17.0e3, n1=0.2, mp_alpha=0.3,
+                 gamma=17.0e3, n1=0.0, mp_alpha=0.3,
                  source='Wong 2008 Tab. 2.3: clayey soil (Thailand), 38 % moisture ("mud"); K clay 0.6 cm'),
     'wet_clay': Soil('wet_clay', n=0.7, kc=16.03e3, kphi=1262.53e3, c=2.07e3, phi_deg=10.0, K=0.010,
-                     gamma=17.5e3, n1=0.2, mp_alpha=0.35,
+                     gamma=17.5e3, n1=0.0, mp_alpha=0.35,
                      source='Wong 2008 Tab. 2.3: clayey soil (Thailand), 55 % moisture; K assumed 1 cm'),
 }
 

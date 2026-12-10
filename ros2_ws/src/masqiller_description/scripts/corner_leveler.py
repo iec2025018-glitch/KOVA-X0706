@@ -46,6 +46,11 @@ below reproduces the behaviour above exactly; launch profile `leveler_profile:=l
   traction_mode  false | true: /terrain/wheel_states (masqiller_recovery) SLIPPING / STUCK on a wheel moves the twist
                  setpoint so that wheel and its diagonal partner carry more load (traction_shift of the total in
                  load mode, traction_shift_m of spring diagonal in spring mode), held traction_hold_s after the flag.
+  yaw_feedforward false | true: while the body yaws (gyro z > 0.05 rad/s), rotate the lean plane by the same angle
+                 in the opposite sense so the posture stays fixed in the world, in every band except hold_width. Without
+                 it a spin on a side slope carries the levelled posture round: after 180 deg the raised side is the
+                 uphill one (static model: a narrow robot levelled on 15-20 deg tips). The corners still move at most
+                 12 mm/s, so spins on slopes must also be slow (ANALYSIS.md: about 0.2 rad/s narrow).
   width_hint     false | true: publish /corner_leveler/width_hint (Float64, width offset) = narrowest track whose
                  static safe side slope (tip - 10 deg reserve, with leaning) covers the estimated ground roll;
                  width_command also publishes it on /track_width_offset (widening only).
@@ -117,6 +122,8 @@ class CornerLeveler(Node):
         self.tr_shift_m = P('traction_shift_m', 0.004)         # spring-diagonal setpoint, m (spring mode)
         self.tr_hold = P('traction_hold_s', 3.0)
         self.tr_any_speed = P('traction_any_speed', True)      # twist-only correction also in the 'hold' band
+        self.yaw_ff = P('yaw_feedforward', False)
+        self.wz_meas = 0.0
         self.w_hint = P('width_hint', False)
         self.w_cmd = P('width_command', False)
         # narrowest-track table: width offset -> static safe side slope with leaning (deg), lb_analysis.py
@@ -167,6 +174,7 @@ class CornerLeveler(Node):
                 self.w_vel[k] = m.velocity[idx[n]]
 
     def on_imu(self, m):
+        self.wz_meas = m.angular_velocity.z
         use_acc = self.tilt_src == 'accel' or (self.tilt_src == 'auto' and m.orientation_covariance[0] == -1.0)
         if not use_acc:
             q = m.orientation
@@ -302,6 +310,15 @@ class CornerLeveler(Node):
             self.hy_ref = hy
 
         mode, sched = self.schedule(now, dt)
+        if self.yaw_ff and abs(self.wz_meas) > 0.05 and mode != 'hold_width':
+            # keep the lean plane fixed in the world: gradient (tan theta, -tan phi) rotated by -d(yaw)
+            c, s_ = math.cos(-self.wz_meas * dt), math.sin(-self.wz_meas * dt)
+            gx, gy = math.tan(self.theta), -math.tan(self.phi)
+            gx, gy = c * gx - s_ * gy, s_ * gx + c * gy
+            th_n, ph_n = math.atan(gx), -math.atan(gy)
+            if max(self.lifts(self.T, th_n, ph_n)) - min(self.lifts(self.T, th_n, ph_n)) <= LIFT_MAX - self.base + 1e-9:
+                self.theta, self.phi = th_n, ph_n
+            mode += '+yaw_ff'
         N = self.ext_update(now, dt) if self.pub_loads is not None else None
         twist_only = False
         if self.traction and now - self.t_slip < self.tr_hold and self.slip_wheel is not None:

@@ -93,7 +93,10 @@ DEFAULTS = dict(
     a_body_max=0.8,           # m/s^2: 4 tau_stall / (r m) = 0.72 for the 330 rpm motor at 15 kg, +10 %
     impact_acc=1.0,           # m/s^2: raw IMU horizontal accel above this (and a_lim) = real hard stop, follow
     impact_window=0.15,       # s
-    a_slide_min=0.05,         # m/s^2: the skid reference decays at least this fast
+    a_slide_min=0.05,         # m/s^2: the skid reference decays at least this fast (on a slope) ...
+    a_slide_flat=0.3,         # ... and at least this minus g sin(tilt): a flat slide needs mu > 0.03
+    skid_window=0.1,          # s: wheel-speed drop measured over this window ...
+    skid_margin=0.04,         # m/s: ... must exceed a_lim * window + this (encoder quantization)
     skid_max_s=3.0,           # s
     acc_tau=0.05,             # s: low-pass on the IMU accel used for the slide deceleration
     brake_hold=0.5,           # s: the limit stays armed this long after the motors last braked (wheels stop first)
@@ -264,6 +267,7 @@ class Detector:
         s.vref = None
         s.t_brake = None
         s.skid_t = None
+        s.ve_hist = []
         s.load_f = [None] * 4
         s.state = ['OK'] * 4
         s.since = [0.0] * 4
@@ -367,11 +371,22 @@ class Detector:
             a_lim = P['a_body_max'] + P['gravity'] * math.hypot(math.sin(rp[0]), math.sin(rp[1]))
             impact = s.obs.a_peak(t) > max(a_lim, P['impact_acc'])
             ve, vr = math.hypot(ex, ey), (math.hypot(*s.vref) if s.vref is not None else 0.0)
+            cm = sum(abs(c) for c in cmd) / 4 * r if cmd is not None else 0.0
+            s.ve_hist = [h for h in s.ve_hist if h[0] >= t - P['skid_window']] + [(t, ve, ex, ey, cm)]
+            h0 = s.ve_hist[0]
+            ve_m = sorted(h[1] for h in s.ve_hist[-3:])[len(s.ve_hist[-3:]) // 2]     # one-sample glitches out
             if s.vref is None or dt <= 0 or impact:
                 s.skid_t = None
             elif s.skid_t is None:
-                if braking and vr - ve > a_lim * dt and vr > P['still_v']:
-                    s.skid_t = t                                   # wheels dropped faster than the body can
+                tw = t - h0[0]
+                # ... and the command itself dropped that fast (hard stop / ramp bypass): a ramp stop the wheels
+                # follow is not a skid trigger, whatever the encoders do
+                if braking and tw > 0.5 * P['skid_window'] and h0[1] - ve_m > a_lim * tw + P['skid_margin'] \
+                        and h0[4] - cm > a_lim * tw + P['skid_margin'] and h0[1] > 2 * P['still_v']:
+                    s.skid_t = t                # wheels dropped faster than the body can: the body slowed <= a_lim
+                    k = max(h0[1] - a_lim * tw, 0.0) / h0[1]
+                    s.vref = [h0[2] * k, h0[3] * k]
+                    vr = math.hypot(*s.vref)
             elif ve >= vr - 0.01 or t - s.skid_t > P['skid_max_s'] or vr < 0.01:
                 s.skid_t = None
             if s.skid_t is None:
@@ -379,7 +394,9 @@ class Detector:
             else:
                 ux, uy = s.vref[0] / vr, s.vref[1] / vr
                 af = s.obs.a_f
-                a_dec = clamp(-(af[0] * ux + af[1] * uy), P['a_slide_min'], a_lim)
+                # a slide on flat ground decelerates at least at mu g; less only where gravity drives it downhill
+                a_min = max(P['a_slide_min'], P['a_slide_flat'] - P['gravity'] * math.hypot(math.sin(rp[0]), math.sin(rp[1])))
+                a_dec = clamp(-(af[0] * ux + af[1] * uy), a_min, a_lim)
                 vn = max(vr - a_dec * dt, 0.0)
                 s.vref = [ux * vn, uy * vn]
             ex, ey = s.vref

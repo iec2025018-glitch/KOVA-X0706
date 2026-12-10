@@ -144,6 +144,7 @@ class ElevationMapper(Node):
         self.last_fuse = 0.0
         self.last_t = None
         self.T_bc = None
+        self.grad = None                     # (grad_x, grad_y, ox, oy) of the last layer computation
         self.stats = dict(frames=0, fuse_ms=0.0, layers_ms=0.0, points=0, tf_fail=0)
         self.tfb = tf2_ros.Buffer(cache_time=Duration(seconds=10))
         self.tfl = tf2_ros.TransformListener(self.tfb, self)
@@ -180,10 +181,32 @@ class ElevationMapper(Node):
         t = Time.from_msg(m.header.stamp).nanoseconds * 1e-9
         if self.last_odom_t is not None and self.integrate_z:
             dt = min(max(t - self.last_odom_t, 0.0), 0.2)
-            r, p = self.rp
             vx, vy = m.twist.twist.linear.x, m.twist.twist.linear.y
-            self.z += (-math.sin(p) * vx + math.cos(p) * math.sin(r) * vy) * dt
+            q = m.pose.pose.orientation
+            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            g = self.ground_gradient(m.pose.pose.position.x, m.pose.pose.position.y)
+            if g is not None:
+                # climb rate from the mapped ground grade under the robot (independent of any z offset; the body
+                # pitch also contains the suspension tilt: 12.3 deg body vs 10 deg board -> +22 % z drift)
+                c, s_ = math.cos(yaw), math.sin(yaw)
+                self.z += (g[0] * (c * vx - s_ * vy) + g[1] * (s_ * vx + c * vy)) * dt
+                self.stats['z_source'] = 'map'
+            else:
+                r, p = self.rp
+                self.z += (-math.sin(p) * vx + math.cos(p) * math.sin(r) * vy) * dt
+                self.stats['z_source'] = 'imu'
         self.last_odom_t = t
+
+    def ground_gradient(self, x, y):
+        """median map gradient (dz/dx, dz/dy) at (x, y) from the last layer computation, or None."""
+        if self.grad is None:
+            return None
+        gx, gy, ox, oy = self.grad
+        ix, iy = int((x - ox) / self.res), int((y - oy) / self.res)
+        if not (0 <= ix < gx.shape[1] and 0 <= iy < gx.shape[0]):
+            return None
+        a, b = gx[iy, ix], gy[iy, ix]
+        return (float(a), float(b)) if np.isfinite(a) and np.isfinite(b) else None
 
     # ------------------------------------------------------------------ fusion
     def roll_to(self, x, y):
@@ -343,6 +366,7 @@ class ElevationMapper(Node):
         for f, a in zip(full, self.layers(self.h[r0:r1, c0:c1])):
             f[r0:r1, c0:c1] = a
         gxm, gym, slope, step, rough = full
+        self.grad = (gxm, gym, self.ox, self.oy)
         iy, ix = np.nonzero(known)
         n = len(iy)
         stamp = self.get_clock().now().to_msg()

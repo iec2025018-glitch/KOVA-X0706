@@ -105,7 +105,9 @@ class Hold(Leaf):
 
 class Idle(Leaf):
     def on_start(self):
-        self.n.event('goal_reached')
+        if not self.bb.get('goal_logged'):
+            self.n.event('goal_reached')
+            self.bb['goal_logged'] = True
 
     def update(self):
         self.n.stop()

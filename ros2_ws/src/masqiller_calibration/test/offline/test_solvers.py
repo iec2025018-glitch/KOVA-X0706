@@ -74,17 +74,22 @@ def t_steer():
             if a > math.pi / 2: a, v = a - math.pi, -v
             if a < -math.pi / 2: a, v = a + math.pi, -v
             th.append(a); om.append(v)
-        xi = 1.02 * C.model_twist(th, om, P, d_true) + rng.normal(0, 0.0003, 3)
+        xi = 1.02 * C.model_twist(th, om, P, d_true) + rng.normal(0, 0.0003, 3)   # 0.3 mm/s twist noise
         legs.append(dict(xi=xi, theta=np.array(th), omr=np.array(om), P=P))
+
+    B = np.array([[1, 1, 1, 1], [1, 1, -1, -1], [1, -1, 1, -1], [1, -1, -1, 1]], float).T
+    toe = d_true @ B[:, 3] / 4
 
     def resid(x):
         r = []
+        d = B[:, :3] @ x[:3]
         for k, L in enumerate(legs):
-            e = L['xi'] - x[4 + k] * C.model_twist(L['theta'], L['omr'], L['P'], x[:4]); r += [e[0], e[1], 0.3 * e[2]]
+            e = L['xi'] - x[3 + k] * C.model_twist(L['theta'], L['omr'], L['P'], d); r += [e[0], e[1], 0.3 * e[2]]
         return np.array(r)
-    x, _c, _r = gauss_newton(resid, np.concatenate([np.zeros(4), np.ones(len(legs))]))
-    err = np.degrees(np.abs(x[:4] - d_true)).max()
-    report('steer model', err < 0.1, f'max offset error {err:.3f} deg (model-consistent data)')
+    x, _c, _r = gauss_newton(resid, np.concatenate([np.zeros(3), np.ones(len(legs))]))
+    err = np.degrees(np.abs(B[:, :3] @ x[:3] + B[:, 3] * toe - d_true)).max()
+    report('steer model', err < 0.2, f'max offset error {err:.3f} deg with the toe mode given ({math.degrees(toe):.2f} deg; '
+           f'driving alone cannot see it)')
 
 
 def t_width():

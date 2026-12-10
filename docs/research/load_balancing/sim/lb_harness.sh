@@ -38,6 +38,6 @@ NC=6
 end=$((SECONDS+300))
 until [ $(grep -c "Configured and activated" $S/spawn_$TAG.log) -ge $NC ] || [ $SECONDS -gt $end ]; do sleep 2; done
 echo "controllers active: $(grep -c 'Configured and activated' $S/spawn_$TAG.log)/$NC"
-WORLD=$WN python3 "$@"
+WORLD=$WN timeout ${TEST_TIMEOUT:-5400} python3 "$@"
 rc=$?
 exit $rc
