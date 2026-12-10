@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Mount-study sim check (lidar:=2d, imu_config:=triple, sensor_mount:=v2) in masqiller_test, robot at (0, 0) yaw 0.
-REPORT lines: /scan (frame, samples, rate, self-hits, posts seen, kerb/platform not seen), /imu/{a,b,c}/data
-(rate, frame, mean accel/gyro in each chip frame), /tof/* (cone-min ranges), RTF."""
+"""Mount-study sim check with the DEFAULT xacro (sensor_mount v2 -> 2D lidar, triple BMI088 + /imu/data, rear camera,
+D435i at the deck front edge) in masqiller_test, robot at (0, 0) yaw 0.
+REPORT lines: /scan (frame, samples, rate, self-hits, posts seen, kerb/platform not seen), /imu/{a,b,c}/data and /imu/data
+(rate, frame, mean accel/gyro in each chip frame), /tof/* (cone-min ranges), cameras (rate, size, frame), RTF.
+Saves the last rear / front colour images as sim/logs/cam_rear.png, cam_front.png."""
 import math
 import time
 
@@ -11,7 +13,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
-from sensor_msgs.msg import Imu, LaserScan
+from sensor_msgs.msg import Image, Imu, LaserScan
 
 DUR = 15.0
 
@@ -19,7 +21,11 @@ DUR = 15.0
 class N(Node):
     def __init__(s):
         super().__init__('mount_check', parameter_overrides=[Parameter('use_sim_time', value=True)])
-        s.scans, s.imu, s.tof, s.clock = [], {k: [] for k in 'abc'}, {}, []
+        s.scans, s.imu, s.tof, s.clock = [], {k: [] for k in ('a', 'b', 'c', 'single')}, {}, []
+        s.img = {'rear': [], 'front': [], 'depth': []}
+        for k, t in (('rear', '/camera_rear/image_raw'), ('front', '/camera/image_raw'), ('depth', '/camera/depth/image_raw')):
+            s.create_subscription(Image, t, lambda m, k=k: s.img[k].append(m), qos_profile_sensor_data)
+        s.create_subscription(Imu, '/imu/data', lambda m: s.imu['single'].append(m), qos_profile_sensor_data)
         s.create_subscription(LaserScan, '/scan', s.scans.append, qos_profile_sensor_data)
         for k in 'abc':
             s.create_subscription(Imu, f'/imu/{k}/data', lambda m, k=k: s.imu[k].append(m), qos_profile_sensor_data)
@@ -41,6 +47,8 @@ def main():
         rclpy.spin_once(n, timeout_sec=0.1)
     for k in n.imu:
         n.imu[k].clear()
+    for k in n.img:
+        n.img[k].clear()
     n.scans.clear(); n.tof.clear(); n.clock.clear()
     w0 = time.time()
     while time.time() - w0 < 120:
@@ -82,6 +90,25 @@ def main():
         print(f'REPORT imu {k} frame {msgs[-1].header.frame_id} rate {(len(msgs) - 1) / max(span, 1e-6):.1f} Hz'
               f' accel mean [{a.mean(0)[0]:+.3f} {a.mean(0)[1]:+.3f} {a.mean(0)[2]:+.3f}] sd [{" ".join(f"{v:.4f}" for v in a.std(0))}]'
               f' gyro mean [{" ".join(f"{v:+.5f}" for v in g.mean(0))}] sd [{" ".join(f"{v:.5f}" for v in g.std(0))}]')
+    import os
+    logd = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logs')
+    for k, msgs in n.img.items():
+        if not msgs:
+            print(f'REPORT camera {k}: NO DATA'); continue
+        m = msgs[-1]
+        span = st(msgs[-1]) - st(msgs[0])
+        print(f'REPORT camera {k} frame {m.header.frame_id} {m.width}x{m.height} {m.encoding} rate {(len(msgs) - 1) / max(span, 1e-6):.1f} Hz')
+        if m.encoding == 'rgb8':
+            try:
+                import cv2
+                im = np.frombuffer(bytes(m.data), np.uint8).reshape(m.height, m.width, 3)
+                cv2.imwrite(os.path.join(logd, f'cam_{k}.png'), im[:, :, ::-1])
+            except Exception as e:      # noqa: BLE001
+                print('REPORT camera save failed', e)
+        elif m.encoding == '32FC1':
+            d = np.frombuffer(bytes(m.data), np.float32).reshape(m.height, m.width)
+            rows = [int(m.height * f) for f in (0.5, 0.75, 0.95)]
+            print('REPORT depth centre column at rows 50/75/95 %: ' + ' '.join(f'{d[r, m.width // 2]:.3f}' for r in rows) + ' m')
     for t in sorted(n.tof):
         v = np.array([x.ranges[len(x.ranges) // 2] for x in n.tof[t]])
         print(f'REPORT tof {t}: median {np.median(v):.3f} m (n {len(v)}, frame {n.tof[t][-1].header.frame_id})')

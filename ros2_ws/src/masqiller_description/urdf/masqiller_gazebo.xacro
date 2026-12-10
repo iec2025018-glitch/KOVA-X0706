@@ -222,11 +222,23 @@
         <clip><near>0.1</near><far>10.0</far></clip></camera>
     </sensor>
   </gazebo>
-  <xacro:unless value="${imu_triple}">
+  <xacro:if value="${cam_rear}">
+  <!-- rear camera, IMX219 160 deg CSI module (sim only; pinhole, no lens distortion): gz camera_rear/image +
+       camera_rear/camera_info -> ROS /camera_rear/image_raw, /camera_rear/camera_info; header frame camera_rear_optical_frame -->
+  <gazebo reference="camera_rear_link">
+    <sensor name="camera_rear" type="camera">
+      <gz_frame_id>camera_rear_optical_frame</gz_frame_id><topic>camera_rear/image</topic><update_rate>$(arg camera_rear_rate)</update_rate><always_on>true</always_on>
+      <camera><camera_info_topic>camera_rear/camera_info</camera_info_topic><horizontal_fov>$(arg camera_rear_hfov)</horizontal_fov>
+        <image><width>$(arg camera_rear_width)</width><height>$(arg camera_rear_height)</height><format>R8G8B8</format></image>
+        <clip><near>0.05</near><far>20.0</far></clip><noise><type>gaussian</type><mean>0</mean><stddev>0.007</stddev></noise></camera>
+    </sensor>
+  </gazebo>
+  </xacro:if>
+  <xacro:if value="${imu_single}">
   <gazebo reference="imu_link">
     <sensor name="imu" type="imu"><gz_frame_id>imu_link</gz_frame_id><topic>imu</topic><update_rate>100</update_rate><always_on>true</always_on></sensor>
   </gazebo>
-  </xacro:unless>
+  </xacro:if>
   <xacro:if value="${imu_triple}">
   <!-- 3 x BMI088 (datasheet noise; turn-on offsets drawn by gen.py, seed 1/2/3 for a/b/c, in each chip frame) -->
   <gazebo reference="imu_a_link">

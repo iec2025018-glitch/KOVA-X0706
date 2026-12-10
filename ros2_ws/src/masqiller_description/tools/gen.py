@@ -131,14 +131,17 @@ for L, (sx, sy) in LEGS.items():
         sframe('tof_%s_%s_link' % (L.lower(), kind), '%s_arm' % side, s['p'], (0, pitch, yaw))
 
 # ---------------- mount-study options (~/swerve_metrics/masqiller_tests/mount_study/MOUNT_STUDY.md) ----------------
-# sensor_mount:=v1 (default) CAD ToF mount | v2: obstacle ToFs pitched 4 deg UP with an 8x8 ROI (20 deg); cliff ToFs
-#   moved inboard onto each wheel's own track (same x / z on the arm), straight ahead (front) / behind (rear),
-#   60 deg down, 4x4 ROI (15 deg).
-# lidar:=l2 (default) Unitree L2 3D lidar | 2d: generic 360 deg 2D lidar (RPLIDAR A1M8-class placeholder) on a
-#   spacer at the L2 spot, scan plane 8 mm above the camera cradle top, sensor_msgs/LaserScan on /scan, laser_link.
-#   Model: SLAMTEC RPLIDAR A1M8 (datasheet values, uncalibrated).
-# imu_config:=single (default) one IMU on imu_link -> /imu/data | triple: three BMI088 (imu_{a,b,c}_link,
-#   /imu/{a,b,c}/data, 200 Hz, datasheet noise) rotated against each other; the single gz IMU is left out.
+# sensor_mount:=v2 (default) recommended mount | v1: the CAD mount (output identical to the pre-study URDF).
+#   v2: obstacle ToFs pitched 4 deg UP with an 8x8 ROI (20 deg); cliff ToFs moved inboard onto each wheel's own track
+#   (same x / z on the arm), straight ahead (front) / behind (rear), 60 deg down, 4x4 ROI (15 deg); D435i at the top-deck
+#   front edge pitched 30 deg; by default (auto) also the 2D lidar, triple BMI088 and the rear camera.
+# lidar:=auto (2d with v2, l2 with v1) | l2 Unitree L2 3D lidar | 2d: SLAMTEC RPLIDAR A1M8 (datasheet values,
+#   uncalibrated) on a spacer behind the camera, scan plane over the camera cradle, LaserScan on /scan, laser_link.
+# imu_config:=auto (triple with v2, single with v1) | single: one IMU on imu_link -> /imu/data | triple: three BMI088
+#   (imu_{a,b,c}_link, /imu/{a,b,c}/data, 200 Hz, datasheet noise) PLUS the legacy imu_link -> /imu/data |
+#   triple_only: the three BMI088 without the legacy IMU (for when the fusion node publishes /imu/data).
+# camera_rear:=auto (true with v2) | true | false: rear IMX219 160 deg CSI camera, /camera_rear/image_raw.
+# electronics:=false (default) | true: reserved masses for the LiPo, Jetson Orin Nano devkit, Teensy 4.1 and 2 x L298N.
 V2_OBS_PITCH = math.radians(-4.0)
 V2_CLIFF_PITCH = math.radians(60.0)
 TOF_HALF = {'v1': (0.2356, 0.2356), 'v2': (0.1745, 0.1309)}     # (obstacle, cliff) half FoV, rad
@@ -167,6 +170,27 @@ G0 = 9.80665
 IMU3_GYRO = dict(stddev=math.radians(0.014) * math.sqrt(IMU3_RATE), offset=math.radians(1.0), gm=_gm(math.radians(2.0) / 3600, 500.0))
 IMU3_ACC = dict(stddev=175e-6 * G0 * math.sqrt(IMU3_RATE), offset=0.020 * G0, gm=_gm(1e-4 * G0, 300.0))   # accel drift: 0.1 mg class value (not in the BMI088 datasheet)
 IMU3_SEED = {'a': 1, 'b': 2, 'c': 3}
+# v2 D435i: moved 112.5 mm forward to the top-deck front edge and pitched 30 deg (v1: 15 deg); the CAD yoke + tilt cradle
+# visuals are carried rigidly with it (T_v2 * T_v1^-1). Their mass stays in base_link's CAD inertial (0.17 kg, < 2 mm CoG shift).
+def _tf_pitch(xyz, pitch):
+    T = np.eye(4); c, s_ = math.cos(pitch), math.sin(pitch)
+    T[:3, :3] = [[c, 0, s_], [0, 1, 0], [-s_, 0, c]]; T[:3, 3] = xyz
+    return T
+CAM1_XYZ = [x for (n, _, x, _) in SENSOR_FRAMES if n == 'camera_link'][0]
+CAM2_XYZ = CAM1_XYZ + np.array([0.1125, 0.0, 0.0]); CAM2_PITCH = math.radians(30.0)
+CAM_M = _tf_pitch(CAM2_XYZ, CAM2_PITCH) @ np.linalg.inv(_tf_pitch(CAM1_XYZ, CAM_PITCH))
+V2_FRAMES['camera_link'] = (CAM2_XYZ, np.array([0.0, CAM2_PITCH, 0.0]))
+# rear camera (IMX219 with a 160 deg diagonal lens on the Jetson CSI port, sim only): rear face centre, 300 mm above
+# base_link (420 / 500 mm above ground at lift 0 / 80), looking backwards, pitched 20 deg down.
+REAR_CAM = ((-0.212, 0.0, 0.300), (0.0, math.radians(20.0), math.pi))
+# electronics:=true reserved masses (MOUNT_STUDY.md 8): name -> (xyz base_link, box size, mass or None = battery_mass arg, material)
+ELEC = {'lipo': ((0.0, 0.0, -0.030), (0.155, 0.050, 0.040), None, 'rubber'),
+        'pi5': ((-0.130, 0.0, 0.020), (0.100, 0.070, 0.030), 0.070, 'printed'),
+        'esp32': ((-0.060, 0.0, 0.012), (0.055, 0.028, 0.012), 0.010, 'printed'),
+        'l298n_left': ((0.150, 0.110, 0.020), (0.043, 0.043, 0.027), 0.030, 'metal'),
+        'l298n_right': ((0.150, -0.110, 0.020), (0.043, 0.043, 0.027), 0.030, 'metal')}
+def _box_I(s):      # inertia per kg of a solid box
+    return ((s[1] ** 2 + s[2] ** 2) / 12, (s[0] ** 2 + s[2] ** 2) / 12, (s[0] ** 2 + s[1] ** 2) / 12)
 
 # ---------------- emit xacro ----------------
 COL = {'base_link': 'printed', 'wheel': 'rubber', 'carriage': 'printed', 'steer': 'metal', 'carrier': 'metal', 'arm': 'metal', 'stage': 'alu'}
@@ -186,25 +210,42 @@ w('     Do not hand-edit link inertials: regenerate with tools/gen.py after chan
 w('<robot name="masqiller" xmlns:xacro="http://www.ros.org/wiki/xacro">')
 w('  <xacro:arg name="sim" default="false"/>')
 w('  <xacro:arg name="rigid_suspension" default="false"/>')
-w('  <!-- Mount-study options (MOUNT_STUDY.md). Defaults = the CAD robot. Launches that do not pass these args can set the')
-w('       environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG.')
-w('       sensor_mount: v1 | v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI)')
-w('       lidar: l2 (Unitree L2 3D, /lidar/points) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link)')
-w('       imu_config: single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link, /imu/{a,b,c}/data) -->')
-w('  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v1)"/>')
-w('  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR l2)"/>')
-w('  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG single)"/>')
+w('  <!-- Mount-study options (MOUNT_STUDY.md). Default = the recommended v2 mount. Launches that do not pass these args')
+w('       can set the environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG, MASQILLER_CAMERA_REAR,')
+w('       MASQILLER_ELECTRONICS.')
+w('       sensor_mount: v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI; D435i at the')
+w('                     deck front edge, 30 deg down) | v1 (the CAD mount: identical to the pre-study URDF with all "auto" args)')
+w('       lidar: auto (2d with v2, l2 with v1) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link) | l2 (Unitree L2 3D, /lidar/points)')
+w('       imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,')
+w('                   /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)')
+w('       camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw')
+w('       electronics: false | true: 3S LiPo (battery_mass kg), Jetson Orin Nano devkit, Teensy 4.1, 2 x L298N as fixed boxes')
+w('                    with mass (MOUNT_STUDY.md 8) -->')
+w('  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>')
+w('  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>')
+w('  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>')
+w('  <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>')
+w('  <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>')
+w('  <xacro:arg name="battery_mass" default="0.30"/>')
+w('  <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with')
+w('       HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->')
+for an, av in (('camera_rear_width', '640'), ('camera_rear_height', '480'), ('camera_rear_hfov', '1.9548'), ('camera_rear_rate', '15')):
+    w('  <xacro:arg name="%s" default="%s"/>' % (an, av))
 w('  <!-- 2D lidar: SLAMTEC RPLIDAR A1M8, datasheet values (uncalibrated): 360 deg, 0.15-12 m, 8000 samples/s, 5.5 Hz typ')
 w('       (1-10 Hz) -> ~1450 samples per turn (0.25 deg); accuracy ~1 % of range <= 3 m, 2 % 3-5 m, 2.5 % beyond;')
 w('       resolution < 0.5 mm. gz applies one constant sigma: 0.02 m (= 1 % at 2 m; range-proportional noise needs a relay).')
-w('       lidar2d_plane_z = scan plane in base_link (0.415: 535 mm above ground at lift 0, 8 mm over the camera cradle top);')
+w('       lidar2d_plane_z = scan plane in base_link (0.420: 540 / 620 mm above ground at lift 0 / 80; >= 6 mm over a 1 deg tilted')
+w('       plane above the camera cradle, v1 and v2 camera pose);')
 w('       lidar2d_plane_above_mount = scan plane above the mounting base (A1M8 approx. 35 mm; spacer length follows). -->')
 for an, av in (('lidar2d_samples', '1450'), ('lidar2d_rate', '5.5'), ('lidar2d_range_min', '0.15'), ('lidar2d_range_max', '12.0'),
-               ('lidar2d_noise', '0.02'), ('lidar2d_x', '-0.06'), ('lidar2d_plane_z', '0.415'), ('lidar2d_plane_above_mount', '0.035')):
+               ('lidar2d_noise', '0.02'), ('lidar2d_x', '-0.06'), ('lidar2d_plane_z', '0.420'), ('lidar2d_plane_above_mount', '0.035')):
     w('  <xacro:arg name="%s" default="%s"/>' % (an, av))
 w('  <xacro:property name="mount_v2" value="${\'$(arg sensor_mount)\' == \'v2\'}"/>')
-w('  <xacro:property name="lidar_2d" value="${\'$(arg lidar)\' == \'2d\'}"/>')
-w('  <xacro:property name="imu_triple" value="${\'$(arg imu_config)\' == \'triple\'}"/>')
+w('  <xacro:property name="lidar_2d" value="${\'$(arg lidar)\' == \'2d\' or (\'$(arg lidar)\' == \'auto\' and mount_v2)}"/>')
+w('  <xacro:property name="imu_triple" value="${\'$(arg imu_config)\' in (\'triple\', \'triple_only\') or (\'$(arg imu_config)\' == \'auto\' and mount_v2)}"/>')
+w('  <xacro:property name="imu_single" value="${\'$(arg imu_config)\' != \'triple_only\'}"/>')
+w('  <xacro:property name="cam_rear" value="${\'$(arg camera_rear)\' == \'true\' or (\'$(arg camera_rear)\' == \'auto\' and mount_v2)}"/>')
+w('  <xacro:property name="electronics" value="${\'$(arg electronics)\' == \'true\'}"/>')
 w('  <xacro:property name="tof_obstacle_half" value="${%s if mount_v2 else %s}"/>' % (f(TOF_HALF['v2'][0]), f(TOF_HALF['v1'][0])))
 w('  <xacro:property name="tof_cliff_half" value="${%s if mount_v2 else %s}"/>' % (f(TOF_HALF['v2'][1]), f(TOF_HALF['v1'][1])))
 w('  <xacro:property name="sim" value="$(arg sim)"/>')
@@ -239,6 +280,17 @@ for name, lk in LINKS.items():
     for o in lk['occ']:
         T = np.array(TR[o]) if o in TR else np.hstack([np.eye(3), np.zeros((3, 1))])
         R = RR @ T[:, :3]; t = RR @ T[:, 3] / 1000.0 - P(lk['o'])
+        if o.startswith('VISION'):
+            # v2: the camera yoke + tilt cradle move with the D435i (T_v2 * T_v1^-1)
+            R2 = CAM_M[:3, :3] @ R; t2 = CAM_M[:3, :3] @ t + CAM_M[:3, 3]
+            w('    <xacro:if value="${mount_v2}">')
+            w('    <visual name="%s">' % o.replace(':', '_'))
+            w('      <origin xyz="%s" rpy="%s"/>' % (vec(t2), vec(rpy_of(R2))))
+            w('      <geometry><mesh filename="${mesh_dir}/%s.stl" scale="0.001 0.001 0.001"/></geometry>' % o.replace(':', '_'))
+            w('      <material name="%s"/>' % col)
+            w('    </visual>')
+            w('    </xacro:if>')
+            w('    <xacro:unless value="${mount_v2}">')
         if o == 'Lidar_L2:1':
             w('    <xacro:unless value="${lidar_2d}">')
         w('    <visual name="%s">' % o.replace(':', '_'))
@@ -246,6 +298,8 @@ for name, lk in LINKS.items():
         w('      <geometry><mesh filename="${mesh_dir}/%s.stl" scale="0.001 0.001 0.001"/></geometry>' % o.replace(':', '_'))
         w('      <material name="%s"/>' % col)
         w('    </visual>')
+        if o.startswith('VISION'):
+            w('    </xacro:unless>')
         if o == 'Lidar_L2:1':
             # RPLIDAR A1M8 housing 96.8 x 70.3 x 55 mm (box, centred on the scan axis: approx.) on a spacer from the top deck
             w('    </xacro:unless>')
@@ -332,6 +386,25 @@ for (name, parent, xyz, rpy) in SENSOR_FRAMES:
         w('  </xacro:if>')
 w('  <link name="camera_optical_frame"/>')
 w('  <joint name="camera_optical_joint" type="fixed"><parent link="camera_link"/><child link="camera_optical_frame"/><origin xyz="0 0 0" rpy="%s"/></joint>' % vec((-math.pi / 2, 0, -math.pi / 2)))
+w('  <xacro:if value="${cam_rear}">')
+w('  <link name="camera_rear_link">')
+w('    <visual><origin xyz="-0.006 0 0" rpy="0 0 0"/><geometry><box size="0.012 0.025 0.025"/></geometry><material name="sensor"/></visual>')
+w('  </link>')
+w('  <joint name="camera_rear_link_joint" type="fixed"><parent link="base_link"/><child link="camera_rear_link"/><origin xyz="%s" rpy="%s"/></joint>' % (vec(REAR_CAM[0]), vec(REAR_CAM[1])))
+w('  <link name="camera_rear_optical_frame"/>')
+w('  <joint name="camera_rear_optical_joint" type="fixed"><parent link="camera_rear_link"/><child link="camera_rear_optical_frame"/><origin xyz="0 0 0" rpy="%s"/></joint>' % vec((-math.pi / 2, 0, -math.pi / 2)))
+w('  </xacro:if>')
+w('  <xacro:if value="${electronics}">')
+for en, (exyz, esz, em, emat) in ELEC.items():
+    Ik = _box_I(esz)
+    mexpr = '$(arg battery_mass)' if em is None else f(em)
+    w('  <link name="elec_%s_link">' % en)
+    w('    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="%s"/>' % mexpr)
+    w('      <inertia ixx="${%s * %s}" ixy="0" ixz="0" iyy="${%s * %s}" iyz="0" izz="${%s * %s}"/></inertial>' % (mexpr, f(Ik[0]), mexpr, f(Ik[1]), mexpr, f(Ik[2])))
+    w('    <visual><geometry><box size="%s"/></geometry><material name="%s"/></visual>' % (vec(esz), emat))
+    w('  </link>')
+    w('  <joint name="elec_%s_joint" type="fixed"><parent link="base_link"/><child link="elec_%s_link"/><origin xyz="%s" rpy="0 0 0"/></joint>' % (en, en, vec(exyz)))
+w('  </xacro:if>')
 w('')
 w('  <xacro:if value="$(arg sim)">')
 w('    <xacro:include filename="$(find masqiller_description)/urdf/masqiller_gazebo.xacro"/>')
@@ -434,11 +507,23 @@ a('        <image><width>640</width><height>480</height><format>R8G8B8</format><
 a('        <clip><near>0.1</near><far>10.0</far></clip></camera>')
 a('    </sensor>')
 a('  </gazebo>')
-a('  <xacro:unless value="${imu_triple}">')
+a('  <xacro:if value="${cam_rear}">')
+a('  <!-- rear camera, IMX219 160 deg CSI module (sim only; pinhole, no lens distortion): gz camera_rear/image +')
+a('       camera_rear/camera_info -> ROS /camera_rear/image_raw, /camera_rear/camera_info; header frame camera_rear_optical_frame -->')
+a('  <gazebo reference="camera_rear_link">')
+a('    <sensor name="camera_rear" type="camera">')
+a('      <gz_frame_id>camera_rear_optical_frame</gz_frame_id><topic>camera_rear/image</topic><update_rate>$(arg camera_rear_rate)</update_rate><always_on>true</always_on>')
+a('      <camera><camera_info_topic>camera_rear/camera_info</camera_info_topic><horizontal_fov>$(arg camera_rear_hfov)</horizontal_fov>')
+a('        <image><width>$(arg camera_rear_width)</width><height>$(arg camera_rear_height)</height><format>R8G8B8</format></image>')
+a('        <clip><near>0.05</near><far>20.0</far></clip><noise><type>gaussian</type><mean>0</mean><stddev>0.007</stddev></noise></camera>')
+a('    </sensor>')
+a('  </gazebo>')
+a('  </xacro:if>')
+a('  <xacro:if value="${imu_single}">')
 a('  <gazebo reference="imu_link">')
 a('    <sensor name="imu" type="imu"><gz_frame_id>imu_link</gz_frame_id><topic>imu</topic><update_rate>100</update_rate><always_on>true</always_on></sensor>')
 a('  </gazebo>')
-a('  </xacro:unless>')
+a('  </xacro:if>')
 a('  <xacro:if value="${imu_triple}">')
 a('  <!-- 3 x BMI088 (datasheet noise; turn-on offsets drawn by gen.py, seed 1/2/3 for a/b/c, in each chip frame) -->')
 import random as _random

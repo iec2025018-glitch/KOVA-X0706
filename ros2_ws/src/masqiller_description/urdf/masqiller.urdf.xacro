@@ -5,18 +5,34 @@
 <robot name="masqiller" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="sim" default="false"/>
   <xacro:arg name="rigid_suspension" default="false"/>
-  <!-- Mount-study options (MOUNT_STUDY.md). Defaults = the CAD robot. Launches that do not pass these args can set the
-       environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG.
-       sensor_mount: v1 | v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI)
-       lidar: l2 (Unitree L2 3D, /lidar/points) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link)
-       imu_config: single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link, /imu/{a,b,c}/data) -->
-  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v1)"/>
-  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR l2)"/>
-  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG single)"/>
+  <!-- Mount-study options (MOUNT_STUDY.md). Default = the recommended v2 mount. Launches that do not pass these args
+       can set the environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG, MASQILLER_CAMERA_REAR,
+       MASQILLER_ELECTRONICS.
+       sensor_mount: v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI; D435i at the
+                     deck front edge, 30 deg down) | v1 (the CAD mount: identical to the pre-study URDF with all "auto" args)
+       lidar: auto (2d with v2, l2 with v1) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link) | l2 (Unitree L2 3D, /lidar/points)
+       imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,
+                   /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)
+       camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw
+       electronics: false | true: 3S LiPo (battery_mass kg), Jetson Orin Nano devkit, Teensy 4.1, 2 x L298N as fixed boxes
+                    with mass (MOUNT_STUDY.md 8) -->
+  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>
+  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>
+  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>
+  <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>
+  <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>
+  <xacro:arg name="battery_mass" default="0.30"/>
+  <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with
+       HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->
+  <xacro:arg name="camera_rear_width" default="640"/>
+  <xacro:arg name="camera_rear_height" default="480"/>
+  <xacro:arg name="camera_rear_hfov" default="1.9548"/>
+  <xacro:arg name="camera_rear_rate" default="15"/>
   <!-- 2D lidar: SLAMTEC RPLIDAR A1M8, datasheet values (uncalibrated): 360 deg, 0.15-12 m, 8000 samples/s, 5.5 Hz typ
        (1-10 Hz) -> ~1450 samples per turn (0.25 deg); accuracy ~1 % of range <= 3 m, 2 % 3-5 m, 2.5 % beyond;
        resolution < 0.5 mm. gz applies one constant sigma: 0.02 m (= 1 % at 2 m; range-proportional noise needs a relay).
-       lidar2d_plane_z = scan plane in base_link (0.415: 535 mm above ground at lift 0, 8 mm over the camera cradle top);
+       lidar2d_plane_z = scan plane in base_link (0.420: 540 / 620 mm above ground at lift 0 / 80; >= 6 mm over a 1 deg tilted
+       plane above the camera cradle, v1 and v2 camera pose);
        lidar2d_plane_above_mount = scan plane above the mounting base (A1M8 approx. 35 mm; spacer length follows). -->
   <xacro:arg name="lidar2d_samples" default="1450"/>
   <xacro:arg name="lidar2d_rate" default="5.5"/>
@@ -24,11 +40,14 @@
   <xacro:arg name="lidar2d_range_max" default="12.0"/>
   <xacro:arg name="lidar2d_noise" default="0.02"/>
   <xacro:arg name="lidar2d_x" default="-0.06"/>
-  <xacro:arg name="lidar2d_plane_z" default="0.415"/>
+  <xacro:arg name="lidar2d_plane_z" default="0.420"/>
   <xacro:arg name="lidar2d_plane_above_mount" default="0.035"/>
   <xacro:property name="mount_v2" value="${'$(arg sensor_mount)' == 'v2'}"/>
-  <xacro:property name="lidar_2d" value="${'$(arg lidar)' == '2d'}"/>
-  <xacro:property name="imu_triple" value="${'$(arg imu_config)' == 'triple'}"/>
+  <xacro:property name="lidar_2d" value="${'$(arg lidar)' == '2d' or ('$(arg lidar)' == 'auto' and mount_v2)}"/>
+  <xacro:property name="imu_triple" value="${'$(arg imu_config)' in ('triple', 'triple_only') or ('$(arg imu_config)' == 'auto' and mount_v2)}"/>
+  <xacro:property name="imu_single" value="${'$(arg imu_config)' != 'triple_only'}"/>
+  <xacro:property name="cam_rear" value="${'$(arg camera_rear)' == 'true' or ('$(arg camera_rear)' == 'auto' and mount_v2)}"/>
+  <xacro:property name="electronics" value="${'$(arg electronics)' == 'true'}"/>
   <xacro:property name="tof_obstacle_half" value="${0.1745 if mount_v2 else 0.2356}"/>
   <xacro:property name="tof_cliff_half" value="${0.1309 if mount_v2 else 0.2356}"/>
   <xacro:property name="sim" value="$(arg sim)"/>
@@ -80,16 +99,34 @@
       <geometry><mesh filename="${mesh_dir}/E_stop_1.stl" scale="0.001 0.001 0.001"/></geometry>
       <material name="printed"/>
     </visual>
+    <xacro:if value="${mount_v2}">
+    <visual name="VISION_camera_yoke_1">
+      <origin xyz="-0.0893155 0 -0.0563267" rpy="-0.261799 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/VISION_camera_yoke_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    </xacro:if>
+    <xacro:unless value="${mount_v2}">
     <visual name="VISION_camera_yoke_1">
       <origin xyz="-0.076883 0 -0.12" rpy="0 0 -1.5708"/>
       <geometry><mesh filename="${mesh_dir}/VISION_camera_yoke_1.stl" scale="0.001 0.001 0.001"/></geometry>
       <material name="printed"/>
     </visual>
+    </xacro:unless>
+    <xacro:if value="${mount_v2}">
+    <visual name="VISION_tilt_cradle_1">
+      <origin xyz="-0.189581 0 0.0304145" rpy="-0.523599 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/VISION_tilt_cradle_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    </xacro:if>
+    <xacro:unless value="${mount_v2}">
     <visual name="VISION_tilt_cradle_1">
       <origin xyz="-0.196182 0 -0.062165" rpy="-0.261799 0 -1.5708"/>
       <geometry><mesh filename="${mesh_dir}/VISION_tilt_cradle_1.stl" scale="0.001 0.001 0.001"/></geometry>
       <material name="printed"/>
     </visual>
+    </xacro:unless>
     <visual name="IMU_1">
       <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
       <geometry><mesh filename="${mesh_dir}/IMU_1.stl" scale="0.001 0.001 0.001"/></geometry>
@@ -1422,7 +1459,12 @@
   <joint name="laser_link_joint" type="fixed"><parent link="base_link"/><child link="laser_link"/><origin xyz="$(arg lidar2d_x) 0 $(arg lidar2d_plane_z)" rpy="0 0 0"/></joint>
   </xacro:if>
   <link name="camera_link"/>
+  <xacro:unless value="${mount_v2}">
   <joint name="camera_link_joint" type="fixed"><parent link="base_link"/><child link="camera_link"/><origin xyz="0.102474 0 0.386315" rpy="0 0.261799 0"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="camera_link_joint" type="fixed"><parent link="base_link"/><child link="camera_link"/><origin xyz="0.214974 0 0.386315" rpy="0 0.523599 0"/></joint>
+  </xacro:if>
   <link name="imu_link"/>
   <joint name="imu_link_joint" type="fixed"><parent link="base_link"/><child link="imu_link"/><origin xyz="0 0 -0.0495" rpy="0 0 0"/></joint>
   <xacro:if value="${imu_triple}">
@@ -1491,6 +1533,46 @@
   </xacro:if>
   <link name="camera_optical_frame"/>
   <joint name="camera_optical_joint" type="fixed"><parent link="camera_link"/><child link="camera_optical_frame"/><origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/></joint>
+  <xacro:if value="${cam_rear}">
+  <link name="camera_rear_link">
+    <visual><origin xyz="-0.006 0 0" rpy="0 0 0"/><geometry><box size="0.012 0.025 0.025"/></geometry><material name="sensor"/></visual>
+  </link>
+  <joint name="camera_rear_link_joint" type="fixed"><parent link="base_link"/><child link="camera_rear_link"/><origin xyz="-0.212 0 0.3" rpy="0 0.349066 3.14159"/></joint>
+  <link name="camera_rear_optical_frame"/>
+  <joint name="camera_rear_optical_joint" type="fixed"><parent link="camera_rear_link"/><child link="camera_rear_optical_frame"/><origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/></joint>
+  </xacro:if>
+  <xacro:if value="${electronics}">
+  <link name="elec_lipo_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="$(arg battery_mass)"/>
+      <inertia ixx="${$(arg battery_mass) * 0.000341667}" ixy="0" ixz="0" iyy="${$(arg battery_mass) * 0.00213542}" iyz="0" izz="${$(arg battery_mass) * 0.00221042}"/></inertial>
+    <visual><geometry><box size="0.155 0.05 0.04"/></geometry><material name="rubber"/></visual>
+  </link>
+  <joint name="elec_lipo_joint" type="fixed"><parent link="base_link"/><child link="elec_lipo_link"/><origin xyz="0 0 -0.03" rpy="0 0 0"/></joint>
+  <link name="elec_pi5_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.07"/>
+      <inertia ixx="${0.07 * 0.000483333}" ixy="0" ixz="0" iyy="${0.07 * 0.000908333}" iyz="0" izz="${0.07 * 0.00124167}"/></inertial>
+    <visual><geometry><box size="0.1 0.07 0.03"/></geometry><material name="printed"/></visual>
+  </link>
+  <joint name="elec_pi5_joint" type="fixed"><parent link="base_link"/><child link="elec_pi5_link"/><origin xyz="-0.13 0 0.02" rpy="0 0 0"/></joint>
+  <link name="elec_esp32_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.01"/>
+      <inertia ixx="${0.01 * 7.73333e-05}" ixy="0" ixz="0" iyy="${0.01 * 0.000264083}" iyz="0" izz="${0.01 * 0.000317417}"/></inertial>
+    <visual><geometry><box size="0.055 0.028 0.012"/></geometry><material name="printed"/></visual>
+  </link>
+  <joint name="elec_esp32_joint" type="fixed"><parent link="base_link"/><child link="elec_esp32_link"/><origin xyz="-0.06 0 0.012" rpy="0 0 0"/></joint>
+  <link name="elec_l298n_left_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.03"/>
+      <inertia ixx="${0.03 * 0.000214833}" ixy="0" ixz="0" iyy="${0.03 * 0.000214833}" iyz="0" izz="${0.03 * 0.000308167}"/></inertial>
+    <visual><geometry><box size="0.043 0.043 0.027"/></geometry><material name="metal"/></visual>
+  </link>
+  <joint name="elec_l298n_left_joint" type="fixed"><parent link="base_link"/><child link="elec_l298n_left_link"/><origin xyz="0.15 0.11 0.02" rpy="0 0 0"/></joint>
+  <link name="elec_l298n_right_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.03"/>
+      <inertia ixx="${0.03 * 0.000214833}" ixy="0" ixz="0" iyy="${0.03 * 0.000214833}" iyz="0" izz="${0.03 * 0.000308167}"/></inertial>
+    <visual><geometry><box size="0.043 0.043 0.027"/></geometry><material name="metal"/></visual>
+  </link>
+  <joint name="elec_l298n_right_joint" type="fixed"><parent link="base_link"/><child link="elec_l298n_right_link"/><origin xyz="0.15 -0.11 0.02" rpy="0 0 0"/></joint>
+  </xacro:if>
 
   <xacro:if value="$(arg sim)">
     <xacro:include filename="$(find masqiller_description)/urdf/masqiller_gazebo.xacro"/>

@@ -293,9 +293,19 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 
   The motor model now has driver presets (`driver: l298n | vnh5019`). It switches to vnh5019 automatically once the running L298N slope ladder finishes, and the same 4 motors then re-run (before/after comparison). The PID, mount and slip agents were updated: the VNH5019 is the primary plant, and current is a first-class input for stuck detection.
 
+- **Slope ladder on L298N + LiPo (3 of 4 done):**
+  - 330 rpm, vendor torque: stalls from 5° (0.34 m);
+  - 330 rpm, η 0.6: 5° success, 10° 0.28 m;
+  - 107 rpm: 5° 0.55 m, 10–20° 0.16–0.25 m.
+- **Test flaw found while reading these:** the ladder gives only 6 s of driving (including the 1 m run-up), so a motor that is slow but still climbing scored as "stall". By hand, the 107 rpm motor on the L298N should still climb 5° at about 0.17 m/s.
+
+  Fixed: the test now records the climb speed over the last second (`v_end_mps`) and has a third outcome, `slow` (still climbing at > 0.03 m/s). The VNH5019 ladder uses the fixed test. Earlier "stall" results above 5° may partly be "slow".
+- Agent progress: `yosemite_core.sdf` exists (crop agent working); `MOUNT_STUDY.md` started.
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|
+| Slope test scored slow climbing as "stall" | Fixed 6 s window; outcome only looked at distance | Added end-of-climb speed and a `slow` outcome |
 | Fusion test: a healthy IMU voted out permanently | Accel offsets (±0.2 m/s² each) exceeded the vote gate; excluded units could never re-qualify | Learn relative accel offsets at rest, gate 0.45 m/s², re-check excluded units against the fused value |
 | Motor model stalled on 5° | `effort_scale 2.0` (from an acceleration test) doubled static loads | Scale only the inertial term (0.5); re-running |
 | Local repo copy was in a temporary folder | Built there for the first upload | Moved to `~/KOVA-X0706` |

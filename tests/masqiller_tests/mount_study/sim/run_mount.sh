@@ -1,15 +1,15 @@
 #!/bin/bash
 # run_mount.sh <tag> : one headless masqiller_test world with the mount-study options, domain 98, after the memory gate.
-# Env passed to the spawn launch's xacro: MASQILLER_LIDAR / MASQILLER_IMU_CONFIG / MASQILLER_SENSOR_MOUNT.
+# Default xacro (sensor_mount v2 and its auto choices): MASQILLER_* overrides are cleared unless KEEP_ENV=1.
 # Kills only by PID / process group of what it started, plus an environ-checked sweep (ROS_DOMAIN_ID=98 + GZ_PARTITION).
 TAG=${1:-mount}; H=$(cd "$(dirname "$0")" && pwd); L=$H/logs; mkdir -p $L
 export ROS_DOMAIN_ID=98 GZ_PARTITION=mount_$TAG
-export MASQILLER_LIDAR=${MASQILLER_LIDAR:-2d} MASQILLER_IMU_CONFIG=${MASQILLER_IMU_CONFIG:-triple} MASQILLER_SENSOR_MOUNT=${MASQILLER_SENSOR_MOUNT:-v2}
+[ "${KEEP_ENV:-0}" = 1 ] || unset MASQILLER_LIDAR MASQILLER_IMU_CONFIG MASQILLER_SENSOR_MOUNT MASQILLER_CAMERA_REAR MASQILLER_ELECTRONICS
 while true; do
   MEM=$(free -m | awk '/^Mem:/{print $7}'); [ "$MEM" -ge 7500 ] && break
   echo "$(date +%T) waiting: mem available $MEM MB"; sleep 60
 done
-echo "$(date +%T) start $TAG (mem $MEM MB) lidar=$MASQILLER_LIDAR imu=$MASQILLER_IMU_CONFIG mount=$MASQILLER_SENSOR_MOUNT"
+echo "$(date +%T) start $TAG (mem $MEM MB) env: $(env | grep ^MASQILLER_ | tr '\n' ' ')"
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 export GZ_SIM_RESOURCE_PATH=$HOME/ros2_ws/install/masqiller_description/share
@@ -20,7 +20,7 @@ setsid gz sim -r -s --headless-rendering $SDF > $L/world_$TAG.log 2>&1 & W=$!
 setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $L/clock_$TAG.log 2>&1 & C=$!
 end=$((SECONDS+300)); until timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" || [ $SECONDS -gt $end ]; do sleep 3; kill -0 $W || break; done
 setsid ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN x:=0 y:=0 z:=0.12 yaw:=0 \
-  drop_sensors:=d435i cascade:=stages > $L/spawn_$TAG.log 2>&1 & R=$!
+  cascade:=stages > $L/spawn_$TAG.log 2>&1 & R=$!
 end=$((SECONDS+300)); until [ $(grep -c "Configured and activated" $L/spawn_$TAG.log) -ge 6 ] || [ $SECONDS -gt $end ]; do sleep 2; done
 echo "controllers active: $(grep -c 'Configured and activated' $L/spawn_$TAG.log)"
 timeout 300 python3 $H/mount_check.py; rc=$?

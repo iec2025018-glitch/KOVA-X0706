@@ -76,7 +76,13 @@ if __name__ == '__main__':
     st = Study()
     occ = np.zeros(N, bool)
     fixed_solids = {}
-    for w in (-0.120, 0.0, 0.108):
+    REUSE = os.environ.get('REUSE') == '1' and os.path.exists(os.path.join(OUT, 'free_space_occ.npy'))
+    if REUSE:      # search only, on the saved occupancy (body-fixed solids for the parity check from one configuration)
+        T, ps = st.parts(0.0, 0.0, 0.0)
+        Bi = np.linalg.inv(T['base_link'])
+        fixed_solids = {n: tri @ Bi[:3, :3].T + Bi[:3, 3] for n, tri in ps if n in ('fixed_1', 'Under_tray_1', 'E_stop_1')}
+        occ = np.unpackbits(np.load(os.path.join(OUT, 'free_space_occ.npy')))[:np.prod(N)].reshape(N).astype(bool)
+    for w in (() if REUSE else (-0.120, 0.0, 0.108)):
         for lift in (0.0, 0.04, 0.08):
             for steer in (0.0, math.pi / 4, math.pi / 2):
                 T, ps = st.parts(w, lift, steer)
@@ -92,7 +98,7 @@ if __name__ == '__main__':
                         fixed_solids[n] = t
                     mark(occ, subdivide(t))
                 print('config', w, lift, round(math.degrees(steer)), 'occupied voxels', int(occ.sum()), flush=True)
-    for n, (c, s) in EXTRA_BOXES.items():
+    for n, (c, s) in (() if REUSE else EXTRA_BOXES.items()):
         c, s = np.array(c), np.array(s)
         i0 = np.floor((c - s / 2 - LO) / VOX).astype(int); i1 = np.ceil((c + s / 2 - LO) / VOX).astype(int)
         occ[i0[0]:i1[0], i0[1]:i1[1], i0[2]:i1[2]] = True
@@ -102,7 +108,8 @@ if __name__ == '__main__':
     occ[:, :, zc > 0.400] = True
     occ[xc < -0.205] = True
     occ[:, :, zc < -0.056] = True          # under-tray bottom
-    np.save(os.path.join(OUT, 'free_space_occ.npy'), np.packbits(occ))
+    if not REUSE:
+        np.save(os.path.join(OUT, 'free_space_occ.npy'), np.packbits(occ))
     S = np.zeros(N + 1, np.int32)
     S[1:, 1:, 1:] = occ.astype(np.int32).cumsum(0).cumsum(1).cumsum(2)
 
@@ -124,7 +131,8 @@ if __name__ == '__main__':
         'jetson_orin_nano': ((0.103, 0.0905, 0.035 + 0.015), 0.003, lambda c: -np.linalg.norm(c - IMU) + 0.3 * abs(c[0] + 0.15),
                              lambda c: True),
         'teensy41': ((0.061, 0.018, 0.012), 0.002, lambda c: np.linalg.norm(c - IMU), lambda c: np.linalg.norm(c - IMU) > 0.03),
-        'l298n': ((0.043, 0.043, 0.027 + 0.010), 0.003, lambda c: -np.linalg.norm(c - IMU), lambda c: True),
+        # Pololu Dual VNH5019 (shield size 66 x 51 mm, ~20 mm with terminals and standoffs): far from the IMUs
+        'vnh5019': ((0.066, 0.051, 0.020), 0.003, lambda c: -np.linalg.norm(c - IMU), lambda c: True),
     }
     res = {}
     for name, (size, clear, score, filt) in COMP.items():
