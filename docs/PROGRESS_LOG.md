@@ -726,3 +726,16 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - **Bug:** in the bench firmware `teensy_drive/src/main.cpp`, `status_bits()` reported HW_ESTOP whenever the E-stop was *latched*, not only while the loop was *open*. The supervisor refuses every reset while that bit is set, so a robot that had been E-stopped could never be reset, even after the mushroom was released (still latched 30 s after release in the SIL).
 - **Fix:** HW_ESTOP now comes only from the live pin. The latch is still reported via ST_LATCHED and the F_ESTOP_HW fault bit. The same fix is in the Stage F production firmware. Host tests: 44/44 and 223/223.
 - **Dashboard check:** already queued by me (`safety/queue_dash.sh`).
+
+### 11 Dec ~04:05: Slip detection validated live + sim_gate throughput fix
+- **Slip v330L live** (all 11 scenarios, live node matches replay within 0.03 s):
+  - ditch STUCK 0.14 s; step_60 BLOCKED 0.24 s; pit_wheel_in now fully scored (BLOCKED +0.13 s);
+  - hard-stop skids SLIPPING at 0.18 / 0.19 / 0.19 s;
+  - 0 false alarms; degraded inputs add ≤ 0.02 s;
+  - teardown traceback fixed. Running next: η 0.6 band (v06).
+  - **B5/D3 PASS** (ramp-stop skids remain a known gap until VO or the IMU fix).
+- **sim_gate throughput:** measured footprints are about 2.4 GB for a flat/validation sim and 4.3-6 GB for Yosemite. The 7500 MB request was sized for Yosemite, so about 20 light runs queued behind one sim.
+  - **Fix:** when no ancestor command line names a heavy world (yosemite / rubicon / roboterrain / rt_ / vision, or SIM_GATE_HEAVY=1), the request is capped at 5000 MB. The 90 s serialising hold is unchanged.
+  - Tested detached: flat → LIGHT, Yosemite → HEAVY. Misdetection errs to HEAVY (the old behaviour).
+  - Atomic replace; backup in `results/sim_gate.sh.pre_light`.
+  - Callers already waiting keep the old 7500; each queue's next run uses the new rule.

@@ -53,7 +53,7 @@ Each gate has a pass criterion. Do not build autonomy on a sim that fails one: t
 
 ## Stage B: State estimation and mapping (`ROS_WORKFLOW.md` Phases 3–5, extended)
 
-Sensors since 11 Dec 2026: RPLIDAR A1M8 2D lidar (replaces the Unitree L2), 3 × BMI088 IMUs fused by `imu_fusion.py`, D435i at the front plus a rear camera, 8 × VL53L1X ToF. Compute: Jetson Orin Nano Super 8 GB + Teensy 4.1 (micro-ROS). The Phase 2–6 results below were measured with the old L2 pipeline (`/lidar/points` → `cloud_to_scan.py` → `/scan`) and sensor noise off.
+Sensors since 11 Dec 2026: RPLIDAR A1M8 2D lidar (replaces the Unitree L2), 3 × BMI088 IMUs fused by `imu_fusion.py`, D435i at the front plus a rear camera, 8 × VL53L1X ToF. Compute: Jetson Orin Nano Super 8 GB + Teensy 4.1 (binary serial protocol v2 over USB). The Phase 2–6 results below were measured with the old L2 pipeline (`/lidar/points` → `cloud_to_scan.py` → `/scan`) and sensor noise off.
 
 | Gate | Work | Pass | Status (11 Dec 2026) |
 |---|---|---|---|
@@ -115,8 +115,8 @@ Build a hand-designed controller *before* vision and RL. It is the baseline ever
 ## Stage F: Integration on the real robot (Phases 7–9)
 
 - Hardware plugin, bring-up ladder, then the Stage A10 courses on the real robot.
-  - *Status 11 Dec:* hardware plugin (`masqiller_hardware`) and bring-up (`masqiller_bringup`, `sim:=true/false`, `mock:=true`) done and mock-tested (13/13 self-tests). Firmware sketches are outlines only.
-  - Hardware baseline (11 Dec): drive JGB37-520 12 V 330 rpm (the 107 rpm, 1:56 version is recommended instead, see A5); NEMA 17 PR42HS40-1504-D for steering and lifts; L298N drivers (a MOSFET driver with current sensing, VNH5019 class, recommended instead: no ~2.5 V drop, and it gives a torque estimate for stuck detection); 3S LiPo; Jetson Orin Nano Super 8 GB + Teensy 4.1 (four hardware quadrature decoders, 1 kHz loops, micro-ROS).
+  - *Status 11 Dec:* hardware plugin and bring-up done (mock 13/13). **Firmware integrated** (`masqiller_hardware/firmware/masqiller_teensy`, one Teensy 4.1, binary protocol v2 with CRC): wheel_pi, safety core (104), AS5600 axes (106), 9-axis step DDA at 50 kHz, BMI088 ×3 at 400 Hz, INA226, one FSM (boot → home → ready → driving → fault/E-stop), EEPROM. Host tests 71/71 (power-up safe before the first CMD; E-stop GPIO → PWM 0 + EN off at 0 µs, poll fallback 0.7 ms; I²C 41 %). SIL (firmware on a pty + the real plugin + safety): homing 3.8 s (lift bottom-stop seek, steering absolute 20 ms), square odometry within 1.7 cm of truth over 3.8 m, SW E-stop 0.36 s, mushroom latched until `/safety/reset` then drives in 0.44 s, cmd_vel timeout 0.39 s, firmware heartbeat 100 ms. Not compiled for the Teensy yet (no toolchain installed); wiring and bring-up steps in `BRINGUP.md`.
+  - Hardware baseline (11 Dec, fixed by the user): drive 4 × JGB37-520 12 V **330 rpm** (1:18.8, Hall encoder, 827 counts per wheel rev); 2 × Pololu Dual **VNH5019** drivers (current sense 0.14 V/A); NEMA 17 PR42HS40-1504-D for steering, lifts and width (STEP/DIR, TMC2209 assumed); AS5600 encoders on the steering and lift axes; 3 × BMI088; INA226; hardware E-stop (contactor); 3S LiPo; Jetson Orin Nano Super 8 GB + one Teensy 4.1 (hardware quadrature decoders, 1 kHz loops, binary serial protocol v2 over USB, not micro-ROS).
 - Report the sim-vs-real gap per course: trajectory error, slip curves, tilt, success rate, energy per metre.
 - Use the Sim2Real Correlation Coefficient (Kadian et al., RA-L 2020) across configurations.
 

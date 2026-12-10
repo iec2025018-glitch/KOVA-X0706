@@ -5,8 +5,8 @@
 // Contexts (Teensy NVIC priorities in src/main.cpp):
 //   isr_estop()    GPIO CHANGE on the E-stop sense pin (highest): PWM 0, EN/DIAG low, stepper EN off. Direct GPIO.
 //   isr_step()     50 kHz PIT: StepGen DDA -> STEP pins
-//   isr_poll()     10 kHz PIT: wheel encoder edge timestamps (wheel_pi M/T speed)
-//   isr_control()  1 kHz PIT: ADC, safety core (agent 104), wheel PI, stepper planners (agent 106
+//   isr_poll()     10 kHz, every 5th PIT tick: wheel encoder edge timestamps (wheel_pi M/T speed)
+//   isr_control()  1 kHz IRQ_SOFTWARE (pended every 50th PIT tick, lower priority than the step tick): ADC, safety core (agent 104), wheel PI, stepper planners (agent 106
 //                  AxisController, one update per fresh AS5600 sample), FSM, 74HC595 refresh, STATE snapshot
 //   loop()         main: USB frames (CMD -> STATE2 reply), BMI088 x3 at 400 Hz, AS5600 round robin (2 kHz -> 250 Hz
 //                  per sensor), INA226 100 Hz, EEPROM persistence

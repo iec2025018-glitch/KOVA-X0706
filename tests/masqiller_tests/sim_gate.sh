@@ -12,8 +12,24 @@
 # waits while an exclusive (timing) run is in progress, so it never spoils an RTF measurement.
 # Edit-safe: the whole body is one function, so bash parses it completely before running; a caller already
 # waiting inside the gate is not affected when this file is replaced. Always replace atomically (temp + mv).
+# LIGHT worlds (11 Dec): measured footprint of a flat/validation sim is ~2.4 GB, a Yosemite sim ~4.3-6 GB. The 7500 MB
+# request was sized for Yosemite, so light sims queued for hours. If no ancestor command line (up to 8 levels) names a
+# heavy world (yosemite|rubicon|roboterrain|rt_|vision|SIM_GATE_HEAVY=1), NEED is capped at SIM_GATE_LIGHT_MB (5000).
+# The 90 s hold still serialises launches, so memory is re-measured after each sim loads.
+sim_gate_heavy() {
+  [ "${SIM_GATE_HEAVY:-0}" = 1 ] && return 0
+  local p=$PPID i a
+  for i in 1 2 3 4 5 6 7 8; do
+    [ -z "$p" ] || [ "$p" -le 1 ] && return 1
+    a=$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null)
+    echo "$a" | grep -qiE 'yosemite|rubicon|roboterrain|/rt_|vision' && return 0
+    p=$(ps -o ppid= -p $p 2>/dev/null | tr -d ' ')
+  done
+  return 1
+}
 sim_gate_main() {
   NEED=${1:-7500}; MAX=${2:-4}; LOCK=$HOME/swerve_metrics/.sim_gate.lock; HOLD=${SIM_GATE_HOLD:-90}
+  if ! sim_gate_heavy; then LIGHT=${SIM_GATE_LIGHT_MB:-5000}; [ "$NEED" -gt "$LIGHT" ] && NEED=$LIGHT; fi
   EXF=$HOME/swerve_metrics/.sim_gate.exclusive
   if [ "${SIM_GATE_PRIORITY:-0}" = 1 ]; then
     while :; do
