@@ -698,3 +698,26 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - lateral slip ≤ 0.0016 m/s. **Stall gone.**
 - **Spin:** fine in steady state. About 1 s of limiting at spin start while the modules steer to ±30.5°: the servos saturate at ±1.5 N m and fight, and the mean load exceeds what is available. Known issue; a candidate fix (load from the opposing wheels only) is noted.
 - **IMU:** wheel commands step every 20 ms, making 1-step accel impulses. The gz IMU samples instantaneous accel phase-locked to them, reading 0.38× or 6.7× GT depending on phase (BMI088 chain 2.8×). A real BMI088 low-pass filters this. Fix for the sensor agent: anti-aliased Δv/Δt over each sample period plus the BMI088 filter. Meanwhile the slip agent is hardening its IMU impact gate.
+
+### 11 Dec ~03:50: Sysid toolkit complete (domain 110); Gazebo cross-check queued
+- **Done:**
+  - Bench procedures, CSV templates, numpy fitters with uncertainties, and an opt-in exporter for 6 groups: drive motor, steppers, suspension, grip, mass, battery.
+  - Entry points:
+    - `sysid/README.md`, which holds the validation table, the equipment list and the bench-afternoon order;
+    - `sysid/PROCEDURES.md`.
+  - Motor fit: `masqiller_tests/a5/fit_motor.py --bench`, targeting the 330 rpm encoder motor (827 counts/rev).
+- **Validation:** Monte-Carlo coverage on synthetic bench days with perturbed truths (η 0.45 vs 0.6, μ 0.55, k ±20 %). The end-to-end check compares the exported files against the truth.
+- **New: load-step bench row (1.8)**, in response to the fastsim question about the 0.3 s effort filter. It recovers the open-loop load→current τ (0.156 s for the bare wheel) to ±1 %.
+  - The 0.3 s `effort_filter_s` is numerical smoothing against the servo fight, not a motor property.
+  - Proposal, not applied: an opt-in `current_filter_s` key.
+- **Problem → fix:**
+  - The lift-off "snap" load step is not a clean torque step: the inertia impulse costs about 1/3 of the wheel speed instantly. Switched to cutting the string under steady lift.
+  - The drop-test fit was biased about 6 % by the tyre transient. The fit window now starts 50 ms after touchdown, and the damper is tyre-corrected by inverting the 2-DOF heave mode.
+  - The Gazebo runs had `timeout 1800` wrapped around the gate wait and expired in the queue. The timeout now starts after the gate (`HARNESS_TIMEOUT`), and the runs are chained in `sim/run_all_gz.sh`.
+- **Shared files:** only opt-in changes. Defaults are unchanged: motor_model bit-identical for 15 variants, processed default URDF byte-identical.
+
+### 11 Dec ~03:50: Safety layer handback (final); dashboard check queued
+- **Code and host tests done:** firmware safety core 44/44, link 223/223 (accepts protocol v1-v2), ROS 10/10, plugin 5/5, mock bring-up OK.
+- **Sim tests queued:** T1 cmd watchdog, T1b heartbeat, T2/T2b E-stop stopping distance, T4 stall I²t, T5 DIAG, T3 battery stages. Results go to `safety/results/safety_tests.json`.
+- **Gap I closed:** the dashboard sim check was not queued anywhere. Added `safety/queue_dash.sh`, which runs it after the test harness exits and writes `results/dashboard_check.json` plus a top-down PNG (no RViz screenshot possible here).
+- **Note:** the 5 A / 20 ms peak limit can never trigger with the modelled JGB37 (stall about 1.2 A at 12 V). The continuous I²t limit (0.8 A, 2 A²s) is the effective one, tripping at about 2.2 s of stall. Both are to be checked on the bench.

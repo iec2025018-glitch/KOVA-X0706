@@ -1,16 +1,19 @@
 // masqiller (sim only): kinematic accelerometer input for the gz IMU sensors of one model.
 //
 // Why: a gz IMU publishes ONE physics-step sample of the DART link acceleration per output (no averaging, no
-// filter). With the wheels held by DART velocity servos on no-slip contacts, that per-step acceleration chatters
-// (LCP solution alternating step to step); a 100 / 200 Hz IMU sub-samples every 10th / 5th step, so its mean can
-// be far from the chassis' true acceleration (ramp stop: ~30 % of the true decel). Static gravity and sliding
-// (friction-only) decelerations are smooth and read correctly.
+// filter). The wheel velocity commands step every 20 ms (50 Hz driver); the DART velocity servos follow each step
+// within one physics step, so the chassis acceleration is a train of 1-step impulses at 50 Hz. A 100 / 200 Hz IMU
+// samples every 10th / 5th step, phase-locked to that train: depending on the phase it reads ~0.4x or ~3-7x the
+// true deceleration (aliasing; slip agent v330 / v330L). Static gravity and sliding decelerations are smooth.
 //
 // What: every physics step (Update, after the Physics system, priority 0 > -64) for each IMU sensor of the model:
-//   a_world = (v_s[k] - v_s[k-1]) / dt     v_s = world linear velocity of the SENSOR point (Physics component)
+//   v_s     = world linear velocity of the SENSOR point (Physics component)
+//   a_world = (v_s[k] - v_s[k-N]) / (N dt) N = physics steps per IMU sample (box average over one sample period:
+//                                          zeros at every multiple of the IMU rate, so nothing aliases to DC)
 //   a_s     = R_s^T a_world                (sensor frame)
 //   out     = 2nd-order Butterworth low-pass of a_s at the accelerometer bandwidth (default: BMI088 normal mode,
 //             Table 8 of the datasheet: ODR 100 Hz -> 40 Hz, 200 Hz -> 80 Hz; ODR = the sensor's update_rate)
+// (the debug CSV 'kin' columns are the 1-step derivative (v[k] - v[k-1]) / dt, i.e. the truth before filtering)
 // and writes `out` to the sensor's LinearAcceleration component, which the gz Imu system reads in PostUpdate:
 // it then subtracts gravity and applies the sensor's own <noise> model and publishes on its usual topic, so
 // topics, frames, noise and gyro are unchanged; only the acceleration source differs.
@@ -25,6 +28,7 @@
 //   </plugin>
 #include <array>
 #include <chrono>
+#include <deque>
 #include <cmath>
 #include <fstream>
 #include <map>
@@ -99,6 +103,7 @@ struct Track
   double fsDesigned{0.0};
   bool havePrev{false};
   Vector3d vPrev;
+  std::deque<Vector3d> vHist;   // last N+1 sensor-point velocities (box average over one IMU sample period)
   std::array<Biquad, 3> lp;
 };
 
@@ -186,6 +191,7 @@ public:
       if (!tr.havePrev || reset)
       {
         tr.vPrev = v; tr.havePrev = true;
+        tr.vHist.assign(1, v);
         continue;                                // no derivative yet: leave the gz value this step
       }
       const double fs = 1.0 / dt;
@@ -194,10 +200,15 @@ public:
         for (auto &f : tr.lp) f.Design(tr.cutoff, fs);
         tr.fsDesigned = fs;
       }
-      const Vector3d aWorld = (v - tr.vPrev) / dt;
+      const auto &rot = pC->Data().Rot();
+      const Vector3d kin = rot.RotateVectorReverse((v - tr.vPrev) / dt);   // 1-step derivative (debug / truth)
       tr.vPrev = v;
-      const Vector3d kin = pC->Data().Rot().RotateVectorReverse(aWorld);
-      const Vector3d out(tr.lp[0].Step(kin.X()), tr.lp[1].Step(kin.Y()), tr.lp[2].Step(kin.Z()));
+      const std::size_t nBox = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(fs / tr.rate)));
+      tr.vHist.push_back(v);
+      while (tr.vHist.size() > nBox + 1) tr.vHist.pop_front();
+      const double span = (tr.vHist.size() - 1) * dt;
+      const Vector3d box = rot.RotateVectorReverse((tr.vHist.back() - tr.vHist.front()) / span);
+      const Vector3d out(tr.lp[0].Step(box.X()), tr.lp[1].Step(box.Y()), tr.lp[2].Step(box.Z()));
       if (this->csv && t <= this->debugMax)
       {
         const Vector3d d = aC->Data();
