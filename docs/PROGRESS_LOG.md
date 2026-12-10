@@ -489,3 +489,12 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - **Research:** searched straight routes from the meadow spawn (9.5,-6.5) on ground_z/classes/river rasters and 7475 trunk positions. Best: heading 75 deg, 45 m, max along-slope 2.6 deg, cross-slope 3.3 deg, dry_meadow + forest_duff, no river, trunks more than 30 m away.
 - **Fix:** added `planning/queue_gates2.sh` → `gate_yosemite_gentle` (10 goals every 4.5 m, same nav stack and stability_guard). It runs after queue_gates.sh; queue_gates.sh itself was not edited. The steep gate is kept as the climb-limit case.
 - **Regression suite (agent):** offline tier 47 s, 51/51 checks pass. Two open items: the slip replay hit an AttributeError mid-edit, and the v330 replay doesn't reproduce two logged pit latencies. Both are being checked.
+
+### 11 Dec ~02:15: Stage F firmware design + steering-encoder model (agent reports, reviewed)
+- **Stage F (firmware):** extends our own binary link to v2 (no micro-ROS; about 1 ms round trip; v1 still compatible). One Teensy runs all 13 axes. FSM: BOOT, UNHOMED, HOMING, READY/DRIVING, FAULT, ESTOP. Rates: 50 kHz step pulses, 1 kHz control, 400 Hz IMU, 100 Hz link. Pin budget: about 60 signals on 42 pins, solved with 3× 74HC595 and a TCA9548A (41 used). Agent also found a wheel_pi encoder-pin clash on the QuadEncoder XBAR inputs and fixed it.
+- **Shortcomings I found in that design and sent back:**
+  1. 74HC595 outputs are undefined at power-up, so a motor could twitch. Fix: /OE pin with a pull-up, pull-downs on VNH INA/INB and stepper EN, and E-stop and fault cut-off through direct GPIO.
+  2. The TCA9548A tops out at 400 kHz, so 8 AS5600 at 250 Hz load the bus about 60 %. Fix: INA226 on its own I2C bus; lifts drop to 100 Hz if needed.
+  3. Two agents were each writing an AS5600 driver. Fix: Stage F reuses the encoder agent's library and pins.
+- **Steering/lift encoders (106):** opt-in stepper model (pull-out curve, lost steps, AS5600) plus closed-loop encoder logic. Teensy library has 38/38 host tests and is bit-exact with the sim. Sim A/B/C (ideal, open-loop, closed-loop) is queued.
+- **Needs the user:** the Teensy toolchain (Teensyduino or arduino-cli) to compile for the real board. Firmware is host-tested only until then.

@@ -17,6 +17,16 @@
 //        |err| > deadband       -> counter += (err - deadband) * min(1, corr_gain dt)   (trim, no pulses)
 //   3. trapezoidal step generator moves the counter to the target; the return value is the number of STEP pulses
 //      (signed) to emit this cycle. Encoder fault (enc_fail_limit bad reads) -> open loop on the step counter.
+//
+// Integration into teensy_drive/src/main.cpp (not wired in yet; the drive board owner decides the slot):
+//   static masq_enc::As5600Bus bus;                       // as5600_bus.h, Wire on pins 18/19, TCA9548A 0x70
+//   static masq_enc::AxisController steer[4] = {...steer_config(zero_from_eeprom[i])...};
+//   setup():  bus.begin(4); for (k < 10) { bus.sweep(); for (i) steer[i].update(0.002, 0, raw, valid); } // homes
+//   1 kHz tick: ch = bus.poll_next(); r = bus.reading(ch);
+//               n = steer[ch].update(0.004, target[ch], r.raw, r.valid);  // 4 sensors round robin -> 250 Hz each
+//               stepper[ch]->moveTo(steer[ch].emitted());                  // FastAccelStepper spreads the pulses
+//   STATE: pos = steer[i].position() * scale, flags |= AX_HOMED if FLAG_HOMED, AX_STALL if FLAG_LOSS,
+//          AX_FAULT if FLAG_ENC_FAULT (protocol.hpp bits; no protocol change needed).
 #pragma once
 #include <stdint.h>
 

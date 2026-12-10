@@ -118,7 +118,7 @@ class LBModel:
         M = (np.cross(P - o, np.outer(N, n))).sum(0) + W * np.cross(cg - o, g)
         return np.array([N.sum() + W * (g @ n), M @ st['xp'] / 0.2, M @ st['yp'] / 0.2]), st
 
-    def solve(self, w=0.0, lifts=(0, 0, 0, 0), alpha_deg=0.0, psi_deg=-90.0, h=(0, 0, 0, 0), x0=None, tol=1e-7):
+    def solve(self, w=0.0, lifts=(0, 0, 0, 0), alpha_deg=0.0, psi_deg=-90.0, h=(0, 0, 0, 0), x0=None, tol=1e-7, cont=True):
         lifts = np.asarray(lifts, float); h = np.asarray(h, float)
         al, ps = math.radians(alpha_deg), math.radians(psi_deg)
         args = (w, lifts, h, al, ps)
@@ -129,7 +129,7 @@ class LBModel:
             coef = np.linalg.lstsq(np.c_[pts[:, 0], pts[:, 1], np.ones(4)], pts[:, 2] - h, rcond=None)[0]
             x0 = np.array([coef[0], coef[1], coef[2] / math.sqrt(1 + coef[0] ** 2 + coef[1] ** 2)])
         st = self._solve(np.array(x0, float), args, tol)
-        if not st['ok'] and alpha_deg > 0:
+        if cont and not st['ok'] and alpha_deg > 0:
             # continuation in the slope angle from the flat solution
             x = np.array(x0, float)
             for f in np.linspace(0.0, 1.0, 9):

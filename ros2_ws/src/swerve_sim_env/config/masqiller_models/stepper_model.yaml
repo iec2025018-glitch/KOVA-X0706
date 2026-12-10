@@ -45,7 +45,7 @@ stepper_model:
       home_tol_deg: 0.5
       enc_fail_limit: 3
     encoder:                  # AS5600 on the steering shaft (diametric magnet on the module axis)
-      rate_hz: 500.0          # read rate per sensor (4 sensors behind a TCA9548A at 400 kHz: ~1.6 kHz possible)
+      rate_hz: 250.0          # per sensor: one I2C read per 1 kHz tick, round robin over 4 (TCA9548A, 400 kHz)
       noise_deg: 0.05         # rms (slow filter 2x, fast filter threshold 6 LSB)
       ecc1_deg: 0.30          # 1st harmonic error from ~0.2 mm magnet / sensor misalignment
       ecc2_deg: 0.10
@@ -73,7 +73,7 @@ stepper_model:
       home_tol_m: 0.00001
       enc_fail_limit: 3
     encoder:                  # AS5600 on the lead screw end (multi-turn counted by the board)
-      rate_hz: 500.0
+      rate_hz: 125.0          # 8 sensors round robin at 1 kHz
       noise_deg: 0.05
       ecc1_deg: 0.30
       ecc2_deg: 0.10

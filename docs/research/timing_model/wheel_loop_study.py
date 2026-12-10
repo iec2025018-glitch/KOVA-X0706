@@ -41,7 +41,7 @@ class Est(ws.SpeedEstimator):
 ws.SpeedEstimator = Est
 
 
-def run_case(case, ref, use_slew, duration, seed):
+def run_case(case, ref, use_slew, duration, seed, w0=None, load=None):
     p = ws.motor_params(VAR, DRV)
     kw = TU.ctrl_kw(CH)
     est = case.get('est', TU.EST)
@@ -67,22 +67,39 @@ def run_case(case, ref, use_slew, duration, seed):
     else:
         r_eff, rate = ref, cmd_rate
     L = ws.run(p, kw, f_loop=F, est=est, est_kw=est_kw, duration=duration, ref=r_eff, cmd_rate=rate,
-               use_slew=use_slew, ocv=lambda t: TU.OCV_NOM, tau_roll=TU.ROLL, seed=seed)
+               use_slew=use_slew, ocv=lambda t: TU.OCV_NOM, tau_roll=TU.ROLL, seed=seed, w0=w0,
+               load=load or (lambda t, w: 0.0))
     return L
 
 
-def step_metrics(L, t0=0.2, target=W):
+W0, W1 = 5.0, 5.75          # small-signal step (0.20 -> 0.23 m/s): the loop is not torque-limited
+
+
+def step_metrics(L, t0=0.2, a=W0, b=W1):
+    """Small step a -> b: overshoot % of the step, 10-90 % rise, settling into +-5 % of the step (0.04 rad/s)."""
     t, w = L['t'], L['w']
     after = [(ti, wi) for ti, wi in zip(t, w) if ti >= t0]
+    h = b - a
     peak = max(wi for _, wi in after)
-    t10 = next(ti for ti, wi in after if wi >= 0.1 * target)
-    t90 = next(ti for ti, wi in after if wi >= 0.9 * target)
+    t10 = next(ti for ti, wi in after if wi >= a + 0.1 * h)
+    t90 = next(ti for ti, wi in after if wi >= a + 0.9 * h)
     settle = t0
     for ti, wi in after:
-        if abs(wi - target) > 0.05 * target:
+        if abs(wi - b) > 0.05 * h:
             settle = ti
-    return dict(overshoot_pct=round(100 * (peak - target) / target, 2), rise_ms=round(1000 * (t90 - t10), 1),
+    return dict(overshoot_pct=round(100 * (peak - b) / h, 1), rise_ms=round(1000 * (t90 - t10), 1),
                 settle_ms=round(1000 * (settle - t0), 1), delay_10pct_ms=round(1000 * (t10 - t0), 1))
+
+
+def load_metrics(L, t0=0.5, w=W0):
+    """Load step (0.10 N m per wheel at t0, ~4 deg slope) at constant command: speed dip, recovery into 2 %."""
+    after = [(ti, wi) for ti, wi in zip(L['t'], L['w']) if ti >= t0]
+    dip = w - min(wi for _, wi in after)
+    rec = t0
+    for ti, wi in after:
+        if abs(wi - w) > 0.02 * w:
+            rec = ti
+    return dict(dip=round(dip, 3), recover_ms=round(1000 * (rec - t0), 1))
 
 
 def track_metrics(L, ref):
@@ -104,20 +121,24 @@ CASES = {
 
 def main():
     seeds = [1, 2, 3, 4, 5]
-    step = lambda t: W if t >= 0.2 else 0.0      # noqa: E731
+    step = lambda t: W1 if t >= 0.2 else W0      # noqa: E731
+    const = lambda t: W0                         # noqa: E731
+    lstep = lambda t, w: 0.10 if t >= 0.5 else 0.0   # noqa: E731
     res = {}
     for name, c in CASES.items():
-        sm, tm = [], []
+        sm, tm, lm = [], [], []
         for sd in seeds:
-            sm.append(step_metrics(run_case(c, step, False, 1.5, sd)))
+            sm.append(step_metrics(run_case(c, step, False, 1.5, sd, w0=W0)))
+            lm.append(load_metrics(run_case(c, const, False, 1.5, sd, w0=W0, load=lstep)))
             tm.append(track_metrics(run_case(c, TU.trapezoid, True, 4.5, sd), TU.trapezoid))
         avg = lambda xs, k: round(sum(x[k] for x in xs) / len(xs), 2)    # noqa: E731
         res[name] = dict(case=c, step={k: avg(sm, k) for k in sm[0]}, step_worst_overshoot=max(x['overshoot_pct'] for x in sm),
-                         track={k: avg(tm, k) for k in tm[0]})
+                         track={k: avg(tm, k) for k in tm[0]}, load={k: avg(lm, k) for k in lm[0]})
         r = res[name]
         print(f"{name:40s} overshoot {r['step']['overshoot_pct']:6.2f} % (worst {r['step_worst_overshoot']:5.2f})  "
               f"rise {r['step']['rise_ms']:6.1f} ms  settle(5%) {r['step']['settle_ms']:6.1f} ms  "
-              f"dead {r['step']['delay_10pct_ms']:5.1f} ms | ramp track rms {r['track']['rms']:.3f} max {r['track']['max']:.3f} rad/s",
+              f"dead {r['step']['delay_10pct_ms']:5.1f} ms | load dip {r['load']['dip']:.3f} rad/s rec {r['load']['recover_ms']:6.1f} ms"
+              f" | ramp track rms {r['track']['rms']:.3f} max {r['track']['max']:.3f} rad/s",
               flush=True)
     json.dump(dict(gains=CH, variant=VAR, driver=DRV, loop_hz=F, results=res),
               open(os.path.join(HERE, 'results', 'wheel_loop.json'), 'w'), indent=1)

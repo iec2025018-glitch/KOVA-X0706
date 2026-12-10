@@ -39,17 +39,23 @@ class As5600Bus
 public:
   // n channels (1..8) starting at channel 0; bus clock 400 kHz (TCA9548A max).
   bool begin(uint8_t n_channels, uint32_t bus_hz = 400000);
-  // Read every channel once (blocking, ~0.19 ms per sensor at 400 kHz). Call from the control tick.
+  // Read every channel once (blocking, ~0.19 ms per sensor at 400 kHz): start-up / homing only.
   void sweep();
+  // Read the NEXT channel only (~0.19 ms) and return its index: call once per 1 kHz control tick, so each of 4
+  // steering sensors is read at 250 Hz (8 sensors: 125 Hz) and the tick budget stays bounded. Then call that
+  // axis' AxisController::update(dt = n_channels / 1 kHz, ...) with this reading.
+  uint8_t poll_next();
   const EncReading & reading(uint8_t ch) const { return r_[ch]; }
   void reset_mux();
 
 private:
+  void read_channel(uint8_t ch, bool status_cycle);
   bool select(uint8_t ch);
   bool read_regs(uint8_t reg, uint8_t * buf, uint8_t n);
   bool write_reg(uint8_t reg, uint8_t v);
   uint8_t n_ = 0;
   uint32_t cycle_ = 0;
+  uint8_t next_ = 0;
   EncReading r_[8];
 };
 #endif

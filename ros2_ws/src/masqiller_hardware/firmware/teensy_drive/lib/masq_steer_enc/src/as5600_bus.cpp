@@ -61,26 +61,38 @@ bool As5600Bus::write_reg(uint8_t reg, uint8_t v)
   return Wire.endTransmission() == 0;
 }
 
+void As5600Bus::read_channel(uint8_t ch, bool status_cycle)
+{
+  EncReading & r = r_[ch];
+  uint8_t b[2];
+  bool ok = select(ch);
+  if (ok && status_cycle) {
+    ok = read_regs(REG_STATUS, b, 1);
+    if (ok) r.status = b[0];
+    if (ok) ok = read_regs(REG_AGC, &r.agc, 1);
+  }
+  if (ok) ok = read_regs(REG_RAW_ANGLE, b, 2);
+  if (ok) r.raw = static_cast<uint16_t>(((b[0] & 0x0F) << 8) | b[1]);
+  else r.i2c_errors++;
+  r.valid = ok && (r.status & STATUS_MD) && !(r.status & (STATUS_ML | STATUS_MH));
+}
+
 void As5600Bus::sweep()
 {
   const bool status_cycle = (cycle_++ & 15) == 0;
-  for (uint8_t ch = 0; ch < n_; ch++) {
-    EncReading & r = r_[ch];
-    uint8_t b[2];
-    bool ok = select(ch);
-    if (ok && status_cycle) {
-      ok = read_regs(REG_STATUS, b, 1);
-      if (ok) r.status = b[0];
-      if (ok) ok = read_regs(REG_AGC, &r.agc, 1);
-    }
-    if (ok) ok = read_regs(REG_RAW_ANGLE, b, 2);
-    if (ok) r.raw = static_cast<uint16_t>(((b[0] & 0x0F) << 8) | b[1]);
-    else r.i2c_errors++;
-    r.valid = ok && (r.status & STATUS_MD) && !(r.status & (STATUS_ML | STATUS_MH));
-  }
+  for (uint8_t ch = 0; ch < n_; ch++) read_channel(ch, status_cycle);
   Wire.beginTransmission(TCA9548A_ADDR);       // all channels off: the bus is free for other devices
   Wire.write(static_cast<uint8_t>(0));
   Wire.endTransmission();
+}
+
+uint8_t As5600Bus::poll_next()
+{
+  const uint8_t ch = next_;
+  if (ch == 0) cycle_++;
+  read_channel(ch, (cycle_ & 15) == 0);       // STATUS + AGC every 16th pass of each channel
+  next_ = static_cast<uint8_t>((next_ + 1) % (n_ ? n_ : 1));
+  return ch;
 }
 }  // namespace masq_enc
 #endif

@@ -432,18 +432,29 @@ def slip_summary(res):
 
 
 def matrix(files, motor, seeds, extra):
-    rows = []
-    for f in files:
-        rows += [r for r in load(f)]
-    rows.sort(key=lambda r: r[0])
-    names = [d['name'] for t, k, d, sc in rows if k == 'scenario']
+    # each file is its own sim (its own sim-time base): replay them separately. A scenario re-run in a later
+    # file replaces the earlier one (only_last).
+    data = [(f, load(f)) for f in files]
+    last = {}
+    for f, rows in data:
+        for t, k, d, sc in rows:
+            if k == 'scenario':
+                last[d['name']] = f
     out = {}
     for cname, prm in configs(motor).items():
         runs = []
         for sd in (seeds if prm.get('degrade') else [1]):
             p = dict(prm, degrade_seed=sd, **extra)
-            outs, _ = replay(rows, p)
-            res = [scenario_metrics(nm, rows, outs) for nm in names]
+            res = []
+            for f, rows in data:
+                names = [d['name'] for t, k, d, sc in rows if k == 'scenario' and last[d['name']] == f]
+                if not names:
+                    continue
+                outs, _ = replay(rows, p)
+                for nm in names:
+                    r = scenario_metrics(nm, rows, outs)
+                    r['file'] = os.path.basename(f)
+                    res.append(r)
             runs.append(dict(seed=sd, summary=summarize(res), scenarios=res))
         out[cname] = runs
         for rr in runs:

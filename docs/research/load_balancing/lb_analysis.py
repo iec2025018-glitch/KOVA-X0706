@@ -88,8 +88,8 @@ def pol_level(w, a, psi, iters=4):
     return M.lifts_from(w, rl, pl)
 
 
-def evaluate(w, l, a, psi):
-    st = M.solve(w, l, a, psi)
+def evaluate(w, l, a, psi, cont=True):
+    st = M.solve(w, l, a, psi, cont=cont)
     if not st['ok']:
         return dict(ok=False, margin=-90.0, nmin=0.0, N=[0, 0, 0, 0])
     return dict(ok=True, margin=st['margin'], nmin=float(st['N'].min()), N=st['N'].tolist(),
@@ -110,7 +110,7 @@ def pol_opt(w, a, psi, twist_opt=True, n=21, ret_eval=False):
             l = M.lifts_from(w, rl, pl)
             if not M.feasible(l):
                 continue
-            e = evaluate(w, l, a, psi)
+            e = evaluate(w, l, a, psi, cont=False)
             key = (round(e['margin'], 2), e['nmin'])
             if best is None or key > best[0]:
                 best, bl = (key, rl, pl, e), l
@@ -128,7 +128,7 @@ def pol_opt(w, a, psi, twist_opt=True, n=21, ret_eval=False):
             l = M.lifts_from(w, rl + dr, pl + dp)
             if not M.feasible(l):
                 continue
-            e2 = evaluate(w, l, a, psi)
+            e2 = evaluate(w, l, a, psi, cont=False)
             if (round(e2['margin'], 2), e2['nmin']) > (round(e['margin'], 2), e['nmin']):
                 rl, pl, e, bl = rl + dr, pl + dp, e2, l
     if twist_opt:
@@ -136,13 +136,18 @@ def pol_opt(w, a, psi, twist_opt=True, n=21, ret_eval=False):
             l = M.lifts_from(w, rl, pl, twist=T)
             if not M.feasible(l):
                 continue
-            e2 = evaluate(w, l, a, psi)
+            e2 = evaluate(w, l, a, psi, cont=False)
             if e2['ok'] and e2['margin'] >= e['margin'] - 0.05 and e2['nmin'] > e['nmin'] + 0.05:
                 e, bl = e2, l
     return (bl, e) if ret_eval else bl
 
 
-POL = {'off': pol_off, 'level': pol_level, 'optimal': pol_opt}
+def pol_opt_plane(w, a, psi):
+    # uniform slope: twist only redistributes along the diagonals (no margin effect); searched in diagonal() only
+    return pol_opt(w, a, psi, twist_opt=False)
+
+
+POL = {'off': pol_off, 'level': pol_level, 'optimal': pol_opt_plane}
 
 
 # ---------------------------------------------------------------- A: side slope (right side downhill)

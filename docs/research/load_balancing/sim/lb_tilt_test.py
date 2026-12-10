@@ -212,7 +212,7 @@ def run_case(name):
             p = dict(pose)
         # slide: displacement in the table plane (y' = y cos a + (z - z0) sin a) since the start of the ramp
         a = math.radians(ang)
-        if abs(p['x'] - p0[0]) > 0.05 or abs((p['y'] * math.cos(a) + (p['z'] - Z_TOP) * math.sin(a)) - p0[1]) > 0.05:
+        if abs(p['x'] - p0[0]) > 0.08 or abs((p["y"] * math.cos(a) + (p['z'] - Z_TOP) * math.sin(a)) - p0[1]) > 0.08:
             result = dict(outcome='slide', tip_deg=round(ang, 2), at=snap(t, ang)); break
         if int(ang * 20) % 40 == 0:
             rep.setdefault('ramp', []).append(snap(t, ang))

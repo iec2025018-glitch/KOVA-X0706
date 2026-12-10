@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Load-balancing drive tests on validation_courses (A10 world), leveller off / level (10 Dec default) / lb profile.
+
+Cases (env CASES, default all; env CONFIGS default off,level,lb):
+  side_<a>_<w>   C2 side slope a = 15 | 20 deg, w = narrow | mid: rest 25 s (posture), vx 0.10 along the contour
+                 12 s, stop 8 s. Metrics: min wheel load, guard-style tip margin, roll, downhill drift (slip).
+  up_<a>         C1 uphill a = 5 | 10 deg (motor model, JGB37 330 rpm): rest 8 s on the floor 1 m before the board,
+                 vx 0.15 for 16 s, hold 5 s, vx -0.15 for 10 s. Metrics: progress up the board, outcome, pitch, loads.
+  pit            C8 pit_wheel_in (FL over the 200 x 200 x 75 mm hole): rest 30 s; loads, roll, pitch.
+  rocks          C9 rock garden: rest 5 s, vx 0.10 for 40 s, stop 5 s; load spread, min load, roll/pitch, oscillation.
+Wheel load = spring k (s - s_ref) (A7 calibration; saturates at the bump stop, 54.9 N) and, as a cross-check, the lift
+screw force from the joint effort + the 2.17 kg below the screw. Prints REPORT lines; json to OUT.
+"""
+import json, math, os, re, subprocess, threading, time
+import rclpy
+from rclpy.node import Node
+from rclpy.parameter import Parameter
+from sensor_msgs.msg import JointState
+from std_msgs.msg import Float64, Float64MultiArray, String
+from geometry_msgs.msg import Twist
+from gz.transport import Node as GzNode
+from gz.msgs.pose_v_pb2 import Pose_V
+from gz.msgs.pose_pb2 import Pose
+from gz.msgs.boolean_pb2 import Boolean
+
+W = os.environ.get('WORLD', 'validation_courses')
+OUT = os.environ.get('OUT', os.path.expanduser('~/swerve_metrics/research/load_balancing/sim/drive_results.json'))
+C = ['front_left', 'front_right', 'rear_left', 'rear_right']
+K, REF, M_BELOW = 1910.0, -0.0192053, 2.17
+LB = ['load_mode:=load', 'lean_mode:=centre', 'traction_mode:=false', 'width_hint:=true', 'tilt_source:=auto']
+CONF = {'off': None, 'level': [], 'lb': LB}
+CONFIGS = os.environ.get('CONFIGS', 'off,level,lb').split(',')
+CASES = os.environ.get('CASES', 'side_15_narrow,side_20_narrow,side_15_mid,side_20_mid,up_5,up_10,pit,rocks').split(',')
+SIDE = {15: (17.5, 0.342), 20: (20.0, 0.415), 10: (15.0, 0.268)}
+UP = {5: 2.5, 10: 5.0}
+WID = {'narrow': -0.12, 'mid': 0.0, 'wide': 0.108}
+
+rclpy.init()
+n = Node('lb_drive', parameter_overrides=[Parameter('use_sim_time', value=True)])
+js, misc = {}, {'mode': '', 'lcmd': None}
+def on_js(m):
+    for i, nm in enumerate(m.name):
+        js[nm] = (m.position[i], m.effort[i] if i < len(m.effort) else float('nan'))
+n.create_subscription(JointState, '/joint_states', on_js, 50)
+n.create_subscription(String, '/corner_leveler/mode', lambda m: misc.__setitem__('mode', m.data), 10)
+n.create_subscription(Float64MultiArray, '/lift_controller/commands', lambda m: misc.__setitem__('lcmd', list(m.data)), 20)
+p_w = n.create_publisher(Float64, '/track_width_offset', 10)
+p_l = n.create_publisher(Float64MultiArray, '/lift_controller/commands', 10)
+p_v = n.create_publisher(Twist, '/cmd_vel', 10)
+gz = GzNode(); lock = threading.Lock(); pose = {}
+def on_pose(msg):
+    for p in msg.pose:
+        if p.name == 'masqiller':
+            q = p.orientation
+            with lock:
+                pose.update(x=p.position.x, y=p.position.y, z=p.position.z,
+                            roll=math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)),
+                            pitch=math.asin(max(-1, min(1, 2 * (q.w * q.y - q.z * q.x)))))
+gz.subscribe(Pose_V, f'/world/{W}/pose/info', on_pose)
+now = lambda: n.get_clock().now().nanoseconds * 1e-9
+
+
+def spin(sec, fn=None, vx=None):
+    t0 = now(); w0 = time.time(); tw = Twist()
+    if vx is not None:
+        tw.linear.x = float(vx)
+    while now() - t0 < sec and time.time() - w0 < 40 * sec + 30:
+        if vx is not None:
+            p_v.publish(tw)
+        rclpy.spin_once(n, timeout_sec=0.02)
+        if fn:
+            fn()
+
+
+def set_pose(x, y, z):
+    req = Pose(); req.name = 'masqiller'
+    req.position.x, req.position.y, req.position.z = x, y, z; req.orientation.w = 1.0
+    return gz.request(f'/world/{W}/set_pose', req, Pose, Boolean, 3000)[0]
+
+
+def guard_margin(roll, pitch, width, lift_mean):
+    g = (math.sin(pitch), -math.sin(roll) * math.cos(pitch), -math.cos(roll) * math.cos(pitch))
+    hy = 0.238 + width; h = 0.1749 + 0.42 * lift_mean; hx = 0.1403
+    side_loss = 5.3 + (1.9 - 5.3) * (width + 0.12) / 0.12 if width < 0 else 1.9 + (1.4 - 1.9) * width / 0.108
+    worst = 90.0
+    for (nx, ny), d, loss in (((1, 0), hx, 3.5), ((-1, 0), hx, 3.5), ((0, 1), hy, side_loss), ((0, -1), hy, side_loss)):
+        worst = min(worst, math.degrees(math.atan2(d, h)) - loss - math.degrees(math.atan2(g[0] * nx + g[1] * ny, -g[2])))
+    return worst
+
+
+def sample():
+    with lock:
+        p = dict(pose)
+    s = [js.get(f'{c}_suspension_joint', (0, 0))[0] for c in C]
+    lifts = [js.get(f'{c}_lift_joint', (0, 0))[0] for c in C]
+    eff = [js.get(f'{c}_lift_joint', (0, float('nan')))[1] for c in C]
+    w = js.get('width_left_joint', (0, 0))[0]
+    ls = [max(0.0, K * (v - REF)) for v in s]
+    return dict(t=now(), x=p.get('x', 0), y=p.get('y', 0), z=p.get('z', 0), roll=math.degrees(p.get('roll', 0)),
+                pitch=math.degrees(p.get('pitch', 0)), s=s, lifts=lifts, ls=ls, le=[abs(e) + M_BELOW * 9.81 for e in eff],
+                margin=guard_margin(p.get('roll', 0), p.get('pitch', 0), w, sum(lifts) / 4), mode=misc['mode'],
+                lcmd=misc['lcmd'])
+
+
+def summary(S):
+    if not S:
+        return {}
+    mn = [min(q['ls']) for q in S]; sp = [max(q['ls']) - min(q['ls']) for q in S]
+    spe = [max(q['le']) - min(q['le']) for q in S]; mne = [min(q['le']) for q in S]
+    ssp = [1e3 * (max(q['s']) - min(q['s'])) for q in S]
+    r = lambda v: round(v, 2)
+    return dict(n=len(S), min_load_mean=r(sum(mn) / len(mn)), min_load_min=r(min(mn)),
+                load_spread_mean=r(sum(sp) / len(sp)), load_spread_max=r(max(sp)),
+                effort_load_spread_mean=r(sum(spe) / len(spe)), effort_min_load_mean=r(sum(mne) / len(mne)),
+                spring_spread_mm_mean=r(sum(ssp) / len(ssp)),
+                roll_abs_mean=r(sum(abs(q['roll']) for q in S) / len(S)), roll_abs_max=r(max(abs(q['roll']) for q in S)),
+                pitch_abs_mean=r(sum(abs(q['pitch']) for q in S) / len(S)), pitch_abs_max=r(max(abs(q['pitch']) for q in S)),
+                margin_mean=r(sum(q['margin'] for q in S) / len(S)), margin_min=r(min(q['margin'] for q in S)),
+                lifts_mm_end=[round(1e3 * v, 1) for v in S[-1]['lifts']], loads_end=[round(v, 1) for v in S[-1]['ls']],
+                loads_effort_end=[round(v, 1) for v in S[-1]['le']])
+
+
+def reversals(S, thr=0.0005):
+    rev = 0
+    for k in range(4):
+        last_dir, last_v = 0, None
+        for q in S:
+            if q['lcmd'] is None:
+                continue
+            v = q['lcmd'][k]
+            if last_v is None:
+                last_v = v; continue
+            d = v - last_v
+            if abs(d) > thr:
+                dr = 1 if d > 0 else -1
+                if last_dir and dr != last_dir:
+                    rev += 1
+                last_dir, last_v = dr, v
+    return rev
+
+
+def start_leveller(params, tag):
+    if params is None:
+        return []
+    logd = os.path.expanduser('~/swerve_metrics/research/load_balancing/sim/logs')
+    args = ['ros2', 'run', 'masqiller_description', 'corner_leveler.py', '--ros-args', '-p', 'use_sim_time:=true']
+    for q in params:
+        args += ['-p', q]
+    return [subprocess.Popen(args, stdout=open(f'{logd}/lev_{tag}.log', 'w'), stderr=subprocess.STDOUT, start_new_session=True)]
+
+
+def stop(procs):
+    for p in procs:
+        p.send_signal(2)
+    for p in procs:
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+
+
+def prepare(width):
+    """staging spot on the flat floor: lifts 0, width set, then the caller teleports"""
+    set_pose(-5.0, 0.0, 0.12); spin(2.0)
+    for _ in range(60):
+        p_w.publish(Float64(data=width)); p_l.publish(Float64MultiArray(data=[0.0] * 4)); spin(0.25, vx=0.0)
+        if abs(js.get('width_left_joint', (0, 0))[0] - width) < 0.002 and all(abs(js.get(f'{c}_lift_joint', (0,))[0]) < 0.002 for c in C):
+            break
+    spin(1.0)
+
+
+def collect(sec, vx, S, every=0.1):
+    last = [-1.0]
+    def f():
+        if now() - last[0] >= every:
+            last[0] = now(); S.append(sample())
+    spin(sec, f, vx=vx)
+
+
+def run(case, conf):
+    tag = f'{case}_{conf}'
+    rep = dict(case=case, config=conf)
+    if case.startswith('side'):
+        _, a, wn = case.split('_'); a = int(a); y, z = SIDE[a]
+        prepare(WID[wn]); set_pose(0.0, y, z); spin(1.0)
+        procs = start_leveller(CONF[conf], tag)
+        R = []; collect(25.0, 0.0, R); rest = R[-20:]
+        D = []; collect(12.0, 0.10, D)
+        A = []; collect(8.0, 0.0, A)
+        rep.update(rest=summary(rest), drive=summary(D), after=summary(A[-20:]), reversals_rest_drive=reversals(R + D + A),
+                   drift_y_m=round(D[-1]['y'] - D[0]['y'], 3), travel_x_m=round(D[-1]['x'] - D[0]['x'], 3),
+                   tipped=any(abs(q['roll']) > 60 for q in R + D + A))
+        rep['drift_per_m'] = round(rep['drift_y_m'] / max(rep['travel_x_m'], 1e-3), 3)
+    elif case.startswith('up'):
+        a = int(case.split('_')[1]); y = UP[a]
+        prepare(0.0); set_pose(0.0, y, 0.12); spin(1.0)
+        procs = start_leveller(CONF[conf], tag)
+        R = []; collect(8.0, 0.0, R)
+        D = []; collect(16.0, 0.15, D)
+        Hd = []; collect(5.0, 0.0, Hd)
+        ca = math.cos(math.radians(a))
+        prog = max(0.0, (D[-1]['x'] - 1.0) / ca)
+        on_board = [q for q in D if q['x'] > 1.2]
+        rep.update(progress_m=round(prog, 3), outcome='success' if prog >= 0.70 else ('slow' if D[-1]['x'] - D[-20]['x'] > 0.03 else 'stall'),
+                   climb=summary(on_board), hold=summary(Hd), max_pitch=round(max(abs(q['pitch']) for q in D), 2),
+                   reversals=reversals(R + D + Hd))
+        B = []; collect(10.0, -0.15, B); spin(2.0, vx=0.0)
+    elif case == 'pit':
+        prepare(0.0); set_pose(0.86, -27.5, 0.195); spin(1.0)
+        procs = start_leveller(CONF[conf], tag)
+        R = []; collect(30.0, 0.0, R)
+        rep.update(rest=summary(R[-20:]), reversals=reversals(R), fl_spring_mm=round(1e3 * R[-1]['s'][0], 2))
+    elif case == 'rocks':
+        prepare(0.0); set_pose(0.0, -30.0, 0.12); spin(1.0)
+        procs = start_leveller(CONF[conf], tag)
+        R = []; collect(5.0, 0.0, R)
+        D = []; collect(40.0, 0.10, D)
+        A = []; collect(5.0, 0.0, A)
+        rep.update(drive=summary(D), after=summary(A), reversals=reversals(R + D + A),
+                   travel_x_m=round(D[-1]['x'] - D[0]['x'], 3), end_x=round(D[-1]['x'], 3))
+    rep['modes'] = sorted({q['mode'] for q in (locals().get('D') or locals().get('R') or []) if q['mode']})
+    stop(procs)
+    p_l.publish(Float64MultiArray(data=[0.0] * 4)); spin(1.0)
+    return rep
+
+
+w0 = time.time()
+while (not js or not pose or n.count_subscribers('/cmd_vel') == 0) and time.time() - w0 < 120:
+    rclpy.spin_once(n, timeout_sec=0.05)
+spin(3.0)
+allr = json.load(open(OUT)) if os.path.exists(OUT) else {}
+for c in CASES:
+    for cf in CONFIGS:
+        r = run(c, cf)
+        allr[f'{c}|{cf}'] = r
+        json.dump(allr, open(OUT, 'w'), indent=1)
+        print('REPORT', json.dumps(r), flush=True)
+print('DONE')

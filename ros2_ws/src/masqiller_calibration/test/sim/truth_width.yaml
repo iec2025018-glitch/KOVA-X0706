@@ -1,0 +1,79 @@
+# generated from truth.yaml + fixtures: [width_rods] (width session)
+joints:
+  imu_b_link_joint:
+    xyz:
+    - 0.0
+    - 0.03
+    - 0.03
+    rpy:
+    - 0.017337
+    - -0.010738
+    - 1.599034
+  laser_link_joint:
+    xyz:
+    - -0.06
+    - 0.0
+    - 0.425
+    rpy:
+    - 0.008727
+    - -0.017453
+    - 0.05236
+  camera_link_joint:
+    xyz:
+    - 0.214974
+    - 0.0
+    - 0.389315
+    rpy:
+    - 0.0
+    - 0.575959
+    - 0.0
+  camera_rear_link_joint:
+    xyz:
+    - -0.212
+    - 0.0
+    - 0.3
+    rpy:
+    - 0.017453
+    - 0.383972
+    - 3.14159
+  front_left_steer_joint:
+    rpy:
+    - 0.0
+    - 0.0
+    - 0.02618
+  front_right_steer_joint:
+    rpy:
+    - 0.0
+    - 0.0
+    - -0.017453
+  rear_left_steer_joint:
+    rpy:
+    - 0.0
+    - 0.0
+    - -0.008727
+  rear_right_steer_joint:
+    rpy:
+    - 0.0
+    - 0.0
+    - 0.034907
+wheel_radius: 0.041
+relays:
+  acc_scale:
+    a:
+    - 1.004
+    - 0.997
+    - 1.002
+    b:
+    - 1.01
+    - 0.995
+    - 1.004
+    c:
+    - 0.998
+    - 1.003
+    - 0.993
+  width_belt:
+    scale: 1.05
+    offset: 0.003
+    backlash: 0.004
+fixtures:
+- width_rods

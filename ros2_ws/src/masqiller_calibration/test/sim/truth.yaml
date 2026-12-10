@@ -1,0 +1,24 @@
+# Known perturbations for the calibration validation runs (sim "truth").
+# Loaded by the xacro (MASQILLER_CALIBRATION=<this file>) -> the simulated robot's geometry; the parts the URDF cannot
+# express (accel scale, width belt) are applied by relays (imu_perturb.py, belt_plant_sim.py) from the `relays` section.
+joints:
+  # IMU B rotated 2 deg about the body axis (0.3, 0.5, 0.81)/|.| on top of its nominal 90 deg about z
+  imu_b_link_joint: {xyz: [0.0, 0.03, 0.03], rpy: [0.017337, -0.010738, 1.599034]}
+  # RPLIDAR: yaw 3 deg, roll 0.5 deg, pitch -1 deg, scan plane 5 mm higher (nominal -0.06 0 0.420, rpy 0 0 0)
+  laser_link_joint: {xyz: [-0.06, 0.0, 0.425], rpy: [0.008727, -0.017453, 0.05236]}
+  # D435i pitched 33 deg instead of 30, 3 mm higher (nominal 0.214974 0 0.386315, rpy 0 0.523599 0)
+  camera_link_joint: {xyz: [0.214974, 0.0, 0.389315], rpy: [0.0, 0.575959, 0.0]}
+  # rear IMX219 22 deg down instead of 20, rolled 1 deg (nominal -0.212 0 0.3, rpy 0 0.349066 3.14159)
+  camera_rear_link_joint: {xyz: [-0.212, 0.0, 0.3], rpy: [0.017453, 0.383972, 3.14159]}
+  # steering zero offsets (true module angle = joint angle + offset): FL +1.5, FR -1.0, RL -0.5, RR +2.0 deg
+  front_left_steer_joint: {rpy: [0.0, 0.0, 0.02618]}
+  front_right_steer_joint: {rpy: [0.0, 0.0, -0.017453]}
+  rear_left_steer_joint: {rpy: [0.0, 0.0, -0.008727]}
+  rear_right_steer_joint: {rpy: [0.0, 0.0, 0.034907]}
+# effective rolling radius 41 mm (nominal 40 mm)
+wheel_radius: 0.041
+relays:
+  # accelerometer scale per chip axis (imu_perturb.py multiplies the gz output: effective bias = scale * gz mean)
+  acc_scale: {a: [1.004, 0.997, 1.002], b: [1.010, 0.995, 1.004], c: [0.998, 1.003, 0.993]}
+  # width belt (belt_plant_sim.py): true arm travel = scale * commanded + offset -/+ backlash/2 (up / down approach)
+  width_belt: {scale: 1.05, offset: 0.003, backlash: 0.004}
