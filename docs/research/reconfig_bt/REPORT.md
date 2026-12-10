@@ -75,6 +75,12 @@ Stubs: `/safety/state`; the driver's fault_mode (if absent, speed capped at 0.1 
 
 ## 2. Evaluation (pending)
 
+**First probe row (catalogue motor, η 0.297, lift 0):** the **30 mm step was not crossed**. Stall at x = 0.85 m (pass
+mark 2.2 m); the front wheels got ~27 mm up the face (front wheel z peak 0.067 m); pitch peak 8.8°; margin ≥ 26.8°;
+guard "ok". The drive torque is the limit, not tipping: h/r = 0.75 needs a horizontal push of several times the
+wheel load at the front wheel, against ~0.07 W available per wheel. `step_climb_max` (now 0.040 m) will be lowered
+from the full probe (both η passes).
+
 - **probe1** (`results/probe.csv`, `results/probe1.txt`): validation_courses, motor_model on, guard on. Steps 30/45/60 mm, 120 mm ditch at lift 0 vs 80 mm, 20° side slope narrow+high vs home, 560 mm gap at w −0.09, 5° slope; two motor passes (m330, m330_eta06). Sets `step_climb_max` (now 0.040).
 - **mix1** (`results/mixed.csv`, `results/mix1.txt`, `traces/`): `worlds/reconfig_mixed.sdf` (560 mm gap, 60 mm rock, 25° side slope with twisted transitions, C4 ditch). Modes: anticipatory, reactive, fixed_home, fixed_narrow_high. Metrics: success, time, minimum margin, peak roll/pitch per window, slip/stuck onsets, recoveries, BT events. This is the **E3 gate**.
 

@@ -83,12 +83,16 @@ DEFAULTS = dict(
     k_bias=0.3,               # 1/s^2 accelerometer bias integrator (coupled only)
     decouple_gate=0.07,       # m/s
     decouple_hold=0.08,       # s the innovation must stay above the gate
+    k_resync_bias=0.7,        # each forced re-sync learns this fraction of the drift rate it corrected as accel bias
+    bias_max=1.0,             # m/s^2 (a steady accel error - attitude error on a slope, the sim IMU's aliasing
+                              # under load - drifts the free-running observer to "stopped" in a sawtooth otherwise)
     acc_spike=3.0,            # m/s^2: a sample this far from the median of the last 5 is a contact spike (gz IMU
                               # samples the 1 ms physics without anti-alias filtering) and is replaced by the median
     zupt_gain=10.0,           # 1/s pull to zero while decoupled, wheels stopped and gyro quiet
     zupt_gyro=0.10,           # rad/s
     v_bound_margin=0.05,      # m/s: decoupled |v| <= max(|v_ekf|, |requested|) + margin
     decouple_vmax=0.06,       # m/s: the observer may only decouple to say "stopped" (|v_obs| under this) ...
+    observer_confirm=0.0,     # s: ... and its "stopped" is used as the ground reference only after this long
     rock_gyro=0.25,           # rad/s: ... and not while the body rocks (roll/pitch rate: lever-arm and impact terms)
     cmd_steady_s=0.30,        # s: the observer hard-syncs to the EKF while the wheel commands change and this long
                               # after (accelerometer integration under-reads the ramps in Gazebo: impulsive servo
@@ -173,6 +177,7 @@ class Observer:
         s.init = False
         s.hist = []
         s.t_over = None
+        s.e_over = (0.0, 0.0)      # innovation (x, y) when it crossed the gate
         s.araw = []                # (t, |horizontal accel|) raw, incl. contact spikes, for the impact test
         s.a_f = [0.0, 0.0]         # spike-filtered horizontal accel (body), low-passed acc_tau
         s.g_b = (0.0, 0.0, -P['gravity'])   # gravity in the body frame (last IMU attitude)
@@ -221,7 +226,8 @@ class Observer:
             s.t_over = None
         elif s.coupled:
             if s.innov > P['decouple_gate']:
-                s.t_over = t if s.t_over is None else s.t_over
+                if s.t_over is None:
+                    s.t_over, s.e_over = t, (ex, ey)
             else:
                 s.t_over = None
             calm = math.hypot(wx, wy) < P['rock_gyro'] and math.hypot(v[0], v[1]) < P['decouple_vmax']
@@ -229,6 +235,11 @@ class Observer:
                 s.coupled, s.t_dec, s.t_agree, s.t_over = False, t, None, None
             elif s.t_over is not None and t - s.t_over >= P['decouple_hold']:
                 v[0], v[1] = v_ekf[0], v_ekf[1]     # disagreement it may not explain (rocking, not "stopped"): re-sync
+                # the error grew at a steady rate since it crossed the gate: learn part of that rate as bias
+                T = t - s.t_over
+                for k, e in ((0, ex), (1, ey)):
+                    s.bias[k] = clamp(s.bias[k] - P['k_resync_bias'] * (e - s.e_over[k]) / T,
+                                      -P['bias_max'], P['bias_max'])
                 s.t_over = None
             elif s.t_over is None:             # innovation gating: no pull while it is above the gate
                 k = min(1.0, P['k_track'] * dt)
@@ -434,7 +445,8 @@ class Detector:
         lim = abs(ex - ekf[0]) + abs(ey - ekf[1]) > 0.005
         vx, vy = ex * kmin, ey * kmin
         src_v = ('ekf_lim' if lim else 'ekf') + ('' if kmin > 0.999 else '*kmin')
-        if s.obs.t is not None and not s.obs.coupled and math.hypot(*s.obs.v[:2]) < math.hypot(vx, vy):
+        if s.obs.t is not None and not s.obs.coupled and math.hypot(*s.obs.v[:2]) < math.hypot(vx, vy) \
+                and t - s.obs.t_dec >= P['observer_confirm']:
             vx, vy, src_v = s.obs.v[0], s.obs.v[1], 'observer'
         body_v = math.hypot(vx, vy)
         n_driven = sum(1 for c in cmd if abs(c) * r > P['cmd_min_v']) if cmd is not None else 4

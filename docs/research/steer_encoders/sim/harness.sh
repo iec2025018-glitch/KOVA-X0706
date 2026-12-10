@@ -20,6 +20,9 @@ cleanup() {
   local L=""; for p in $(ls /proc | grep -E '^[0-9]+$'); do [ $p -ne $$ ] && ours $p && L="$L $p"; done
   [ -z "$L" ] && return; echo "cleanup:$L"; for p in $L; do kill -INT $p 2>/dev/null; done; sleep 6
   for p in $L; do ours $p && kill -9 $p 2>/dev/null; done; }
+# one sim at a time on ROS domain 106: two sims in the same DDS domain mix their topics (separate gz partitions do
+# not isolate ROS); found when B_open started during A_ideal's kerb scenario
+exec 8>>$D/.domain106.lock; flock 8
 ~/swerve_metrics/masqiller_tests/sim_gate.sh 7500 || exit 1
 echo "$(date +%T) start $TAG (mem $(free -m | awk '/^Mem:/{print $7}') MB) extra: ${LAUNCH_EXTRA:-}"
 setsid gz sim -r -s --headless-rendering $SDF > $S/world_$TAG.log 2>&1 & W=$!

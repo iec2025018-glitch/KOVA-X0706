@@ -980,3 +980,7 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - I will analyse both (the agent is done) and fill in REPORT §2.
 
 **Queue drained:** the vision capture finished (423/423 frames). Sims are now starting again: RTF debug, the AS5600 encoder test A, and probe1.
+- **04:10 — D2 probe, first row:** with the catalogue motor (η 0.297) at lift 0 the robot **does not cross a 30 mm step**.
+  - It stalled at 0.85 m; the front wheels got ~27 mm up the face; pitch 8.8°; tip margin ≥ 26.8°.
+  - So the motor torque is the limit, not tipping. The step is h/r = 0.75 of the 40 mm wheel.
+  - `step_climb_max` (0.040 m) is too optimistic for this motor. I will set it from the full probe, including the η 0.6 pass.

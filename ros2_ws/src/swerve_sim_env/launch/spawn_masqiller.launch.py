@@ -57,7 +57,7 @@ def resolve(uri, share):
 
 def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload=0.0, payload_xyz=(0.0, 0.0, 0.08),
              preload_shift=0.0, surface='default', sensor_noise='off', notes=None, wheel_collision='cylinder',
-             noise_skip=(), physics_params='', grip_overrides=''):
+             noise_skip=(), physics_params='', grip_overrides='', sensor_rates=()):
     root = ET.fromstring(xml)
     notes = notes if notes is not None else []
     cfg_dir = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models')
@@ -74,6 +74,12 @@ def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload
         for sen in list(gz.findall('sensor')):
             if not sensors or any(sen.get('name', '').startswith(d) for d in drop if d):
                 gz.remove(sen)
+                continue
+            # sensor_rates: (prefix, Hz) overrides of <update_rate> (test configs: less rendering per sim second)
+            for pre, hz in sensor_rates:
+                if sen.get('name', '').startswith(pre) and sen.find('update_rate') is not None:
+                    sen.find('update_rate').text = str(hz)
+                    break
     if payload > 0:
         # payload test: a box of `payload` kg (0.25 x 0.18 x 0.06 m) bolted to base_link (merged into it by the
         # URDF->SDF fixed-joint lumping, so mass, CoG and inertia of the robot all change)
@@ -319,7 +325,9 @@ def setup(context):
                                               surface=arg('surface'), sensor_noise=arg('sensor_noise'), notes=notes,
                                               wheel_collision=arg('wheel_collision'),
                                               noise_skip=('tof',) if tof_cone else (),
-                                              physics_params=arg('physics_params'), grip_overrides=arg('grip_overrides'))
+                                              physics_params=arg('physics_params'), grip_overrides=arg('grip_overrides'),
+                                              sensor_rates=tuple((kv.split(':')[0], float(kv.split(':')[1]))
+                                                                 for kv in arg('sensor_rates').split(',') if ':' in kv))
     urdf = add_kinematic_imu(urdf, arg('imu_accel_source'), arg('imu_accel_cutoff'), arg('imu_accel_debug_csv'), notes)
     present = {e.get('name') for e in ET.fromstring(urdf).iter('sensor')}
     tofs = sorted(n[len('tof_'):] for n in present if n and n.startswith('tof_'))
@@ -635,6 +643,9 @@ def generate_launch_description():
                               description='sysid: YAML of measured spring / damper / friction / link inertial overrides (empty = URDF unchanged)'),
         DeclareLaunchArgument('grip_overrides', default_value='',
                               description='sysid: YAML with measured grip presets merged over grip_presets.yaml (empty = none)'),
+        DeclareLaunchArgument('sensor_rates', default_value='',
+                              description='test configs: comma list prefix:Hz overriding sensor update rates, '
+                                          'e.g. tof:10,d435i:15,camera_rear:10 (empty = the URDF rates)'),
         DeclareLaunchArgument('controller_rate', default_value='',
                               description='controller_manager update rate in Hz (empty = ros2_controllers.yaml, 100)'),
         DeclareLaunchArgument('stepper_model', default_value='false',
