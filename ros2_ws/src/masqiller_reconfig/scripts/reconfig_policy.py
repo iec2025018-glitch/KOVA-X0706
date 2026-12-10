@@ -271,6 +271,9 @@ class ReconfigPolicy(Node):
         if self.ahead and self.ahead[0] in self.no_go and self.ahead[1] > 0.5:
             flags.add('no_go_ahead')
         w, h = out['width'], out['height']
+        if self.cmd.get('freeze_width') and self.target is not None:
+            w = self.target[0]                  # wheel fault: the BT keeps the width (no dragging a dead wheel sideways)
+            flags.add('width_frozen')
         # hysteresis, and no width change while a steering module swings (the width feed-forward of the driver
         # assumes the modules point where they are told)
         if self.target is not None:

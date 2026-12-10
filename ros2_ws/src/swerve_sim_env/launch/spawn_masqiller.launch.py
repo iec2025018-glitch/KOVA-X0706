@@ -331,6 +331,7 @@ def setup(context):
         cy['follower_controller'] = {'ros__parameters': {'joints': [f.split(':')[0] for f in followers],
                                                          'interface_name': 'position'}}
         ctrl.write_text(yaml.safe_dump(cy, sort_keys=False))
+    urdf = soil_urdf(urdf, arg, notes)   # opt-in soil_model: makes sure WheelSlip exists (default off: unchanged)
     (OUT / 'masqiller_sim.urdf').write_text(urdf)
     msg = f'[masqiller] {used} CAD meshes, {missing} missing (drawn as collision shapes); ' + '; '.join(n for n in notes if n)
 
@@ -464,7 +465,50 @@ def setup(context):
         msg += f"; sensor_delay.py: {len(sd['topics'])} topics -> *{sd['suffix']}"
     return [LogInfo(msg=msg), rsp, spawn, br, jsb] + timing_nodes + tof_relay + extras + [
             RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + motor + stepper + faults))] \
-        + safety_nodes(arg, sim, motor_on)
+        + safety_nodes(arg, sim, motor_on) + soil_nodes(arg, sim, js_true)
+
+
+def soil_urdf(urdf, arg, notes):
+    """Opt-in (soil_model:=true) terramechanics coupling: soil_contact.py re-tunes the WheelSlip parameters per soil
+    zone, so WheelSlip must exist. With surface:=default it is added with zero slip compliance (and WheelSlip's mu 1.0,
+    the robot's default), i.e. identical contact outside soil zones."""
+    if arg('soil_model') != 'true':
+        return urdf
+    root = ET.fromstring(urdf)
+    if any(p.get('name') == 'gz::sim::systems::WheelSlip' for p in root.iter('plugin')):
+        notes.append('soil_model: soil_contact.py (WheelSlip from the surface preset)')
+        return urdf
+    cfg = masq_grip.load(os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models'))
+    gz = ET.SubElement(root, 'gazebo')
+    plug = ET.SubElement(gz, 'plugin', {'filename': 'gz-sim-wheel-slip-system', 'name': 'gz::sim::systems::WheelSlip'})
+    for link in cfg['wheel_links']:
+        ode = masq_grip._ode_friction(root, link)
+        masq_grip._set(ode, 'fdir1', '0 0 1')     # collision frame: cylinder axis = axle (as masq_grip presets)
+        w = ET.SubElement(plug, 'wheel', {'link_name': link})
+        ET.SubElement(w, 'slip_compliance_lateral').text = '0'
+        ET.SubElement(w, 'slip_compliance_longitudinal').text = '0'
+        ET.SubElement(w, 'wheel_normal_force').text = f"{float(cfg['wheel_normal_force']):g}"
+        ET.SubElement(w, 'wheel_radius').text = f"{float(cfg['wheel_radius']):g}"
+    notes.append('soil_model: soil_contact.py + WheelSlip (zero slip, mu 1.0 outside soil zones)')
+    return ET.tostring(root, encoding='unicode')
+
+
+def soil_nodes(arg, sim, js_remap):
+    """Opt-in (soil_model:=true) soil_contact.py: Bekker-Wong / Wong-Reece wheel-soil forces in the zones of
+    soil_zones (YAML). Outside the zones the contact keeps the surface preset (restored on zone exit)."""
+    if arg('soil_model') != 'true':
+        return []
+    preset = masq_grip.load(os.path.join(get_package_share_directory('swerve_sim_env'), 'config',
+                                         'masqiller_models'))['presets'].get(arg('surface').partition(',')[0], {})
+    noslip = arg('surface').partition(',')[2] == 'noslip'
+    p = {'world': arg('world_name'), 'model': arg('name'), 'zones': arg('soil_zones'),
+         'rigid_mu': float(preset.get('mu', 1.0)), 'rigid_mu2': float(preset.get('mu2', 1.0)),
+         'rigid_slip_long': 0.0 if noslip else float(preset.get('slip_longitudinal', 0.0)),
+         'rigid_slip_lat': 0.0 if noslip else float(preset.get('slip_lateral', 0.0)),
+         'apply_resistance': arg('soil_resistance') == 'true', 'set_grip': arg('soil_grip') == 'true',
+         'dig_in': arg('soil_dig_in') == 'true'}
+    return [Node(package='swerve_sim_env', executable='soil_contact.py', output='screen', parameters=[sim, p],
+                 remappings=js_remap)]
 
 
 def safety_nodes(arg, sim, motor_on):
@@ -563,5 +607,17 @@ def generate_launch_description():
                                           'latency (teensy_emulator.py), lidar scan skew + camera latency (timing_relay.py)'),
         DeclareLaunchArgument('timing_overrides', default_value='',
                               description='with timing: JSON merged over the profile, e.g. {"link": {"drop_up": 0.05}}'),
+        DeclareLaunchArgument('soil_model', default_value='false',
+                              description='true = soil_contact.py: terramechanics (Bekker-Wong / Wong-Reece) in the soil zones '
+                                          'of soil_zones; needs ApplyLinkWrench in the world and NO TerrainZones soil rows '
+                                          '(the node refuses to run next to TerrainZones). research/terramechanics/SOIL_MODEL.md'),
+        DeclareLaunchArgument('soil_zones', default_value='',
+                              description='with soil_model: zone YAML, e.g. <share>/worlds/validation/soil_zones.yaml'),
+        DeclareLaunchArgument('soil_resistance', default_value='true',
+                              description='with soil_model: false = no motion-resistance wrench (ablation)'),
+        DeclareLaunchArgument('soil_grip', default_value='true',
+                              description='with soil_model: false = no per-zone WheelSlip mu / compliance (ablation)'),
+        DeclareLaunchArgument('soil_dig_in', default_value='true',
+                              description='with soil_model: false = no multi-pass dig-in of slipping wheels'),
         OpaqueFunction(function=setup),
     ])

@@ -4,6 +4,11 @@ The same rules as the Teensy firmware core (masqiller_hardware/firmware/teensy_d
 the firmware protects the motors even when the Jetson is gone; this layer stops the robot through swerve_driver's
 hard-stop path, limits its speed, and is what the operator sees and resets.
 
+E-STOP IS HARDWARE FIRST (stop category 0): the mushroom's normally-closed contact drops a relay / contactor that breaks
+MOTOR power only (VNH5019 VIN, stepper VMOT); a broken wire = E-stop; logic power (Teensy, Jetson, sensors) stays on.
+The Teensy only SENSES the loop (pin 21) and reports it (STATUS_HW_ESTOP in the heartbeat). This node and the firmware
+latch it and stop commanding; neither ever switches motor power.
+
 Stop causes (any one -> hard stop; `latched` ones need an explicit reset):
   cmd_stale        no /cmd_vel for cmd_timeout (0.25 s)                       auto-clears (state IDLE)
   heartbeat_stale  no board heartbeat for heartbeat_timeout (0.1 s)           auto-clears

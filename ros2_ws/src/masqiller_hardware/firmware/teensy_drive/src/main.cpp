@@ -8,8 +8,13 @@
 //
 // Safety (independent of ROS), see lib/masq_safety/src/safety_core.h:
 //   * heartbeat watchdog: no valid CMD for min(CONFIG watchdog_ms, 100 ms) -> brake all four motors
-//   * hardware E-stop: the loop opening fires an interrupt that disables both VNH5019 boards (EN/DIAG low,
-//     INA = INB = 0) within microseconds; the main loop then latches the stop until CLEAR_FAULTS
+//   * E-STOP IS HARDWARE (stop category 0): the mushroom's NC contact drops a relay / contactor that breaks MOTOR
+//     power (VNH5019 VIN, stepper VMOT); broken wire = E-stop; logic power stays on. Pin 21 only SENSES the loop
+//     (second NC contact / aux contact to GND, INPUT_PULLUP). On the edge the ISR additionally disables both VNH5019
+//     boards (EN/DIAG low, INA = INB = 0) and the stepper drivers (EN high), and the main loop latches the stop until
+//     CLEAR_FAULTS, so nothing restarts when the contactor closes again
+//   * drive-only BENCH build: the robot runs ../masqiller_teensy (Stage F, 13 axes), which links the same
+//     lib/masq_safety and lib/masq_link; pins here match its map (include/pins.h)
 //   * VNH EN/DIAG monitoring (chip thermal shutdown / short / UV / OV): latched FAULT
 //   * current sense (0.14 V/A): per-channel peak + I^2t limits, I^2R thermal estimates (motor, driver)
 //   * battery ADC: staged 3.5 / 3.4 / 3.3 V per cell with sag filter and hysteresis

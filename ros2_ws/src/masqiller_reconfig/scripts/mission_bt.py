@@ -1,0 +1,809 @@
+#!/usr/bin/env python3
+"""mission_bt: behaviour tree tying navigation, reconfiguration and recovery together (roadmap D5).
+
+Executor: bt_lite.py (py_trees is not installed). Ticked at `rate` Hz. Priority (re-checked every tick, higher
+pre-empts lower):
+
+  root (ReactiveFallback)
+  1 safety          /safety/state reports an E-stop / stop          -> EStopHold: zero velocity, /hard_stop, policy hold
+  2 margin_critical tip margin < margin_crit (latched until > +hyst) -> StopAndLower: stop, lift to 0, widen toward the
+                                                                       worst side edge, wait for the margin
+  3 failed          mission failed (extraction exhausted, impassable) -> hold still, report
+  4 recovery        a wheel STUCK / HANGING (terrain_proprioception), two BLOCKED, or no progress while driven
+                    -> Sequence(memory): Stop -> Classify -> Extract (Fallback over the RQ2 strategies that apply:
+                       reverse, push_pull, unload_reverse, traction_vector) -> Resume (cautious: raised, slow)
+  5 wheel_fault     new entry on /fault/failed_wheels (fault_detector.py) -> EnterThreeWheel: stop, freeze width,
+                    speed cap (driver fault_mode aware does the 3-wheel allocation; warned if it is not)
+  6 goal_reached    -> Idle (SUCCESS)
+  7 navigate (ReactiveSequence)
+      PolicyAuto                        policy in auto, travel-heading hint
+      terrain_gate (ReactiveFallback)   the policy's speed governor says "wait" for ...
+         step_ahead  -> WaitForConfig('raise_for_step')    then cross (FollowPath at the step speed cap)
+         side_slope  -> WaitForConfig('widen_and_lean')    then cross at <= 0.14 m/s so corner_leveler keeps leaning
+         gap_ahead   -> WaitForConfig('narrow_for_gap')
+         impassable  -> Impassable: stop, re-check, then one cautious attempt (stuck detection is the backstop)
+         clear       -> SUCCESS
+      Navigate      backend 'follow' (pure pursuit on waypoints in odom; used in the sim evaluation) or 'nav2'
+                    (NavigateToPose action, speed cap on /speed_limit; paused by cancelling while waiting)
+
+Inputs : /safety/state (any message type: a 'state' / 'data' / 'level' field, or the type name, matched against
+         estop_words), /stability/margin_deg, /reconfig/status (JSON), /terrain/wheel_states (JSON),
+         /fault/failed_wheels, TF odom -> base_footprint, /bt/goal (String JSON {"waypoints": [[x, y], ...]})
+Outputs: /cmd_vel (follow backend and all stops / recoveries), /reconfig/command (JSON), /reconfig/corner_override
+         (Float64MultiArray, NaN = leveler keeps the corner), /hard_stop (Bool, only if estop_hard_stop),
+         /speed_limit (nav2_msgs/SpeedLimit, nav2 backend), /bt/status (JSON: active branch, events)
+"""
+import json
+import math
+import os
+import sys
+
+import rclpy
+from geometry_msgs.msg import Twist
+from rclpy.duration import Duration
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from rclpy.time import Time
+from std_msgs.msg import Bool, Float64, Float64MultiArray, String
+import tf2_ros
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import bt_lite as bt  # noqa: E402
+
+CORNERS = ('front_left', 'front_right', 'rear_left', 'rear_right')
+SIGNS = ((1, 1), (1, -1), (-1, 1), (-1, -1))
+NAN = float('nan')
+
+
+# ====================================================================== leaves
+class Leaf(bt.Action):
+    def __init__(self, name, n):
+        super().__init__(name)
+        self.n = n                              # the ROS node (publishers, clock, state)
+
+    def now(self):
+        return self.n.t()
+
+
+class EStopHold(Leaf):
+    def on_start(self):
+        self.n.event('estop', self.n.safety_state)
+        self.n.policy({'mode': 'hold'})
+        if self.n.estop_hard_stop:
+            self.n.pub_hard.publish(Bool(data=True)); self.n.hard_sent = True
+
+    def update(self):
+        self.n.stop()
+        return bt.RUNNING
+
+    def on_stop(self, s):
+        if self.n.hard_sent:
+            self.n.pub_hard.publish(Bool(data=False)); self.n.hard_sent = False
+        self.n.event('estop_released')
+
+
+class StopAndLower(Leaf):
+    def on_start(self):
+        st = self.n.rstatus or {}
+        w = (st.get('measured') or [0.0, 0.0])[0]
+        self.n.event('margin_critical', round(self.n.margin, 1) if self.n.margin is not None else None)
+        # lowest CoG; widen by 3 cm if a side edge is the worst one (the guard only allows widening now)
+        self.widen = abs(self.n.roll_deg()) > abs(self.n.pitch_deg())
+        self.cmd = {'mode': 'set', 'width': min(0.108, w + 0.03) if self.widen else w, 'height': 0.0}
+
+    def update(self):
+        self.n.stop()
+        self.n.policy(self.cmd)
+        return bt.RUNNING                        # pre-empted when the latched margin condition clears
+
+
+class Hold(Leaf):
+    def update(self):
+        self.n.stop()
+        return bt.RUNNING
+
+
+class Idle(Leaf):
+    def on_start(self):
+        self.n.event('goal_reached')
+
+    def update(self):
+        self.n.stop()
+        self.n.policy({'mode': 'auto'})
+        return bt.SUCCESS
+
+
+class StopRobot(Leaf):
+    def __init__(self, name, n, settle=0.6):
+        super().__init__(name, n)
+        self.settle = settle
+
+    def on_start(self):
+        self.t0 = self.now()
+        self.n.nav_pause()
+        self.n.policy({'mode': 'hold'})
+
+    def update(self):
+        self.n.stop()
+        return bt.SUCCESS if self.now() - self.t0 > self.settle else bt.RUNNING
+
+
+class Classify(Leaf):
+    """which corners are in trouble -> bb['stuck_class'], bb['stuck_corners'], bb['strategies'] (ordered)."""
+    def update(self):
+        bb = self.bb
+        snap = bb.get('stuck_snapshot') or []
+        idx = [i for i, s in enumerate(snap) if s in ('STUCK', 'HANGING', 'BLOCKED')]
+        hanging = [i for i, s in enumerate(snap) if s == 'HANGING']
+        blocked = [i for i, s in enumerate(snap) if s == 'BLOCKED']
+        front = all(i in (0, 1) for i in idx) and idx
+        if not idx:
+            cls = 'no_progress'
+        elif len(hanging) == 1 and len(idx) <= 2:
+            cls = 'corner_in_hole'
+        elif front and len(blocked) >= 1 and not hanging:
+            cls = 'blocked_front'           # a step / kerb or rock the front wheels cannot climb
+        elif len(idx) >= 2 and (set(idx) in ({0, 1}, {2, 3})):
+            cls = 'axle_in_ditch'
+        else:
+            cls = 'stuck_corner'
+        order = self.n.strategy_table.get(cls, self.n.strategy_table['default'])
+        bb.update(stuck_class=cls, stuck_corners=idx or [0], strategies=list(order),
+                  recover_count=bb.get('recover_count', 0) + 1)
+        self.n.event('classify', dict(cls=cls, corners=[CORNERS[i] for i in idx], states=snap, strategies=order))
+        return bt.SUCCESS
+
+
+class Extract(Leaf):
+    """one RQ2 extraction behaviour; FAILURE at once if the classifier did not list it, or after its budget.
+    reverse          back out along the reverse of the last travel direction (RQ2 S0r: 1/1 in the C8 pit, ideal motor)
+    push_pull        1.2 s back / 0.8 s forward rocking (RQ2 S1: 1/1 in the C8 pit)
+    unload_reverse   trapped corner(s) lift 0, the others 80 mm, then reverse (RQ2 S2b)
+    traction_vector  trapped corner unloaded, all modules steered to pull away from it through the body centre (S3)
+    Success: no wheel STUCK / HANGING / BLOCKED for clear_s, and the body moved >= min_move m."""
+    BUDGET = dict(reverse=5.0, push_pull=10.0, unload_reverse=14.0, traction_vector=14.0)
+
+    def __init__(self, name, n, strategy):
+        super().__init__(name, n)
+        self.s = strategy
+
+    def on_start(self):
+        self.t0 = self.now()
+        self.p0 = self.n.xy()
+        self.clear_since = None
+        self.applicable = self.s in (self.bb.get('strategies') or [])
+        if self.applicable:
+            self.n.event('extract_start', self.s)
+
+    def update(self):
+        if not self.applicable:
+            return bt.FAILURE
+        n, t = self.n, self.now() - self.t0
+        if t > self.BUDGET[self.s]:
+            n.event('extract_fail', self.s)
+            n.override(None)
+            n.stop()
+            return bt.FAILURE
+        back = n.last_dir + math.pi                    # odom-frame direction out of the trap
+        V = n.v_extract
+        tr = self.bb.get('stuck_corners', [0])
+        lifts = None
+        if self.s == 'reverse':
+            n.drive_dir(back, V)
+        elif self.s == 'push_pull':
+            ph = t % 2.0
+            n.drive_dir(back if ph < 1.2 else back + math.pi, V)
+        else:
+            lifts = [0.0 if i in tr else 0.08 for i in range(4)]
+            ready = t > 5.0 or all(abs(n.lift(i) - lifts[i]) < 0.008 for i in range(4))
+            if not ready:
+                n.stop()
+            elif self.s == 'unload_reverse':
+                n.drive_dir(back, V)
+            else:
+                sx = sum(SIGNS[i][0] for i in tr) / len(tr)
+                sy = sum(SIGNS[i][1] for i in tr) / len(tr)
+                body = math.atan2(-sy * 0.238, -sx * 0.1403) if (sx or sy) else math.pi
+                n.drive_dir(n.yaw() + body, V)
+        n.override(lifts)
+        # success test
+        moved = math.dist(n.xy(), self.p0) if self.p0 and n.xy() else 0.0
+        bad = any(s in ('STUCK', 'HANGING', 'BLOCKED') for s in n.wheel_states())
+        if not bad and moved >= n.min_move:
+            self.clear_since = self.clear_since or self.now()
+            if self.now() - self.clear_since > n.clear_s:
+                n.event('extract_ok', dict(strategy=self.s, t=round(t, 2), moved=round(moved, 3)))
+                self.bb['last_extract'] = self.s
+                return bt.SUCCESS
+        else:
+            self.clear_since = None
+        return bt.RUNNING
+
+    def on_stop(self, s):
+        self.n.override(None)
+        if s is None:
+            self.n.stop()
+
+
+class Resume(Leaf):
+    def update(self):
+        bb = self.bb
+        bb['recovering'] = False
+        bb['cautious_until'] = self.now() + self.n.cautious_s
+        n = self.n
+        if bb.get('recover_count', 0) > n.max_recoveries:
+            bb['failed'] = 'too_many_recoveries'
+            n.event('mission_failed', bb['failed'])
+        n.policy({'mode': 'auto'})
+        n.event('resume', dict(cautious_s=n.cautious_s))
+        return bt.SUCCESS
+
+
+class RecoveryFailed(Leaf):
+    def update(self):
+        self.bb['failed'] = 'extraction_exhausted'
+        self.bb['recovering'] = False
+        self.n.event('mission_failed', self.bb['failed'])
+        return bt.FAILURE
+
+
+class EnterThreeWheel(Leaf):
+    def on_start(self):
+        self.t0 = self.now()
+        self.n.nav_pause()
+        self.fut = self.n.query_fault_mode()       # asynchronous: the answer is read after the 1 s stop
+
+    def update(self):
+        n = self.n
+        n.stop()
+        if self.now() - self.t0 < 1.0:
+            return bt.RUNNING
+        spec = n.failed_wheels
+        aware = False
+        try:
+            r = self.fut.result() if self.fut is not None and self.fut.done() else None
+            aware = bool(r and r.values and r.values[0].string_value == 'aware')
+        except Exception:  # noqa: BLE001
+            pass
+        self.bb['fault_cap'] = (0.15 if 'locked' in spec else 0.20) if aware else 0.10
+        self.bb['fault_ack'] = spec
+        n.event('wheel_fault', dict(spec=spec, driver_aware=aware, speed_cap=self.bb['fault_cap']))
+        if not aware:
+            n.get_logger().warning('wheel fault reported but swerve_driver is not in fault_mode aware: '
+                                   'the 3-wheel allocation is not active (launch the driver with fault_mode:=aware)')
+        return bt.SUCCESS
+
+
+class PolicyAuto(Leaf):
+    def update(self):
+        n = self.n
+        cmd = {'mode': 'auto', 'heading': n.path_heading()}
+        if self.bb.get('fault_ack'):
+            cmd['freeze_width'] = True           # never drag a dead wheel sideways with the width mechanism
+        n.policy(cmd)
+        return bt.SUCCESS
+
+
+class WaitForConfig(Leaf):
+    """robot stopped while the policy reaches the configuration it needs before the feature ahead."""
+    def __init__(self, name, n, flow):
+        super().__init__(name, n)
+        self.flow = flow
+
+    def on_start(self):
+        self.t0 = self.now()
+        self.n.nav_pause()
+        st = self.n.rstatus or {}
+        self.n.event('wait_config', dict(flow=self.flow, target=[st.get('width'), st.get('height')],
+                                          measured=st.get('measured'), reasons=st.get('reasons')))
+
+    def update(self):
+        self.n.stop()
+        if self.now() - self.t0 > self.n.max_wait:  # e.g. the guard refuses to narrow at low margin: go on slowly
+            self.bb['ignore_wait_until'] = self.now() + self.n.attempt_s
+            self.n.event('wait_timeout', dict(flow=self.flow, status=(self.n.rstatus or {}).get('reasons')))
+            return bt.SUCCESS
+        return bt.RUNNING                        # pre-empted when the policy lifts the wait
+
+    def on_stop(self, s):
+        self.n.event('config_done', dict(flow=self.flow, waited=round(self.now() - self.t0, 2)))
+
+
+class Impassable(Leaf):
+    """policy flags something it cannot configure for (step too high, gap too narrow, ditch wider than the wheelbase,
+    climb above the motor limit): stop, let the map firm up, then allow one cautious attempt (stuck detection and
+    recovery are the backstop; with Nav2 this is where a replan would go)."""
+    def on_start(self):
+        self.t0 = self.now()
+        self.n.nav_pause()
+        self.n.event('impassable', (self.n.rstatus or {}).get('flags'))
+
+    def update(self):
+        self.n.stop()
+        if self.now() - self.t0 > self.n.impassable_wait:
+            self.bb['attempt_until'] = self.now() + self.n.attempt_s
+            self.n.event('attempt', (self.n.rstatus or {}).get('flags'))
+            return bt.SUCCESS
+        return bt.RUNNING
+
+
+class Navigate(Leaf):
+    def on_start(self):
+        self.n.nav_resume()
+
+    def update(self):
+        return self.n.nav_step()
+
+    def on_stop(self, s):
+        if s is None:
+            self.n.nav_pause()
+
+
+# ====================================================================== node
+class MissionBT(Node):
+    def __init__(self):
+        super().__init__('mission_bt')
+        P = lambda k, v: self.declare_parameter(k, v).value  # noqa: E731
+        self.rate = P('rate', 10.0)
+        self.backend = P('backend', 'follow')                    # follow | nav2
+        self.v_nominal = P('v_nominal', 0.20)
+        self.lookahead = P('lookahead', 0.4)
+        self.goal_tol = P('goal_tolerance', 0.12)
+        self.k_yaw = P('k_yaw', 1.0)
+        self.hold_heading = P('hold_heading', True)
+        self.margin_crit = P('margin_crit', 8.0)
+        self.margin_hyst = P('margin_hysteresis', 4.0)
+        self.estop_words = [w.lower() for w in P('estop_words', ['estop', 'e_stop', 'e-stop', 'emergency', 'stop',
+                                                                  'fault', 'critical'])]
+        self.safety_ok_words = [w.lower() for w in P('safety_ok_words', ['ok', 'normal', 'nominal', 'run', 'running',
+                                                                          'warn', 'warning', 'limit', 'derate'])]
+        self.estop_hard_stop = P('estop_hard_stop', True)
+        self.no_progress_s = P('no_progress_s', 4.0)
+        self.no_progress_m = P('no_progress_m', 0.04)
+        self.blocked_s = P('blocked_s', 0.6)
+        self.v_extract = P('v_extract', 0.2)
+        self.min_move = P('extract_min_move', 0.12)
+        self.clear_s = P('extract_clear_s', 0.8)
+        self.cautious_s = P('cautious_s', 8.0)
+        self.v_cautious = P('v_cautious', 0.10)
+        self.max_recoveries = P('max_recoveries', 4)
+        self.impassable_wait = P('impassable_wait_s', 2.0)
+        self.attempt_s = P('attempt_s', 12.0)
+        self.max_wait = P('max_wait_s', 30.0)
+        self.v_attempt = P('v_attempt', 0.10)
+        self.use_policy_speed = P('use_policy_speed', True)
+        self.react_wait = P('react_to_policy_wait', True)        # explicit wait branches (else only the speed cap)
+        self.strategy_table = json.loads(P('strategy_table', json.dumps({
+            'corner_in_hole': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector'],
+            'stuck_corner': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector'],
+            'axle_in_ditch': ['reverse', 'push_pull', 'unload_reverse'],
+            'blocked_front': ['reverse'],
+            'no_progress': ['reverse', 'push_pull'],
+            'default': ['reverse', 'push_pull', 'unload_reverse']})))
+        self.waypoints = [tuple(map(float, p.split(','))) for p in P('waypoints', ['']) if p]
+        # state
+        self.margin = None; self.margin_latched = False; self.t_margin_ok = None
+        self.rstatus = None; self.ws = None; self.failed_wheels = ''
+        self.safety_state = None; self.estop = False
+        self.rp = (0.0, 0.0); self.js = {}
+        self.wp_i = 0; self.last_dir = 0.0; self.nav_active = False
+        self.hard_sent = False
+        self.events = []
+        self.prog = []                           # (t, x, y, commanded speed)
+        self.t_blocked = None
+        self.goal_handle = None
+        self.tf = tf2_ros.Buffer(cache_time=Duration(seconds=5))
+        self.tfl = tf2_ros.TransformListener(self.tf, self)
+        self.pub_cmd = self.create_publisher(Twist, P('cmd_topic', '/cmd_vel'), 10)
+        self.pub_pol = self.create_publisher(String, '/reconfig/command', 10)
+        self.pub_ovr = self.create_publisher(Float64MultiArray, '/reconfig/corner_override', 10)
+        self.pub_hard = self.create_publisher(Bool, '/hard_stop', 10)
+        self.pub_st = self.create_publisher(String, '/bt/status', 10)
+        self.create_subscription(Float64, '/stability/margin_deg', self.on_margin, 10)
+        self.create_subscription(String, '/reconfig/status', self.on_rstatus, 10)
+        self.create_subscription(String, '/terrain/wheel_states', self.on_ws, 10)
+        self.create_subscription(String, '/fault/failed_wheels', lambda m: setattr(self, 'failed_wheels', m.data), 10)
+        self.create_subscription(String, '/bt/goal', self.on_goal, 10)
+        from sensor_msgs.msg import Imu, JointState
+        self.create_subscription(Imu, P('imu_topic', '/imu/data'), self.on_imu, 20)
+        self.create_subscription(JointState, '/joint_states', self.on_js, 20)
+        self.safety_topic = P('safety_topic', '/safety/state')
+        self.safety_sub = None
+        self.create_timer(1.0, self.attach_safety)
+        if self.backend == 'nav2':
+            self.setup_nav2()
+        self.bb = {}
+        self.tree = bt.Tree(self.build(), self.bb)
+        self.last_branch = None
+        self.create_timer(1.0 / self.rate, self.tick)
+        self.get_logger().info(f'mission_bt: backend {self.backend}, {len(self.waypoints)} waypoints')
+
+    # ------------------------------------------------------------------ tree
+    def build(self):
+        C = bt.Condition
+        recovery = bt.Sequence('recover', [
+            StopRobot('stop', self), Classify('classify', self),
+            bt.Fallback('extract', [Extract(f'extract_{s}', self, s)
+                                    for s in ('reverse', 'push_pull', 'unload_reverse', 'traction_vector')]
+                        + [RecoveryFailed('extraction_exhausted', self)]),
+            Resume('resume', self)])
+        caps = lambda bb: set((self.rstatus or {}).get('caps') or [])  # noqa: E731
+        flags = lambda bb: set((self.rstatus or {}).get('flags') or [])  # noqa: E731
+        wait = lambda kinds: (lambda bb: self.react_wait and self.t() > bb.get('ignore_wait_until', -1)  # noqa: E731
+                              and bool(caps(bb) & {'wait_' + k for k in kinds}))
+        impass = {'step_too_high', 'gap_too_narrow', 'ditch_wide', 'climb_limited', 'no_go_ahead'}
+        terrain = bt.ReactiveFallback('terrain_gate', [
+            bt.ReactiveSequence('step_ahead', [C('step_or_rough_wait', wait(('step_up', 'step_down', 'rough', 'ditch'))),
+                                               WaitForConfig('raise_then_cross', self, 'raise_for_step')]),
+            bt.ReactiveSequence('side_slope', [C('side_slope_wait', wait(('side_slope', 'roll'))),
+                                               WaitForConfig('widen_and_lean', self, 'widen_and_lean')]),
+            bt.ReactiveSequence('gap_ahead', [C('gap_wait', wait(('gap',))),
+                                              WaitForConfig('narrow_for_gap', self, 'narrow_for_gap')]),
+            bt.ReactiveSequence('impassable', [
+                C('impassable_flag', lambda bb: bool(flags(bb) & impass) and self.t() > bb.get('attempt_until', -1)),
+                Impassable('impassable_stop', self)]),
+            C('clear', lambda bb: True)])
+        return bt.ReactiveFallback('root', [
+            bt.ReactiveSequence('safety', [C('estop_active', lambda bb: self.estop), EStopHold('estop_hold', self)]),
+            bt.ReactiveSequence('margin_critical', [C('margin_low', lambda bb: self.margin_check()),
+                                                    StopAndLower('stop_and_lower', self)]),
+            bt.ReactiveSequence('failed', [C('mission_failed', lambda bb: bool(bb.get('failed'))), Hold('hold', self)]),
+            bt.ReactiveSequence('recovery', [C('stuck', lambda bb: self.stuck_check()), recovery]),
+            bt.ReactiveSequence('wheel_fault', [C('new_fault', lambda bb: bool(self.failed_wheels)
+                                                  and self.failed_wheels != bb.get('fault_ack')),
+                                                EnterThreeWheel('enter_three_wheel', self)]),
+            bt.ReactiveSequence('goal', [C('goal_reached', lambda bb: self.goal_reached()), Idle('idle', self)]),
+            bt.ReactiveSequence('navigate', [PolicyAuto('policy_auto', self), terrain, Navigate('navigate', self)]),
+        ])
+
+    # ------------------------------------------------------------------ conditions
+    def margin_check(self):
+        m = self.margin
+        if m is None:
+            return False
+        if m < self.margin_crit:
+            self.margin_latched = True; self.t_margin_ok = None
+        elif self.margin_latched and m > self.margin_crit + self.margin_hyst:
+            self.t_margin_ok = self.t_margin_ok or self.t()
+            if self.t() - self.t_margin_ok > 1.0:
+                self.margin_latched = False
+                self.event('margin_recovered', round(m, 1))
+        return self.margin_latched
+
+    def stuck_check(self):
+        bb = self.bb
+        if bb.get('recovering'):
+            return True
+        states = self.wheel_states()
+        t = self.t()
+        trig = None
+        if any(s in ('STUCK', 'HANGING') for s in states):
+            trig = 'detector'
+        nb = sum(1 for s in states if s == 'BLOCKED')
+        if nb >= 2:
+            self.t_blocked = self.t_blocked or t
+            if t - self.t_blocked > self.blocked_s:
+                trig = 'blocked'
+        else:
+            self.t_blocked = None
+        # no progress: driven above 0.05 m/s for no_progress_s with < no_progress_m of travel
+        if self.prog and self.nav_active:
+            old = [p for p in self.prog if t - p[0] >= self.no_progress_s]
+            if old and all(p[3] > 0.05 for p in self.prog if t - p[0] <= self.no_progress_s) and \
+                    math.dist(old[-1][1:3], self.prog[-1][1:3]) < self.no_progress_m:
+                trig = trig or 'no_progress'
+        if trig:
+            bb['recovering'] = True
+            bb['stuck_snapshot'] = list(states)
+            bb['stuck_trigger'] = trig
+            self.prog = []
+            self.event('stuck', dict(trigger=trig, states=states))
+            return True
+        return False
+
+    def goal_reached(self):
+        if self.backend == 'nav2':
+            return self.bb.get('nav2_done', False)
+        if not self.waypoints:
+            return True
+        p = self.xy()
+        return p is not None and self.wp_i >= len(self.waypoints) - 1 and math.dist(p, self.waypoints[-1]) < self.goal_tol
+
+    # ------------------------------------------------------------------ io helpers
+    def t(self):
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def event(self, kind, data=None):
+        e = dict(t=round(self.t(), 2), e=kind, d=data)
+        self.events.append(e)
+        self.get_logger().info(f'{kind}: {data}')
+        self.pub_st.publish(String(data=json.dumps(dict(event=e))))
+
+    def pose(self):
+        try:
+            tr = self.tf.lookup_transform('odom', 'base_footprint', Time())
+        except (tf2_ros.LookupException, tf2_ros.ConnectivityException, tf2_ros.ExtrapolationException):
+            return None
+        q = tr.transform.rotation
+        return (tr.transform.translation.x, tr.transform.translation.y,
+                math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
+
+    def xy(self):
+        p = self.pose()
+        return None if p is None else (p[0], p[1])
+
+    def yaw(self):
+        p = self.pose()
+        return 0.0 if p is None else p[2]
+
+    def lift(self, i):
+        return self.js.get(f'{CORNERS[i]}_lift_joint', 0.0)
+
+    def roll_deg(self):
+        return math.degrees(self.rp[0])
+
+    def pitch_deg(self):
+        return math.degrees(self.rp[1])
+
+    def wheel_states(self):
+        return (self.ws or {}).get('states') or []
+
+    def policy(self, cmd):
+        self.pub_pol.publish(String(data=json.dumps(cmd)))
+
+    def override(self, lifts):
+        self.pub_ovr.publish(Float64MultiArray(data=[NAN] * 4 if lifts is None else [float(v) for v in lifts]))
+
+    def send(self, vx, vy, wz):
+        m = Twist(); m.linear.x, m.linear.y, m.angular.z = float(vx), float(vy), float(wz)
+        self.pub_cmd.publish(m)
+        p = self.xy()
+        if p is not None:
+            self.prog.append((self.t(), p[0], p[1], math.hypot(vx, vy)))
+            self.prog = [q for q in self.prog if self.t() - q[0] < self.no_progress_s + 1.0]
+
+    def stop(self):
+        self.send(0.0, 0.0, 0.0)
+
+    def drive_dir(self, theta_odom, v):
+        """translate along an odom-frame direction at v (heading held)."""
+        a = theta_odom - self.yaw()
+        self.send(v * math.cos(a), v * math.sin(a), 0.0)
+
+    def query_fault_mode(self):
+        """async GetParameters(fault_mode) on the driver; None if the service is not there."""
+        try:
+            from rcl_interfaces.srv import GetParameters
+            if not hasattr(self, '_pcli'):
+                self._pcli = self.create_client(GetParameters, '/swerve_driver/get_parameters')
+            if not self._pcli.service_is_ready():
+                return None
+            return self._pcli.call_async(GetParameters.Request(names=['fault_mode']))
+        except Exception:  # noqa: BLE001
+            return None
+
+    # ------------------------------------------------------------------ subscriptions
+    def on_margin(self, m):
+        self.margin = m.data
+
+    def on_rstatus(self, m):
+        try:
+            self.rstatus = json.loads(m.data)
+        except ValueError:
+            pass
+
+    def on_ws(self, m):
+        try:
+            self.ws = json.loads(m.data)
+        except ValueError:
+            pass
+
+    def on_imu(self, m):
+        q = m.orientation
+        self.rp = (math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)),
+                   math.asin(max(-1.0, min(1.0, 2 * (q.w * q.y - q.z * q.x)))))
+
+    def on_js(self, m):
+        for i, nm in enumerate(m.name):
+            self.js[nm] = m.position[i]
+
+    def on_goal(self, m):
+        try:
+            d = json.loads(m.data)
+        except ValueError:
+            return
+        self.waypoints = [tuple(p) for p in d.get('waypoints', [])]
+        self.wp_i = 0
+        self.bb.clear()
+        self.margin_latched = False
+        self.prog = []
+        self.event('goal', dict(n=len(self.waypoints)))
+        if self.backend == 'nav2' and self.waypoints:
+            self.nav2_goal = self.waypoints[-1]
+            self.bb['nav2_done'] = False
+
+    def attach_safety(self):
+        """subscribe to /safety/state with whatever type its publisher uses (the safety node is built elsewhere)."""
+        if self.safety_sub is not None:
+            return
+        types = dict(self.get_topic_names_and_types()).get(self.safety_topic)
+        if not types:
+            return
+        try:
+            from rosidl_runtime_py.utilities import get_message
+            T = get_message(types[0])
+        except Exception as e:  # noqa: BLE001
+            self.get_logger().warning(f'{self.safety_topic}: cannot load type {types[0]} ({e})')
+            return
+        self.safety_sub = self.create_subscription(T, self.safety_topic, self.on_safety, 10)
+        self.get_logger().info(f'safety input {self.safety_topic} [{types[0]}]')
+
+    def on_safety(self, m):
+        val = None
+        for f in ('state', 'data', 'level', 'mode', 'status'):
+            if hasattr(m, f):
+                val = getattr(m, f)
+                break
+        if isinstance(val, (bytes, bytearray)):
+            val = val[0] if val else 0
+        if isinstance(val, str):
+            try:
+                d = json.loads(val)
+                val = d.get('state', d.get('level', val)) if isinstance(d, dict) else val
+            except ValueError:
+                pass
+        s = str(val).strip().lower()
+        if isinstance(val, bool):
+            est = val
+        elif isinstance(val, (int, float)):
+            est = val >= 2                        # diagnostic-style level: 2 = ERROR
+        else:
+            est = not any(s == w or s.startswith(w + ' ') for w in self.safety_ok_words) and \
+                any(w in s for w in self.estop_words)
+        if est != self.estop:
+            self.get_logger().warning(f'safety state {s!r}: {"E-STOP" if est else "released"}')
+        self.estop = est
+        self.safety_state = s
+
+    # ------------------------------------------------------------------ navigation backends
+    def path_heading(self):
+        if self.backend == 'follow' and self.waypoints:
+            p = self.xy()
+            if p is not None:
+                tgt = self.waypoints[min(self.wp_i, len(self.waypoints) - 1)]
+                return math.atan2(tgt[1] - p[1], tgt[0] - p[0])
+        return None
+
+    def speed_cap(self):
+        v = self.v_nominal
+        st = self.rstatus or {}
+        if self.use_policy_speed and st.get('speed_limit') is not None:
+            v = min(v, st['speed_limit'])
+        t = self.t()
+        if t < self.bb.get('cautious_until', -1):
+            v = min(v, self.v_cautious)
+        if t < self.bb.get('attempt_until', -1) or t < self.bb.get('ignore_wait_until', -1):
+            v = max(min(v, self.v_attempt), self.v_attempt if v < 0.02 else 0.0)   # the attempt may move at creep
+        if self.bb.get('fault_cap') is not None:
+            v = min(v, self.bb['fault_cap'])
+        return v
+
+    def nav_resume(self):
+        self.nav_active = True
+        if self.backend == 'nav2':
+            self.nav2_send()
+
+    def nav_pause(self):
+        if self.nav_active and self.backend == 'nav2':
+            self.nav2_cancel()
+        self.nav_active = False
+
+    def nav_step(self):
+        if self.backend == 'nav2':
+            return self.nav2_step()
+        p = self.pose()
+        if p is None or not self.waypoints:
+            self.stop()
+            return bt.RUNNING
+        x, y, yaw = p
+        # advance along the polyline: the target is the first waypoint farther than lookahead (or the last)
+        while self.wp_i < len(self.waypoints) - 1 and math.dist((x, y), self.waypoints[self.wp_i]) < self.lookahead:
+            self.wp_i += 1
+        tx, ty = self.waypoints[self.wp_i]
+        d = math.dist((x, y), (tx, ty))
+        if self.wp_i == len(self.waypoints) - 1 and d < self.goal_tol:
+            self.stop()
+            return bt.SUCCESS
+        th = math.atan2(ty - y, tx - x)
+        self.last_dir = th
+        v = self.speed_cap()
+        if self.wp_i == len(self.waypoints) - 1:
+            v = min(v, max(0.05, 0.8 * d))
+        if v < 0.02:
+            self.stop()
+            return bt.RUNNING
+        a = th - yaw
+        wz = 0.0
+        if self.hold_heading:
+            e = math.atan2(math.sin(th - yaw), math.cos(th - yaw))
+            if abs(e) < math.radians(60):          # small corrections only: the swerve translates anyway
+                wz = max(-0.15, min(0.15, self.k_yaw * e))
+        self.send(v * math.cos(a), v * math.sin(a), wz)
+        return bt.RUNNING
+
+    # nav2 backend (NavigateToPose); implemented, not exercised in the reconfig_bt sim evaluation
+    def setup_nav2(self):
+        from rclpy.action import ActionClient
+        from nav2_msgs.action import NavigateToPose
+        from nav2_msgs.msg import SpeedLimit
+        self.NavigateToPose, self.SpeedLimit = NavigateToPose, SpeedLimit
+        self.nav2 = ActionClient(self, NavigateToPose, 'navigate_to_pose')
+        self.pub_sl = self.create_publisher(SpeedLimit, '/speed_limit', 10)
+        self.nav2_goal = self.waypoints[-1] if self.waypoints else None
+
+    def nav2_send(self):
+        if self.nav2_goal is None or self.goal_handle is not None or not self.nav2.server_is_ready():
+            return
+        g = self.NavigateToPose.Goal()
+        g.pose.header.frame_id = 'map'
+        g.pose.pose.position.x, g.pose.pose.position.y = self.nav2_goal
+        g.pose.pose.orientation.w = 1.0
+        fut = self.nav2.send_goal_async(g)
+        fut.add_done_callback(self._nav2_accepted)
+        self.goal_handle = 'pending'
+
+    def _nav2_accepted(self, fut):
+        h = fut.result()
+        if not h.accepted:
+            self.goal_handle = None
+            return
+        self.goal_handle = h
+        h.get_result_async().add_done_callback(self._nav2_result)
+
+    def _nav2_result(self, fut):
+        from action_msgs.msg import GoalStatus
+        st = fut.result().status
+        if st == GoalStatus.STATUS_SUCCEEDED:
+            self.bb['nav2_done'] = True
+        self.goal_handle = None
+
+    def nav2_cancel(self):
+        if self.goal_handle not in (None, 'pending'):
+            self.goal_handle.cancel_goal_async()
+        self.goal_handle = None
+
+    def nav2_step(self):
+        v = self.speed_cap()
+        if v < 0.02:
+            self.nav2_cancel()
+            return bt.RUNNING
+        self.pub_sl.publish(self.SpeedLimit(percentage=False, speed_limit=float(v)))
+        if self.goal_handle is None:
+            self.nav2_send()
+        return bt.SUCCESS if self.bb.get('nav2_done') else bt.RUNNING
+
+    # ------------------------------------------------------------------ tick
+    def tick(self):
+        s = self.tree.tick()
+        trace = self.tree.trace()
+        branch = next((n for n in ('safety', 'margin_critical', 'failed', 'recovery', 'wheel_fault', 'goal',
+                                   'step_ahead', 'side_slope', 'gap_ahead', 'impassable', 'navigate') if n in trace), None)
+        if branch != self.last_branch:
+            self.pub_st.publish(String(data=json.dumps(dict(branch=branch, status=s, trace=trace[-6:],
+                                                            t=round(self.t(), 2)))))
+            self.last_branch = branch
+        self.bb['branch'] = branch
+
+
+def main():
+    rclpy.init()
+    n = MissionBT()
+    try:
+        rclpy.spin(n)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()

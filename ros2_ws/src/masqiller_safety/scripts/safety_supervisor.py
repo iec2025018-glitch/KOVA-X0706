@@ -4,6 +4,11 @@
 Rules: safety_core.py (pure Python, unit-tested). Same limits as the Teensy firmware
 (masqiller_hardware/firmware/teensy_drive), which keeps protecting the motors when this node or the Jetson is gone.
 
+E-STOP IS HARDWARE FIRST (stop category 0): the mushroom's normally-closed contact drops a relay / contactor that breaks
+MOTOR power only (VNH5019 VIN, stepper VMOT); a broken wire = E-stop; logic power (Teensy, Jetson, sensors) stays on.
+The Teensy only SENSES the loop (pin 21) and reports it (STATUS_HW_ESTOP in the heartbeat). This node and the firmware
+latch it and stop commanding; neither ever switches motor power.
+
 Acts through swerve_driver (no extra mux in the command path):
   /hard_stop                Bool, 50 Hz      swerve_driver's hard-stop path: wheels 0 in the same cycle, ramp bypassed
   /safety/speed_scale       Float64, 50 Hz   swerve_driver speed_scale_topic (opt-in param): 0..1 body-speed limit;

@@ -43,6 +43,8 @@ Hardware level (`masqiller_bringup/config/hardware.yaml`, passed through the xac
 | `link_timeout` / `link_error_timeout` | 0.25 / 1.0 s | no STATE: hold / hardware ERROR |
 | `home_on_activate`, `homing_order`, `homing_timeout` | true, `lift,steer,width`, 30 s | homing sequence |
 | `rearm_threshold` | 0.05 rad/s | after an E-stop the wheels restart only from a ~0 command |
+| `heartbeat_topic` | `/hardware/heartbeat` | `diagnostic_msgs/DiagnosticStatus` at 50 Hz while fresh STATE frames arrive (silent when the boards are): board status bits, vbat, per-axis flags and raw current (mA); read by masqiller_safety (`''` = off) |
+| `fault_reset_topic` | `/safety/hw_reset` | `std_msgs/Empty`: the next 5 CMD frames carry `CLEAR_FAULTS` (latched board faults; Teensy firmware `firmware/teensy_drive`, `firmware/masqiller_teensy`) |
 
 Per joint: `board`, `axis`, `scale` (device counts per joint unit, sign included), `offset`, `mech_min`/`mech_max`
 (or the URDF limits), `limit_margin` (soft limits = mechanical -/+ margin), `max_velocity` (position axes are slewed

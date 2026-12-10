@@ -26,7 +26,7 @@
       <param name="board">${cfg['board']}</param>
       <param name="axis">${cfg['axes'][idx]}</param>
       <param name="scale">${cfg['scale'] * cfg['signs'][idx]}</param>
-      <param name="offset">${cfg.get('offset', 0.0)}</param>
+      <param name="offset">${cfg['offsets'][idx] if 'offsets' in cfg else cfg.get('offset', 0.0)}</param>
       <xacro:if value="${'axis_name' in cfg}"><param name="axis_name">${cfg['axis_name']}</param></xacro:if>
       <xacro:if value="${'mech_min' in cfg}"><param name="mech_min">${cfg['mech_min']}</param></xacro:if>
       <xacro:if value="${'mech_max' in cfg}"><param name="mech_max">${cfg['mech_max']}</param></xacro:if>

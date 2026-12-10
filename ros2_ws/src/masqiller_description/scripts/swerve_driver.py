@@ -47,6 +47,10 @@ subscriptions). fault_mode 'aware': failed_wheels (parameter, settable at runtim
                (W-weighted least squares, W = diag(1, 1, fault_turn_length^2)) onto the twists whose contact
                velocity at that module is along the stuck angle, and that wheel is driven along it (no steer gate)
 With no failed wheel the aware mode computes exactly what the default mode does.
+
+Calibration (opt-in, masqiller_calibration): wheel_radii (4 values FL FR RL RR, default [] = wheel_radius for all) and
+steer_offsets (4 values, rad, default [] = none; true module angle = joint angle + offset - only where the hardware
+plugin does not already apply the steering zero offsets, e.g. in the simulation).
 """
 import math
 import numpy as np
@@ -55,7 +59,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Bool, Float64, Float64MultiArray
+from std_msgs.msg import Bool, Float64, Float64MultiArray, String
 try:
     from nav2_msgs.msg import CollisionMonitorState
 except ImportError:                              # no Nav2 installed: only /hard_stop
@@ -69,6 +73,10 @@ class SwerveDriver(Node):
     def __init__(self):
         super().__init__('swerve_driver')
         self.r = self.declare_parameter('wheel_radius', 0.040).value
+        radii = list(self.declare_parameter('wheel_radii', rclpy.Parameter.Type.DOUBLE_ARRAY).value or [])
+        self.rs = [float(v) for v in radii] if len(radii) == 4 else [self.r] * 4
+        offs = list(self.declare_parameter('steer_offsets', rclpy.Parameter.Type.DOUBLE_ARRAY).value or [])
+        self.soff = [float(v) for v in offs] if len(offs) == 4 else [0.0] * 4
         self.hx = self.declare_parameter('half_wheelbase', 0.1403).value
         self.hy0 = self.declare_parameter('half_track_home', 0.238).value
         self.max_wheel = self.declare_parameter('max_wheel_speed', 15.0).value      # rad/s
@@ -205,7 +213,7 @@ class SwerveDriver(Node):
         if mode == 'steer_stuck':
             ph = self.stuck_angle(i)
             self.angles[i] = ph
-            return (mx * math.cos(ph) + my * math.sin(ph)) / self.r
+            return (mx * math.cos(ph) + my * math.sin(ph)) / self.rs[i]
         # free: steer along the contact velocity (nearest equivalent solution, slewed), report the rolling speed
         v = math.hypot(mx, my)
         if v < 1e-4:
@@ -218,7 +226,7 @@ class SwerveDriver(Node):
         a, v = min(cands, key=lambda cs: abs(cs[0] - ref))
         step = self.steer_rate * 0.02
         self.angles[i] += max(-step, min(step, a - self.angles[i]))
-        return v / self.r
+        return v / self.rs[i]
 
     def on_cmd(self, m):
         self.cmd = m; self.last = self.get_clock().now()
@@ -251,7 +259,7 @@ class SwerveDriver(Node):
                            if 'width_right_joint' in m.name else self.width]
         names = [n + '_steer_joint' for n in NAMES]
         if all(n in m.name for n in names):
-            self.steer_pos = [m.position[m.name.index(n)] for n in names]
+            self.steer_pos = [m.position[m.name.index(n)] + o for n, o in zip(names, self.soff)]
 
     def on_height(self, m):
         h = min(max(m.data, 0.0), 0.080)
@@ -278,7 +286,7 @@ class SwerveDriver(Node):
             self.stopped_hard = hard
         if hard:
             self.v = [0.0, 0.0, 0.0]              # safety stop: no deceleration ramp
-            self.pub_s.publish(Float64MultiArray(data=list(self.angles)))   # steering held where it is
+            self.pub_s.publish(Float64MultiArray(data=[a - o for a, o in zip(self.angles, self.soff)]))   # steering held where it is
             self.pub_w.publish(Float64MultiArray(data=[0.0] * 4))
             return
         ka = 1.0
@@ -328,13 +336,13 @@ class SwerveDriver(Node):
             if self.steer_pos is not None:
                 err = abs(a - self.steer_pos[i])
                 v = 0.0 if err > self.gate else v * math.cos(err)   # wait for the module to turn
-            speeds.append(v / self.r)
+            speeds.append(v / self.rs[i])
         if self.failed:                           # a dead drive does not limit the others
             top = max([abs(s) for i, s in enumerate(speeds) if self.failed.get(i, ('',))[0] not in ('free', 'locked')] + [1e-9])
         else:
             top = max([abs(s) for s in speeds] + [1e-9])
         if top > self.max_wheel: speeds = [s * self.max_wheel / top for s in speeds]
-        self.pub_s.publish(Float64MultiArray(data=list(self.angles)))
+        self.pub_s.publish(Float64MultiArray(data=[a - o for a, o in zip(self.angles, self.soff)]))
         self.pub_w.publish(Float64MultiArray(data=speeds))
 
 

@@ -391,6 +391,9 @@ def set_pose(world, x, y, z, yaw):
 
 
 def drive_pattern(drv, gt, pat, out_w, speed):
+    if pat.startswith('wp@'):      # inline waypoints, start frame: "wp@20 0|20 -20|0 -20|0 0"
+        os.environ['WP'] = ';'.join(p.replace(' ', ',') for p in pat[3:].split('|'))
+        pat = 'wp'
     name, _, rep = pat.partition(':')
     rep = int(rep) if rep.isdigit() else 1
     g = gt.get()

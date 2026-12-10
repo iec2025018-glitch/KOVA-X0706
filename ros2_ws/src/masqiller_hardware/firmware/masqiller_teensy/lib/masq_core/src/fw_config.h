@@ -33,7 +33,12 @@ constexpr float VBAT_DIVIDER = 4.3f;         // 33k / 10k divider on the VBAT pi
 constexpr float POLARITY_DUTY = 0.35f, POLARITY_RAD_S = 1.0f;
 constexpr uint32_t POLARITY_MS = 250;
 
-// ------------------------------------------------------------------ steppers (PR42HS40-1504-D, TMC2209 1/16, STEP/DIR)
+// ------------------------------------------------------------------ steppers (PR42HS40-1504-D, STEP/DIR driver)
+// DRIVER ASSUMED, CONFIRM: TMC2209 in standalone STEP/DIR mode, 1/16 microsteps (MS1 = MS2 = high), no UART.
+// A4988 / DRV8825 work the same way (also active-low EN, STEP/DIR); set their microstep pins for 1/16.
+#ifndef STEPPER_EN_ACTIVE_LOW
+#define STEPPER_EN_ACTIVE_LOW 1      // 1: EN low = driver enabled (TMC2209, A4988, DRV8825); 10k pull-up = off at reset
+#endif
 constexpr float STEER_USTEPS_PER_RAD = 200.0f * 16.0f * 3.0f / 6.28318530718f;   // 1527.89 (3:1)
 constexpr float LIFT_USTEPS_PER_M = 200.0f * 16.0f / 0.002f;                      // 1.6e6 (T8x2)
 constexpr float WIDTH_USTEPS_PER_M = 80000.0f;   // MEASURE: placeholder (GT2 20T, 1/16) = hardware.yaml width scale
@@ -63,4 +68,12 @@ constexpr float INA226_I_LSB = 0.001f;       // A per LSB -> CAL = 0.00512 / (I_
 // ------------------------------------------------------------------ safety / link
 constexpr uint32_t HEARTBEAT_MS = 100;       // no valid CMD for this long -> wheels brake, steppers hold (safety core)
 constexpr uint8_t FW_MAJOR = 2, FW_MINOR = 0, PROTO_VERSION = 2;
+// 74HC595 bit numbers (bit 0 is shifted out LAST, i.e. ends in the first chip's Q0)
+namespace srbit
+{
+constexpr uint8_t DIR0 = 0;          // 0..8: DIR of stepper 0..8 (steer FL FR RL RR, lift FL FR RL RR, width)
+constexpr uint8_t INA0 = 9;          // 9 + 2k: INA of wheel k, 10 + 2k: INB of wheel k (k = 0..3)
+constexpr uint8_t IMU_CS0 = 17;      // 17..22: BMI088 A acc, A gyro, B acc, B gyro, C acc, C gyro (active low)
+constexpr uint8_t LED = 23;
+}  // namespace srbit
 }  // namespace fw

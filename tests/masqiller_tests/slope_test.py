@@ -41,6 +41,9 @@ def main():
     from sensor_msgs.msg import BatteryState
     rclpy.init(); n = Node('slope_test', parameter_overrides=[Parameter('use_sim_time', value=True)])
     pub = n.create_publisher(Twist, '/cmd_vel', 10)
+    import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from cmd_keepalive import CmdKeepAlive
+    ka = CmdKeepAlive(pub)   # keeps /cmd_vel alive while pose() blocks (see cmd_keepalive.py)
     bat = {'i': []}
     n.create_subscription(BatteryState, '/battery_state', lambda m: bat['i'].append(m.current), 10)
     now = lambda: n.get_clock().now().nanoseconds * 1e-9
@@ -48,9 +51,9 @@ def main():
     while (n.count_subscribers('/cmd_vel') == 0 or now() < 1) and time.time() < end: rclpy.spin_once(n, timeout_sec=0.1)
 
     def hold(s, vx, log=None):
-        t = Twist(); t.linear.x = float(vx); t0 = now(); last = -1
+        ka.set(vx); t0 = now(); last = -1
         while now() - t0 < s:
-            pub.publish(t); rclpy.spin_once(n, timeout_sec=0.02)
+            rclpy.spin_once(n, timeout_sec=0.02)
             if log is not None and now() - last > 0.5:
                 last = now(); p = pose()
                 if p: log.append(p)

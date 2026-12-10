@@ -9,6 +9,9 @@ from std_msgs.msg import String
 from sensor_msgs.msg import JointState
 rclpy.init(); n = Node('motor_diag', parameter_overrides=[Parameter('use_sim_time', value=True)])
 pub = n.create_publisher(Twist, '/cmd_vel', 10); st = {}
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cmd_keepalive import CmdKeepAlive
+ka = CmdKeepAlive(pub)   # keeps /cmd_vel alive while gx() blocks
 n.create_subscription(String, '/motor_model/state', lambda m: st.update(json.loads(m.data)), 10)
 js = {}
 n.create_subscription(JointState, '/joint_states', lambda m: js.update({k: (v, e) for k, v, e in zip(m.name, m.velocity, m.effort)}), 10)
@@ -20,9 +23,9 @@ def gx():
     nums = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
     return nums[-2][0], math.degrees(nums[-1][1])
 def run(sec, vx):
-    t = Twist(); t.linear.x = float(vx); t0 = now(); nxt = t0
+    ka.set(vx); t0 = now(); nxt = t0
     while now() - t0 < sec:
-        pub.publish(t); rclpy.spin_once(n, timeout_sec=0.02)
+        rclpy.spin_once(n, timeout_sec=0.02)
         if now() >= nxt and st:
             nxt += 0.5; x, p = gx()
             print(f"t={now()-t0:4.1f} vx={vx} x={x:6.3f} pitch={p:5.1f} req={st['req']} cmd={st['cmd']} w={st['w_meas']} "

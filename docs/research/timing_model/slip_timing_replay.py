@@ -30,12 +30,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def shift_rows(rows, seed, x=1.0, ekf_lag=0.02, cycle=0.01, jitter=0.001, frame=0.01, link=(0.002, 0.005),
-               filt=0.003, drop=0.01):
+               filt=0.003, drop=0.01, only=None):
     rng = random.Random(seed)
     out = []
     for r in rows:
         t, k = r[0], r[1]
-        if k == 'js':
+        if only and k in ('js', 'imu', 'ekf') and k != only:
+            pass
+        elif k == 'js':
             t = t + x * (rng.uniform(0, cycle) + rng.uniform(0, jitter))
         elif k == 'imu':
             if rng.random() < drop * x:
@@ -64,17 +66,22 @@ def main():
     deg = dict(base, degrade=True, enc_cpr=m['enc_cpr'])
     deg2 = dict(deg, link_latency=[0.004, 0.010], enc_window=0.040, link_drop=0.02)
     seeds = [int(s) for s in a.seeds.split(',')]
-    cfgs = [('ideal', base, None, [1]), ('degraded', deg, None, seeds), ('timing', deg, 1.0, seeds),
-            ('timing_x2', deg2, 2.0, seeds)]
+    cfgs = [('ideal', base, None, [1], None), ('degraded', deg, None, seeds, None), ('timing', deg, 1.0, seeds, None),
+            ('timing_x2', deg2, 2.0, seeds, None),
+            # attribution: degraded + one input path of the timing model at a time
+            ('deg+js_cycle', deg, 1.0, seeds, 'js'), ('deg+imu_path', deg, 1.0, seeds, 'imu'),
+            ('deg+ekf_lag', deg, 1.0, seeds, 'ekf'), ('deg+ekf_lag_x2', deg, 2.0, seeds, 'ekf')]
     out = {}
-    for name, prm, x, sds in cfgs:
+    for name, prm, x, sds, only in cfgs:
         runs = []
         for sd in sds:
-            rr = rows if x is None else shift_rows(rows, sd, x=x, ekf_lag=a.ekf_lag)
+            rr = rows if x is None else shift_rows(rows, sd, x=x, ekf_lag=a.ekf_lag, only=only)
             outs, _ = A.replay(rr, dict(prm, degrade_seed=sd))
             res = [A.scenario_metrics(nm, rows, outs) for nm in names]
             sm = A.summarize(res)
-            runs.append(dict(seed=sd, summary=sm))
+            runs.append(dict(seed=sd, summary=sm,
+                             false_alarm_episodes=[(r['scenario'], e) for r in res if r['expect'] == 'none'
+                                                   for e in r.get('episodes', []) if e[4] == 'false']))
             ss = sm['slip']
             print(f"{name:10s} seed {sd}: stuck detected {sm['detected']}/{sm['n_stuck']} max latency {sm['max_latency']} "
                   f"| {sm['latencies']} | false alarms normal {sm['false_alarms_normal']} | slip episodes {ss['n_gt']} "

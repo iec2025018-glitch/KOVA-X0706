@@ -87,7 +87,7 @@ class LBModel:
         n = np.array([-a, -b, 1.0])
         return n / np.linalg.norm(n)
 
-    def _state(self, x, w, lifts, h, alpha, psi):
+    def _state(self, x, w, lifts, h, alpha, psi, acc=(0.0, 0.0)):
         a, b, d = x
         c0, dl, ds, W0, A = self.lin(w)
         n = self._plane(a, b)
@@ -108,20 +108,24 @@ class LBModel:
         yp = np.cross(n, xp)
         ca, sa = math.cos(alpha), math.sin(alpha)
         gdir = -ca * n + sa * (math.cos(psi) * xp + math.sin(psi) * yp)
-        return dict(n=n, xp=xp, yp=yp, s=s, N=N, P=P, cg=cg, g=gdir, d=d)
+        # quasi-static inertial load (d'Alembert): effective gravity = g - a, a = the vehicle's acceleration in the
+        # ground plane (robot-aligned in-plane axes xp, yp), m/s^2
+        gv = G * gdir - acc[0] * xp - acc[1] * yp
+        gm = float(np.linalg.norm(gv))
+        return dict(n=n, xp=xp, yp=yp, s=s, N=N, P=P, cg=cg, g=gv / gm, gmag=gm, d=d)
 
     def _res(self, x, *args):
         st = self._state(x, *args)
         n, P, N, cg, g = st['n'], st['P'], st['N'], st['cg'], st['g']
-        W = self.m * G
+        W = self.m * st['gmag']
         o = st['d'] * n
         M = (np.cross(P - o, np.outer(N, n))).sum(0) + W * np.cross(cg - o, g)
         return np.array([N.sum() + W * (g @ n), M @ st['xp'] / 0.2, M @ st['yp'] / 0.2]), st
 
-    def solve(self, w=0.0, lifts=(0, 0, 0, 0), alpha_deg=0.0, psi_deg=-90.0, h=(0, 0, 0, 0), x0=None, tol=1e-7, cont=True):
+    def solve(self, w=0.0, lifts=(0, 0, 0, 0), alpha_deg=0.0, psi_deg=-90.0, h=(0, 0, 0, 0), x0=None, tol=1e-7, cont=True, acc=(0.0, 0.0)):
         lifts = np.asarray(lifts, float); h = np.asarray(h, float)
         al, ps = math.radians(alpha_deg), math.radians(psi_deg)
-        args = (w, lifts, h, al, ps)
+        args = (w, lifts, h, al, ps, tuple(acc))
         if x0 is None:
             # plane through the four wheel bottoms at s = 0 (least squares): z = a x + b y + c
             c0, dl, ds, W0, A = self.lin(w)
@@ -133,7 +137,7 @@ class LBModel:
             # continuation in the slope angle from the flat solution
             x = np.array(x0, float)
             for f in np.linspace(0.0, 1.0, 9):
-                st = self._solve(x, (w, lifts, h, al * f, ps), tol)
+                st = self._solve(x, (w, lifts, h, al * f, ps, tuple(acc)), tol)
                 x = st['x']
         st['margins'] = self.margins(st) if st['ok'] else {}
         st['margin'] = min(st['margins'].values()) if st['margins'] else -90.0

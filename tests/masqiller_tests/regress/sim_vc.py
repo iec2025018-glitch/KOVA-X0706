@@ -92,6 +92,34 @@ class N(Node):
                 s.stamps[topic].add(round(st, 6))
 
 
+from gz.msgs.pose_v_pb2 import Pose_V  # noqa: E402
+from gz.transport import Node as GzNode  # noqa: E402
+TRACE = collections.deque(maxlen=50000)          # (t_sim, x, y, z, qx, qy, qz, qw) of the model, gz dynamic_pose stream
+
+
+def _on_pose(msg):
+    for p in msg.pose:
+        if p.name == 'masqiller':
+            TRACE.append((msg.header.stamp.sec + msg.header.stamp.nsec * 1e-9, p.position.x, p.position.y, p.position.z,
+                          p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w))
+
+
+GZN = GzNode()
+GZN.subscribe(Pose_V, f'/world/{W}/dynamic_pose/info', _on_pose)
+
+
+def stream_pose():
+    """Latest [x, y, z, roll, pitch, yaw] from the pose stream: non-blocking, so /cmd_vel never pauses (the driver
+    stops after 0.5 s without /cmd_vel; `gz model -p` takes ~0.5 s wall on a loaded machine)."""
+    if not TRACE:
+        return None
+    t, x, y, z, qx, qy, qz, qw = TRACE[-1]
+    roll = math.atan2(2 * (qw * qx + qy * qz), 1 - 2 * (qx * qx + qy * qy))
+    pitch = math.asin(max(-1.0, min(1.0, 2 * (qw * qy - qz * qx))))
+    yaw = math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
+    return [x, y, z, roll, pitch, yaw]
+
+
 rclpy.init()
 n = N()
 ex = MultiThreadedExecutor(num_threads=4)
@@ -241,17 +269,8 @@ def wind():
 
 def wrench():
     """The same EntityWrench as wind.py on the C7 low-mu patch: 83.2 N > mu m g = 58.7 N, so it must slide."""
-    from gz.msgs.pose_v_pb2 import Pose_V
-    from gz.transport import Node as GzNode
     F, MU = 83.2, 0.4
-    trace = collections.deque(maxlen=20000)
-
-    def cb(msg):
-        for p in msg.pose:
-            if p.name == 'masqiller':
-                trace.append((msg.header.stamp.sec + msg.header.stamp.nsec * 1e-9, p.position.x, p.position.y, p.position.z))
-    gzn = GzNode()
-    gzn.subscribe(Pose_V, f'/world/{W}/dynamic_pose/info', cb)
+    trace = TRACE
     y_start = -25.25                                     # patch y -25.6 .. -24.4; +y push has 0.6 m to its edge
     set_pose(W, 2.0, y_start, 0.121)
     sim_sleep(3.0)
@@ -261,7 +280,7 @@ def wrench():
     if not trace:
         emit('vc.wrench.lowmu_disp_mm', None, 'no gz dynamic_pose stream')
         return
-    t0, x0, y0, z0 = trace[-1]
+    t0, x0, y0, z0 = trace[-1][:4]
     topic = f'/world/{W}/wrench'
     ent = 'entity {name: "masqiller::base_footprint" type: LINK}'
     subprocess.run(['gz', 'topic', '-t', topic + '/persistent', '-m', 'gz.msgs.EntityWrench', '-p',
@@ -272,21 +291,21 @@ def wrench():
     while time.time() < end:                                  # 0.4 s sim of push after the motion starts
         time.sleep(0.01)
         if moved is None:
-            moved = next((t for t, x, y, z in list(trace) if t > t_cmd - 0.5 and y - y0 > 0.001), None)
+            moved = next((r[0] for r in list(trace) if r[0] > t_cmd - 0.5 and r[2] - y0 > 0.001), None)
         elif trace[-1][0] - moved >= 0.4:
             break
     subprocess.run(['gz', 'topic', '-t', topic + '/clear', '-m', 'gz.msgs.Entity', '-p',
                     'name: "masqiller::base_footprint" type: LINK'], timeout=20)
     t_clear = trace[-1][0]
     sim_sleep(2.0)
-    t1, x1, y1, z1 = trace[-1]
+    t1, x1, y1, z1 = trace[-1][:4]
     disp = (y1 - y0) * 1e3
     emit('vc.wrench.lowmu_disp_mm', disp, f'side displacement under {F} N on mu {MU}; push ~{t_clear - (moved or t_clear):.2f} s sim', 'mm')
     acc = None
     if moved is not None:
         # acceleration from a quadratic fit of y(t) over the first 0.3 s of the slide
         import numpy as np
-        seg = [(t - moved, y) for t, x, y, z in list(trace) if moved <= t <= min(moved + 0.3, t_clear)]
+        seg = [(r[0] - moved, r[2]) for r in list(trace) if moved <= r[0] <= min(moved + 0.3, t_clear)]
         if len(seg) >= 8:
             tt, yy = np.array(seg).T
             acc = 2 * np.polyfit(tt, yy, 2)[0]
@@ -338,7 +357,7 @@ def step75():
     set_pose(W, 0.0, -10.0, 0.12)
     sim_sleep(3.0)
     log = []
-    sim_sleep(12.0, vx=0.2, every=0.5, fn=lambda: log.append((n.now(), gz_pose())))
+    sim_sleep(12.0, vx=0.2, every=0.5, fn=lambda: log.append((n.now(), stream_pose())))
     sim_sleep(2.0)
     log = [(t, p) for t, p in log if p]
     xe = log[-1][1][0] if log else None

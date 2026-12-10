@@ -552,3 +552,21 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - slope-ladder class 39/40 (lite about 0.09 m more conservative)
 - **Shortcoming under investigation:** the 39/40 gap comes from a 0.3 s load filter in the Gazebo motor model. A real motor responds in milliseconds, so if the filter has no physical basis, Gazebo is optimistic on slopes.
 - **Also requested:** a rough-terrain (heightfield) comparison and a steering-transient comparison, because flat ground and slopes aren't enough before RL.
+
+### 11 Dec ~02:20: Shortcoming found and fixed: tests starved the robot of drive commands
+- **Symptom:** the Yosemite rock test (02:09) crashed with an IndexError. Before crashing, the robot had moved only 0.54 m in 10 s at 0.3 m/s, so it never reached the rock.
+- **Root cause:** the tests call `gz model -p` inside their drive loop, and each call blocks for about 0.5 s wall at load 14 (timed on a live sim: 0.47-0.53 s). swerve_driver stops the wheels after 0.5 s without /cmd_vel, so the robot ramped down at every pose read. The rock test read a pose every 0.25 s and so barely moved. The crash itself was one empty `gz model` reply under load.
+- **Same pattern elsewhere:** slope_test (a pose read every 0.5 s while climbing), motor_diag and wind. The existing slope-ladder numbers are therefore probably pessimistic.
+- **Fix:**
+  - New `masqiller_tests/cmd_keepalive.py` publishes /cmd_vel at 50 Hz from a thread. Used in yos_rock_test, slope_test, motor_diag and wind; the pose read now retries.
+  - `rock_hit2` re-queued.
+  - `slope_keepalive.sh` re-runs the 330 rpm + VNH5019 ladder (vendor torque and η 0.6) to measure the bias.
+  - The regression agent is asked to add a lint check for this pattern.
+- **Also fixed (reported by the safety agent):** swerve_driver.py used `String` without importing it, so `fault_mode:=aware` would crash at startup. The import is added, before the 3-wheel runs start.
+- **Safety layer agent handback:**
+  - New package `masqiller_safety`: supervisor, keyboard/gamepad E-stop, field dashboard, RViz and Foxglove layouts.
+  - Firmware safety core: 44/44 host tests; link codec: 223/223, byte-identical to the plugin.
+  - Measured in tests: heartbeat brake at 101 ms; stall I²t trip at 2.168 s; LiPo stages at 3.49 / 3.39 / 3.29 V per cell.
+  - ROS tests 10/10; mock-hardware bring-up OK.
+  - Sim tests (T1-T5) are queued at the gate.
+  - RViz screenshots are impossible here (no GLX/Xvfb).

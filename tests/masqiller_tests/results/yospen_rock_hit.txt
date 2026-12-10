@@ -1,2 +1,13 @@
 world up after 7s
 controllers active: 6/6
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/yos_rock_test.py", line 69, in <module>
+    log.append(sample(G))
+               ~~~~~~^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/yos_rock_test.py", line 42, in sample
+    P, rpy = model_pose(); Rb = rpy_rot(*rpy); out = {'t': round(now(), 2), 'base': [round(v, 3) for v in P], 'rpy': [round(v, 3) for v in rpy], 'wheels': []}
+             ~~~~~~~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/yos_rock_test.py", line 35, in model_pose
+    return np.array(rows[-2]), rows[-1]
+                    ~~~~^^^^
+IndexError: list index out of range

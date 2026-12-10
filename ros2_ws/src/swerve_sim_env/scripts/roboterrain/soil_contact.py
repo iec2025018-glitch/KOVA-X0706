@@ -140,6 +140,16 @@ class SoilContact(Node):
         self.gz.subscribe(Pose_V, f'/world/{self.world}/pose/info', self.on_pose)
         self.pub_w = self.gz.advertise(f'/world/{self.world}/wrench/persistent', EntityWrench)
         self.pub_c = self.gz.advertise(f'/world/{self.world}/wrench/clear', Entity)
+        # never together with TerrainZones' own Bekker soil forces (it would double-count compaction resistance)
+        self.disabled = False
+        try:
+            tz = [t for t in self.gz.topic_list() if t.startswith('/terrain/')]
+        except Exception:  # noqa: BLE001
+            tz = []
+        if tz and self.zones:
+            self.disabled = True
+            self.get_logger().warning(f'soil_contact: TerrainZones is active in this world ({tz[0]} ...): it already '
+                                      'applies Bekker soil forces. soil_contact stays IDLE to avoid double counting.')
         self.create_subscription(JointState, '/joint_states', self.on_js, 20)
         self.pub_state = self.create_publisher(String, '/soil_contact/state', 10)
         self.timer = self.create_timer(1.0 / self.rate, self.tick)
@@ -294,7 +304,7 @@ class SoilContact(Node):
             have = self.model_pose is not None
             poses = {c: self.world_link(f'{c}_wheel') for c in CORNERS} if have else {}
             tp = self.t_pose
-        if not have or not self.js:
+        if not have or not self.js or self.disabled or not self.zones:
             return
         a = min(1.0, dt / self.filt_tau)
         state = {}
@@ -305,6 +315,8 @@ class SoilContact(Node):
                 continue
             pos, q = wp
             # wheel-centre velocity from successive poses (pose stamps), low-passed
+            if st['pos'] is not None and math.dist(pos, st['pos']) > 0.3:     # teleported: restart the estimate
+                st['pos'], st['vel'], st['d_slip'] = None, (0.0, 0.0, 0.0), 0.0
             if st['pos'] is not None and tp is not None and st['t'] is not None and tp > st['t']:
                 dtp = tp - st['t']
                 raw = tuple((pos[i] - st['pos'][i]) / dtp for i in range(3))

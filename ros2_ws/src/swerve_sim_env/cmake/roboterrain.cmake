@@ -34,6 +34,8 @@ install(PROGRAMS
   scripts/roboterrain/tof_cone_min.py
   scripts/roboterrain/depth_noise.py
   scripts/roboterrain/sensor_delay.py
+  scripts/roboterrain/terramechanics.py
+  scripts/roboterrain/soil_contact.py
   scripts/roboterrain/teensy_emulator.py
   scripts/roboterrain/timing_relay.py
   DESTINATION lib/${PROJECT_NAME})

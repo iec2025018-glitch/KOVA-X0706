@@ -18,6 +18,9 @@ failed_wheels (parameter, runtime-settable) or on fault_topic (/fault/failed_whe
 "corner:mode,...") is left out of the least-squares fit (its encoder no longer measures the ground: a dead
 free-rolling wheel may stop or slip, a locked one skids); 3 modules = 6 equations for 3 unknowns. A steer_stuck
 module keeps its row (its encoder and the measured angle are still right).
+
+Calibration (opt-in, masqiller_calibration): wheel_radii (4 values FL FR RL RR, default [] = wheel_radius) and
+steer_offsets (4 values, rad, default [] = none; same convention as swerve_driver.py).
 """
 import math
 
@@ -39,6 +42,10 @@ class SwerveOdometry(Node):
     def __init__(self):
         super().__init__('swerve_odometry')
         self.r = self.declare_parameter('wheel_radius', 0.040).value
+        radii = list(self.declare_parameter('wheel_radii', rclpy.Parameter.Type.DOUBLE_ARRAY).value or [])
+        self.rs = [float(v) for v in radii] if len(radii) == 4 else [self.r] * 4
+        offs = list(self.declare_parameter('steer_offsets', rclpy.Parameter.Type.DOUBLE_ARRAY).value or [])
+        self.soff = [float(v) for v in offs] if len(offs) == 4 else [0.0] * 4
         self.hx = self.declare_parameter('half_wheelbase', 0.1403).value
         self.hy0 = self.declare_parameter('half_track_home', 0.238).value
         self.odom_frame = self.declare_parameter('odom_frame', 'odom').value
@@ -94,8 +101,8 @@ class SwerveOdometry(Node):
             if self.excluded and i in self.excluded and len(self.excluded) < 3:
                 continue
             xi, yi = sx * self.hx, sy * (self.hy0 + (wl if sy > 0 else wr))
-            th = m.position[idx[self.steers[i]]]
-            v = m.velocity[idx[self.wheels[i]]] * self.r
+            th = m.position[idx[self.steers[i]]] + self.soff[i]
+            v = m.velocity[idx[self.wheels[i]]] * self.rs[i]
             A += [[1.0, 0.0, -yi], [0.0, 1.0, xi]]
             b += [v * math.cos(th), v * math.sin(th)]
         A, b = np.array(A), np.array(b)

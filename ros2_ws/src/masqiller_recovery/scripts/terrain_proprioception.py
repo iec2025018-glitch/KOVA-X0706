@@ -91,8 +91,11 @@ DEFAULTS = dict(
                               # accelerations sampled at 100 Hz, lever-arm pitch terms)
     vref_limit=True,          # rate-limit the wheel-derived reference to the physical body acceleration
     a_body_max=0.8,           # m/s^2: 4 tau_stall / (r m) = 0.72 for the 330 rpm motor at 15 kg, +10 %
-    impact_acc=1.5,           # m/s^2: raw IMU horizontal accel above this (and a_lim) = real hard decel, follow
-    impact_window=0.12,       # s
+    impact_acc=1.0,           # m/s^2: raw IMU horizontal accel above this (and a_lim) = real hard stop, follow
+    impact_window=0.15,       # s
+    a_slide_min=0.05,         # m/s^2: the skid reference decays at least this fast
+    skid_max_s=3.0,           # s
+    acc_tau=0.05,             # s: low-pass on the IMU accel used for the slide deceleration
     brake_hold=0.5,           # s: the limit stays armed this long after the motors last braked (wheels stop first)
     kmin_ref=True,            # ground reference = EKF twist x min over driven, gripping wheels of rim / predicted
     kmin_apply=0.5,           # ... applied only when that ratio is under this (a wheel really stalling, not motor lag)
@@ -162,6 +165,7 @@ class Observer:
         s.hist = []
         s.t_over = None
         s.araw = []                # (t, |horizontal accel|) raw, incl. contact spikes, for the impact test
+        s.a_f = [0.0, 0.0]         # spike-filtered horizontal accel (body), low-passed acc_tau
 
     def a_peak(s, t):
         return max((a for tt, a in s.araw if tt > t - s.P['impact_window']), default=0.0)
@@ -188,6 +192,8 @@ class Observer:
                 med = sorted(h[k] for h in s.hist)[len(s.hist) // 2]
                 if abs(a[k] - med) > P['acc_spike']:
                     a[k] = med
+        k = min(1.0, dt / P['acc_tau'])
+        s.a_f = [s.a_f[0] + k * (a[0] - s.a_f[0]), s.a_f[1] + k * (a[1] - s.a_f[1])]
         wx, wy, wz = gyro
         v = s.v
         # dv/dt = a - w x v  (body frame)
@@ -257,6 +263,7 @@ class Detector:
         s.slip_f = [0.0] * 4
         s.vref = None
         s.t_brake = None
+        s.skid_t = None
         s.load_f = [None] * 4
         s.state = ['OK'] * 4
         s.since = [0.0] * 4
@@ -340,32 +347,41 @@ class Detector:
         wz = imu['wz'] if imu is not None and imu.get('wz') is not None else ekf[2]
         # slowest gripping wheel: k_i = rim_i / (EKF contact speed along the wheel), driven wheels not at full droop,
         # only while the motors drive (not brake). A rigid body cannot outrun a driven wheel that grips.
-        # physical acceleration bound on the wheel-derived reference: the motors cannot accelerate or brake the
-        # body faster than a_body_max (+ gravity on a slope). Wheel odometry changing faster than that while the
-        # IMU shows no impact (kerb, drop: a real hard deceleration) means the wheels left the body: an all-wheel
-        # skid on braking or a spin-up. The reference then follows the wheels at that rate only.
+        # skid reference. The motors cannot brake the body faster than a_body_max (+ gravity on a slope) unless
+        # something else stops it, and then the IMU sees the hit (gz under-reads ramps with gripping wheels, but
+        # impulsive stops still show > impact_acc). Wheel odometry dropping faster than that while braking, with no
+        # impact, means the wheels locked and the body slides on: from then on the reference is the body speed
+        # decayed by the IMU's measured deceleration (accurate while sliding: no wheel torque), clamped to
+        # [a_slide_min, a_lim], until the wheels catch up, the IMU sees an impact or skid_max_s passes.
+        # Ramp-rate skids (wheel decel under a_lim, e.g. a 0.6 m/s^2 ramp stop on mu 0.05) are not seen.
         ex, ey = ekf[0], ekf[1]
         cmd = inp.get('cmd')
         if P['vref_limit']:
-            # only while the motors brake (wheels asked to turn slower than they do): a wheel stopped by an
-            # obstacle while driven forward is a stall (BLOCKED), and the body really stops with it
             mov = [i for i in range(4) if abs(w[i] * r) > P['slip_v_eps']]
             brk = cmd is not None and len(mov) >= 2 and sum(
                 1 for i in mov if cmd[i] * w[i] <= 0 or abs(cmd[i] * r) < abs(w[i] * r) - 0.01) * 2 > len(mov)
             if brk:
                 s.t_brake = t
             braking = s.t_brake is not None and t - s.t_brake < P['brake_hold']
-            if s.vref is None or dt <= 0 or not braking or math.hypot(ex, ey) > math.hypot(*s.vref):
+            rp = (imu['roll'], imu['pitch']) if imu is not None else (0.0, 0.0)
+            a_lim = P['a_body_max'] + P['gravity'] * math.hypot(math.sin(rp[0]), math.sin(rp[1]))
+            impact = s.obs.a_peak(t) > max(a_lim, P['impact_acc'])
+            ve, vr = math.hypot(ex, ey), (math.hypot(*s.vref) if s.vref is not None else 0.0)
+            if s.vref is None or dt <= 0 or impact:
+                s.skid_t = None
+            elif s.skid_t is None:
+                if braking and vr - ve > a_lim * dt and vr > P['still_v']:
+                    s.skid_t = t                                   # wheels dropped faster than the body can
+            elif ve >= vr - 0.01 or t - s.skid_t > P['skid_max_s'] or vr < 0.01:
+                s.skid_t = None
+            if s.skid_t is None:
                 s.vref = [ex, ey]
             else:
-                rp = (imu['roll'], imu['pitch']) if imu is not None else (0.0, 0.0)
-                a_lim = P['a_body_max'] + P['gravity'] * math.hypot(math.sin(rp[0]), math.sin(rp[1]))
-                dx, dy = ex - s.vref[0], ey - s.vref[1]
-                dn = math.hypot(dx, dy)
-                if s.obs.a_peak(t) > max(a_lim, P['impact_acc']) or dn <= a_lim * dt:
-                    s.vref = [ex, ey]
-                else:
-                    s.vref = [s.vref[0] + dx * a_lim * dt / dn, s.vref[1] + dy * a_lim * dt / dn]
+                ux, uy = s.vref[0] / vr, s.vref[1] / vr
+                af = s.obs.a_f
+                a_dec = clamp(-(af[0] * ux + af[1] * uy), P['a_slide_min'], a_lim)
+                vn = max(vr - a_dec * dt, 0.0)
+                s.vref = [ux * vn, uy * vn]
             ex, ey = s.vref
         kmin, ks = 1.0, []
         if P['kmin_ref'] and cmd is not None:

@@ -27,12 +27,24 @@ now = lambda: n.get_clock().now().nanoseconds * 1e-9
 end = time.time() + 60
 while (n.count_subscribers('/cmd_vel') == 0 or now() < 1) and time.time() < end: rclpy.spin_once(n, timeout_sec=0.1)
 def spin(s, vx=0.0):
-    t = Twist(); t.linear.x = float(vx); t0 = now()
-    while now() - t0 < s: pub.publish(t); rclpy.spin_once(n, timeout_sec=0.02)
+    CMD['vx'] = vx; t0 = now()
+    while now() - t0 < s: rclpy.spin_once(n, timeout_sec=0.02)
 def model_pose():
-    out = subprocess.run(['gz', 'model', '-m', 'masqiller', '-p'], capture_output=True, text=True).stdout
-    rows = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
-    return np.array(rows[-2]), rows[-1]
+    # retried: under load `gz model -p` occasionally returns nothing (crashed the 02:09 run)
+    for _ in range(5):
+        out = subprocess.run(['gz', 'model', '-m', 'masqiller', '-p'], capture_output=True, text=True).stdout
+        rows = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
+        if len(rows) >= 2: return np.array(rows[-2]), rows[-1]
+        time.sleep(0.5)
+    raise RuntimeError('gz model -p returned no pose 5 times')
+# /cmd_vel from a background thread at 20 Hz: sample() blocks for > 0.5 s wall (gz subprocess), which tripped the
+# driver's 0.5 s cmd_timeout between publishes, so the 02:09 run crawled 0.54 m in 10 s and never reached the rock.
+import threading
+CMD = {'vx': 0.0}
+def _cmd_loop():
+    while rclpy.ok():
+        t = Twist(); t.linear.x = float(CMD['vx']); pub.publish(t); time.sleep(0.05)
+threading.Thread(target=_cmd_loop, daemon=True).start()
 def set_pose(x, y, z, yaw):
     req = f'name: "masqiller", position: {{x: {x}, y: {y}, z: {z}}}, orientation: {{x: 0, y: 0, z: {math.sin(yaw/2)}, w: {math.cos(yaw/2)}}}'
     r = subprocess.run(['gz', 'service', '-s', f'/world/{WN}/set_pose', '--reqtype', 'gz.msgs.Pose', '--reptype', 'gz.msgs.Boolean',
@@ -62,11 +74,12 @@ for name, s in SITES.items():
     files = {t: open(f'{D}/logs/{TAG}_{name}_{t.strip("/").replace("/", "_")}.txt', 'w') for t in topics}
     procs = [subprocess.Popen(['gz', 'topic', '-e', '-t', t], stdout=f, stderr=subprocess.DEVNULL) for t, f in files.items()]
     log = [sample(G)]; t0 = now()
-    tw = Twist(); tw.linear.x = 0.3
+    CMD['vx'] = 0.3
     while now() - t0 < 10.0:
         tl = now()
-        while now() - tl < 0.25: pub.publish(tw); rclpy.spin_once(n, timeout_sec=0.02)
+        while now() - tl < 0.25: rclpy.spin_once(n, timeout_sec=0.02)
         log.append(sample(G))
+    CMD['vx'] = 0.0
     spin(1.0)
     for p in procs: p.terminate()
     for f in files.values(): f.close()

@@ -18,13 +18,16 @@ def wind(F):
                         f'entity {{name: "masqiller::base_footprint" type: LINK}} wrench {{force {{y: {F}}}}}'], timeout=10)
 rclpy.init(); n = Node('wind', parameter_overrides=[Parameter('use_sim_time', value=True)])
 pub = n.create_publisher(Twist, '/cmd_vel', 10)
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cmd_keepalive import CmdKeepAlive
+ka = CmdKeepAlive(pub)   # keeps /cmd_vel alive while gt() blocks
 end = time.time() + 60
 while n.count_subscribers('/cmd_vel') == 0 and time.time() < end: rclpy.spin_once(n, timeout_sec=0.1)
 now = lambda: n.get_clock().now().nanoseconds * 1e-9
 def hold(sim_s, vx=0.0):
-    t = Twist(); t.linear.x = vx; t0 = now(); worst = 0.0; k = 0
+    ka.set(vx); t0 = now(); worst = 0.0; k = 0
     while now() - t0 < sim_s:
-        pub.publish(t); rclpy.spin_once(n, timeout_sec=0.02); k += 1
+        rclpy.spin_once(n, timeout_sec=0.02); k += 1
         if k % 40 == 0:
             g = gt(); worst = max(worst, abs(math.degrees(g['roll'])))
     return worst

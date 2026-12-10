@@ -1,0 +1,68 @@
+# masqiller_reconfig parameters (defaults = the code defaults; see reconfig_core.DEFAULTS and mission_bt.py)
+reconfig_policy:
+  ros__parameters:
+    mode: anticipatory
+    fixed_width: 0.0
+    fixed_height: 0.0
+    default_width: 0.0
+    default_height: 0.0
+    half_wheelbase: 0.1403
+    half_track_home: 0.238
+    half_body_home: 0.353
+    half_length: 0.24
+    belly_clearance: 0.066
+    clearance: 0.02
+    gap_clearance: 0.017
+    w_rate: 0.05
+    h_rate: 0.012
+    settle_s: 1.0
+    lookahead: 2.5
+    reactive_reach: 0.45
+    behind: 0.35
+    bin: 0.1
+    corridor: 0.4
+    gap_search: 0.8
+    obstacle_h: 0.1
+    min_cells: 6
+    edge_grad: 0.7
+    map_res: 0.05
+    side_on_deg: 3.0
+    tip_reserve_deg: 10.0
+    grip_reserve_deg: 2.0
+    grade_on_deg: 3.0
+    climb_max_deg: 6.0
+    step_on: 0.02
+    step_climb_max: 0.04
+    rough_on: 0.01
+    rough_raise: 0.02
+    hole_on: 0.08
+    hole_max: 0.2
+    hole_depth_assumed: 0.06
+    mu_default: 0.8
+    v_nominal: 0.2
+    v_step: 0.12
+    v_ditch: 0.12
+    v_rough: 0.15
+    v_side_lean: 0.14
+    v_grip: 0.1
+    v_slip: 0.1
+    v_low_mu: 0.15
+    low_mu: 0.35
+    v_creep: 0.04
+    stop_buffer: 0.15
+    margin_low: 15.0
+    margin_crit: 8.0
+    lean: true
+    hysteresis_w: 0.008
+    hysteresis_h: 0.004
+    rate: 5.0
+lift_arbiter:
+  ros__parameters:
+    override_ttl: 1.0
+    leveler_timeout: 0.5
+mission_bt:
+  ros__parameters:
+    rate: 10.0
+    v_nominal: 0.2
+    margin_crit: 8.0
+    no_progress_s: 4.0

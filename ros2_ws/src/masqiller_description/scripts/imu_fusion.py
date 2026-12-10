@@ -19,6 +19,11 @@ Correction (gyro bias, per unit, body frame): when every healthy unit reads |w| 
 1 deg/s) and each unit's bias is pulled toward its own reading with time constant `bias_tau_s`. Bias learnt from
 3 units also flags a unit whose bias drifts far from the others.
 
+Calibration (opt-in, masqiller_calibration calib_merge.py -> calibration_params.yaml): `gyro_bias`, `acc_bias`
+(9 values: unit a xyz, b xyz, c xyz, each in its own chip frame, rad/s and m/s^2) and `acc_scale` (9 values) are
+applied to the raw readings before the mounting rotation: g - gyro_bias, (a - acc_bias) / acc_scale. Empty lists
+(the default) = no correction. The mounting rotation comes from TF (URDF loaded with calibration:=) or `mount_rpy`.
+
 Output: sensor_msgs/Imu on `out_topic` (no orientation: orientation_covariance[0] = -1; the complementary filter
 downstream estimates attitude), covariances = per-axis variance / units used. /imu/consistency (String, JSON,
 2 Hz): health, voted-out counts, residual RMS per unit and axis, bias estimates.
@@ -168,6 +173,15 @@ def main():
             rate = p('rate_hz', 200.0); self.stale = p('stale_s', 0.03)
             self.mount_rpy = p('mount_rpy', [0.0, 0.0, 0.0, 0.0, 0.0, 1.5707963, 1.5707963, 0.0, 1.5707963])
             self.lever = p('lever_arms', [0.0] * 9); self.use_tf = p('use_tf', True)
+            # opt-in calibration of the raw chip readings (empty = off)
+            cal = lambda k: [float(v) for v in p(k, rclpy.Parameter.Type.DOUBLE_ARRAY) or []]  # noqa: E731
+            gb, ab, asc = cal('gyro_bias'), cal('acc_bias'), cal('acc_scale')
+            self.gb = [np.array(gb[3 * i:3 * i + 3]) for i in range(3)] if len(gb) == 9 else None
+            self.ab = [np.array(ab[3 * i:3 * i + 3]) for i in range(3)] if len(ab) == 9 else None
+            self.asc = [np.array(asc[3 * i:3 * i + 3]) for i in range(3)] if len(asc) == 9 else None
+            if self.gb or self.ab or self.asc:
+                self.get_logger().info(f'imu_fusion: chip calibration on (gyro_bias {self.gb is not None}, '
+                                       f'acc_bias {self.ab is not None}, acc_scale {self.asc is not None})')
             self.kw = dict(rate_hz=rate, k_sigma=p('k_sigma', 6.0), bias_tau_s=p('bias_tau_s', 5.0),
                            still_gyro=p('still_gyro', 0.05), still_s=p('still_s', 0.5), recover_s=p('recover_s', 2.0))
             self.core = None; self.last = [None] * 3
@@ -218,8 +232,15 @@ def main():
                 if self.last[k] is None or now - self.last[k][1] > self.stale:
                     gy.append(None); ac.append(None); continue
                 mk = self.last[k][0]
-                gy.append([mk.angular_velocity.x, mk.angular_velocity.y, mk.angular_velocity.z])
-                ac.append([mk.linear_acceleration.x, mk.linear_acceleration.y, mk.linear_acceleration.z])
+                g_k = [mk.angular_velocity.x, mk.angular_velocity.y, mk.angular_velocity.z]
+                a_k = [mk.linear_acceleration.x, mk.linear_acceleration.y, mk.linear_acceleration.z]
+                if self.gb is not None:
+                    g_k = list(np.asarray(g_k) - self.gb[k])
+                if self.ab is not None:
+                    a_k = list(np.asarray(a_k) - self.ab[k])
+                if self.asc is not None:
+                    a_k = list(np.asarray(a_k) / self.asc[k])
+                gy.append(g_k); ac.append(a_k)
             res = self.core.step(gy, ac)
             if res is None:
                 return
