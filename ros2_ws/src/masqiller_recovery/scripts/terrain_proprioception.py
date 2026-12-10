@@ -198,6 +198,9 @@ class Observer:
             calm = math.hypot(wx, wy) < P['rock_gyro'] and math.hypot(v[0], v[1]) < P['decouple_vmax']
             if s.t_over is not None and t - s.t_over >= P['decouple_hold'] and calm:
                 s.coupled, s.t_dec, s.t_agree, s.t_over = False, t, None, None
+            elif s.t_over is not None and t - s.t_over >= P['decouple_hold']:
+                v[0], v[1] = v_ekf[0], v_ekf[1]     # disagreement it may not explain (rocking, not "stopped"): re-sync
+                s.t_over = None
             elif s.t_over is None:             # innovation gating: no pull while it is above the gate
                 k = min(1.0, P['k_track'] * dt)
                 v[0] += k * ex
@@ -328,7 +331,7 @@ class Detector:
         if P['kmin_ref'] and cmd is not None:
             for i in range(4):
                 x, y = xy[i]
-                el = (ekf[0] - ekf[2] * y) * math.cos(steer[i]) + (ekf[1] + ekf[2] * x) * math.sin(steer[i])
+                el = (ekf[0] - wz * y) * math.cos(steer[i]) + (ekf[1] + wz * x) * math.sin(steer[i])   # gyro yaw rate
                 rim, rq = w[i] * r, cmd[i] * r
                 if abs(rq) > P['cmd_min_v'] and abs(el) > P['slip_v_eps'] and not s.droop[i] \
                         and abs(rq) >= abs(rim) - 0.02 and rq * el > 0:

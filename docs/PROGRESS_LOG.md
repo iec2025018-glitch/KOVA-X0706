@@ -343,6 +343,33 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   - Gate: detection < 0.5 s, 0 false alarms.
 - **Slip/stuck first results** (330 rpm + VNH5019, ideal inputs): stuck in a 250 mm ditch flagged 0.15 s after the robot stopped; axle in ditch 0.11 s; wheel in pit 0.46 s after the first wheel command; drive into pit "hanging" 0.25 s after the wheel dropped. All under the 0.5 s gate. Degraded-input (real Teensy/encoder/current-sense) and L298N replays pending.
 - **Tests on the cropped world (user request, 01:37):** closed the user's GUI (its robot had lost 2 controllers to the memory squeeze) to run the queue: RTF with sensors, a new rock-collision drive test (3 rocks), full/flat comparisons, ODE vs Bullet sinking.
+- **Sensor and electronics mount study done (v2 is now the sim default; `sensor_mount:=v1` restores the old URDF byte for byte).** Geometry checked at every width, at lift 0 and 80 mm, and at all steering angles.
+
+  | Item | Mount | Key numbers |
+  |---|---|---|
+  | RPLIDAR A1M8 | Old lidar spot on a 62 mm spacer | Scan plane 540/620 mm above ground (lift 0/80); 360° free; floor enters the scan within 5 m from 6–7° pitch |
+  | D435i | Deck front edge, pitched 30° down | Sees the full track from 0.32 m ahead (was 0.61 m) |
+  | Rear camera | IMX219 160° lens on the Jetson CSI port, x −0.212, pitched 20° down | Full track from 0.18 m behind; no robot part in view |
+  | 3 × BMI088 | Around the IMU plate | Lever arms 25–40 mm from the centre of mass |
+  | 3S LiPo 2200 mAh | Under-tray pocket | A 5000 mAh pack only fits a side pocket |
+  | Jetson | Deck rear | — |
+  | 2 × VNH5019 | Deck front corners, one per side | — |
+  | Teensy 4.1 | Beside the IMU plate | SPI runs 30–42 mm |
+
+  Electronics add 0.42 kg and raise the centre of mass by 3–5 mm.
+
+  Sim check:
+  - `/scan` posts at 1.551 and 2.699 m (expected 1.55 and 2.70);
+  - IMUs run at 200 Hz;
+  - ToF and depth readings are correct.
+
+  Camera rates and RTF were measured on a loaded machine and must be re-measured. Report: `masqiller_tests/mount_study/MOUNT_STUDY.md`.
+- **The cropped world is on GitHub.** The world file and its generator were already there. `fetch_assets.sh yosemite` now also builds `yosemite_core`, and the README explains it. The collision meshes (304 MB) are rebuilt locally from the public terrain data.
+- **Speed (RTF) work started (user request).**
+  - Found: every world caps the sim at 1× real time, so headless tests can never run faster.
+  - The robot itself halves RTF when driving (flat world: 1.04 at rest, 0.51 driving).
+  - A dedicated agent is profiling where the time goes (sensors, Python nodes, contacts, solver, step) and applying the safe wins with before/after accuracy checks: uncapped RTF for headless tests, plus an opt-in lighter-visual `yosemite_core_fast`.
+  - The launch gate has an exclusive mode, so speed is only measured on an idle machine.
 - **Yosemite crop (user request): `yosemite_core.sdf` built.**
   - Kept: the 1.2 × 1.2 km box with meadows, forest and river.
   - Removed: backdrop and horizon. Edge walls added.

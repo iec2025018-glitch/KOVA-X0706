@@ -101,8 +101,14 @@ def speed_series(gt):
         while k + 1 < len(gt) and gt[k + 1][0] <= t + 0.05:
             k += 1
         if k > j and gt[k][0] - gt[j][0] > 0.03:
+            dt = gt[k][0] - gt[j][0]
             dx, dy = gt[k][1][0] - gt[j][1][0], gt[k][1][1] - gt[j][1][1]
-            out.append((t, math.hypot(dx, dy) / (gt[k][0] - gt[j][0])))
+            dyaw = 0.0
+            if len(gt[k][1]) >= 7:
+                yk, yj = TP.rpy_of(tuple(gt[k][1][3:7]))[2], TP.rpy_of(tuple(gt[j][1][3:7]))[2]
+                dyaw = math.atan2(math.sin(yk - yj), math.cos(yk - yj))
+            # body 'speed' = translation, or the wheel-corner speed of a yaw (0.3 m radius), whichever is larger
+            out.append((t, max(math.hypot(dx, dy), 0.3 * abs(dyaw)) / dt))
     return out
 
 

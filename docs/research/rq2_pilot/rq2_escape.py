@@ -84,6 +84,8 @@ class Rig(Node):
         super().__init__('rq2_escape', parameter_overrides=[Parameter('use_sim_time', value=True)])
         self.js = {}
         self.bat = None
+        self.t_js = None
+        self.e_mech = 0.0             # J, wheel motoring work (sum of positive effort x velocity)
         self.create_subscription(JointState, '/joint_states', self.on_js, 50)
         self.create_subscription(BatteryState, '/battery_state', self.on_bat, 20)
         self.p_s = self.create_publisher(Float64MultiArray, '/steering_controller/commands', 10)
@@ -104,6 +106,13 @@ class Rig(Node):
         self.t_bat = None
 
     def on_js(self, m):
+        t = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
+        if self.t_js is not None and 0 < t - self.t_js < 0.5 and len(m.effort) == len(m.name):
+            dt = t - self.t_js
+            for i, nm in enumerate(m.name):
+                if nm.endswith('_wheel_joint'):
+                    self.e_mech += max(0.0, m.effort[i] * m.velocity[i]) * dt   # motoring work at the wheels
+        self.t_js = t
         for i, nm in enumerate(m.name):
             self.js[nm] = (m.position[i], m.velocity[i] if i < len(m.velocity) else 0.0,
                            m.effort[i] if i < len(m.effort) else float('nan'))
@@ -299,9 +308,10 @@ def trial(rig, course, name, writer):
     rig.hold(4.0, L0)
     p_idle = (rig.e_bat - e0) / max(1e-3, rig.now() - t0)
     p = rig.pose; wh0 = rig.wheels()
-    st = {}; log = []; res = dict(success=False, t_escape=None)
+    st = dict(r0=round(math.degrees(p['rpy'][0]), 1), p0=round(math.degrees(p['rpy'][1]), 1),
+              z0=round(wh0[0][2], 3) if wh0 else None); log = []; res = dict(success=False, t_escape=None)
     peak = dict(roll=0.0, pitch=0.0, eff=0.0)
-    rig.e_bat = 0.0
+    rig.e_bat = 0.0; rig.e_mech = 0.0
     t0 = rig.now(); tl = t0; w0 = time.time(); t_ok = None; last_log = -1
     while rig.now() - t0 < BUDGET and time.time() - w0 < 60 * BUDGET + 60:
         rclpy.spin_once(rig, timeout_sec=0.005)
@@ -342,9 +352,10 @@ def trial(rig, course, name, writer):
                peak_wheel_effort_nm=round(peak['eff'], 2),
                energy_j=round(e, 1) if e is not None else None,
                energy_above_idle_j=round(e - p_idle * dur, 1) if e is not None else None,
+               wheel_work_j=round(rig.e_mech, 1),
                dx=round(p['x'] - x, 3), dy=round(p['y'] - y, 3),
                fl_wheel_z_end=round(wh[0][2], 3) if wh else None,
-               start_roll_deg=round(math.degrees(rig.pose['rpy'][0]), 1) if False else None)
+               start_roll_deg=st.get('r0'), start_pitch_deg=st.get('p0'), start_fl_z=st.get('z0'))
     row['wall_s'] = round(time.time() - w0, 1)
     print('ROW ' + json.dumps(row), flush=True)
     new = not os.path.exists(OUT)
@@ -395,6 +406,12 @@ def main():
     print('pose names (wheels):', sorted(n for n in rig.names_seen if 'wheel' in n), flush=True)
     print('wheels at spawn:', rig.wheels(), 'pose', rig.pose and {k: rig.pose[k] for k in ('x', 'y', 'z')}, flush=True)
     print('battery:', rig.bat is not None, flush=True)
+    rig.hold(8.0, [0.04] * 4)
+    lf = rig.lifts()
+    print('lift check (target 0.04):', [round(l, 4) for l in lf], flush=True)
+    if not all(abs(l - 0.04) < 0.006 for l in lf):
+        print('ABORT: lift controller not following (controllers failed to start?)', flush=True)
+        sys.stdout.flush(); os._exit(3)
     if os.environ.get('PROBE'):
         for c in os.environ.get('PROBE').split(','):
             probe(rig, c)
