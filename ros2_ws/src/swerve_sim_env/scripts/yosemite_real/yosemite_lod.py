@@ -13,13 +13,12 @@
 Thinned meshes and scaled textures are written to models/yosemite_core/{meshes,materials/textures}/lod_*; the source
 models stay untouched.
 """
-import hashlib
-import pathlib
 import re
 
 import numpy as np
 from PIL import Image
 
+EDGE = 2.5                             # m: a far tile may overlap the drive square by its shared edge posts
 THIN_KINDS = ('ground', 'wetland')     # card-built tuft meshes of addon_vegetation.py (4 vertices per card)
 
 
@@ -29,7 +28,7 @@ def read_obj(path):
     with open(path) as fh:
         for ln in fh:
             t = ln[:3]
-            if t == 'v  ' or ln[:2] == 'v ':
+            if ln[:2] == 'v ':
                 V.append(ln[2:].split()[:3])
             elif t == 'vt ':
                 VT.append(ln[3:].split()[:2])
@@ -67,11 +66,8 @@ def thin_cards(V, VT, VN, Fc, keep, radius, seed=7):
     assert (card.min(1) == card.max(1)).all(), 'mesh is not built of 4-vertex cards'
     nc = len(V) // 4
     P = V[:nc * 4].reshape(nc, 4, 3)
-    low = np.sort(P[:, :, 2], axis=1)[:, :2]
-    # bottom-edge midpoint: mean of the two lowest corners
-    o = np.argsort(P[:, :, 2], axis=1)[:, :2]
-    base = (np.take_along_axis(P, o[:, :, None], 1)).mean(1)
-    del low
+    o = np.argsort(P[:, :, 2], axis=1)[:, :2]                        # bottom edge: the two lowest corners
+    base = np.take_along_axis(P, o[:, :, None], 1).mean(1)
     q = np.round(base[:, :2] * 100).astype(np.int64)                 # cm grid: all cards of one tuft agree
     h = (q[:, 0] * 73856093 ^ q[:, 1] * 19349663 ^ seed * 83492791) & 0xFFFFFF
     u = h / float(0x1000000)
@@ -94,7 +90,8 @@ def bbox_outside(path, radius):
                 a = ln.split()
                 xs.append(float(a[1])); ys.append(float(a[2]))
     x, y = np.array(xs), np.array(ys)
-    return bool(x.min() >= radius or x.max() <= -radius or y.min() >= radius or y.max() <= -radius)
+    r = radius - EDGE          # tiles share their boundary post row: 'outside' allows that one overlapping row
+    return bool(x.min() >= r or x.max() <= -r or y.min() >= r or y.max() <= -r)
 
 
 def apply(s, models, core, radius=300.0, veg_density=1.0, tex_scale=1.0, log=print):
@@ -107,7 +104,7 @@ def apply(s, models, core, radius=300.0, veg_density=1.0, tex_scale=1.0, log=pri
     if veg_density < 1.0:
         tri0 = tri1 = 0
         for m in vis:
-            name, body = m.group(1), m.group(2)
+            body = m.group(2)
             uri = re.search(r'<uri>model://yosemite_vegetation/meshes/((\w+?)_\d+_\d+)\.obj</uri>', body)
             if not uri or uri.group(2) not in THIN_KINDS:
                 continue
@@ -116,6 +113,8 @@ def apply(s, models, core, radius=300.0, veg_density=1.0, tex_scale=1.0, log=pri
                 continue        # tile entirely inside the drive square: untouched
             V, VT, VN, Fc = read_obj(src)
             V2, VT2, VN2, F2 = thin_cards(V, VT, VN, Fc, veg_density, radius)
+            if len(F2) == len(Fc):
+                continue        # nothing outside the square in this tile
             out = f'lod_{uri.group(1)}'
             write_obj(core / 'meshes' / f'{out}.obj', V2, F2, VT2, VN2)
             tri0 += len(Fc); tri1 += len(F2)
@@ -134,8 +133,6 @@ def apply(s, models, core, radius=300.0, veg_density=1.0, tex_scale=1.0, log=pri
             if not mesh:
                 continue
             p = models / mesh.group(1)
-            if not p.exists():
-                p = core.parent / mesh.group(1)
             is_far = p.exists() and bbox_outside(p, radius)
             for t in texs:
                 uses.setdefault(t, []).append(is_far)
@@ -180,6 +177,3 @@ def bbox_outside_partly(path, radius):
                     return True
     return False
 
-
-def file_digest(path):
-    return hashlib.md5(pathlib.Path(path).read_bytes()).hexdigest()

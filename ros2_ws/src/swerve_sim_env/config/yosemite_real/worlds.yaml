@@ -118,3 +118,64 @@ yosemite_core:
   wind_links:
   - base_link
   extra_nodes: []
+
+# yosemite_core_fast: appended by build_yosemite_core.py (re-run it after fetch_yosemite_terrain.py)
+yosemite_core_fast:
+  sdf: worlds/yosemite_real/yosemite_core_fast.sdf
+  world_name: yosemite_core_fast
+  spawn:
+    x: 9.5
+    y: -6.5
+    z: 4.23
+    yaw: 0.0
+    surface: dry_meadow
+  spawns:
+    meadow:
+      x: 9.5
+      y: -6.5
+      z: 4.23
+      yaw: 0.0
+      surface: dry_meadow
+    marsh:
+      x: 0.5
+      y: -0.5
+      z: 3.92
+      yaw: 0.0
+      surface: wet_marsh
+    sand:
+      x: -45.5
+      y: 116.5
+      z: 3.52
+      yaw: 0.0
+      surface: sand_bank
+    forest:
+      x: 35.5
+      y: 59.5
+      z: 4.63
+      yaw: 0.0
+      surface: forest_duff
+    trail:
+      x: 11.5
+      y: -20.5
+      z: 4.47
+      yaw: 0.0
+      surface: dirt_trail
+    road:
+      x: 35.5
+      y: -30.5
+      z: 5.09
+      yaw: 0.0
+      surface: asphalt
+    talus:
+      x: 178.5
+      y: 5.5
+      z: 11.91
+      yaw: 0.0
+      surface: granite
+  bridge: config/yosemite_real/bridge.yaml
+  description: 'Yosemite core, fast visuals: yosemite_core with ground-cover/wetland
+    tufts thinned and textures scaled OUTSIDE the +-300 m drive square only (build_yosemite_core.py
+    --fast)'
+  wind_links:
+  - base_link
+  extra_nodes: []

@@ -28,12 +28,12 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 ## Waiting on you
 
 - **LiPo capacity** (mAh). 2.2 Ah is assumed.
-- **Bench test of one drive motor** (stall current and torque; `a5/fit_motor.py`). It decides 330 rpm vs 107 rpm.
+- **Bench test of one drive motor** (stall current and torque; `a5/fit_motor.py`). It replaces the datasheet numbers of the 330 rpm motor in the sim (the motor itself stays as chosen).
 - Real robot later: how the 3 BMI088s connect to the Teensy (SPI pins); the M1–M13 measurements (`SENSOR_MOUNTS.md` §7); encoder counts; width-belt scale.
 - One install for the real camera when the time comes: `sudo apt install ros-lyrical-realsense2-camera`. The RPLIDAR driver (`sllidar_ros2`) will be built from source; no sudo needed.
 - RQ5 paper: author names and affiliations, and check JOSS's policy on AI-written code.
 - Collaborator iec2025005-hue: accept the GitHub invitation.
-- Decided already: motors JGB37-520 330 rpm (107 rpm recommended); NEMA 17 steppers for steering and lifts; VNH5019 ×2 drivers; 3S LiPo; Jetson Orin Nano Super + Teensy 4.1; RPLIDAR A1M8; 3 × BMI088; D435i + rear camera; mounts chosen by us.
+- Decided already: drive motors **JGB37-520 DC 12 V 330 rpm with encoder (user's choice, 11 Dec: no motor changes)**; NEMA 17 steppers for steering and lifts; VNH5019 ×2 drivers; 3S LiPo; Jetson Orin Nano Super + Teensy 4.1; RPLIDAR A1M8; 3 × BMI088; D435i + rear camera; mounts chosen by us.
 
 ---
 
@@ -318,7 +318,7 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
     - The D435i depth matches the 30° geometry.
     - RTF was 0.23 with 3 other sims running, and the cameras rendered at only 6–10 Hz. Re-measure the timing on an idle machine.
 
-- **Slope ladder, VNH5019 vs L298N (12 V, 3S LiPo; all 4 motors done).** Best: 107 rpm encoder version on VNH5019, climbing 15°. Distance up the board in 6 s at 0.3 m/s; ≥ 0.70 m = success, "slow" = still climbing:
+- **Slope ladder, VNH5019 vs L298N (12 V, 3S LiPo; all 4 motors done).** The 107 rpm rows are for comparison only: the user keeps the 330 rpm encoder motor (11 Dec). The 330 rpm motor on the VNH5019 climbs 5° slowly and stalls at 10° (η 0.6: 10° slow). Distance up the board in 6 s at 0.3 m/s; ≥ 0.70 m = success, "slow" = still climbing:
 
   | Motor | Driver | 5° | 10° | 15° |
   |---|---|---|---|---|
@@ -360,7 +360,12 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   - False alarms: 0 in 103 s of normal driving.
   - **Shortcoming:** no test produced real wheel slip. The 330 rpm motor runs out of torque before the tyre runs out of grip, even at μ 0.4, so only stalls were tested.
 
-    Fix (running): the 107 rpm encoder motor, μ 0.15–0.2 with hard acceleration, a low-grip slope, and split grip.
+    Fix (running), still on the user's 330 rpm motor (no motor change). This motor only spins its wheels below μ ≈ 0.07–0.14, so the tests use:
+    - μ 0.05 and 0.1 with hard acceleration;
+    - a low-grip slope;
+    - steering scrub;
+    - split grip.
+    - **Finding:** on most real surfaces this motor stalls before it slips.
   - Re-running 4 scenarios from the period when the odometry node was crashing.
 - **Slip/stuck first results** (330 rpm + VNH5019, ideal inputs): stuck in a 250 mm ditch flagged 0.15 s after the robot stopped; axle in ditch 0.11 s; wheel in pit 0.46 s after the first wheel command; drive into pit "hanging" 0.25 s after the wheel dropped. All under the 0.5 s gate. Degraded-input (real Teensy/encoder/current-sense) and L298N replays pending.
 - **Tests on the cropped world (user request, 01:37):** closed the user's GUI (its robot had lost 2 controllers to the memory squeeze) to run the queue: RTF with sensors, a new rock-collision drive test (3 rocks), full/flat comparisons, ODE vs Bullet sinking.

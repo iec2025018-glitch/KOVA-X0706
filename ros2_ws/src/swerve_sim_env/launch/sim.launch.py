@@ -97,6 +97,23 @@ def setup(context):
         os.makedirs(os.path.dirname(out), exist_ok=True)
         open(out, 'w').write(txt)
         sdf = out
+    if arg('rtf_cap') == 'false':
+        if arg('gui') == 'true':
+            actions.append(LogInfo(msg=f'[{PKG}] rtf_cap:=false ignored with the GUI (real-time factor stays 1.0)'))
+        else:
+            # headless test runs: real_time_factor 0 = step as fast as the machine allows (sim time unchanged)
+            import re
+            txt = open(sdf).read()
+            txt, k = re.subn(r'(<physics\b[^>]*>.*?<real_time_factor>)[^<]*(</real_time_factor>)', r'\g<1>0\g<2>', txt,
+                             count=1, flags=re.S)
+            if k == 0:
+                txt = re.sub(r'(<physics\b[^>]*>)', r'\1<real_time_factor>0</real_time_factor>', txt, count=1)
+            out = os.path.join(os.path.expanduser('~'), '.ros', 'masqiller_sim',
+                               'world_nocap_' + os.path.basename(sdf))
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            open(out, 'w').write(txt)
+            sdf = out
+            actions.append(LogInfo(msg=f'[{PKG}] rtf_cap:=false: real_time_factor 0 (as fast as possible), {out}'))
     split = arg('gui') == 'true' and arg('split_gui') == 'true'
     if arg('gui') == 'true' and not split:
         gz_args = f'-r {sdf}'
@@ -181,6 +198,9 @@ def generate_launch_description():
                               description='let WindEffects push the chassis (adds <enable_wind> to base_link)'),
         DeclareLaunchArgument('metrics', default_value='false', choices=['true', 'false'],
                               description='start the suite metrics collector, if the world has one'),
+        DeclareLaunchArgument('rtf_cap', default_value='true', choices=['true', 'false'],
+                              description='false (headless only): uncap the real-time factor (real_time_factor 0), '
+                                          'for test runs; the GUI always keeps 1.0'),
         DeclareLaunchArgument('x', default_value=''),
         DeclareLaunchArgument('y', default_value=''),
         DeclareLaunchArgument('z', default_value=''),

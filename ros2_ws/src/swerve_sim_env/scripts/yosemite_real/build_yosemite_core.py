@@ -18,6 +18,13 @@ all of it already lies inside the box.
 
   ./build_yosemite_core.py                       # world + model yosemite_core + worlds.yaml entry
   ./build_yosemite_core.py --out /tmp/x.sdf --col orig --trees mesh     # measurement variants
+  ./build_yosemite_core.py --fast --no-assets    # opt-in yosemite_core_fast (visual LOD outside the drive square)
+
+Fast variant (--fast = --world-name yosemite_core_fast --out worlds/yosemite_real/yosemite_core_fast.sdf
+--veg-density 0.3 --tex-scale 0.5 --visual-radius 300): same collision, physics, materials and spawns; inside
+|x|,|y| <= --visual-radius every visual is unchanged; outside it the ground-cover / wetland tufts are thinned to
+--veg-density and the textures used only out there are scaled by --tex-scale (see yosemite_lod.py). The default
+yosemite_core is not affected by any of these flags.
 """
 import argparse
 import json
@@ -31,9 +38,11 @@ import yaml
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import fetch_yosemite_terrain as F  # noqa: E402  (helpers + MATERIALS; main() is guarded)
+import yosemite_lod  # noqa: E402  (opt-in visual LOD for the fast variant)
 
 SRC = F.WORLDS / 'yosemite.sdf'
 OUT = F.WORLDS / 'yosemite_core.sdf'
+OUT_FAST = F.WORLDS / 'yosemite_core_fast.sdf'
 CORE = F.MODELS / 'yosemite_core'
 BOX = 599.5                 # yosemite_terrain bounding box: |x|, |y| <= 599.5 m (lidar posts)
 TILE = 200.0                # collision tile edge (m)
@@ -154,7 +163,25 @@ def main():
     ap.add_argument('--world-name', default='yosemite_core')
     ap.add_argument('--no-assets', action='store_true', help='reuse meshes already in models/yosemite_core')
     ap.add_argument('--no-config', action='store_true', help='do not touch worlds.yaml')
+    ap.add_argument('--fast', action='store_true',
+                    help='opt-in fast variant: yosemite_core_fast with the LOD defaults below (drive area unchanged)')
+    ap.add_argument('--veg-density', type=float, default=None,
+                    help='keep this fraction of the ground/wetland tufts OUTSIDE --visual-radius (fast default 0.3)')
+    ap.add_argument('--tex-scale', type=float, default=None,
+                    help='scale textures used only OUTSIDE --visual-radius (fast default 0.5)')
+    ap.add_argument('--visual-radius', type=float, default=None,
+                    help='half side (m) of the square where every visual stays as built (fast default 300 = DRIVE)')
     a = ap.parse_args()
+    if a.fast:
+        if a.world_name == 'yosemite_core':
+            a.world_name = 'yosemite_core_fast'
+        if a.out == str(OUT):
+            a.out = str(OUT_FAST)
+        a.veg_density = 0.3 if a.veg_density is None else a.veg_density
+        a.tex_scale = 0.5 if a.tex_scale is None else a.tex_scale
+    a.veg_density = 1.0 if a.veg_density is None else a.veg_density
+    a.tex_scale = 1.0 if a.tex_scale is None else a.tex_scale
+    a.visual_radius = DRIVE if a.visual_radius is None else a.visual_radius
 
     s = SRC.read_text()
     s = s.replace('<world name="yosemite_real">', f'<world name="{a.world_name}">', 1)
@@ -235,25 +262,39 @@ def main():
                   '  <model name="yosemite_core_walls"><static>true</static><link name="walls">' + ''.join(walls) + '</link></model>\n'
                   '  <model name="merced_river_surface">', 1)
 
+    # --- opt-in visual LOD outside the drive square (fast variant) ---------------------------
+    if a.veg_density < 1.0 or a.tex_scale < 1.0:
+        s, info['lod'] = yosemite_lod.apply(s, F.MODELS, CORE, a.visual_radius, a.veg_density, a.tex_scale)
+        s = s.replace(f'built for speed (col={a.col}', f'built for speed (visual LOD outside +-{a.visual_radius:g} m: '
+                      f'veg {a.veg_density:g}, tex {a.tex_scale:g}; col={a.col}', 1)
+
     pathlib.Path(a.out).write_text(s)
     print(json.dumps(dict(out=a.out, col=a.col, trees=a.trees, rocks=a.rocks, **info)))
 
     # --- registry ------------------------------------------------------------------------------
-    if not a.no_config and pathlib.Path(a.out).resolve() == OUT.resolve():
+    fast = pathlib.Path(a.out).resolve() == OUT_FAST.resolve()
+    if not a.no_config and (pathlib.Path(a.out).resolve() == OUT.resolve() or fast):
         cfg = F.CONFIG / 'worlds.yaml'
         txt = cfg.read_text()
         reg = yaml.safe_load(txt)
         y = reg['yosemite']
         spawns = {k: v for k, v in y['spawns'].items() if abs(v['x']) <= BOX and abs(v['y']) <= BOX}
-        entry = dict(sdf='worlds/yosemite_real/yosemite_core.sdf', world_name=a.world_name,
+        entry = dict(sdf=f'worlds/yosemite_real/{pathlib.Path(a.out).name}', world_name=a.world_name,
                      spawn=dict(y['spawn']), spawns=spawns, bridge=y['bridge'],
                      description='Yosemite core: the 1.2 x 1.2 km yosemite_terrain box of the yosemite world '
                                  'without backdrop/horizon, tiled collision, cylinder trunks (build_yosemite_core.py)',
                      wind_links=y.get('wind_links', ['base_link']), extra_nodes=[])
-        marker = '\n# yosemite_core: appended by build_yosemite_core.py (re-run it after fetch_yosemite_terrain.py)\n'
-        txt = txt.split(marker)[0].rstrip('\n') + '\n' + marker + yaml.safe_dump({'yosemite_core': entry}, sort_keys=False)
+        key = 'yosemite_core_fast' if fast else 'yosemite_core'
+        if fast:
+            entry['description'] = ('Yosemite core, fast visuals: yosemite_core with ground-cover/wetland tufts thinned and '
+                                    'textures scaled OUTSIDE the +-300 m drive square only (build_yosemite_core.py --fast)')
+        marker = f'\n# {key}: appended by build_yosemite_core.py (re-run it after fetch_yosemite_terrain.py)\n'
+        parts = txt.split(marker)
+        rest = parts[1].split('\n# yosemite_core', 1) if len(parts) > 1 else ['']
+        tail = ('\n# yosemite_core' + rest[1]) if len(rest) > 1 else ''      # keep the other appended entry
+        txt = parts[0].rstrip('\n') + '\n' + marker + yaml.safe_dump({key: entry}, sort_keys=False) + tail
         cfg.write_text(txt)
-        print('worlds.yaml: yosemite_core with spawns', ', '.join(spawns))
+        print(f'worlds.yaml: {key} with spawns', ', '.join(spawns))
 
 
 if __name__ == '__main__':
