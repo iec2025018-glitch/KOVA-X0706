@@ -31,7 +31,7 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 ## Waiting on you
 
 - GitHub: done. Ask iec2025005-hue to accept the invitation (email or github.com/notifications).
-- Motors: answered (JGB37-520 12 V 330 rpm; NEMA 17 PR42HS40-1504-D). Still useful: the battery voltage, and if possible a quick bench test of one drive motor (stall current and torque) with `tests/masqiller_tests/a5/fit_motor.py`.
+- Motors: answered (JGB37-520 12 V 330 rpm; NEMA 17 PR42HS40-1504-D; driver L298N; battery 3S LiPo; compute Raspberry Pi + ESP32). Still useful: the LiPo capacity (mAh), and if possible a quick bench test of one drive motor (stall current and torque) with `tests/masqiller_tests/a5/fit_motor.py`.
 - IMU: answered (11 Dec): **3 × BMI088**, cross-checked. Still needed: how they connect (SPI/I2C to which board).
 - 2D lidar: answered (11 Dec): **RPLIDAR A1M8** (360°, 0.15–12 m, 8000 samples/s, 5.5 Hz, USB serial at 115200 baud). Driver: no apt package for ROS Lyrical was found here, so build Slamtec `sllidar_ros2` from source in ~/ros2_ws/src when the lidar is connected.
 - Sensor mounting decisions (from the audit, details in `masqiller_bringup/docs/SENSOR_MOUNTS.md`):
@@ -245,6 +245,18 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   With the fix, the diagnostic run on the 5° board read the true wheel load and climbed the whole board.
   **Conclusion:** the 330 rpm gearing trades torque for speed the robot never uses: Nav2 is capped at 0.3 m/s, about 7.5 rad/s, while this motor spins at 34.6 rad/s with no load.
   **Recommendation:** the 1:56 (107 rpm) JGB37-520 gives 0.29–0.47 N·m and 11–19° hold, still 0.45 m/s top speed. Or run the 330 rpm motor on 24 V if the driver allows. A bench test of one motor (stall torque) decides which.
+
+- **Hardware decisions from the user:**
+  - motor driver L298N; battery 3S LiPo;
+  - compute: Raspberry Pi plus maybe an ESP32;
+  - sensor mounts left to us, with 2 cameras allowed;
+  - the physical lidar and cameras come later (sim only for now).
+
+  Motor model updated:
+  - L298N drop 1.9 V + 0.65 Ω·I (about 2.5 V at 1 A), 2 A per channel;
+  - LiPo voltage curve, 3.3 V/cell firmware cut-off, 2.2 Ah assumed.
+
+  The slope ladder is queued for 330 rpm (vendor torque and η 0.6) against 107 rpm (both versions) on this power chain. Mount agent: make its v2 mount the default, add a rear camera, and reserve space for the Pi 5, ESP32, 2 × L298N and the LiPo (low and central).
 
 ### Problems and fixes
 | Problem | Cause | Fix |

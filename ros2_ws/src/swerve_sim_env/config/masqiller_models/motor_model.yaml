@@ -61,10 +61,12 @@ motor_model:
   track_window: 3.0             # rad/s: the model's speed state stays within this of the measured wheel speed
 
   # --- motor driver (H-bridge) ---
-  driver_resistance_ohm: 0.0    # uncalibrated: placeholder (driver unknown: TB6612 ~0.5, BTS7960 ~0.02, L298N ~2 V drop)
-  driver_drop_v: 0.0
+  # Driver: L298N (user, 11 Dec 2026), one H-bridge channel per motor, 2 boards. Bipolar output stage: datasheet
+  # VCEsat(H)+VCEsat(L) ~2.55 V typ at 1 A, ~3.2 V at 2 A  ->  drop = 1.9 V + 0.65 ohm * I  (uncalibrated: datasheet)
+  driver_resistance_ohm: 0.65
+  driver_drop_v: 1.9
   driver_efficiency: 0.95       # battery-side power = motor electrical power / this
-  current_limit_a: 2.5          # uncalibrated: placeholder (driver / firmware limit; > datasheet stall 1.2 A -> inactive)
+  current_limit_a: 2.0          # L298N 2 A continuous per channel (datasheet); > JGB37 stall 1.2 A, so inactive at 12 V
   regen: false                  # true: braking power flows back into the battery (most cheap drivers: some, small)
 
   # --- winding thermal model (single node) ---
@@ -90,19 +92,19 @@ motor_model:
   diag_rate_hz: 10.0            # /battery_state and /motor_model/state
 
 battery:
-  # uncalibrated: placeholder. Pack not chosen yet; default 3S1P 18650 Li-ion (NMC), 11.1 V nominal.
-  chemistry: li-ion
+  # 3S LiPo (user, 11 Dec 2026), 11.1 V nominal, 12.6 V full. Capacity not given yet: 2.2 Ah assumed (uncalibrated).
+  chemistry: lipo
   cells_series: 3
-  capacity_ah: 3.0              # 1P of 3.0 Ah cells (range considered: 2.5 - 5 Ah)
+  capacity_ah: 2.2              # placeholder until the user gives the pack capacity
   initial_soc: 0.90
-  r0_ohm: 0.15                  # pack ohmic: 3 x ~35 mOhm cells + BMS / wiring / connectors
+  r0_ohm: 0.06                  # LiPo pack ohmic: 3 x ~10 mOhm cells + wiring / connectors
   r1_ohm: 0.03                  # polarisation RC branch (set 0 to disable)
   tau1_s: 20.0
-  cutoff_v_per_cell: 2.8        # BMS undervoltage cut (terminal voltage) ...
+  cutoff_v_per_cell: 3.3        # LiPo safe cut (no BMS on a hobby LiPo: firmware must cut here) ...
   cutoff_delay_s: 1.0           # ... held this long; then it latches off: motors / loads get 0 V
-  # open-circuit voltage per cell vs state of charge (generic NMC 18650 at 25 degC, low rate)
+  # open-circuit voltage per cell vs state of charge (generic hobby LiPo at 25 degC, low rate)
   ocv_soc:    [0.00, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00]
-  ocv_v_cell: [3.00, 3.30, 3.45, 3.55, 3.62, 3.68, 3.73, 3.80, 3.88, 3.97, 4.06, 4.18]
+  ocv_v_cell: [3.27, 3.61, 3.69, 3.73, 3.77, 3.80, 3.84, 3.87, 3.95, 4.02, 4.11, 4.20]
 
 # --------------------------------------------------------------------------------------------------------------
 # JGB37-520 12 V brushed spur gear motors (37 mm gearbox, 520 can, base motor ~6000 rpm no-load at 12 V).

@@ -1,0 +1,67 @@
+== 2D lidar: minimum scan-plane height (base_link z, and above ground at lift 0 / 80) ==
+  tallest parts (base_link z, mm): VISION_tilt_cradle_1 405, VISION_camera_yoke_1 370, E_stop_1 363, fixed_1 323, telL4_1 315, telL6_1 315
+  L2 spot (x -0.06)           : plane >= base z 407 mm = 527 / 607 mm above ground (lift 0 / 80); limiting part VISION_tilt_cradle_1 at r 149 mm, z 405 mm
+  centre (x 0)                : plane >= base z 406 mm = 526 / 606 mm above ground (lift 0 / 80); limiting part VISION_tilt_cradle_1 at r 93 mm, z 405 mm
+  rear (x -0.12)              : plane >= base z 408 mm = 528 / 608 mm above ground (lift 0 / 80); limiting part VISION_tilt_cradle_1 at r 207 mm, z 405 mm
+  over the camera (x +0.085)  : plane >= base z 406 mm = 526 / 606 mm above ground (lift 0 / 80); limiting part VISION_tilt_cradle_1 at r 45 mm, z 405 mm
+
+== 2D lidar: free azimuth of the scan plane (+-1 deg band), all widths, lifts, steering ==
+  top, plane 0.53 m (base z 0.410)         w -0.120 lift 0.00: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.53 m (base z 0.410)         w -0.120 lift 0.08: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.53 m (base z 0.410)         w +0.000 lift 0.00: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.53 m (base z 0.410)         w +0.000 lift 0.08: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.53 m (base z 0.410)         w +0.108 lift 0.00: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.53 m (base z 0.410)         w +0.108 lift 0.08: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.58 m (base z 0.460)         w -0.120 lift 0.00: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.58 m (base z 0.460)         w -0.120 lift 0.08: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.58 m (base z 0.460)         w +0.000 lift 0.00: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.58 m (base z 0.460)         w +0.000 lift 0.08: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.58 m (base z 0.460)         w +0.108 lift 0.00: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.58 m (base z 0.460)         w +0.108 lift 0.08: free 100.0 % of 360 deg; blocked by []
+  top, plane 0.50 m (below the cradle top) w -0.120 lift 0.00: free  89.7 % of 360 deg; blocked by ['VISION_tilt_cradle_1']
+  top, plane 0.50 m (below the cradle top) w -0.120 lift 0.08: free  89.7 % of 360 deg; blocked by ['VISION_tilt_cradle_1']
+  top, plane 0.50 m (below the cradle top) w +0.000 lift 0.00: free  89.7 % of 360 deg; blocked by ['VISION_tilt_cradle_1']
+  top, plane 0.50 m (below the cradle top) w +0.000 lift 0.08: free  89.7 % of 360 deg; blocked by ['VISION_tilt_cradle_1']
+  top, plane 0.50 m (below the cradle top) w +0.108 lift 0.00: free  89.7 % of 360 deg; blocked by ['VISION_tilt_cradle_1']
+  top, plane 0.50 m (below the cradle top) w +0.108 lift 0.08: free  89.7 % of 360 deg; blocked by ['VISION_tilt_cradle_1']
+  front bumper, plane 0.30 m (x 0.215)     w -0.120 lift 0.00: free  66.9 % of 360 deg; blocked by ['telL4_1', 'telR4_1', 'tipFL_1', 'tipFR_1', 'telL5_1']
+  front bumper, plane 0.30 m (x 0.215)     w -0.120 lift 0.08: free  71.5 % of 360 deg; blocked by ['telL4_1', 'telR4_1', 'tipFL_1', 'tipFR_1', 'telL5_1']
+  front bumper, plane 0.30 m (x 0.215)     w +0.000 lift 0.00: free  64.9 % of 360 deg; blocked by ['armFL_1', 'armFR_1', 'LIFT_FR_carriage_1', 'LIFT_FL_carriage_1', 'telL4_1']
+  front bumper, plane 0.30 m (x 0.215)     w +0.000 lift 0.08: free  71.8 % of 360 deg; blocked by ['armFL_1', 'armFR_1', 'telL4_1', 'telR4_1', 'fixed_1']
+  front bumper, plane 0.30 m (x 0.215)     w +0.108 lift 0.00: free  67.6 % of 360 deg; blocked by ['telL4_1', 'armFL_1', 'armFR_1', 'fixed_1', 'LIFT_FL_carriage_1']
+  front bumper, plane 0.30 m (x 0.215)     w +0.108 lift 0.08: free  72.5 % of 360 deg; blocked by ['telL4_1', 'armFL_1', 'armFR_1', 'fixed_1', 'armBL_1']
+  front bumper, plane 0.20 m (x 0.215)     w -0.120 lift 0.00: free  53.5 % of 360 deg; blocked by ['fixed_1', 'telL4_1', 'telR4_1', 'telL1_1', 'telR1_1']
+  front bumper, plane 0.20 m (x 0.215)     w -0.120 lift 0.08: free  53.5 % of 360 deg; blocked by ['fixed_1', 'telL4_1', 'telR4_1', 'telL1_1', 'telR1_1']
+  front bumper, plane 0.20 m (x 0.215)     w +0.000 lift 0.00: free  50.6 % of 360 deg; blocked by ['fixed_1', 'telL1_1', 'telR1_1', 'telL2_1', 'telR2_1']
+  front bumper, plane 0.20 m (x 0.215)     w +0.000 lift 0.08: free  50.6 % of 360 deg; blocked by ['fixed_1', 'telL1_1', 'telR1_1', 'telL2_1', 'telR2_1']
+  front bumper, plane 0.20 m (x 0.215)     w +0.108 lift 0.00: free  50.3 % of 360 deg; blocked by ['fixed_1', 'telL1_1', 'telR1_1', 'telL2_1', 'telR2_1']
+  front bumper, plane 0.20 m (x 0.215)     w +0.108 lift 0.08: free  50.3 % of 360 deg; blocked by ['fixed_1', 'telL1_1', 'telR1_1', 'telL2_1', 'telR2_1']
+
+== 2D lidar: phantom floor distance h / tan(pitch) (m) ==
+  plane 0.53 m: 1deg 30.4 2deg 15.2 3deg 10.1 4deg 7.6 5deg 6.1 6deg 5.0 8deg 3.8 10deg 3.0 12deg 2.5 15deg 2.0 | floor inside 5 m from 6.1 deg, inside 12 m (range max) from 2.5 deg
+  plane 0.61 m: 1deg 34.9 2deg 17.5 3deg 11.6 4deg 8.7 5deg 7.0 6deg 5.8 8deg 4.3 10deg 3.5 12deg 2.9 15deg 2.3 | floor inside 5 m from 7.0 deg, inside 12 m (range max) from 2.9 deg
+  plane 0.58 m: 1deg 33.2 2deg 16.6 3deg 11.1 4deg 8.3 5deg 6.6 6deg 5.5 8deg 4.1 10deg 3.3 12deg 2.7 15deg 2.2 | floor inside 5 m from 6.6 deg, inside 12 m (range max) from 2.8 deg
+  plane 0.66 m: 1deg 37.8 2deg 18.9 3deg 12.6 4deg 9.4 5deg 7.5 6deg 6.3 8deg 4.7 10deg 3.7 12deg 3.1 15deg 2.5 | floor inside 5 m from 7.5 deg, inside 12 m (range max) from 3.1 deg
+  plane 0.63 m: 1deg 36.1 2deg 18.0 3deg 12.0 4deg 9.0 5deg 7.2 6deg 6.0 8deg 4.5 10deg 3.6 12deg 3.0 15deg 2.4 | floor inside 5 m from 7.2 deg, inside 12 m (range max) from 3.0 deg
+  plane 0.71 m: 1deg 40.7 2deg 20.3 3deg 13.5 4deg 10.2 5deg 8.1 6deg 6.8 8deg 5.1 10deg 4.0 12deg 3.3 15deg 2.6 | floor inside 5 m from 8.1 deg, inside 12 m (range max) from 3.4 deg
+  plane 0.30 m: 1deg 17.2 2deg 8.6 3deg 5.7 4deg 4.3 5deg 3.4 6deg 2.9 8deg 2.1 10deg 1.7 12deg 1.4 15deg 1.1 | floor inside 5 m from 3.4 deg, inside 12 m (range max) from 1.4 deg
+  plane 0.38 m: 1deg 21.8 2deg 10.9 3deg 7.3 4deg 5.4 5deg 4.3 6deg 3.6 8deg 2.7 10deg 2.2 12deg 1.8 15deg 1.4 | floor inside 5 m from 4.3 deg, inside 12 m (range max) from 1.8 deg
+  plane 0.20 m: 1deg 11.5 2deg 5.7 3deg 3.8 4deg 2.9 5deg 2.3 6deg 1.9 8deg 1.4 10deg 1.1 12deg 0.9 15deg 0.7 | floor inside 5 m from 2.3 deg, inside 12 m (range max) from 1.0 deg
+  plane 0.28 m: 1deg 16.0 2deg 8.0 3deg 5.3 4deg 4.0 5deg 3.2 6deg 2.7 8deg 2.0 10deg 1.6 12deg 1.3 15deg 1.0 | floor inside 5 m from 3.2 deg, inside 12 m (range max) from 1.3 deg
+  body pitch from a step under both front (or rear) wheels, wheelbase 0.281 m: 20 mm -> 4.1 deg, 40 mm -> 8.2 deg, 60 mm -> 12.3 deg, 80 mm -> 16.6 deg
+
+== D435i: ground seen ahead of the chassis front (x = 0.20 m) ==
+  current (x 0.102, 15 deg)            lift 0.00 w -0.120 cam 0.506 m: depth 87x58: centre from 0.54, full track 0.55..2.50 m ahead of the front; 0.3-2 m seen 86 % (robot-occluded 6 %) | colour 69x42: centre from 0.60, full track 0.60..2.50 m ahead of the front; 0.3-2 m seen 82 % (robot-occluded 0 %)
+  current (x 0.102, 15 deg)            lift 0.00 w +0.000 cam 0.506 m: depth 87x58: centre from 0.54, full track 0.61..2.50 m ahead of the front; 0.3-2 m seen 85 % (robot-occluded 8 %) | colour 69x42: centre from 0.60, full track 0.61..2.50 m ahead of the front; 0.3-2 m seen 82 % (robot-occluded 0 %)
+  current (x 0.102, 15 deg)            lift 0.00 w +0.108 cam 0.506 m: depth 87x58: centre from 0.54, full track 0.61..2.50 m ahead of the front; 0.3-2 m seen 85 % (robot-occluded 7 %) | colour 69x42: centre from 0.60, full track 0.61..2.50 m ahead of the front; 0.3-2 m seen 82 % (robot-occluded 0 %)
+  current (x 0.102, 15 deg)            lift 0.08 w -0.120 cam 0.586 m: depth 87x58: centre from 0.64, full track 0.65..2.50 m ahead of the front; 0.3-2 m seen 80 % (robot-occluded 8 %) | colour 69x42: centre from 0.71, full track 0.71..2.50 m ahead of the front; 0.3-2 m seen 76 % (robot-occluded 0 %)
+  current (x 0.102, 15 deg)            lift 0.08 w +0.000 cam 0.586 m: depth 87x58: centre from 0.64, full track 0.73..2.50 m ahead of the front; 0.3-2 m seen 79 % (robot-occluded 9 %) | colour 69x42: centre from 0.71, full track 0.73..2.50 m ahead of the front; 0.3-2 m seen 76 % (robot-occluded 0 %)
+  current (x 0.102, 15 deg)            lift 0.08 w +0.108 cam 0.586 m: depth 87x58: centre from 0.64, full track 0.73..2.50 m ahead of the front; 0.3-2 m seen 79 % (robot-occluded 9 %) | colour 69x42: centre from 0.71, full track 0.73..2.50 m ahead of the front; 0.3-2 m seen 76 % (robot-occluded 0 %)
+  current, pitch 25 deg                lift 0.00 w +0.000 cam 0.506 m: depth 87x58: centre from 0.32, full track 0.61..2.50 m ahead of the front; 0.3-2 m seen 87 % (robot-occluded 13 %) | colour 69x42: centre from 0.40, full track 0.61..2.50 m ahead of the front; 0.3-2 m seen 85 % (robot-occluded 9 %)
+  current, pitch 25 deg                lift 0.08 w +0.000 cam 0.586 m: depth 87x58: centre from 0.39, full track 0.73..2.50 m ahead of the front; 0.3-2 m seen 81 % (robot-occluded 17 %) | colour 69x42: centre from 0.47, full track 0.73..2.50 m ahead of the front; 0.3-2 m seen 79 % (robot-occluded 11 %)
+  at chassis front (x 0.215), 15 deg   lift 0.00 w +0.000 cam 0.506 m: depth 87x58: centre from 0.54, full track 0.54..2.50 m ahead of the front; 0.3-2 m seen 86 % (robot-occluded 0 %) | colour 69x42: centre from 0.72, full track 0.72..2.50 m ahead of the front; 0.3-2 m seen 75 % (robot-occluded 0 %)
+  at chassis front (x 0.215), 15 deg   lift 0.08 w +0.000 cam 0.586 m: depth 87x58: centre from 0.63, full track 0.63..2.50 m ahead of the front; 0.3-2 m seen 81 % (robot-occluded 0 %) | colour 69x42: centre from 0.83, full track 0.83..2.50 m ahead of the front; 0.3-2 m seen 69 % (robot-occluded 0 %)
+  at chassis front, 25 deg             lift 0.00 w +0.000 cam 0.506 m: depth 87x58: centre from 0.39, full track 0.39..2.50 m ahead of the front; 0.3-2 m seen 95 % (robot-occluded 0 %) | colour 69x42: centre from 0.51, full track 0.51..2.50 m ahead of the front; 0.3-2 m seen 88 % (robot-occluded 0 %)
+  at chassis front, 25 deg             lift 0.08 w +0.000 cam 0.586 m: depth 87x58: centre from 0.45, full track 0.45..2.50 m ahead of the front; 0.3-2 m seen 91 % (robot-occluded 0 %) | colour 69x42: centre from 0.59, full track 0.59..2.50 m ahead of the front; 0.3-2 m seen 83 % (robot-occluded 0 %)
+  at chassis front, 30 deg             lift 0.00 w +0.000 cam 0.506 m: depth 87x58: centre from 0.32, full track 0.32..2.50 m ahead of the front; 0.3-2 m seen 99 % (robot-occluded 0 %) | colour 69x42: centre from 0.43, full track 0.43..2.50 m ahead of the front; 0.3-2 m seen 92 % (robot-occluded 0 %)
+  at chassis front, 30 deg             lift 0.08 w +0.000 cam 0.586 m: depth 87x58: centre from 0.37, full track 0.37..2.50 m ahead of the front; 0.3-2 m seen 96 % (robot-occluded 0 %) | colour 69x42: centre from 0.49, full track 0.49..2.50 m ahead of the front; 0.3-2 m seen 89 % (robot-occluded 0 %)

@@ -14,7 +14,8 @@
               masqiller_hardware/MasqillerSystem + the controllers of masqiller_description/config/ros2_controllers.yaml
               + swerve_driver.py + swerve_odometry.py + sensor drivers (sensors:=true).
 
-Same topics and frames in both: /cmd_vel, /joint_states, /odom, /lidar/points, /camera/*, /imu/data, /tof/*.
+Same topics and frames in both: /cmd_vel, /joint_states, /odom, /scan (RPLIDAR A1M8; the sim needs
+MASQILLER_LIDAR=2d until spawn_masqiller passes lidar:=2d) or /lidar/points (L2), /camera/*, /imu/data, /tof/*.
 Shared parameters: config/masqiller_shared.yaml (geometry, timeouts), config/hardware.yaml (boards).
 """
 import os
@@ -68,7 +69,9 @@ def real(context):
     shared = arg('shared_params')
     urdf = xacro.process_file(os.path.join(BRINGUP, 'urdf', 'masqiller_real.urdf.xacro'),
                               mappings={'mock': arg('mock'), 'rigid_suspension': arg('rigid_suspension'),
-                                        'hw_yaml': arg('hardware_params'), 'shared_yaml': shared}).toxml()
+                                        'hw_yaml': arg('hardware_params'), 'shared_yaml': shared,
+                                        # URDF lidar frame: laser_link (RPLIDAR A1M8) or lidar_link (L2)
+                                        'lidar': 'l2' if arg('lidar') == 'l2' else '2d'}).toxml()
     (OUT).mkdir(parents=True, exist_ok=True)
     (OUT / 'masqiller_real.urdf').write_text(urdf)
     ctrl, names = controllers_yaml(arg('keep_controller_types') == 'true')
@@ -127,7 +130,7 @@ def generate_launch_description():
         DeclareLaunchArgument('driver', default_value='true',
                               description='sim:=false: start swerve_driver + swerve_odometry (false for bench tests)'),
         DeclareLaunchArgument('sensors', default_value='true', description='sim:=false: start the sensor drivers'),
-        DeclareLaunchArgument('lidar', default_value='true'),
+        DeclareLaunchArgument('lidar', default_value='rplidar_a1', description='sim:=false: rplidar_a1 | l2 | none'),
         DeclareLaunchArgument('camera', default_value='true'),
         DeclareLaunchArgument('imu', default_value='true'),
         DeclareLaunchArgument('imu_driver', default_value='bno055', description='bno055 | esp32 (micro-ROS board)'),

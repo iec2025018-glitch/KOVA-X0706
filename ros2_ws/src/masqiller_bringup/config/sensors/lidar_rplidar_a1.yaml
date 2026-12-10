@@ -1,0 +1,13 @@
+# SLAMTEC RPLIDAR A1M8 (360 deg 2D lidar) -> /scan (sensor_msgs/LaserScan, frame laser_link), as the sim (lidar:=2d).
+# Datasheet values (uncalibrated): range 0.15-12 m, 8000 samples/s, scan rate 5.5 Hz typ (1-10 Hz) = ~1450 samples
+# per turn (0.25 deg); resolution < 0.5 mm up to 1.5 m; accuracy ~1 % of range <= 3 m, 2 % 3-5 m, 2.5 % beyond.
+# Body 96.8 x 70.3 x 55 mm; scan plane approx. 35 mm above the mounting base (URDF arg lidar2d_plane_above_mount).
+# Works for both drivers: rplidar_ros (rplidar_node) and sllidar_ros2 (sllidar_node); the wildcard matches either node.
+/**:
+  ros__parameters:
+    serial_port: /dev/ttyUSB0      # CP2102 USB-serial adapter of the A1M8 (add a udev rule for a fixed name)
+    serial_baudrate: 115200        # A1 series
+    frame_id: laser_link           # URDF frame (masqiller_description lidar:=2d)
+    inverted: false
+    angle_compensate: true         # resample to fixed angle steps (stable ranges[] length for scan matchers)
+    scan_mode: Standard            # A1M8: Standard (2 kHz) or Express (4 kHz, 8000 samples/s ... depends on firmware)

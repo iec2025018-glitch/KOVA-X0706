@@ -234,7 +234,7 @@ class MotorModel(Node):
         self.enabled = bool(c.get('enabled', True)); self.share = c.get('load_sharing', 'common')
         self.dt_nom = 1.0 / float(c.get('rate_hz', 100.0))
         self.m = [Motor(variant, c, self.dt_nom) for _ in range(4)]
-        self.bat = Battery(cfg['battery'])
+        self.bat = Battery(cfg['battery']); self.chem = cfg['battery'].get('chemistry', 'li-ion')
         self.W = c['wheel_joints']; self.ST = c['steer_joints']; self.LI = c['lift_joints']; self.WI = c['width_joints']
         self.req = None; self.js = {}; self.t_prev = None; self.k = 0
         self.loads = dict(wheels=0.0, servos=0.0, lifts=0.0, electronics=0.0)
@@ -324,7 +324,8 @@ class MotorModel(Node):
         bs.percentage = float(b.soc)
         bs.power_supply_status = BatteryState.POWER_SUPPLY_STATUS_DISCHARGING
         bs.power_supply_health = BatteryState.POWER_SUPPLY_HEALTH_DEAD if b.cut else BatteryState.POWER_SUPPLY_HEALTH_GOOD
-        bs.power_supply_technology = BatteryState.POWER_SUPPLY_TECHNOLOGY_LION
+        bs.power_supply_technology = (BatteryState.POWER_SUPPLY_TECHNOLOGY_LIPO if self.chem == 'lipo'
+                                      else BatteryState.POWER_SUPPLY_TECHNOLOGY_LION)
         bs.present = True; bs.cell_voltage = [float(b.v / b.ns)] * b.ns
         bs.cell_temperature = [float('nan')] * b.ns; bs.location = 'masqiller (sim A5 model)'; bs.serial_number = 'sim'
         self.pub_b.publish(bs)
