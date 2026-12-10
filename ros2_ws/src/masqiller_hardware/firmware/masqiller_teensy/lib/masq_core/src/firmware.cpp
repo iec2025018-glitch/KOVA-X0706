@@ -126,6 +126,11 @@ void Firmware::build_axes()
   }
 }
 
+void Firmware::flush_steps()
+{
+  for (int i = 0; i < N_STEPPER; ++i) {lost_[i] += sg_.pending(i); sg_.flush(i);}
+}
+
 // ------------------------------------------------------------------------------------------------ ISRs
 void Firmware::isr_estop()
 {
@@ -133,7 +138,7 @@ void Firmware::isr_estop()
     for (int k = 0; k < N_WHEEL; ++k) {hal_.pwm(k, 0.0f);}
     hal_.endiag_drive_low(true);
     hal_.stepper_enable(false);
-    for (int i = 0; i < N_STEPPER; ++i) {sg_.flush(i);}   // the step ISR has a lower priority: cannot interleave
+    flush_steps();             // the step ISR has a lower priority: cannot interleave
     vnh_disabled_ = true;
     steppers_on_ = false;
     estop_event_ = true;
@@ -197,9 +202,30 @@ void Firmware::isr_control()
   const bool on = stepper_armed_ && !latched && !in.estop_open;
   if (!on) {
     Crit c(hal_);
-    for (int i = 0; i < N_STEPPER; ++i) {sg_.flush(i);}
+    flush_steps();
+  }
+  int32_t lost[N_STEPPER];
+  {
+    Crit c(hal_);
+    for (int i = 0; i < N_STEPPER; ++i) {lost[i] = lost_[i]; lost_[i] = 0;}
+  }
+  for (int i = 0; i < N_STEPPER; ++i) {
+    // pulses dropped by a flush were already counted by the planner: open loop -> take them back off the counter
+    // (closed loop re-homes from the encoder below)
+    StepAxis & a = ax_[i];
+    if (lost[i] != 0 && !a.ctl.config().closed_loop) {
+      a.ctl.set_counter_units(static_cast<double>(a.ctl.counter() - lost[i]) / a.cpu);
+    }
   }
   if (on != steppers_on_) {
+    if (on) {
+      // the drivers were unpowered / disabled: an axis may have been moved by hand or by load. Re-home every
+      // closed-loop axis from its absolute encoder (~20 ms) before it moves again.
+      for (int i = 0; i < N_STEPPER; ++i) {
+        if (ax_[i].ctl.config().closed_loop && !ax_[i].seeking && !ax_[i].need_seek) {ax_[i].ctl.request_rehome();}
+        ax_[i].target = static_cast<double>(ax_[i].ctl.counter()) / ax_[i].cpu;
+      }
+    }
     hal_.stepper_enable(on);
     steppers_on_ = on;
   }

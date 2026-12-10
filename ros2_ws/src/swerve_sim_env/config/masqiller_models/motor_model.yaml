@@ -42,6 +42,8 @@ motor_model:
   # the 4-wheel effort sum is a small difference of fight-saturated (+-1.4 N m) wheel efforts and is only right
   # on average; 0.08 s let a 2.3 Hz speed staircase through with payload_kg:=6 (a5_on_raw_p6 first run).
   effort_filter_s: 0.3
+  ratio_preserving_limit: true  # 11 Dec: unequal requests (arc/spin) are limited by one common fraction so swerve speed
+                                # ratios survive the limit (per-wheel clipping broke them -> servo fight -> stall on flat)
   effort_delay_steps: 2          # model steps the commanded acceleration is delayed before the inertial correction
   effort_clip: 3.0              # N m, after effort_scale (2 x the URDF 1.5 N m bound)
 

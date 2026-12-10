@@ -297,18 +297,18 @@ def synth_bench(t=TRUTH_330, seed=0, noise=NOISE, outdir=None):
     ts = np.arange(0, 0.004, 5e-5); tau_e = t['L'] / R; i_inf = (3.0 - Vb) / R
     ii = np.where(ts >= 0.0005, i_inf * (1 - np.exp(-(ts - 0.0005) / tau_e)), 0.0) + rng.normal(0, nz['adc_i_a'], len(ts))
     T['motor_lstep'] = (dict(time_s=ts, current_a=ii), dict(step_time_s=0.0005, voltage_v=3.0))
-    # 1.8 load step ("lift-off"): 12 V fixed duty (open loop), a 0.25 kg water mass on a slack string lifts off the
-    #     table at t = 0.5 s -> load torque m g r and inertia m r^2 appear at once. CS current and encoder speed
-    #     logged at 1 kHz (current: ADC noise 15 mA; speed: encoder period timing ~0.3 rad/s).
-    m_l = 0.25; i_ = 0.0; w = 0.0; h = 1e-5; tl, il, wl = [], [], []; nxt = 0.0; tm = 0.0
-    while tm < 1.5:
-        on = tm >= 0.5; tau_l = m_l * G * r_true if on else 0.0; Jt = J + (m_l * r_true ** 2 if on else 0.0)
+    # 1.8 load step, "release" (the clean torque step): 12 V fixed duty (open loop) lifting a 0.25 kg water mass at
+    #     constant speed; at t_cut the string is cut -> load torque m g r and inertia m r^2 vanish at once, the drum
+    #     speed is continuous (no impulse). CS current and encoder speed at 1 kHz (ADC noise 15 mA, speed ~0.3 rad/s).
+    m_l = 0.25; t_cut = 1.2; i_ = 0.0; w = 0.0; h = 2e-5; tl, il, wl = [], [], []; nxt = 0.0; tm = 0.0
+    while tm < 2.4:
+        on = tm < t_cut; tau_l = m_l * G * r_true if on else 0.0; Jt = J + (m_l * r_true ** 2 if on else 0.0)
         i_ += h * (12.0 - R * i_ - Ko * w - Vb * math.tanh(i_ / 0.02)) / t['L']
         w += h * (Ko * eta * (i_ - I0 * math.tanh(w / 0.5) - cv * w) - tau_l) / Jt; tm += h
-        if tm >= nxt:
+        if tm >= nxt - 1e-9:
             tl.append(round(tm, 4)); il.append(i_ + rng.normal(0, 0.015)); wl.append(w + rng.normal(0, 0.3)); nxt += 0.001
     T['motor_loadstep'] = (dict(time_s=np.array(tl), current_a=np.array(il), speed_rad_s=np.array(wl)),
-                           dict(mode='open', step_time_s=0.5, load_mass_kg=m_l, drum_radius_m=DRUM_R, voltage_v=12.0))
+                           dict(mode='open', step='release', load_mass_kg=m_l, drum_radius_m=DRUM_R, voltage_v=12.0))
     if outdir:
         for k, (cols, meta) in T.items():
             write_csv(os.path.join(outdir, f'{k}.csv'), cols, meta, comment=f'synthetic {k} (fit_motor.synth_bench seed {seed})')
@@ -337,13 +337,12 @@ def _exp_rise(t, y, t0):
     return float(r['p'][1]), float(r['se'][1]), float(r['p'][0])
 
 
-def _onset(t, y):
-    """Rough load-step time when step_time_s is not given: 10 % crossing of the 25-sample smoothed signal, minus 0.1 s
-    (the dead-time scan of _step_tau then finds the true onset)."""
-    k = 25; ys = np.convolve(y, np.ones(k) / k, mode='same'); n = len(y)
-    a = float(np.median(ys[k:max(k + 1, n // 10)])); b = float(np.median(ys[-max(1, n // 5):-k]))
-    i = int(np.argmax((ys - a) * np.sign(b - a) > 0.1 * abs(b - a)))
-    return float(t[i]) - 0.1
+def _onset(t, y, skip=0.3):
+    """Rough load-step time when step_time_s is not given: steepest change of the 50-sample smoothed signal after the
+    first `skip` s (motor start-up), minus 0.1 s (the dead-time scan of _step_tau then finds the true onset)."""
+    k = 50; ys = np.convolve(y, np.ones(k) / k, mode='valid'); tc = t[k // 2: k // 2 + len(ys)]
+    dy = np.abs(np.diff(ys)); ok = (tc[1:] > t[0] + skip) & (tc[1:] < t[-1] - 0.2)
+    return float(tc[1:][ok][np.argmax(dy[ok])]) - 0.1
 
 
 def _step_tau(t, y, t0, dmax=0.006):
@@ -353,11 +352,11 @@ def _step_tau(t, y, t0, dmax=0.006):
     a0 = float(np.mean(y[pre][-200:])) if pre.any() else float(y[0]); best = None
     for d in np.arange(0.0, dmax, 0.0005 if dmax <= 0.01 else 0.001):
         for tau in np.exp(np.linspace(np.log(2e-4), np.log(3.0), 200)):
-            e = np.where(t[post] - t0 - d > 0, 1 - np.exp(-(t[post] - t0 - d) / tau), 0.0)
+            e = 1 - np.exp(-np.clip(t[post] - t0 - d, 0.0, None) / tau)
             A = np.c_[np.ones(post.sum()), e]; cc, *_ = np.linalg.lstsq(A, y[post], rcond=None); sse = float(np.sum((A @ cc - y[post]) ** 2))
             if best is None or sse < best[0]: best = (sse, d, tau, cc)
     _, d, tau, cc = best
-    f = lambda x, p: p[0] + p[1] * np.where(x - d > 0, 1 - np.exp(-(x - d) / max(p[2], 1e-5)), 0.0)
+    f = lambda x, p: p[0] + p[1] * (1 - np.exp(-np.clip(x - d, 0.0, None) / max(p[2], 1e-5)))
     r = lmfit(f, [cc[0], cc[1], tau], t[post] - t0, y[post])
     # type-B 1 %: CS/encoder filtering and the slack-string snap make the step not perfectly first-order
     return dict(tau=float(r['p'][2]), se=float(math.hypot(r['se'][2], 0.01 * r['p'][2])), dead=d, onset=t0 + d, t90=2.303 * float(r['p'][2]), a=a0, b=float(r['p'][1]))
@@ -466,20 +465,23 @@ def fit_bench(T, ratio_nominal=18.8, v_nom=12.0, wheel_J=1.45e-4, verbose=True):
             c, m = T[k]; sfx = k[len('motor_loadstep'):]; mode = str(m.get('mode', 'open')).strip() or 'open'
             t = np.asarray(c['time_s']); y = np.asarray(c['current_a'])
             st = str(m.get('step_time_s', '')).strip()
-            ts0, dmax = (float(st), 0.006) if st else (_onset(t, y), 0.2)
+            ts0, dmax = (float(st) - 0.05, 0.1) if st else (_onset(t, y), 0.2)     # a hand-noted step time is +-50 ms
             ri = _step_tau(t, y, ts0, dmax)
             out['loadstep_tau_current' + sfx] = vs(ri['tau'], ri['se'], 's', f"load -> current, {mode} loop; t90 {ri['t90'] * 1000:.0f} ms, onset {ri['onset']:.3f} s")
             if 'speed_rad_s' in c:
                 rw = _step_tau(t, np.asarray(c['speed_rad_s']), ri['onset'], 0.006)
                 out['loadstep_tau_speed' + sfx] = vs(rw['tau'], rw['se'], 's', 'load -> speed')
             if mode == 'open':
-                opn.append((ri['tau'], ri['se'], float(m.get('load_mass_kg', 0.0)), float(m.get('drum_radius_m', DRUM_R))))
+                # release (string cut): the inertia after the step is the bare wheel; lift_off: wheel + m r^2, but the snap
+                # also costs ~m r^2 / (J + m r^2) of the speed at once, so the current first spikes (see PROCEDURES 1.8)
+                mr2 = float(m.get('load_mass_kg', 0.0)) * float(m.get('drum_radius_m', DRUM_R)) ** 2
+                opn.append((ri['tau'], ri['se'], mr2 if str(m.get('step', 'release')).strip() == 'lift_off' else 0.0))
         if len(opn) > 1:
             wv, ws = wmean(np.array([o[0] for o in opn]), np.array([o[1] for o in opn]))
             out['loadstep_tau_current'] = vs(wv, ws, 's', f'load -> current, open loop, mean of {len(opn)} steps')
         # prediction of the identified model (open loop): tau = J_total / (Ko eta (Ko / R + cv)), J incl. the mass
         if 'J_out' in out and opn:
-            Jl = out['J_out']['value'] + opn[0][2] * opn[0][3] ** 2
+            Jl = out['J_out']['value'] + opn[0][2]
             tm_ = Jl / (Ko * eta['value'] * (Ko / R + cv))
             out['loadstep_tau_model'] = vs(tm_, tm_ * math.hypot(out['J_out']['sigma'] / out['J_out']['value'], eta['sigma'] / eta['value']),
                                            's', 'identified model, same inertia (sim effort_filter_s is 0.3 s on top of this)')
@@ -578,7 +580,7 @@ def selftest_bench(n_mc=200, outdir=None, verbose=True):
     t = TRUTH_330; c = truth_constants(t)
     truth = dict(ratio=t['ratio'], R=t['R'], Ko=c['Ko'], Vb=t['Vb'], I0=t['I0'], cv=t['cv'], eta_dynamic=t['eta'],
                  eta_static=t['eta'], J_out=c['J'], L=t['L'], cs_gain=t['cs_gain'],
-                 loadstep_tau_current=(c['J'] + 0.25 * DRUM_R ** 2) / (c['Ko'] * t['eta'] * (c['Ko'] / t['R'] + t['cv'])))
+                 loadstep_tau_current=c['J'] / (c['Ko'] * t['eta'] * (c['Ko'] / t['R'] + t['cv'])))
     T = synth_bench(t, seed=0, outdir=outdir)
     o = fit_bench(T, verbose=verbose)
     rows = []

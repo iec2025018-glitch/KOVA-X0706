@@ -441,12 +441,12 @@ def setup(context):
     att_remap = [('/imu/data', att_topic)] if att_topic != '/imu/data' else []
     imu_filt = [Node(package='swerve_sim_env', executable='imu_complementary.py', output='screen',
                      parameters=[sim])] if filt else []
-    # leveler_profile (opt-in, default = unchanged): load_balance = load-space twist, lean to the polygon centre,
+    # leveler_profile (opt-in, default = unchanged): load_balance = load-space twist, lean to the polygon centre on gentle ground and share lift travel by tip margin on slopes (lean_mode margin),
     # traction mode, width hint (~/swerve_metrics/research/load_balancing); leveler_imu: the leveller's IMU topic
     # (e.g. /imu/data_fused: tilt then comes from the accelerometer, the fused message has no orientation)
     lev_p = {'level_body': arg('level_body') == 'true'}
     if arg('leveler_profile') == 'load_balance':
-        lev_p.update({'load_mode': 'load', 'lean_mode': 'centre', 'traction_mode': True, 'width_hint': True,
+        lev_p.update({'load_mode': 'load', 'lean_mode': 'margin', 'traction_mode': True, 'width_hint': True,
                       'tilt_source': 'auto', 'yaw_feedforward': True})
     if arg('leveler_imu'):
         lev_p.update({'imu_topic': arg('leveler_imu'), 'tilt_source': 'auto'})
@@ -516,7 +516,7 @@ def soil_nodes(arg, sim, js_remap):
          'rigid_slip_long': 0.0 if noslip else float(preset.get('slip_longitudinal', 0.0)),
          'rigid_slip_lat': 0.0 if noslip else float(preset.get('slip_lateral', 0.0)),
          'apply_resistance': arg('soil_resistance') == 'true', 'set_grip': arg('soil_grip') == 'true',
-         'dig_in': arg('soil_dig_in') == 'true'}
+         'dig_in': arg('soil_dig_in') == 'true', 'hold_at_stall': arg('soil_hold') == 'true'}
     return [Node(package='swerve_sim_env', executable='soil_contact.py', output='screen', parameters=[sim, p],
                  remappings=js_remap)]
 
@@ -632,5 +632,8 @@ def generate_launch_description():
                               description='with soil_model: false = no per-zone WheelSlip mu / compliance (ablation)'),
         DeclareLaunchArgument('soil_dig_in', default_value='true',
                               description='with soil_model: false = no multi-pass dig-in of slipping wheels'),
+        DeclareLaunchArgument('soil_hold', default_value='false',
+                              description='with soil_model: true = a wheel with DP < 0 at every slip holds instead of '
+                                          'creeping at ~v0 (cancels its transmitted traction; see SOIL_MODEL.md)'),
         OpaqueFunction(function=setup),
     ])

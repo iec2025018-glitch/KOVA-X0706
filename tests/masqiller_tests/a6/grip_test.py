@@ -68,7 +68,7 @@ def run(sim_s, vx=0.0, vy=0.0, sample=False, guard=None):
     guard(pose) -> True aborts at once (force cleared): the robot is losing (pushed back / sliding)."""
     t = Twist(); t.linear.x = vx; t.linear.y = vy
     t0 = now(); om, st, k, it = [0.0] * 4, [0.0] * 4, 0, 0
-    while now() - t0 < sim_s:
+    while now() - t0 < sim_s:   # keepalive-ok: pose comes from a subscription (snap()); the only gz call (wrench) is on the abort path, right before return
         pub.publish(t); rclpy.spin_once(n, timeout_sec=0.01); it += 1
         if sample and js:
             for i, l in enumerate(L):

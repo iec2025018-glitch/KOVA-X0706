@@ -2,6 +2,9 @@
 # Each check: baseline, mode (tol|rel|eq|max|min|range), tol, tiers, source (result file / hand formula),
 # pinned (never rewritten by --accept), warn_only, accepted (dated note of the last --accept).
 created: 2026-12-11 02:03 by hand from PROGRESS_LOG / result files (sources per check)
+updated: '2026-12-11 02:29 (51 changed, from reports/20261211_022851.json): slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+  slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+  pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
 checks:
   offline.compile.failures:
     baseline: 0
@@ -243,6 +246,104 @@ checks:
     unit: N m
     source: 'hand formula m g r sin(5 deg) / 4 (a held static load must reach the model in full; effort_scale 2.0 gave 2x). Measured in sim: 0.128 N m at 5 deg (results/motor_diag_fixed.txt)'
     pinned: true
+  offline.slip.v330.data_fingerprint:
+    baseline: 4a2b8daedb42
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.ditch_250.detect_s:
+    baseline: 5.733
+    mode: tol
+    tol: 0.5733
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.ditch_250.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.ditch_250.latency_s:
+    baseline: 0.152
+    mode: tol
+    tol: 0.0152
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.ditch_axle_in.detect_s:
+    baseline: 0.899
+    mode: tol
+    tol: 0.0899
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.ditch_axle_in.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.ditch_axle_in.latency_s:
+    baseline: 0.113
+    mode: tol
+    tol: 0.0113
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.low_mu.detected:
+    baseline: false
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.low_mu_centre.detected:
+    baseline: false
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
   offline.slip.v330.max_latency_s:
     baseline: 0.5
     mode: max
@@ -251,6 +352,415 @@ checks:
     unit: s
     source: 'slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s'
     pinned: true
+  offline.slip.v330.replay_wall_s:
+    baseline: 6.501405
+    mode: tol
+    tol: 0.650141
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.scenarios_gt_late:
+    baseline: 1
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.scenarios_without_gt:
+    baseline: 1
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.side_15.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.slope_10.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.slope_15.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.slope_5.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.step_60.detect_s:
+    baseline: 4.565
+    mode: tol
+    tol: 0.4565
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.step_60.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.step_60.latency_s:
+    baseline: 0.208
+    mode: tol
+    tol: 0.0208
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.step_75.detect_s:
+    baseline: 4.535
+    mode: tol
+    tol: 0.4535
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.step_75.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330.step_75.latency_s:
+    baseline: 0.156
+    mode: tol
+    tol: 0.0156
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.data_fingerprint:
+    baseline: 3b8043e51bcf
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.ditch_axle_in.detect_s:
+    baseline: 0.967
+    mode: tol
+    tol: 0.0967
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.ditch_axle_in.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.ditch_axle_in.latency_s:
+    baseline: 0.126
+    mode: tol
+    tol: 0.0126
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.max_latency_s:
+    baseline: 0.345
+    mode: tol
+    tol: 0.0345
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu05_flat.detect_s:
+    baseline: 10.829
+    mode: tol
+    tol: 1.0829
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu05_flat.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu05_spin.detect_s:
+    baseline: 2.795
+    mode: tol
+    tol: 0.2795
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu05_spin.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu06_slope3.detect_s:
+    baseline: 9.327
+    mode: tol
+    tol: 0.9327
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu06_slope3.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu10_flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu10_slope5.detect_s:
+    baseline: 0.182
+    mode: tol
+    tol: 0.0182
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu10_slope5.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.mu10_slope5.latency_s:
+    baseline: -0.127
+    mode: tol
+    tol: 0.0127
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.pit_drive_in.detect_s:
+    baseline: 4.501
+    mode: tol
+    tol: 0.4501
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.pit_drive_in.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.pit_drive_in.latency_s:
+    baseline: 0.345
+    mode: tol
+    tol: 0.0345
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.replay_wall_s:
+    baseline: 3.99137
+    mode: tol
+    tol: 0.399137
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.scenarios_gt_late:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.scenarios_without_gt:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.split_mu.detected:
+    baseline: false
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.step_60.detect_s:
+    baseline: 4.554
+    mode: tol
+    tol: 0.4554
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.step_60.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.step_60.latency_s:
+    baseline: 0.179
+    mode: tol
+    tol: 0.0179
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.step_75.detect_s:
+    baseline: 4.603
+    mode: tol
+    tol: 0.4603
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.step_75.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
+  offline.slip.v330s.step_75.latency_s:
+    baseline: 0.236
+    mode: tol
+    tol: 0.0236
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_022851.json
+    accepted: '2026-12-11 02:29 added from reports/20261211_022851.json: slip replay baselines on the final detector (terrain_proprioception.py 02:22:55); matches
+      slip/results/ideal_v330.json (02:25) for all 23 scenarios. v330 pit_drive_in/pit_wheel_in skipped: gt missing / starts after the drive start (slip agent confirmed;
+      pit_wheel_in to come from v330L). low_mu, low_mu_centre, split_mu not detected by this detector (slip agent confirmed low_mu_centre: no alarm is the intended final behaviour; low_mu and split_mu are known misses)'
   offline.slope_classifier.rocking:
     baseline: stall
     mode: eq

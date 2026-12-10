@@ -41,8 +41,9 @@ below reproduces the behaviour above exactly; launch profile `leveler_profile:=l
                  dimensionless diagonal e_d = (N_FL + N_RR - N_FR - N_RL) / sum N
   lean_mode      level | centre: IMU levelling only, or levelling plus a slow trim of the roll/pitch targets that
                  moves the gravity line to the centre of the wheel polygon (lateral / longitudinal load moments
-                 e_y, e_x -> 0). On a slope this is the tip-margin optimum within the lift travel (static model);
-                 with an off-centre CoG it differs from 'level'. Clamped to +-centre_max_deg, no wind-up at the stops.
+                 e_y, e_x -> 0): equal wheel loads (traction) with an off-centre CoG on gentle ground. Clamped to +-centre_max_deg, no wind-up at the stops.
+                 Only below centre_max_slope_deg (8) of ground tilt: on a slope, equal loads cost tip margin (the
+                 downhill edge sits lower), so there the trim decays and the attitude loop alone sets the posture.
                  margin = centre + travel allocation: when the lift travel is used up (e.g. a diagonal slope), lean
                  is moved from the axis with the larger tip margin to the smaller one (margins estimated as
                  atan(d/h) - |tilt| per axis, d = half track or half wheelbase) instead of splitting it evenly.
@@ -121,6 +122,7 @@ class CornerLeveler(Node):
         self.k_centre = math.radians(P('k_centre_deg_s', 4.0)) # rad/s of target per unit of e_x / e_y
         self.dead_c = P('deadband_centre', 0.03)
         self.c_max = math.radians(P('centre_max_deg', 8.0))
+        self.c_slope = math.radians(P('centre_max_slope_deg', 8.0))  # steeper ground: trim decays, level only
         self.k_alloc = P('k_alloc', 0.5)                       # 1/s: lean moved between axes when saturated
         self.dm_alloc = math.radians(P('alloc_deadband_deg', 1.0))
         self.traction = P('traction_mode', False)
@@ -352,25 +354,39 @@ class CornerLeveler(Node):
         if self.level and not twist_only:
             roll -= self.ref[0]                        # lean_mode centre: trimmed targets (0 otherwise)
             pitch -= self.ref[1]
-            if abs(pitch) > dead_t:
-                th += g * self.k_level * pitch * dt    # nose down (pitch > 0) -> raise the front corners
-            if abs(roll) > dead_t:
-                ph += g * self.k_level * roll * dt     # left side up (roll > 0) -> lower the left corners
+            give = None                                # lean_mode margin: axis whose lean is given up
             if self.lean_mode == 'margin':
                 cmd0 = self.lifts(self.T, self.theta, self.phi)
-                if max(cmd0) - min(cmd0) >= LIFT_MAX - self.base - 1e-3:
-                    # travel used up: estimate per-axis tip margins and move lean toward the poorer axis
+                if max(cmd0) - min(cmd0) >= LIFT_MAX - self.base - 3e-3:
+                    # travel (nearly) used up: estimate per-axis tip margins from the residual tilt and hand the travel
+                    # to the poorer axis (its loop keeps integrating, the other axis's lean decays)
                     hgt = 0.1749 + 0.42 * (sum(cmd0) / 4.0)
                     hy = self.hy0 + self.width
                     r_w, p_w = (self.rp_f if filt else self.rp)
                     m_r = math.atan2(hy, hgt) - abs(r_w)
                     m_p = math.atan2(self.hx, hgt) - abs(p_w)
-                    shrink = max(0.0, 1.0 - g * self.k_alloc * dt)
-                    if m_p < m_r - self.dm_alloc:
-                        ph = self.phi * shrink                 # give up roll lean; the pitch loop takes the travel
-                    elif m_r < m_p - self.dm_alloc:
-                        th = self.theta * shrink
-            if self.lean_mode in ('centre', 'margin') and N is not None:
+                    # only when the poorer axis still has residual tilt to take out (else it would chatter)
+                    if m_p < m_r - self.dm_alloc and abs(p_w) > self.dm_alloc:
+                        give = 'roll'
+                    elif m_r < m_p - self.dm_alloc and abs(r_w) > self.dm_alloc:
+                        give = 'pitch'
+            shrink = max(0.0, 1.0 - g * self.k_alloc * dt)
+            if give == 'pitch':
+                th = self.theta * shrink
+            elif abs(pitch) > dead_t:
+                th += g * self.k_level * pitch * dt    # nose down (pitch > 0) -> raise the front corners
+            if give == 'roll':
+                ph = self.phi * shrink
+            elif abs(roll) > dead_t:
+                ph += g * self.k_level * roll * dt     # left side up (roll > 0) -> lower the left corners
+            gt = self.ground_tilt() if self.lean_mode in ('centre', 'margin') else None
+            steep = gt is not None and math.hypot(gt[0], gt[1]) > self.c_slope
+            if steep:
+                # on a real slope, equal loads cost tip margin (the downhill edge is lower than the uphill one):
+                # let the trim decay so the attitude loop alone (level) sets the posture
+                dec = max(0.0, 1.0 - g * 0.5 * dt)
+                self.ref = [r * dec for r in self.ref]
+            if self.lean_mode in ('centre', 'margin') and N is not None and not steep:
                 ex = (N[0] + N[1] - N[2] - N[3]) / max(sum(N), 1.0)    # > 0: gravity line ahead of the centre
                 ey = (N[0] + N[2] - N[1] - N[3]) / max(sum(N), 1.0)    # > 0: gravity line left of the centre
                 cmd0 = self.lifts(self.T, self.theta, self.phi)

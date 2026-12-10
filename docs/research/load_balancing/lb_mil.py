@@ -111,7 +111,11 @@ if __name__ == '__main__':
         'narrow_side10_cog15mm': dict(w=-0.12, alpha=10, psi=-90, c_off=(0, 0.015, 0.0)),
         'mid_flat_traction_FL': dict(w=0.0, alpha=0, psi=0, slip=(0, 10.0, 40.0), T=60.0),
     }
-    CONF = {'off': None, 'default': {}, 'lb': LB, 'lb_accel': dict(LB, tilt_source='accel')}
+    if os.environ.get('CASESEL'):
+        CASES = {k: v for k, v in CASES.items() if k in os.environ['CASESEL'].split(',')}
+    CONF = {'off': None, 'default': {}, 'lb': LB, 'lb_accel': dict(LB, tilt_source='accel'), 'lb_margin': dict(LB, lean_mode='margin')}
+    if os.environ.get('CONFS'):
+        CONF = {k: v for k, v in CONF.items() if k in os.environ['CONFS'].split(',')}
     out = {}
     for cn, c in CASES.items():
         for fn, p in CONF.items():
@@ -136,4 +140,6 @@ if __name__ == '__main__':
             f = r.get('final', {})
             print(f"{cn:24s} {fn:9s} tipped {r['tipped']} margin {f.get('margin')} nmin {r.get('nmin')} spread {r.get('spread')} "
                   f"lifts {f.get('lifts_mm')} rev {r.get('reversals_2nd_half')}", flush=True)
-    json.dump(out, open(f'{H}/lb_mil.json', 'w'), indent=1)
+    prev = json.load(open(f'{H}/lb_mil.json')) if os.path.exists(f'{H}/lb_mil.json') else {}
+    prev.update(out)
+    json.dump(prev, open(f'{H}/lb_mil.json', 'w'), indent=1)

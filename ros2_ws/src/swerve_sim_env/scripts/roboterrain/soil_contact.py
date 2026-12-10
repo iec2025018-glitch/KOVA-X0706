@@ -98,6 +98,11 @@ class SoilContact(Node):
         self.set_grip = bool(p('set_grip', True).value)
         self.dig_in = bool(p('dig_in', True).value)
         self.filt_tau = float(p('filter_tau', 0.04).value)  # s, velocity low-pass
+        # hold_at_stall (default off): also cancel the traction the contact transmits when DP < 0, so that a wheel that
+        # cannot propel does not creep at ~v0 (the net force then is DP * tanh(v / v0), dissipative on both sides of
+        # v = 0). The cancelled traction is low-passed (hold_tau) to keep the delayed explicit term stable.
+        self.hold = bool(p('hold_at_stall', False).value)
+        self.hold_tau = float(p('hold_tau', 0.2).value)
         self.zones, self.soils = self.load_zones(zones_file)
         # tables + WheelSlip fits per soil (cached on disk: building one takes ~10 s)
         self.tabs, self.fits = {}, {}
@@ -375,6 +380,10 @@ class SoilContact(Node):
             R = max(0.0, Fc - DP)
             gate = max(0.0, math.tanh(v_d / self.v0))
             Fr = R * gate if self.apply_force else 0.0
+            if self.hold and self.apply_force:
+                st['fc_f'] = st.get('fc_f', 0.0) + min(1.0, dt / self.hold_tau) * (Fc - st.get('fc_f', 0.0))
+                if DP < 0.0:   # net = DP tanh(v/v0): applied = net - traction
+                    Fr = st['fc_f'] - DP * math.tanh(v_d / self.v0)
             force = (-d * Fr * fwd[0], -d * Fr * fwd[1], 0.0)
             contact = (pos[0], pos[1], pos[2] - (self.r - 0.0))   # lowest point of the rigid wheel (on the collision)
             self.send_wrench(c, force, contact)

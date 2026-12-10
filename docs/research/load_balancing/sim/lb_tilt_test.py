@@ -34,7 +34,7 @@ C = ['front_left', 'front_right', 'rear_left', 'rear_right']
 K, REF, M_BELOW = 1910.0, -0.0192053, 2.17
 TABLES = {'table_a': 0.0, 'table_b': 6.0}
 Z_TOP = 0.625
-LB = ['load_mode:=load', 'lean_mode:=centre', 'traction_mode:=false', 'width_hint:=true', 'tilt_source:=auto']
+LB = ['load_mode:=load', 'lean_mode:=margin', 'traction_mode:=false', 'width_hint:=true', 'tilt_source:=auto']
 CASE_DEFS = {
     # name: (table, yaw, width, leveller params or None, fused imu)
     'roll_narrow_off': ('table_a', 0.0, -0.12, None, False),

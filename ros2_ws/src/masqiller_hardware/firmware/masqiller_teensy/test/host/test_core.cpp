@@ -299,6 +299,8 @@ static void test_estop()
     for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, cps(3.0));}
     r.run(1500);
     CHECK(std::fabs(r.h.wheel_w(0) - 3.0) < 0.2 && r.h.stepper_en(), "drives again: %.2f rad/s, steppers on", r.h.wheel_w(0));
+    CHECK(std::fabs(r.h.stepper_true(0) - 1.0) < 0.01 && (r.ax(4).flags & P::AX_HOMED),
+      "steering interrupted mid-move: re-homed from the AS5600 and finished at %.4f rad (target 1.0)", r.h.stepper_true(0));
   }
 }
 

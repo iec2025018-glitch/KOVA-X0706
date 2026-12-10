@@ -106,6 +106,7 @@ private:
   };
 
   void outputs_safe();
+  void flush_steps();                               // ISR context or critical section
   void sr_set(uint32_t mask, uint32_t bits);        // 595 shadow update + refresh (critical section)
   void handle_frame();
   void on_cmd(const uint8_t * p, size_t len, uint8_t seq);
@@ -137,6 +138,7 @@ private:
   // steppers
   StepAxis ax_[N_STEPPER];
   StepGen sg_;
+  int32_t lost_[N_STEPPER] = {};   // pulses dropped by flush_steps() (planner already counted them)
   bool steppers_on_ = false;
   bool stepper_armed_ = false;  // a CMD with ENABLE has arrived since boot / the last E-stop
   bool host_run_ = false;       // newest CMD: ENABLE and not SW_ESTOP, heartbeat fresh

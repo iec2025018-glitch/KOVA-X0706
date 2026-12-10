@@ -656,3 +656,23 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - η 0.6: climb 6.46°, hold 7.02°;
   - at 12.33 V the catalogue hold is about 4.3°, matching the measured about 4°.
 - **probe1:** runs both variants.
+
+### 11 Dec ~03:15: Two sim bugs confirmed by ground truth; one fixed (motor model), one assigned (IMU)
+- **Arc stall on flat ground: a motor_model bug, now FIXED.**
+  - Evidence (slip agent, ground truth): steering exactly on the ideal swerve angles (FL 18.1° vs 18.1°, etc.); lateral slip ≤ 0.012 m/s; rim-speed ratio 0.494 vs 0.491 ideal.
+  - Yet all four wheels were "limited". With `load_sharing: common`, every wheel gets the same load but different requests. Clipping each wheel separately limits the fast outer wheels more and breaks the speed ratios. The rigid sim velocity servos then fight harder (inner pushes, RR brakes, ±0.5 N m), which raises the common load further: a positive-feedback stall.
+  - **Fix** in `motor_model.py`: a ratio-preserving limit. A trial step finds each wheel's reachable fraction of its request, and all moving wheels are capped at the smallest. Equal requests (straight driving) are bit-identical to before, so the slope ladder and regression baselines are unaffected. yaml `ratio_preserving_limit: true`.
+  - **Offline check** with a synthetic rigid-servo fight plus scrub plant:
+    - old: the arc collapses to 0.3-0.6 rad/s on every wheel (0.02-0.04 m/s);
+    - new: holds the arc at 0.276 m/s;
+    - genuine overload: old gives fractions 1.0 / 0.54 (curvature changes), new gives 0.54 on all four (same arc, slower).
+  - Backup: `masqiller_tests/results/motor_model.py.pre_ratio`. Live re-check in the slip agent's v330L / v06 runs.
+- **IMU under-reads decelerations driven by the wheel servos: CONFIRMED, assigned to the sensor agent.**
+  - GT deceleration −0.60 m/s²; the gz IMU reads −0.26 to −0.38 (expected −0.785 including the 1.08° nose-down pitch). That is about 30 % of the true deceleration.
+  - Static gravity and friction-only skids read correctly.
+  - Suspected cause: the way the wheel velocity commands are applied in DART bypasses the link acceleration the IMU uses.
+  - Planned fix: an opt-in kinematic accel source (differentiated true twist, BMI088 bandwidth, existing noise), to be validated before it becomes the default.
+  - Affects the guard, leveller, attitude filters, the slip skid reference and localisation.
+- **Localisation:** the `attitude_source:=gt|filtered|fused` switch is wired into all 7 launch paths (default gt, unchanged).
+  - LO 4.1 ms per scan, VO 4.4 ms per frame, slip odometry < 0.1 ms.
+  - Sim evaluation (asphalt square / figure-8, sand 10° ramp) is queued.

@@ -38,6 +38,7 @@ Model (per wheel, gearbox-output quantities; N ratio, eta gearbox efficiency, T 
 Battery: OCV(SoC) per cell x series, R0 + one RC branch, SoC -= I dt / capacity; total current = 4 wheel
 motors (through the driver) + electronics (constant power) + steering servos (from steer effort) + lifts/width.
 """
+import copy
 import json
 import math
 import os
@@ -136,7 +137,7 @@ class Motor:
         w = self.w_c if self.w_c is not None else 0.0
         return 1.0 if req > 1e-6 else -1.0 if req < -1e-6 else (1.0 if w >= 0 else -1.0)
 
-    def step(self, dt, req, w_meas, V, eff_dir=None):
+    def step(self, dt, req, w_meas, V, eff_dir=None, cap=None):
         """eff_dir: filtered effort in the request direction (+ = opposing the request) to use as this wheel's
         load; None = this wheel's own filtered effort (load_sharing: wheel)."""
         c = self.c
@@ -178,6 +179,9 @@ class Motor:
         else:
             # request below the speed: the driver brakes (reverse drive) as hard as the motor allows
             dec = max((tau_brk + tl) / self.Jtot, 0.0); wc0 = wc; wc = max(rq, wc - dec * dt); acc_dyn = (wc - wc0) / dt
+        # ratio-preserving limit (common load sharing, unequal requests): no wheel is let run ahead of the most
+        # limited wheel's fraction of its request, so the swerve speed ratios of an arc / spin survive the limit
+        if cap is not None and rq > 0 and wc <= rq: wc = min(wc, rq * cap)
         # the internal state never runs away from the wheel's real speed
         win = c.get('track_window', 3.0)
         wc = max(wm - win, min(wm + win, wc))
@@ -329,6 +333,26 @@ class MotorModel(Node):
         v = self.js.get(name, (0.0, 0.0))
         return (0.0 if math.isnan(v[0]) else v[0]), (0.0 if math.isnan(v[1]) else v[1])
 
+    def ratio_caps(self, dt, V, cm):
+        """Ratio-preserving limit (fix, 11 Dec 2026). With load_sharing common, every wheel gets the same load but
+        in an arc / spin the requests differ (outer wheels faster). Limiting each wheel separately then limits the
+        fast wheels more, breaks the swerve speed ratios, and the rigid sim velocity servos fight harder, which
+        raises the common load further: positive feedback that stalled a 0.2 m/s + 0.3 rad/s arc on flat ground
+        (slip agent, v330 GT: steering exact, lateral slip <= 0.012 m/s, yet all four limited). Real motors limit
+        independently but compliant tyres absorb the small ratio error; keeping the ratios is the closer model.
+        A trial step on copies gives each moving wheel's reachable fraction of its request; all wheels are then
+        capped at the smallest fraction. Equal requests (straight driving) return no caps: bit-identical to before."""
+        mv = [(k, abs(r)) for k, r in enumerate(self.req) if abs(r) > 0.05]
+        if len(mv) < 2 or max(a for _, a in mv) - min(a for _, a in mv) < 1e-6:
+            return [None] * 4
+        fr = []
+        for k, a in mv:
+            m = self.m[k]; t = copy.copy(m); t.acc_hist = deque(m.acc_hist, maxlen=m.acc_hist.maxlen)
+            t.step(dt, self.req[k], self.g(self.W[k])[0], V, cm)
+            fr.append(max(0.0, min(1.0, t.direction(self.req[k]) * t.w_c / a)))
+        f = min(fr)
+        return [f if k in dict(mv) else None for k in range(4)] if f < 1.0 - 1e-9 else [None] * 4
+
     def step(self):
         now = self.get_clock().now().nanoseconds * 1e-9
         if self.t_prev is None: self.t_prev = now; return
@@ -349,7 +373,10 @@ class MotorModel(Node):
                         cm = sum(sg[k] * self.m[k].eff_f for k in ok) / len(ok)
                     else:
                         cm = sum(s * m.eff_f for s, m in zip(sg, self.m)) / 4.0
-                    out = [m.step(dt, r, self.g(w)[0], V, cm) for m, r, w in zip(self.m, self.req, self.W)]
+                    caps = [None] * 4
+                    if c.get('ratio_preserving_limit', True) and not self.faults:
+                        caps = self.ratio_caps(dt, V, cm)
+                    out = [m.step(dt, r, self.g(w)[0], V, cm, cap) for m, r, w, cap in zip(self.m, self.req, self.W, caps)]
                 else:
                     out = [m.step(dt, r, self.g(w)[0], V) for m, r, w in zip(self.m, self.req, self.W)]
                 if self.faults:
