@@ -261,7 +261,7 @@ class MotorModel(Node):
             tot = sum(float(i.find('mass').get('value')) for i in ET.fromstring(m.data).iter('inertial')
                       if i.find('mass') is not None)
         except Exception as e:
-            self.get_logger().warn(f'robot_description mass not read: {e}'); return
+            self.get_logger().warning(f'robot_description mass not read: {e}'); return
         if tot > 1.0 and abs(tot - self.mass) > 1e-3:
             self.mass = tot
             for mo in self.m: mo.set_vehicle_mass(tot)

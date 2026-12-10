@@ -310,7 +310,13 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   - **Rear camera (sim only):** IMX219 with a 160° lens on the Jetson CSI port, rear face, 20° down. `/camera_rear/image_raw` at 640×480, 15 Hz. It sees the track from 0.18 / 0.22 m behind the robot, beating the Pi Camera 3 Wide (0.33 / 0.38 m).
   - **Electronics space:** inside the chassis the telescopic stages leave room only for the LiPo (2200 mAh pocket in the centre; 5000 mAh only in a side pocket) and the IMU plate with the Teensy beside it. The Jetson (deck rear) and the 2 × VNH5019 (deck front corners) go on the top deck, about 0.3 m from the IMUs and below the lidar plane. `electronics:=true` adds their masses (+0.42 kg, CoG up by 3–5 mm).
   - **Real robot:** RPLIDAR launch and config in `masqiller_bringup` (they fail with a clear message if no driver is installed); `lidar:=rplidar_a1` is the default.
-  - **Sim check:** __PLSIM__
+  - **Sim check:** one headless run of the default robot, started through the shared `sim_gate.sh` at 01:30:30.
+    - `/scan` hit both posts to 1 mm (1.551 / 2.699 m) at 5.50 Hz with no self-hits; the kerb and the platform are invisible, as expected.
+    - The three IMUs ran at 199.8 Hz with datasheet noise.
+    - The ToF cliffs read 0.205 m and the obstacles about 1.95 m of floor.
+    - The rear camera sees the platform and no part of the robot.
+    - The D435i depth matches the 30° geometry.
+    - RTF was 0.23 with 3 other sims running, and the cameras rendered at only 6–10 Hz. Re-measure the timing on an idle machine.
 
 - **Slope ladder, VNH5019 vs L298N (12 V, 3S LiPo; 3 of 4 motors done).** Distance up the board in 6 s at 0.3 m/s; ≥ 0.70 m = success, "slow" = still climbing:
 
@@ -335,6 +341,8 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
     - 100 Hz USB link with latency and drops;
     - plus 107 rpm and L298N (no current sense) comparisons.
   - Gate: detection < 0.5 s, 0 false alarms.
+- **Slip/stuck first results** (330 rpm + VNH5019, ideal inputs): stuck in a 250 mm ditch flagged 0.15 s after the robot stopped; axle in ditch 0.11 s; wheel in pit 0.46 s after the first wheel command; drive into pit "hanging" 0.25 s after the wheel dropped. All under the 0.5 s gate. Degraded-input (real Teensy/encoder/current-sense) and L298N replays pending.
+- **Tests on the cropped world (user request, 01:37):** closed the user's GUI (its robot had lost 2 controllers to the memory squeeze) to run the queue: RTF with sensors, a new rock-collision drive test (3 rocks), full/flat comparisons, ODE vs Bullet sinking.
 - **Yosemite crop (user request): `yosemite_core.sdf` built.**
   - Kept: the 1.2 × 1.2 km box with meadows, forest and river.
   - Removed: backdrop and horizon. Edge walls added.
@@ -356,6 +364,7 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|
+| Odometry node died on any loaded machine; EKF then drifted (−0.4 m/s at rest) | `get_logger().warn()` does not exist in this rclpy (only `.warning()`). The first joint_states gap > 50 ms raised AttributeError. Found by the slip agent | Fixed in all 10 call sites (8 files: odometry, motor model, lift actuator, depth noise, elevation mapper, slip detector, terrain node, feel logger). Live without a rebuild. Earlier runs with EKF drift on a loaded machine may be affected |
 | 7 sims started at once when the user's GUI closed (load 41, swap 9.8 GB); vision world crashed | Every agent had its own memory loop; all saw the freed 8 GB at the same moment | Stopped the vision and planning runs. New shared gate `masqiller_tests/sim_gate.sh`: one machine-wide lock, memory and sim-count check, 90 s hold after each launch. All agents switched to it |
 | Rocks in the cropped Yosemite had no collision | Builder wrote rock tiles without normals; Gazebo drops those meshes, and ODE aborts on the empty trimesh | Builder computes normals; meshes regenerated and checked; the GUI restarted on them |
 | Claimed the cropped GUI uses 2.5 GB | Read while it was still loading | Corrected to 7.5 GB once loaded |

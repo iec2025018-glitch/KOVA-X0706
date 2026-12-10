@@ -1,7 +1,7 @@
 #!/bin/bash
 # run_mount.sh <tag> : one headless masqiller_test world with the mount-study options, domain 98, after the shared sim gate.
 # Default xacro (sensor_mount v2 and its auto choices): MASQILLER_* overrides are cleared unless KEEP_ENV=1.
-# Kills only by PID / process group of what it started, plus an environ-checked sweep (ROS_DOMAIN_ID=98 + GZ_PARTITION).
+# Kills only by PID / process group of what it started, plus an environ-checked sweep (ROS_DOMAIN_ID=98 + GZ_PARTITION; sim_gate's lock-holding sleep is left alone).
 TAG=${1:-mount}; H=$(cd "$(dirname "$0")" && pwd); L=$H/logs; mkdir -p $L
 export ROS_DOMAIN_ID=98 GZ_PARTITION=mount_$TAG
 [ "${KEEP_ENV:-0}" = 1 ] || unset MASQILLER_LIDAR MASQILLER_IMU_CONFIG MASQILLER_SENSOR_MOUNT MASQILLER_CAMERA_REAR MASQILLER_ELECTRONICS
@@ -23,6 +23,6 @@ end=$((SECONDS+300)); until [ $(grep -c "Configured and activated" $L/spawn_$TAG
 echo "controllers active: $(grep -c 'Configured and activated' $L/spawn_$TAG.log)"
 timeout 300 python3 $H/mount_check.py; rc=$?
 kill -INT -$R 2>/dev/null; sleep 4; kill -INT -$W -$C 2>/dev/null; sleep 5; kill -9 -$R -$W -$C 2>/dev/null
-P=""; for p in $(ls /proc | grep -E '^[0-9]+$'); do grep -qzx "ROS_DOMAIN_ID=98" /proc/$p/environ 2>/dev/null && grep -qzx "GZ_PARTITION=mount_$TAG" /proc/$p/environ 2>/dev/null && [ $p != $$ ] && P="$P $p"; done
+P=""; for p in $(ls /proc | grep -E '^[0-9]+$'); do grep -qzx "ROS_DOMAIN_ID=98" /proc/$p/environ 2>/dev/null && grep -qzx "GZ_PARTITION=mount_$TAG" /proc/$p/environ 2>/dev/null && [ $p != $$ ] && [ "$(cat /proc/$p/comm 2>/dev/null)" != sleep ] && P="$P $p"; done
 [ -n "$P" ] && { echo "cleanup:$P"; for p in $P; do kill -9 $p 2>/dev/null; done; }
 echo "$(date +%T) done $TAG rc=$rc"; exit $rc

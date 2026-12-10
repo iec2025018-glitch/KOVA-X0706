@@ -75,8 +75,9 @@ circle and still cannot see kerbs. Nothing else on the deck may reach base z 0.4
 **Seen:** walls, posts, trunks, people, vehicle sides, furniture legs, anything that crosses 0.540-0.620 m.
 **Not seen (below the plane):** kerbs (60 mm), steps, the 250 mm platform of `masqiller_test`, rocks and logs, low
 boxes, coffee-table tops (0.40-0.45 m), cliffs and holes, ramps. These must come from the D435i (decision 6) ahead
-and from the corner ToFs (decisions 3, 4) near the robot. The sim check confirms it: straight ahead, over the kerb at
-1.35 m, `/scan` returns the east wall; behind, over the platform, the west wall.
+and from the corner ToFs (decisions 3, 4) near the robot. The sim check confirms it: straight ahead, over the 60 mm kerb at
+1.35 m, and behind, over the 250 mm platform, `/scan` returns nothing (no wall in that world within 12 m), while the
+two 0.8 m posts are measured to 1 mm.
 
 The plane is fixed to the body. On a uniform slope it stays parallel to the ground; where the ground ahead is
 tilted against the body (bottom of a ramp, crest, one wheel pair on a step) the floor enters the scan at
@@ -358,7 +359,24 @@ unless l2).
 
 ### Sim check (headless, masqiller_test world, robot at (0, 0) yaw 0, ROS_DOMAIN_ID 98)
 
-__SIMCHECK__
+One run of the **default** xacro (no args, no `MASQILLER_*` environment; D435i and rear camera included),
+`swerve_sim_env` `spawn_masqiller.launch.py`, started through `~/swerve_metrics/masqiller_tests/sim_gate.sh` at
+01:30:30 (after the 01:27 stampede), 15 s of sim time, `sim/logs/run_v2default.out`:
+
+| Check | Expected | Result |
+|---|---|---|
+| `/scan` | laser_link, 1450 samples, 5.5 Hz, 0.15-12 m | laser_link, 1450 samples (0.248 deg), **5.50 Hz** (sim time), 0.15-12 m, no return < 0.5 m (no self-hits) |
+| post A / post B | 1.55 m at +48.5 deg / 2.70 m at -21.3 deg | **1.551 / 2.699 m** |
+| kerb 60 mm ahead, platform 250 mm behind | invisible (below the plane) | inf / inf (nothing else within 12 m in that world) |
+| scan noise | sigma 0.02 m | 19.6 mm per beam |
+| `/imu/{a,b,c}/data` | 200 Hz, own frames, BMI088 noise, gravity on chip z / z / x | **199.8 Hz** each, frames imu_{a,b,c}_link; accel sd 0.024 m/s^2, gyro sd 0.0034 rad/s (= datasheet density x sqrt(200)); gravity +9.81 on A z, B z, **C x** (chip x = body z); turn-on offsets visible (accel up to 0.28 m/s^2, gyro up to 0.041 rad/s = 2.3 deg/s) |
+| `/imu/data` (legacy) | 100 Hz, imu_link | 99.9 Hz, imu_link (noise off: `sensor_noise` default) |
+| `/camera_rear/image_raw` | 640 x 480, camera_rear_optical_frame | 640 x 480 rgb8, camera_rear_optical_frame; platform behind the robot and the horizon in view, no robot part (`fig_sim_cam_rear.png`; only the robot's shadow at the bottom edge) |
+| D435i colour / depth | ground ahead, no robot part | kerb at 1.35 m across the full image, post A, no robot part (`fig_sim_cam_front.png`); depth on the centre column 1.007 m at the image centre (expected 0.506 / sin 30 deg = 1.01 m), 0.624 / 0.479 m at 75 / 95 % rows |
+| ToF cliff x4 | ~0.206 m (floor, v2 cone) | 0.205-0.206 m |
+| ToF obstacle x4 | ~2.0 m (floor at the lower cone edge) | 1.93-1.97 m (rear, front-right); front-left 1.114 m = post A (1.10 m from that pod) |
+| RTF | - | **0.23** with 3 other sims running (machine loaded); cameras came out at 5.6 Hz (rear) and 10.5 / 9.6 Hz (D435i colour / depth) in sim time instead of 15 / 30 Hz because rendering was the bottleneck. Lidar, IMU and ToF rates were exact. Re-measure RTF and camera rates on an idle machine before using them as timing results |
+
 
 ## Appendix: Unitree L2 options (obsolete since 11 Dec, kept for reference)
 

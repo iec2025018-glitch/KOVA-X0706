@@ -85,6 +85,9 @@ DEFAULTS = dict(
     v_bound_margin=0.05,      # m/s: decoupled |v| <= max(|v_ekf|, |requested|) + margin
     decouple_vmax=0.06,       # m/s: the observer may only decouple to say "stopped" (|v_obs| under this) ...
     rock_gyro=0.25,           # rad/s: ... and not while the body rocks (roll/pitch rate: lever-arm and impact terms)
+    cmd_steady_s=0.30,        # s: the observer hard-syncs to the EKF while the wheel commands change and this long
+                              # after (accelerometer integration under-reads the ramps in Gazebo: impulsive servo
+                              # accelerations sampled at 100 Hz, lever-arm pitch terms)
     kmin_ref=True,            # ground reference = EKF twist x min over driven, gripping wheels of rim / predicted
     recouple_gate=0.03,       # m/s
     recouple_hold=0.25,       # s
@@ -184,7 +187,10 @@ class Observer:
             return
         ex, ey = v_ekf[0] - v[0], v_ekf[1] - v[1]
         s.innov = math.hypot(ex, ey)
-        if s.coupled:
+        if s.coupled and not ctx.get('cmd_steady', True):
+            v[0], v[1] = v_ekf[0], v_ekf[1]
+            s.t_over = None
+        elif s.coupled:
             if s.innov > P['decouple_gate']:
                 s.t_over = t if s.t_over is None else s.t_over
             else:
@@ -433,6 +439,7 @@ class Detector:
             all(abs(x) * s.P['wheel_radius'] < 0.005 for x in inp['w'])
         r = s.P['wheel_radius']
         return dict(lsq_rms=rms, any_sat=sat, any_droop=any(s.droop), stop_cmd=stop,
+                    cmd_steady=inp.get('cmd_steady', True),
                     wheels_stopped=all(abs(x) * r < 0.01 for x in inp['w']),
                     v_req=max(abs(c) for c in cmd) * r if cmd is not None else 0.0)
 
@@ -588,6 +595,8 @@ class Core:
         s.deg = Degrader(s.P) if s.P['degrade'] else None
         s.current = None
         s.ideal_w = None
+        s.t_cmd_change = -1e9
+        s.odom_t = None
 
     def deliver(s, t):
         if s.deg is None:
@@ -623,6 +632,10 @@ class Core:
             s.xy = [(sx * s.P['half_wheelbase'], sy * (s.P['half_track_home'] + (wl if sy > 0 else wr)))
                     for sx, sy in SIGNS]
 
+    def on_odom(s, t):
+        """wheel odometry heartbeat: without fresh /odom the EKF only dead-reckons its acceleration state."""
+        s.odom_t = t
+
     def on_ekf(s, t, vx, vy, wz):
         s.deliver(t)
         if s.deg is not None and s.ideal_w is not None and s.js is not None:
@@ -637,13 +650,15 @@ class Core:
         s.deliver(t)
         r, p, _ = rpy_of(q)
         s.imu = (t, dict(roll=r, pitch=p, wz=g[2]))
-        ekf = s.ekf[1][:2] if s.ekf is not None and t - s.ekf[0] < s.stale else None
         inp = s.inputs(t)
+        ekf = inp['ekf'][:2] if inp is not None and inp['ekf'] is not None else None
         ctx = s.det.observer_ctx(inp) if inp is not None else {}
         s.det.obs.imu(t, q, f, g, ekf, ctx)
 
     def on_cmd(s, t, data):
         if len(data) == 4:
+            if s.cmd is None or max(abs(a - b) for a, b in zip(data, s.cmd[1])) * s.P['wheel_radius'] > 0.004:
+                s.t_cmd_change = t
             s.cmd = (t, list(data))
 
     def on_motor(s, t, d):
@@ -678,10 +693,12 @@ class Core:
         tof = [s.tof[i] if s.tof_t[i] is not None and t - s.tof_t[i] < 0.5 else None for i in range(4)]
         return dict(w=s.js['w'], steer=s.js['steer'], spring=s.js['spring'], effort=s.js['effort'],
                     cmd=s.cmd[1] if fresh(s.cmd, 1.0) else None, xy=s.xy,
-                    ekf=s.ekf[1] if fresh(s.ekf) else None, imu=s.imu[1] if fresh(s.imu) else None,
+                    ekf=s.ekf[1] if fresh(s.ekf) and (s.odom_t is None or t - s.odom_t < s.stale) else None,
+                    imu=s.imu[1] if fresh(s.imu) else None,
                     tof=tof if any(x is not None for x in tof) else None, tof_exp=s.tof_exp,
                     motor=s.motor[1] if fresh(s.motor, s.P['motor_timeout']) else None,
-                    current=s.current[1] if fresh(s.current) else None, degraded=s.deg is not None)
+                    current=s.current[1] if fresh(s.current) else None, degraded=s.deg is not None,
+                    cmd_steady=t - s.t_cmd_change >= s.P['cmd_steady_s'])
 
     def tick(s, t):
         inp = s.inputs(t)
@@ -731,6 +748,7 @@ def main():
                                   lambda m: c.on_js(s.now(), list(m.name), list(m.position), list(m.velocity), list(m.effort)), 50)
             s.create_subscription(Odometry, '/odometry/filtered', lambda m: c.on_ekf(
                 s.now(), m.twist.twist.linear.x, m.twist.twist.linear.y, m.twist.twist.angular.z), 20)
+            s.create_subscription(Odometry, '/odom', lambda m: c.on_odom(s.now()), 20)
             s.create_subscription(Imu, imu_topic, lambda m: c.on_imu(
                 s.now(), (m.orientation.x, m.orientation.y, m.orientation.z, m.orientation.w),
                 (m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z),
@@ -783,7 +801,7 @@ def main():
             s.pub_stuck.publish(s.Bool(data=bool(out['stuck'])))
             s.pub_slip.publish(s.F64A(data=[float(w['slip']) for w in out['wheels']]))
             for ev in s.core.det.events:
-                lvl = s.get_logger().warn if ev[3] in ('STUCK', 'HANGING', 'BLOCKED') else s.get_logger().info
+                lvl = s.get_logger().warning if ev[3] in ('STUCK', 'HANGING', 'BLOCKED') else s.get_logger().info
                 lvl(f'{ev[1]}: {ev[2]} -> {ev[3]}')
             s.core.det.events.clear()
             s.k += 1

@@ -45,7 +45,7 @@ class DepthNoise(Node):
             z = np.frombuffer(bytes(m.data), dtype=np.uint16).reshape(m.height, m.width).astype(np.float64) * 1e-3
             z[z == 0] = np.nan
         else:
-            self.get_logger().warn(f'unsupported encoding {m.encoding}', once=True)
+            self.get_logger().warning(f'unsupported encoding {m.encoding}', once=True)
             return
         ok = np.isfinite(z) & (z > 0)
         sd = np.hypot(self.sigma0, self.k * np.where(ok, z, 0.0) ** 2)

@@ -24,35 +24,35 @@ static const float W_BLEND_LO = 1.8750f, W_BLEND_HI = 2.5000f;   // rad/s: low-s
 static const MotorModel MOTOR = { 18.8f, 0.32410f, 10.0500f, 0.08f, 0.2972f, 0.006659f, 0.0f };
 static const float BRAKE_SCALE = 0.0883f;   // eta^2: PI scale while the motor is back-driven
   #if LOOP_HZ == 100   // wn lo 6.6 / hi 9.4 rad/s; worst PM/GM lo 47 deg 7.1 dB, hi 48 deg 7.8 dB
-  static const PiGains GAINS_LO = { 8.9250f, 30.484f };
-  static const PiGains GAINS_HI = { 12.9224f, 62.528f };
+  static const PiGains GAINS_LO = { 8.9301f, 30.502f };
+  static const PiGains GAINS_HI = { 12.9298f, 62.564f };
   #elif LOOP_HZ == 200   // wn lo 7.2 / hi 11.3 rad/s; worst PM/GM lo 48 deg 7.3 dB, hi 48 deg 7.7 dB
-  static const PiGains GAINS_LO = { 9.7940f, 36.482f };
-  static const PiGains GAINS_HI = { 15.5285f, 89.553f };
+  static const PiGains GAINS_LO = { 9.7996f, 36.503f };
+  static const PiGains GAINS_HI = { 15.5374f, 89.604f };
   #elif LOOP_HZ == 500   // wn lo 8.6 / hi 13.5 rad/s; worst PM/GM lo 46 deg 6.9 dB, hi 46 deg 7.2 dB
-  static const PiGains GAINS_LO = { 11.7847f, 52.249f };
-  static const PiGains GAINS_HI = { 18.6473f, 128.257f };
-  #elif LOOP_HZ == 1000   // wn lo 9.4 / hi 14.8 rad/s; worst PM/GM lo 46 deg 6.9 dB, hi 46 deg 7.3 dB
-  static const PiGains GAINS_LO = { 12.9224f, 62.528f };
-  static const PiGains GAINS_HI = { 20.4298f, 153.491f };
+  static const PiGains GAINS_LO = { 11.7914f, 52.279f };
+  static const PiGains GAINS_HI = { 18.6580f, 128.331f };
+  #elif LOOP_HZ == 1000   // wn lo 9.4 / hi 14.8 rad/s; worst PM/GM lo 45 deg 6.9 dB, hi 46 deg 7.3 dB
+  static const PiGains GAINS_LO = { 12.9298f, 62.564f };
+  static const PiGains GAINS_HI = { 20.4415f, 153.579f };
   #else
   #error "LOOP_HZ must be 100, 200, 500 or 1000"
   #endif
 #elif MOTOR_VARIANT == 0 && DRIVER_VNH5019 == 0   // jgb37_520_12v_330rpm + l298n
 static const MotorModel MOTOR = { 18.8f, 0.32410f, 10.6500f, 0.08f, 0.2972f, 0.006659f, 1.9f };
 static const float BRAKE_SCALE = 0.0883f;   // eta^2: PI scale while the motor is back-driven
-  #if LOOP_HZ == 100   // wn lo 6.6 / hi 9.4 rad/s; worst PM/GM lo 47 deg 7.3 dB, hi 48 deg 7.9 dB
-  static const PiGains GAINS_LO = { 9.5407f, 32.523f };
-  static const PiGains GAINS_HI = { 13.8054f, 66.710f };
+  #if LOOP_HZ == 100   // wn lo 6.6 / hi 9.4 rad/s; worst PM/GM lo 47 deg 7.2 dB, hi 48 deg 7.9 dB
+  static const PiGains GAINS_LO = { 9.5452f, 32.538f };
+  static const PiGains GAINS_HI = { 13.8119f, 66.742f };
   #elif LOOP_HZ == 200   // wn lo 7.2 / hi 11.3 rad/s; worst PM/GM lo 48 deg 7.4 dB, hi 48 deg 7.8 dB
-  static const PiGains GAINS_LO = { 10.4678f, 38.922f };
-  static const PiGains GAINS_HI = { 16.5858f, 95.542f };
+  static const PiGains GAINS_LO = { 10.4728f, 38.940f };
+  static const PiGains GAINS_HI = { 16.5936f, 95.587f };
   #elif LOOP_HZ == 500   // wn lo 8.6 / hi 13.5 rad/s; worst PM/GM lo 46 deg 7.0 dB, hi 46 deg 7.3 dB
-  static const PiGains GAINS_LO = { 12.5916f, 55.743f };
-  static const PiGains GAINS_HI = { 19.9133f, 136.835f };
-  #elif LOOP_HZ == 1000   // wn lo 9.4 / hi 14.8 rad/s; worst PM/GM lo 46 deg 7.0 dB, hi 47 deg 7.4 dB
-  static const PiGains GAINS_LO = { 13.8054f, 66.710f };
-  static const PiGains GAINS_HI = { 21.8150f, 163.757f };
+  static const PiGains GAINS_LO = { 12.5975f, 55.770f };
+  static const PiGains GAINS_HI = { 19.9226f, 136.900f };
+  #elif LOOP_HZ == 1000   // wn lo 9.4 / hi 14.8 rad/s; worst PM/GM lo 46 deg 7.0 dB, hi 47 deg 7.3 dB
+  static const PiGains GAINS_LO = { 13.8119f, 66.742f };
+  static const PiGains GAINS_HI = { 21.8253f, 163.834f };
   #else
   #error "LOOP_HZ must be 100, 200, 500 or 1000"
   #endif
@@ -60,17 +60,17 @@ static const float BRAKE_SCALE = 0.0883f;   // eta^2: PI scale while the motor i
 static const MotorModel MOTOR = { 18.8f, 0.32410f, 10.0500f, 0.08f, 0.6000f, 0.006659f, 0.0f };
 static const float BRAKE_SCALE = 0.3600f;   // eta^2: PI scale while the motor is back-driven
   #if LOOP_HZ == 100   // wn lo 7.2 / hi 10.3 rad/s; worst PM/GM lo 47 deg 6.5 dB, hi 47 deg 6.9 dB
-  static const PiGains GAINS_LO = { 4.6442f, 17.907f };
-  static const PiGains GAINS_HI = { 6.7906f, 36.731f };
+  static const PiGains GAINS_LO = { 4.6437f, 17.906f };
+  static const PiGains GAINS_HI = { 6.7900f, 36.728f };
   #elif LOOP_HZ == 200   // wn lo 7.9 / hi 12.4 rad/s; worst PM/GM lo 47 deg 6.5 dB, hi 47 deg 6.7 dB
-  static const PiGains GAINS_LO = { 5.1108f, 21.430f };
-  static const PiGains GAINS_HI = { 8.1901f, 52.606f };
+  static const PiGains GAINS_LO = { 5.1103f, 21.428f };
+  static const PiGains GAINS_HI = { 8.1893f, 52.601f };
   #elif LOOP_HZ == 500   // wn lo 8.6 / hi 13.5 rad/s; worst PM/GM lo 49 deg 6.9 dB, hi 48 deg 7.0 dB
-  static const PiGains GAINS_LO = { 5.6213f, 25.647f };
-  static const PiGains GAINS_HI = { 8.9899f, 62.956f };
+  static const PiGains GAINS_LO = { 5.6208f, 25.644f };
+  static const PiGains GAINS_HI = { 8.9890f, 62.950f };
   #elif LOOP_HZ == 1000   // wn lo 9.4 / hi 14.8 rad/s; worst PM/GM lo 49 deg 6.8 dB, hi 48 deg 7.1 dB
-  static const PiGains GAINS_LO = { 6.1797f, 30.692f };
-  static const PiGains GAINS_HI = { 9.8648f, 75.342f };
+  static const PiGains GAINS_LO = { 6.1792f, 30.690f };
+  static const PiGains GAINS_HI = { 9.8639f, 75.335f };
   #else
   #error "LOOP_HZ must be 100, 200, 500 or 1000"
   #endif
@@ -78,89 +78,89 @@ static const float BRAKE_SCALE = 0.3600f;   // eta^2: PI scale while the motor i
 static const MotorModel MOTOR = { 18.8f, 0.32410f, 10.6500f, 0.08f, 0.6000f, 0.006659f, 1.9f };
 static const float BRAKE_SCALE = 0.3600f;   // eta^2: PI scale while the motor is back-driven
   #if LOOP_HZ == 100   // wn lo 7.2 / hi 10.3 rad/s; worst PM/GM lo 47 deg 6.6 dB, hi 47 deg 7.0 dB
-  static const PiGains GAINS_LO = { 4.9377f, 18.968f };
-  static const PiGains GAINS_HI = { 7.2113f, 38.906f };
+  static const PiGains GAINS_LO = { 4.9382f, 18.969f };
+  static const PiGains GAINS_HI = { 7.2120f, 38.910f };
   #elif LOOP_HZ == 200   // wn lo 7.9 / hi 12.4 rad/s; worst PM/GM lo 48 deg 6.7 dB, hi 47 deg 6.9 dB
-  static const PiGains GAINS_LO = { 5.4320f, 22.700f };
-  static const PiGains GAINS_HI = { 8.6936f, 55.721f };
+  static const PiGains GAINS_LO = { 5.4325f, 22.701f };
+  static const PiGains GAINS_HI = { 8.6944f, 55.726f };
   #elif LOOP_HZ == 500   // wn lo 9.4 / hi 13.5 rad/s; worst PM/GM lo 45 deg 6.2 dB, hi 48 deg 7.2 dB
-  static const PiGains GAINS_LO = { 6.5642f, 32.510f };
-  static const PiGains GAINS_HI = { 9.5408f, 66.684f };
+  static const PiGains GAINS_LO = { 6.5648f, 32.513f };
+  static const PiGains GAINS_HI = { 9.5416f, 66.690f };
   #elif LOOP_HZ == 1000   // wn lo 9.4 / hi 16.2 rad/s; worst PM/GM lo 49 deg 7.0 dB, hi 45 deg 6.5 dB
-  static const PiGains GAINS_LO = { 6.5642f, 32.510f };
-  static const PiGains GAINS_HI = { 11.4814f, 95.505f };
+  static const PiGains GAINS_LO = { 6.5648f, 32.513f };
+  static const PiGains GAINS_HI = { 11.4824f, 95.513f };
   #else
   #error "LOOP_HZ must be 100, 200, 500 or 1000"
   #endif
 #elif MOTOR_VARIANT == 2 && DRIVER_VNH5019 == 1   // jgb37_520_12v_107rpm + vnh5019
 static const MotorModel MOTOR = { 56.0f, 1.01740f, 10.0500f, 0.06f, 0.2537f, 0.010833f, 0.0f };
 static const float BRAKE_SCALE = 0.0643f;   // eta^2: PI scale while the motor is back-driven
-  #if LOOP_HZ == 100   // wn lo 13.5 / hi 17.7 rad/s; worst PM/GM lo 49 deg 7.5 dB, hi 45 deg 7.4 dB
-  static const PiGains GAINS_LO = { 10.3866f, 77.108f };
-  static const PiGains GAINS_HI = { 13.9131f, 132.161f };
-  #elif LOOP_HZ == 200   // wn lo 16.2 / hi 23.2 rad/s; worst PM/GM lo 49 deg 7.6 dB, hi 45 deg 7.4 dB
-  static const PiGains GAINS_LO = { 12.6306f, 110.434f };
-  static const PiGains GAINS_HI = { 18.5298f, 226.520f };
-  #elif LOOP_HZ == 500   // wn lo 19.4 / hi 27.7 rad/s; worst PM/GM lo 48 deg 7.4 dB, hi 47 deg 8.2 dB
-  static const PiGains GAINS_LO = { 15.3161f, 158.163f };
-  static const PiGains GAINS_HI = { 22.3759f, 324.421f };
-  #elif LOOP_HZ == 1000   // wn lo 21.2 / hi 30.3 rad/s; worst PM/GM lo 46 deg 7.3 dB, hi 47 deg 8.5 dB
-  static const PiGains GAINS_LO = { 16.8508f, 189.280f };
-  static const PiGains GAINS_HI = { 24.5740f, 388.248f };
+  #if LOOP_HZ == 100   // wn lo 13.5 / hi 14.8 rad/s; worst PM/GM lo 48 deg 7.3 dB, hi 45 deg 6.8 dB
+  static const PiGains GAINS_LO = { 10.5559f, 78.224f };
+  static const PiGains GAINS_HI = { 11.6431f, 93.614f };
+  #elif LOOP_HZ == 200   // wn lo 16.2 / hi 17.7 rad/s; worst PM/GM lo 49 deg 7.5 dB, hi 47 deg 7.1 dB
+  static const PiGains GAINS_LO = { 12.8324f, 112.031f };
+  static const PiGains GAINS_HI = { 14.1334f, 134.073f };
+  #elif LOOP_HZ == 500   // wn lo 19.4 / hi 21.2 rad/s; worst PM/GM lo 47 deg 7.3 dB, hi 46 deg 7.1 dB
+  static const PiGains GAINS_LO = { 15.5567f, 160.451f };
+  static const PiGains GAINS_HI = { 17.1137f, 192.018f };
+  #elif LOOP_HZ == 1000   // wn lo 21.2 / hi 21.2 rad/s; worst PM/GM lo 46 deg 7.1 dB, hi 48 deg 7.8 dB
+  static const PiGains GAINS_LO = { 17.1137f, 192.018f };
+  static const PiGains GAINS_HI = { 17.1137f, 192.018f };
   #else
   #error "LOOP_HZ must be 100, 200, 500 or 1000"
   #endif
 #elif MOTOR_VARIANT == 2 && DRIVER_VNH5019 == 0   // jgb37_520_12v_107rpm + l298n
 static const MotorModel MOTOR = { 56.0f, 1.01740f, 10.6500f, 0.06f, 0.2537f, 0.010833f, 1.9f };
 static const float BRAKE_SCALE = 0.0643f;   // eta^2: PI scale while the motor is back-driven
-  #if LOOP_HZ == 100   // wn lo 13.5 / hi 17.7 rad/s; worst PM/GM lo 49 deg 7.6 dB, hi 46 deg 7.6 dB
-  static const PiGains GAINS_LO = { 11.0467f, 81.574f };
-  static const PiGains GAINS_HI = { 14.7774f, 139.816f };
-  #elif LOOP_HZ == 200   // wn lo 17.7 / hi 23.2 rad/s; worst PM/GM lo 45 deg 6.9 dB, hi 46 deg 7.6 dB
-  static const PiGains GAINS_LO = { 14.7774f, 139.816f };
-  static const PiGains GAINS_HI = { 19.6616f, 239.640f };
-  #elif LOOP_HZ == 500   // wn lo 19.4 / hi 27.7 rad/s; worst PM/GM lo 48 deg 7.6 dB, hi 48 deg 8.4 dB
-  static const PiGains GAINS_LO = { 16.2616f, 167.324f };
-  static const PiGains GAINS_HI = { 23.7304f, 343.211f };
-  #elif LOOP_HZ == 1000   // wn lo 21.2 / hi 30.3 rad/s; worst PM/GM lo 47 deg 7.4 dB, hi 48 deg 8.6 dB
-  static const PiGains GAINS_LO = { 17.8853f, 200.243f };
-  static const PiGains GAINS_HI = { 26.0558f, 410.735f };
+  #if LOOP_HZ == 100   // wn lo 13.5 / hi 14.8 rad/s; worst PM/GM lo 49 deg 7.4 dB, hi 46 deg 7.0 dB
+  static const PiGains GAINS_LO = { 11.2482f, 82.921f };
+  static const PiGains GAINS_HI = { 12.4006f, 99.235f };
+  #elif LOOP_HZ == 200   // wn lo 16.2 / hi 17.7 rad/s; worst PM/GM lo 49 deg 7.6 dB, hi 47 deg 7.3 dB
+  static const PiGains GAINS_LO = { 13.6613f, 118.759f };
+  static const PiGains GAINS_HI = { 15.0405f, 142.124f };
+  #elif LOOP_HZ == 500   // wn lo 19.4 / hi 21.2 rad/s; worst PM/GM lo 47 deg 7.5 dB, hi 46 deg 7.3 dB
+  static const PiGains GAINS_LO = { 16.5492f, 170.086f };
+  static const PiGains GAINS_HI = { 18.1997f, 203.550f };
+  #elif LOOP_HZ == 1000   // wn lo 21.2 / hi 21.2 rad/s; worst PM/GM lo 46 deg 7.2 dB, hi 49 deg 7.9 dB
+  static const PiGains GAINS_LO = { 18.1997f, 203.550f };
+  static const PiGains GAINS_HI = { 18.1997f, 203.550f };
   #else
   #error "LOOP_HZ must be 100, 200, 500 or 1000"
   #endif
 #elif MOTOR_VARIANT == 3 && DRIVER_VNH5019 == 1   // jgb37_520_12v_107rpm_enc + vnh5019
 static const MotorModel MOTOR = { 56.0f, 0.98170f, 10.0500f, 0.1f, 0.4359f, 0.010833f, 0.0f };
 static const float BRAKE_SCALE = 0.1900f;   // eta^2: PI scale while the motor is back-driven
-  #if LOOP_HZ == 100   // wn lo 14.8 / hi 19.4 rad/s; worst PM/GM lo 50 deg 7.2 dB, hi 45 deg 7.0 dB
-  static const PiGains GAINS_LO = { 6.5760f, 55.901f };
-  static const PiGains GAINS_HI = { 8.9130f, 95.812f };
-  #elif LOOP_HZ == 200   // wn lo 17.7 / hi 23.2 rad/s; worst PM/GM lo 50 deg 7.2 dB, hi 49 deg 7.8 dB
-  static const PiGains GAINS_LO = { 8.0631f, 80.061f };
-  static const PiGains GAINS_HI = { 10.8598f, 137.222f };
-  #elif LOOP_HZ == 500   // wn lo 21.2 / hi 30.3 rad/s; worst PM/GM lo 48 deg 7.0 dB, hi 46 deg 7.6 dB
-  static const PiGains GAINS_LO = { 9.8427f, 114.663f };
-  static const PiGains GAINS_HI = { 14.5213f, 235.194f };
-  #elif LOOP_HZ == 1000   // wn lo 23.2 / hi 33.2 rad/s; worst PM/GM lo 46 deg 6.8 dB, hi 46 deg 7.8 dB
-  static const PiGains GAINS_LO = { 10.8598f, 137.222f };
-  static const PiGains GAINS_HI = { 15.9780f, 281.467f };
+  #if LOOP_HZ == 100   // wn lo 14.8 / hi 16.2 rad/s; worst PM/GM lo 50 deg 7.0 dB, hi 46 deg 6.5 dB
+  static const PiGains GAINS_LO = { 6.6842f, 56.665f };
+  static const PiGains GAINS_HI = { 7.4041f, 67.813f };
+  #elif LOOP_HZ == 200   // wn lo 17.7 / hi 19.4 rad/s; worst PM/GM lo 49 deg 7.1 dB, hi 46 deg 6.7 dB
+  static const PiGains GAINS_LO = { 8.1916f, 81.155f };
+  static const PiGains GAINS_HI = { 9.0531f, 97.121f };
+  #elif LOOP_HZ == 500   // wn lo 21.2 / hi 21.2 rad/s; worst PM/GM lo 47 deg 6.9 dB, hi 49 deg 7.5 dB
+  static const PiGains GAINS_LO = { 9.9955f, 116.229f };
+  static const PiGains GAINS_HI = { 9.9955f, 116.229f };
+  #elif LOOP_HZ == 1000   // wn lo 21.2 / hi 23.2 rad/s; worst PM/GM lo 50 deg 7.5 dB, hi 48 deg 7.3 dB
+  static const PiGains GAINS_LO = { 9.9955f, 116.229f };
+  static const PiGains GAINS_HI = { 11.0265f, 139.097f };
   #else
   #error "LOOP_HZ must be 100, 200, 500 or 1000"
   #endif
 #elif MOTOR_VARIANT == 3 && DRIVER_VNH5019 == 0   // jgb37_520_12v_107rpm_enc + l298n
 static const MotorModel MOTOR = { 56.0f, 0.98170f, 10.6500f, 0.1f, 0.4359f, 0.010833f, 1.9f };
 static const float BRAKE_SCALE = 0.1900f;   // eta^2: PI scale while the motor is back-driven
-  #if LOOP_HZ == 100   // wn lo 14.8 / hi 19.4 rad/s; worst PM/GM lo 50 deg 7.3 dB, hi 45 deg 7.1 dB
-  static const PiGains GAINS_LO = { 7.0084f, 59.097f };
-  static const PiGains GAINS_HI = { 9.4790f, 101.291f };
-  #elif LOOP_HZ == 200   // wn lo 17.7 / hi 23.2 rad/s; worst PM/GM lo 50 deg 7.4 dB, hi 49 deg 8.0 dB
-  static const PiGains GAINS_LO = { 8.5805f, 84.639f };
-  static const PiGains GAINS_HI = { 11.5372f, 145.069f };
-  #elif LOOP_HZ == 500   // wn lo 21.2 / hi 30.3 rad/s; worst PM/GM lo 48 deg 7.1 dB, hi 46 deg 7.8 dB
-  static const PiGains GAINS_LO = { 10.4619f, 121.219f };
-  static const PiGains GAINS_HI = { 15.4080f, 248.643f };
-  #elif LOOP_HZ == 1000   // wn lo 23.2 / hi 33.2 rad/s; worst PM/GM lo 46 deg 6.9 dB, hi 46 deg 8.0 dB
-  static const PiGains GAINS_LO = { 11.5372f, 145.069f };
-  static const PiGains GAINS_HI = { 16.9480f, 297.562f };
+  #if LOOP_HZ == 100   // wn lo 14.8 / hi 16.2 rad/s; worst PM/GM lo 49 deg 7.1 dB, hi 46 deg 6.7 dB
+  static const PiGains GAINS_LO = { 7.1371f, 60.028f };
+  static const PiGains GAINS_HI = { 7.8997f, 71.838f };
+  #elif LOOP_HZ == 200   // wn lo 17.7 / hi 19.4 rad/s; worst PM/GM lo 49 deg 7.2 dB, hi 47 deg 6.9 dB
+  static const PiGains GAINS_LO = { 8.7339f, 85.971f };
+  static const PiGains GAINS_HI = { 9.6466f, 102.886f };
+  #elif LOOP_HZ == 500   // wn lo 21.2 / hi 23.2 rad/s; worst PM/GM lo 47 deg 7.0 dB, hi 45 deg 6.7 dB
+  static const PiGains GAINS_LO = { 10.6450f, 123.128f };
+  static const PiGains GAINS_HI = { 11.7372f, 147.352f };
+  #elif LOOP_HZ == 1000   // wn lo 23.2 / hi 23.2 rad/s; worst PM/GM lo 45 deg 6.8 dB, hi 48 deg 7.5 dB
+  static const PiGains GAINS_LO = { 11.7372f, 147.352f };
+  static const PiGains GAINS_HI = { 11.7372f, 147.352f };
   #else
   #error "LOOP_HZ must be 100, 200, 500 or 1000"
   #endif

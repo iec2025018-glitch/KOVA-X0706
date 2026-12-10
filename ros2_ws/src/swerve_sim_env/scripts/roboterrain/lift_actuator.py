@@ -43,7 +43,7 @@ class LiftActuator(Node):
 
     def on_target(self, m):
         if len(m.data) != len(JOINTS):
-            self.get_logger().warn(f'expected {len(JOINTS)} lift targets, got {len(m.data)}', throttle_duration_sec=5.0)
+            self.get_logger().warning(f'expected {len(JOINTS)} lift targets, got {len(m.data)}', throttle_duration_sec=5.0)
             return
         self.target = [min(self.hi, max(self.lo, v)) for v in m.data]
         if self.cmd is None:    # start from where the carriages really are, so the first move is not a jump

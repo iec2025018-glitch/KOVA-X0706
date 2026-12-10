@@ -317,7 +317,7 @@ def job_mc(args):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--quick', action='store_true')
     ap.add_argument('--reuse', action='store_true', help='reuse the designs in results/summary.json')
-    ap.add_argument('--procs', type=int, default=max(1, (os.cpu_count() or 2) - 2))
+    ap.add_argument('--procs', type=int, default=4)   # shared machine: keep the pool small
     a = ap.parse_args()
     os.makedirs(f'{HERE}/results', exist_ok=True); os.makedirs(f'{HERE}/plots', exist_ok=True)
     drivers = DRIVERS; variants = VARIANTS; rates = RATES

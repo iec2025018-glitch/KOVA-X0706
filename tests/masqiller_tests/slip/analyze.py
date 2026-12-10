@@ -58,7 +58,7 @@ def replay(rows, params):
     outs = []
     next_tick = None
     for t, k, d, sc in rows:
-        if k in ('scenario', 'mark', 'live', 'gt', 'odom'):
+        if k in ('scenario', 'mark', 'live', 'gt'):
             continue
         if next_tick is None:
             next_tick = t
@@ -69,6 +69,8 @@ def replay(rows, params):
             next_tick += 1.0 / rate
         if k == 'js':
             core.on_js(t, d['n'], d['p'], d['v'], d['e'])
+        elif k == 'odom':
+            core.on_odom(t)
         elif k == 'ekf':
             core.on_ekf(t, *d)
         elif k == 'imu':

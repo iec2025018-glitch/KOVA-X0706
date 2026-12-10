@@ -130,7 +130,7 @@ class TerrainNode(Node):
             try:
                 tf = self.tf_buf.lookup_transform(self.base_frame, frame, rclpy.time.Time())
             except Exception as e:                           # noqa: BLE001
-                self.get_logger().warn(f'no TF {self.base_frame} <- {frame} yet: {e}', throttle_duration_sec=5.0)
+                self.get_logger().warning(f'no TF {self.base_frame} <- {frame} yet: {e}', throttle_duration_sec=5.0)
                 return None
             t = tf.transform.translation
             self.T = (quat_to_rot(tf.transform.rotation), np.array([t.x, t.y, t.z]))

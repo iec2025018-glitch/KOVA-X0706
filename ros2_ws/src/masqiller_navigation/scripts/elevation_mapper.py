@@ -213,7 +213,7 @@ class ElevationMapper(Node):
             img = np.frombuffer(m.data, dtype=np.uint16).reshape(H, m.step // 2)[:, :W]
             d = img[np.ix_(vs, us)].reshape(-1).astype(np.float64) * 1e-3
         else:
-            self.get_logger().warn(f'unsupported depth encoding {m.encoding}', throttle_duration_sec=10.0)
+            self.get_logger().warning(f'unsupported depth encoding {m.encoding}', throttle_duration_sec=10.0)
             return
         ok = np.isfinite(d) & (d > self.min_range) & (d < self.max_range)
         if not ok.any():
@@ -233,7 +233,7 @@ class ElevationMapper(Node):
                 tb = self.tfb.lookup_transform(self.map_frame, self.base_frame, Time()).transform
         except Exception as e:  # noqa: BLE001
             self.stats['tf_fail'] += 1
-            self.get_logger().warn(f'tf: {e}', throttle_duration_sec=5.0)
+            self.get_logger().warning(f'tf: {e}', throttle_duration_sec=5.0)
             return
         Rbc, tbc = self.T_bc
         pb = pc @ Rbc.T + tbc                # base frame (body)

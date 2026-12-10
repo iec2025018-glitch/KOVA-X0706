@@ -80,7 +80,7 @@ class SwerveOdometry(Node):
             return
         gap = t - self.last_t
         if gap > 0.05:
-            self.get_logger().warn(f'joint_states gap {gap:.3f} s (v=({vx:.2f},{vy:.2f},{wz:.2f}))',
+            self.get_logger().warning(f'joint_states gap {gap:.3f} s (v=({vx:.2f},{vy:.2f},{wz:.2f}))',
                                    throttle_duration_sec=1.0)
         dt = min(gap, 0.2)                      # a stalled stream must not produce a jump
         self.last_t = t
