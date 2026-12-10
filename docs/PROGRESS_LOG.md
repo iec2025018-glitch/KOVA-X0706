@@ -988,3 +988,4 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - The front wheels never left the ground; pitch 2.4°; margin ≥ 33.2°.
   - This is expected: the step is taller than the 40 mm wheel radius, so the wheel cannot roll over it. It needs the lift/inchworm manoeuvre (D4).
   - Remaining: lift-80 steps, 60 mm, ditch, 20° side slope, gap, 5° slope, and the η 0.6 pass.
+- **04:30 — D2 probe, row 3:** 45 mm at lift 80 mm also stalls (x 0.82 m, margin ≥ 29.2°). Raising the body does not help, so belly clearance is not the limit; wheel geometry plus torque is.

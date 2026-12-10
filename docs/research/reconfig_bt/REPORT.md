@@ -84,6 +84,9 @@ from the full probe (both η passes).
 **Second row (45 mm, same setup):** stall at x = 0.82 m; front wheel z peak 0.040 m (never left the ground; 45 mm is
 taller than the 40 mm wheel radius, so it cannot be rolled at all); pitch 2.4°; margin ≥ 33.2°; guard "ok".
 
+**Third row (45 mm, lift 80 mm):** same stall (x 0.82 m, front wheel z 0.040 m); pitch 1.2°; margin ≥ 29.2°. Raising the
+body does not help: belly clearance is not the limit; the wheel-radius geometry plus drive torque is.
+
 - **probe1** (`results/probe.csv`, `results/probe1.txt`): validation_courses, motor_model on, guard on. Steps 30/45/60 mm, 120 mm ditch at lift 0 vs 80 mm, 20° side slope narrow+high vs home, 560 mm gap at w −0.09, 5° slope; two motor passes (m330, m330_eta06). Sets `step_climb_max` (now 0.040).
 - **mix1** (`results/mixed.csv`, `results/mix1.txt`, `traces/`): `worlds/reconfig_mixed.sdf` (560 mm gap, 60 mm rock, 25° side slope with twisted transitions, C4 ditch). Modes: anticipatory, reactive, fixed_home, fixed_narrow_high. Metrics: success, time, minimum margin, peak roll/pitch per window, slip/stuck onsets, recoveries, BT events. This is the **E3 gate**.
 

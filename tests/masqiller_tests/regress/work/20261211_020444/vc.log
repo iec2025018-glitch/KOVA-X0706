@@ -27,3 +27,6 @@ REGRESS {"id": "vc.odom_gap.odom_resumed", "value": true, "detail": "280 /odom m
 REGRESS {"id": "vc.odom_gap.nodes_lost", "value": 0, "detail": "all 21 nodes alive", "unit": ""}
 REGRESS {"id": "vc.odom_gap.gap_warning_logged", "value": true, "detail": "\"joint_states gap\" lines in the spawn log 0 -> 1", "unit": ""}
 stage odom_gap: 21 s wall, sim t 22.7
+REGRESS {"id": "vc.ekf.drift_20s_m", "value": 0.0, "detail": "/odometry/filtered over 20.0 s sim at rest", "unit": "m"}
+REGRESS {"id": "vc.ekf.wheel_odom_drift_20s_m", "value": 0.0, "detail": "/odom over the same window", "unit": "m"}
+stage ekf: 93 s wall, sim t 45.8
