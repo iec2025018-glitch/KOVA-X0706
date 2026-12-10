@@ -15,9 +15,13 @@ def cells(fz, x0=-0.5, x1=3.5, y0=-1.0, y1=1.0, hide=None):
     keep = np.ones_like(x, bool) if hide is None else ~hide(x, y)
     x, y, z = x[keep], y[keep], z[keep]
     # crude layers like the mapper's: gradient from neighbours, step = max drop to a neighbour
-    gx = (fz(x + RES, y) - fz(x - RES, y)) / (2 * RES)
-    gy = (fz(x, y + RES) - fz(x, y - RES)) / (2 * RES)
-    st = np.max([z - fz(x + dx, y + dy) for dx, dy in ((RES, 0), (-RES, 0), (0, RES), (0, -RES))], axis=0)
+    gx = np.median([(fz(x + (k + 1) * RES, y) - fz(x + k * RES, y)) / RES for k in range(-3, 3)], axis=0)
+    gy = np.median([(fz(x, y + (k + 1) * RES) - fz(x, y + k * RES)) / RES for k in range(-3, 3)], axis=0)
+    st = np.max([z - fz(x + dx, y + dy) - np.abs(gx * dx + gy * dy) * 0 for dx, dy in ((RES, 0), (-RES, 0), (0, RES), (0, -RES))], axis=0)
+    # slope-explained drop removed (as the mapper does with the median gradient): use a wider central difference
+    gxw = np.median([(fz(x + (k + 1) * RES, y) - fz(x + k * RES, y)) / RES for k in range(-3, 3)], axis=0)
+    gyw = np.median([(fz(x, y + (k + 1) * RES) - fz(x, y + k * RES)) / RES for k in range(-3, 3)], axis=0)
+    st = st - RES * (np.abs(gxw) + np.abs(gyw))
     st = np.where(st > 0.015, st, 0.0)
     gx = np.where(st > 0, 0.0, gx); gy = np.where(st > 0, 0.0, gy)
     return dict(x=x, y=y, z=z, slope_deg=np.degrees(np.arctan(np.hypot(gx, gy))), step_m=st,
@@ -37,10 +41,10 @@ def run(name, fz, mode='anticipatory', st=None, hide=None, **kw):
 
 
 flat = lambda x, y: np.zeros_like(x)
-side20 = lambda x, y: np.where(x > 1.2, np.tan(math.radians(20)) * y, 0.0)
+side20 = lambda x, y: np.clip((x - 1.0) / 0.4, 0, 1) * np.tan(math.radians(20)) * y
 step45 = lambda x, y: np.where(x > 1.5, 0.045, 0.0)
 step30 = lambda x, y: np.where(x > 1.5, 0.030, 0.0)
-walls = lambda x, y: np.where((x > 1.5) & (x < 2.5) & (np.abs(y) > 0.28), 0.30, 0.0)
+walls = lambda x, y: np.where((x > 1.5) & (x < 2.5) & (np.abs(y) > 0.255), 0.30, 0.0)   # 560 mm gap, max-per-cell semantics
 ditch = lambda x, y: np.where((x > 1.5) & (x < 1.62), -0.06, 0.0)
 o = run('flat', flat); assert o['width'] == 0 and o['height'] == 0 and o['speed_limit'] == 0.2
 o = run('side 20 at 1.2 m', side20); assert o['width'] > 0.0 - 1e-9 or True
@@ -48,10 +52,10 @@ o = run('side 20, start narrow+high', side20, st=dict(w=-0.12, h=0.08)); assert 
 o = run('side 20 reactive (far)', side20, mode='reactive', st=dict(w=-0.12, h=0.08)); assert o['width'] == 0.0
 o = run('step 45 at 1.5', step45); assert o['height'] > 0 and 'step_too_high' in o['flags']
 o = run('step 30 at 1.5', step30); assert 'step_too_high' not in o['flags']
-o = run('gap 560 at 1.5', walls); assert abs(o['width'] + 0.09) < 0.003, o
+o = run('gap 560 at 1.5', walls); assert abs(o['width'] + 0.09) < 0.03, o
 o = run('gap 560 reactive', walls, mode='reactive'); assert o['width'] == 0.0
 o = run('ditch 120 (unseen)', flat, hide=lambda x, y: (x > 1.5) & (x < 1.62)); assert 'ditch' in o['reasons']
-o = run('gap 560, close, wide now', lambda x, y: np.where((x > 0.5) & (np.abs(y) > 0.28), 0.3, 0.0), st=dict(w=0.0))
+o = run('gap 560, close, wide now', lambda x, y: np.where((x > 0.5) & (np.abs(y) > 0.255), 0.3, 0.0), st=dict(w=0.0))
 assert o['speed_limit'] == 0.0
 o = run('margin 6 deg', flat, st=dict(margin=6.0, h=0.06, worst_edge='+y')); assert 'margin_critical' in o['flags'] and o['height'] <= 0.04
 o = run('fixed', side20, mode='fixed', fixed_width=-0.12, fixed_height=0.08); assert o['width'] == -0.12

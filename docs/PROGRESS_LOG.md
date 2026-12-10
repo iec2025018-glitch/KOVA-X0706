@@ -507,3 +507,19 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   1. **Double-counting:** terrain_zones.cc already applies a Bekker compaction resistance, so the two must not both act on a wheel.
   2. **Motor torque limit:** this binds first. The 330 rpm motor gives only about 2.7 N per wheel (0.072 W), below the predicted 0.2 W resistance. Result is framed as "no-go terrain" for the planner. The motor is not changed.
   3. **Wheel size:** D80 is smaller than any validation wheel, so the agent applies a small-wheel sinkage correction (Meirion-Griffith & Spenko 2011) and reports an uncertainty band.
+
+### 11 Dec ~02:30: Lift-based load balancing: static model done
+- **Model:** `research/load_balancing/lb_model.py`, 15.38 kg, 4 independent lifts. Matches the earlier tip model within 0.5°.
+- **Side-slope tip angle:**
+  - narrow track (236 mm): 27.7° with lifts at 0 → 39.2° levelled;
+  - same, with a 10° reserve: 19.2° → 31.2° (+12°);
+  - 356 mm track: 41.7° → 46.8°.
+- **Other findings:**
+  - Existing IMU levelling sits within 0.3° of the best lean.
+  - The lowest corner should stay at 0 mm; a 40 mm base costs 5-11°.
+  - A 30 mm ground twist unloads a wheel; twist compensation fixes it.
+- **Motor limit:** with the fixed 330 rpm motor, climbing is motor-limited at about 4°, so leaning cannot raise the climb limit (matches the regression suite's 4.19°).
+- **Code:** extended `corner_leveler.py` (opt-in load / centre-lean / traction modes, `leveler_profile:=load_balance`). Defaults are bit-identical, checked over 4000 steps.
+- **Gaps I sent back:**
+  1. Turning (sideways) acceleration is missing from the static tip numbers.
+  2. Lift speed limits how fast levelling can follow a slope change, so the margin may dip when entering a side slope. If it does, the agent recommends a slope-entry speed limit.

@@ -1,0 +1,542 @@
+{
+ "configById": {
+  "3D!dashboard": {
+   "cameraState": {
+    "distance": 3.2,
+    "perspective": true,
+    "phi": 55,
+    "thetaOffset": 200,
+    "targetOffset": [
+     0,
+     0,
+     0
+    ],
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "targetOrientation": [
+     0,
+     0,
+     0,
+     1
+    ],
+    "fovy": 45,
+    "near": 0.01,
+    "far": 500
+   },
+   "followMode": "follow-pose",
+   "followTf": "base_footprint",
+   "scene": {
+    "enableStats": false,
+    "backgroundColor": "#202228",
+    "transforms": {
+     "showLabel": false,
+     "axisScale": 0.5
+    }
+   },
+   "transforms": {},
+   "topics": {
+    "/dashboard/markers": {
+     "visible": true
+    },
+    "/scan": {
+     "visible": true,
+     "colorField": "range",
+     "colorMode": "flat",
+     "flatColor": "#ff3c3c",
+     "pointSize": 3
+    },
+    "/perception/mu_grid": {
+     "visible": true,
+     "colorMode": "costmap",
+     "alpha": 0.6
+    },
+    "/elevation_map/height": {
+     "visible": true,
+     "colorMode": "map",
+     "alpha": 0.5
+    },
+    "/elevation_map/cells": {
+     "visible": false
+    }
+   },
+   "layers": {
+    "grid": {
+     "visible": true,
+     "layerId": "foxglove.Grid",
+     "frameId": "odom",
+     "size": 20,
+     "divisions": 40,
+     "lineWidth": 1,
+     "color": "#6e6e6e",
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "order": 1
+    },
+    "urdf": {
+     "visible": true,
+     "layerId": "foxglove.Urdf",
+     "sourceType": "topic",
+     "topic": "/robot_description",
+     "displayMode": "auto",
+     "fallbackColor": "#ffffff",
+     "order": 2
+    }
+   },
+   "publish": {
+    "type": "point",
+    "poseTopic": "/move_base_simple/goal",
+    "pointTopic": "/clicked_point",
+    "poseEstimateTopic": "/initialpose",
+    "poseEstimateXDeviation": 0.5,
+    "poseEstimateYDeviation": 0.5,
+    "poseEstimateThetaDeviation": 0.26
+   },
+   "imageMode": {}
+  },
+  "Indicator!safety": {
+   "path": "/dashboard/safety_code.data",
+   "style": "background",
+   "fallbackColor": "#9e9e9e",
+   "fallbackLabel": "safety: no data",
+   "rules": [
+    {
+     "operator": "=",
+     "rawValue": "0",
+     "color": "#2e7d32",
+     "label": "SAFETY OK"
+    },
+    {
+     "operator": "=",
+     "rawValue": "1",
+     "color": "#1976d2",
+     "label": "IDLE (no /cmd_vel)"
+    },
+    {
+     "operator": "=",
+     "rawValue": "2",
+     "color": "#f9a825",
+     "label": "WARN"
+    },
+    {
+     "operator": "=",
+     "rawValue": "3",
+     "color": "#ef6c00",
+     "label": "SPEED LIMITED"
+    },
+    {
+     "operator": "=",
+     "rawValue": "4",
+     "color": "#c62828",
+     "label": "STOPPED (watchdog)"
+    },
+    {
+     "operator": "=",
+     "rawValue": "5",
+     "color": "#c62828",
+     "label": "FAULT (reset needed)"
+    },
+    {
+     "operator": "=",
+     "rawValue": "6",
+     "color": "#b71c1c",
+     "label": "E-STOP LATCHED"
+    }
+   ]
+  },
+  "Indicator!estop": {
+   "path": "/safety/estop_active.data",
+   "style": "bulb",
+   "fallbackColor": "#2e7d32",
+   "fallbackLabel": "E-stop released",
+   "rules": [
+    {
+     "operator": "=",
+     "rawValue": "true",
+     "color": "#d32f2f",
+     "label": "E-STOP LATCHED"
+    }
+   ]
+  },
+  "Publish!estop": {
+   "topicName": "/estop",
+   "datatype": "std_msgs/msg/Bool",
+   "buttonText": "E-STOP",
+   "buttonTooltip": "latching E-stop (/estop true)",
+   "buttonColor": "#d32f2f",
+   "advancedView": false,
+   "value": "{\n  \"data\": true\n}"
+  },
+  "Publish!reset": {
+   "topicName": "/safety/reset",
+   "datatype": "std_msgs/msg/Empty",
+   "buttonText": "RESET",
+   "buttonTooltip": "reset request: refused while /cmd_vel is non-zero or a cause is still present",
+   "buttonColor": "#2e7d32",
+   "advancedView": false,
+   "value": "{}"
+  },
+  "CallService!reset": {
+   "serviceName": "/safety/reset",
+   "requestPayload": "{}",
+   "buttonText": "Reset (service, shows the answer)",
+   "buttonColor": "#2e7d32",
+   "timeoutSeconds": 5
+  },
+  "Gauge!stability": {
+   "path": "/stability/margin_deg.data",
+   "minValue": 0,
+   "maxValue": 45,
+   "colorMap": "red-yellow-green",
+   "colorMode": "colormap",
+   "gradient": [
+    "#c62828",
+    "#2e7d32"
+   ],
+   "reverse": false
+  },
+  "Gauge!battery": {
+   "path": "/dashboard/battery.percentage",
+   "minValue": 0,
+   "maxValue": 1,
+   "colorMap": "red-yellow-green",
+   "colorMode": "colormap",
+   "gradient": [
+    "#c62828",
+    "#2e7d32"
+   ],
+   "reverse": false
+  },
+  "Gauge!speed_scale": {
+   "path": "/safety/speed_scale.data",
+   "minValue": 0,
+   "maxValue": 1,
+   "colorMap": "red-yellow-green",
+   "colorMode": "colormap",
+   "gradient": [
+    "#c62828",
+    "#2e7d32"
+   ],
+   "reverse": false
+  },
+  "Indicator!wheelFL": {
+   "path": "/dashboard/wheel_codes.data[0]",
+   "style": "background",
+   "fallbackColor": "#9e9e9e",
+   "fallbackLabel": "FL: no data",
+   "rules": [
+    {
+     "operator": "=",
+     "rawValue": "0",
+     "color": "#2e7d32",
+     "label": "FL OK"
+    },
+    {
+     "operator": "=",
+     "rawValue": "1",
+     "color": "#f9a825",
+     "label": "FL SLIPPING"
+    },
+    {
+     "operator": "=",
+     "rawValue": "2",
+     "color": "#c62828",
+     "label": "FL STUCK"
+    },
+    {
+     "operator": "=",
+     "rawValue": "3",
+     "color": "#ad1457",
+     "label": "FL HANGING"
+    },
+    {
+     "operator": "=",
+     "rawValue": "4",
+     "color": "#ef6c00",
+     "label": "FL BLOCKED"
+    }
+   ]
+  },
+  "Indicator!wheelFR": {
+   "path": "/dashboard/wheel_codes.data[1]",
+   "style": "background",
+   "fallbackColor": "#9e9e9e",
+   "fallbackLabel": "FR: no data",
+   "rules": [
+    {
+     "operator": "=",
+     "rawValue": "0",
+     "color": "#2e7d32",
+     "label": "FR OK"
+    },
+    {
+     "operator": "=",
+     "rawValue": "1",
+     "color": "#f9a825",
+     "label": "FR SLIPPING"
+    },
+    {
+     "operator": "=",
+     "rawValue": "2",
+     "color": "#c62828",
+     "label": "FR STUCK"
+    },
+    {
+     "operator": "=",
+     "rawValue": "3",
+     "color": "#ad1457",
+     "label": "FR HANGING"
+    },
+    {
+     "operator": "=",
+     "rawValue": "4",
+     "color": "#ef6c00",
+     "label": "FR BLOCKED"
+    }
+   ]
+  },
+  "Indicator!wheelRL": {
+   "path": "/dashboard/wheel_codes.data[2]",
+   "style": "background",
+   "fallbackColor": "#9e9e9e",
+   "fallbackLabel": "RL: no data",
+   "rules": [
+    {
+     "operator": "=",
+     "rawValue": "0",
+     "color": "#2e7d32",
+     "label": "RL OK"
+    },
+    {
+     "operator": "=",
+     "rawValue": "1",
+     "color": "#f9a825",
+     "label": "RL SLIPPING"
+    },
+    {
+     "operator": "=",
+     "rawValue": "2",
+     "color": "#c62828",
+     "label": "RL STUCK"
+    },
+    {
+     "operator": "=",
+     "rawValue": "3",
+     "color": "#ad1457",
+     "label": "RL HANGING"
+    },
+    {
+     "operator": "=",
+     "rawValue": "4",
+     "color": "#ef6c00",
+     "label": "RL BLOCKED"
+    }
+   ]
+  },
+  "Indicator!wheelRR": {
+   "path": "/dashboard/wheel_codes.data[3]",
+   "style": "background",
+   "fallbackColor": "#9e9e9e",
+   "fallbackLabel": "RR: no data",
+   "rules": [
+    {
+     "operator": "=",
+     "rawValue": "0",
+     "color": "#2e7d32",
+     "label": "RR OK"
+    },
+    {
+     "operator": "=",
+     "rawValue": "1",
+     "color": "#f9a825",
+     "label": "RR SLIPPING"
+    },
+    {
+     "operator": "=",
+     "rawValue": "2",
+     "color": "#c62828",
+     "label": "RR STUCK"
+    },
+    {
+     "operator": "=",
+     "rawValue": "3",
+     "color": "#ad1457",
+     "label": "RR HANGING"
+    },
+    {
+     "operator": "=",
+     "rawValue": "4",
+     "color": "#ef6c00",
+     "label": "RR BLOCKED"
+    }
+   ]
+  },
+  "Plot!battery": {
+   "title": "battery",
+   "paths": [
+    {
+     "value": "/dashboard/battery.voltage",
+     "enabled": true,
+     "timestampMethod": "receiveTime",
+     "label": "pack V"
+    },
+    {
+     "value": "/dashboard/battery.current",
+     "enabled": true,
+     "timestampMethod": "receiveTime",
+     "label": "current A (- = discharge)"
+    }
+   ],
+   "showXAxisLabels": true,
+   "showYAxisLabels": true,
+   "showLegend": true,
+   "legendDisplay": "floating",
+   "showPlotValuesInLegend": true,
+   "isSynced": true,
+   "xAxisVal": "timestamp",
+   "sidebarDimension": 240,
+   "followingViewWidth": 120
+  },
+  "Plot!slip": {
+   "title": "wheel slip",
+   "paths": [
+    {
+     "value": "/terrain/slip.data[0]",
+     "enabled": true,
+     "timestampMethod": "receiveTime",
+     "label": "FL"
+    },
+    {
+     "value": "/terrain/slip.data[1]",
+     "enabled": true,
+     "timestampMethod": "receiveTime",
+     "label": "FR"
+    },
+    {
+     "value": "/terrain/slip.data[2]",
+     "enabled": true,
+     "timestampMethod": "receiveTime",
+     "label": "RL"
+    },
+    {
+     "value": "/terrain/slip.data[3]",
+     "enabled": true,
+     "timestampMethod": "receiveTime",
+     "label": "RR"
+    }
+   ],
+   "minYValue": -1,
+   "maxYValue": 1,
+   "showLegend": true,
+   "legendDisplay": "floating",
+   "isSynced": true,
+   "xAxisVal": "timestamp",
+   "followingViewWidth": 60
+  },
+  "DiagnosticSummary!all": {
+   "minLevel": 0,
+   "pinnedIds": [],
+   "hardwareIdFilter": "",
+   "topicToRender": "/diagnostics",
+   "sortByLevel": true
+  },
+  "RawMessages!safety": {
+   "topicPath": "/safety/state.data",
+   "diffEnabled": false,
+   "diffMethod": "custom",
+   "diffTopicPath": "",
+   "showFullMessageForDiff": false,
+   "fontSize": 11
+  }
+ },
+ "globalVariables": {},
+ "userNodes": {},
+ "playbackConfig": {
+  "speed": 1
+ },
+ "layout": {
+  "first": "3D!dashboard",
+  "second": {
+   "first": {
+    "first": {
+     "first": "Indicator!safety",
+     "second": "Indicator!estop",
+     "direction": "row",
+     "splitPercentage": 70
+    },
+    "second": {
+     "first": {
+      "first": "Publish!estop",
+      "second": "Publish!reset",
+      "direction": "row",
+      "splitPercentage": 50
+     },
+     "second": "CallService!reset",
+     "direction": "column",
+     "splitPercentage": 55
+    },
+    "direction": "column",
+    "splitPercentage": 40
+   },
+   "second": {
+    "first": {
+     "first": {
+      "first": "Indicator!wheelFL",
+      "second": "Indicator!wheelFR",
+      "direction": "row"
+     },
+     "second": {
+      "first": "Indicator!wheelRL",
+      "second": "Indicator!wheelRR",
+      "direction": "row"
+     },
+     "direction": "column"
+    },
+    "second": {
+     "first": {
+      "first": "Gauge!stability",
+      "second": {
+       "first": "Gauge!battery",
+       "second": "Gauge!speed_scale",
+       "direction": "row"
+      },
+      "direction": "row",
+      "splitPercentage": 34
+     },
+     "second": {
+      "first": "Plot!battery",
+      "second": {
+       "first": "Plot!slip",
+       "second": {
+        "first": "DiagnosticSummary!all",
+        "second": "RawMessages!safety",
+        "direction": "row"
+       },
+       "direction": "column"
+      },
+      "direction": "column",
+      "splitPercentage": 30
+     },
+     "direction": "column",
+     "splitPercentage": 22
+    },
+    "direction": "column",
+    "splitPercentage": 18
+   },
+   "direction": "column",
+   "splitPercentage": 22
+  },
+  "direction": "row",
+  "splitPercentage": 55
+ }
+}

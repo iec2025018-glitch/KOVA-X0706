@@ -114,6 +114,16 @@ def pol_opt(w, a, psi, twist_opt=True, n=21, ret_eval=False):
             key = (round(e['margin'], 2), e['nmin'])
             if best is None or key > best[0]:
                 best, bl = (key, rl, pl, e), l
+    # the leveller's fixed point is always a candidate (the grid solves run without continuation and can miss it)
+    gr, gp = ground_rp(a, psi)
+    lv = pol_level(w, a, psi)
+    e_lv = evaluate(w, lv, a, psi)
+    if e_lv['ok'] and (best is None or (round(e_lv['margin'], 2), e_lv['nmin']) > best[0]):
+        # recover the lean angles of lv (lifts_from inverse for a plane without twist)
+        hx = abs(M.lin(w)[3][0, 0]); hy = M.half_track(w)
+        rl0 = math.degrees(math.atan(((lv[0] + lv[2]) - (lv[1] + lv[3])) / 2 / (2 * hy)))
+        pl0 = math.degrees(math.atan(((lv[0] + lv[1]) - (lv[2] + lv[3])) / 2 / (2 * hx)))
+        best, bl = ((round(e_lv['margin'], 2), e_lv['nmin']), rl0, pl0, e_lv), lv
     if best is None:
         return (np.zeros(4), None) if ret_eval else np.zeros(4)
     _, rl, pl, e = best

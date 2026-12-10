@@ -849,8 +849,11 @@ def main():
             s.pub_stuck.publish(s.Bool(data=bool(out['stuck'])))
             s.pub_slip.publish(s.F64A(data=[float(w['slip']) for w in out['wheels']]))
             for ev in s.core.det.events:
-                lvl = s.get_logger().warning if ev[3] in ('STUCK', 'HANGING', 'BLOCKED') else s.get_logger().info
-                lvl(f'{ev[1]}: {ev[2]} -> {ev[3]}')
+                # one call site per severity (rclpy refuses a severity change at the same call site)
+                if ev[3] in ('STUCK', 'HANGING', 'BLOCKED'):
+                    s.get_logger().warning(f'{ev[1]}: {ev[2]} -> {ev[3]}')
+                else:
+                    s.get_logger().info(f'{ev[1]}: {ev[2]} -> {ev[3]}')
             s.core.det.events.clear()
             s.k += 1
             if s.k % max(1, int(s.P['rate'] / 2)) == 0:

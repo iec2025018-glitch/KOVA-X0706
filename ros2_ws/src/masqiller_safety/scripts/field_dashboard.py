@@ -14,6 +14,12 @@ Publishes:
                         stability-margin gauge, battery bar, safety banner, map / input status text
   /dashboard/status     std_msgs/String JSON (2 Hz) - the same content, for Foxglove's Raw Messages / Indicator panels
   /diagnostics          diagnostic_msgs/DiagnosticArray (2 Hz), names "masqiller_dashboard: ..."
+  typed copies for Foxglove panels (Indicator / Gauge / Plot need typed fields, not JSON), 2 Hz:
+    /dashboard/wheel_codes   std_msgs/Int8MultiArray FL FR RL RR: -1 no data, 0 OK, 1 SLIPPING, 2 STUCK, 3 HANGING,
+                             4 BLOCKED
+    /dashboard/safety_code   std_msgs/Int8: -1 no data, 0 OK, 1 IDLE, 2 WARN, 3 LIMITED, 4 STOPPED, 5 FAULT, 6 ESTOP
+    /dashboard/battery       sensor_msgs/BatteryState (voltage, current, percentage 0..1; from /battery_state or the
+                             safety node's board voltage)
   interactive markers   server "dashboard_buttons": red E-STOP and green RESET buttons (click in RViz2 with the
                         Interact tool) -> /estop true, /safety/reset
 """
@@ -28,7 +34,7 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from geometry_msgs.msg import Point
 from nav_msgs.msg import OccupancyGrid
 from sensor_msgs.msg import BatteryState, JointState
-from std_msgs.msg import Bool, ColorRGBA, Empty, Float64, String
+from std_msgs.msg import Bool, ColorRGBA, Empty, Float64, Int8, Int8MultiArray, String
 from visualization_msgs.msg import InteractiveMarker, InteractiveMarkerControl, Marker, MarkerArray
 
 try:
@@ -43,6 +49,8 @@ WHEEL_COLOR = {'OK': (0.1, 0.8, 0.2), 'SLIPPING': (1.0, 0.85, 0.0), 'STUCK': (0.
 SAFETY_COLOR = {'OK': (0.1, 0.8, 0.2), 'IDLE': (0.4, 0.7, 1.0), 'WARN': (1.0, 0.85, 0.0), 'LIMITED': (1.0, 0.55, 0.0),
                 'STOPPED': (0.9, 0.1, 0.1), 'FAULT': (0.9, 0.1, 0.1), 'ESTOP': (0.9, 0.0, 0.0), None: (0.5, 0.5, 0.5)}
 OK, WARN, ERROR, STALE = 0, 1, 2, 3
+WHEEL_CODE = {'OK': 0, 'SLIPPING': 1, 'STUCK': 2, 'HANGING': 3, 'BLOCKED': 4}
+SAFETY_CODE = {'OK': 0, 'IDLE': 1, 'WARN': 2, 'LIMITED': 3, 'STOPPED': 4, 'FAULT': 5, 'ESTOP': 6}
 
 
 def rgba(c, a=1.0):
@@ -77,6 +85,9 @@ class FieldDashboard(Node):
         self.pub_m = self.create_publisher(MarkerArray, '/dashboard/markers', 5)
         self.pub_s = self.create_publisher(String, '/dashboard/status', 5)
         self.pub_d = self.create_publisher(DiagnosticArray, '/diagnostics', 10)
+        self.pub_wc = self.create_publisher(Int8MultiArray, '/dashboard/wheel_codes', 5)
+        self.pub_sc = self.create_publisher(Int8, '/dashboard/safety_code', 5)
+        self.pub_b = self.create_publisher(BatteryState, '/dashboard/battery', 5)
         rel = QoSProfile(depth=10, reliability=ReliabilityPolicy.RELIABLE)
         self.pub_estop = self.create_publisher(Bool, '/estop', rel)
         self.pub_reset = self.create_publisher(Empty, '/safety/reset', rel)
@@ -301,6 +312,16 @@ class FieldDashboard(Node):
         if self.k % 2 == 0:
             self.pub_s.publish(String(data=json.dumps(s)))
             self.pub_d.publish(self.diag(s))
+            self.pub_wc.publish(Int8MultiArray(data=[WHEEL_CODE.get(w['state'], -1) for w in s['wheels']['wheels']]))
+            self.pub_sc.publish(Int8(data=SAFETY_CODE.get(s['safety']['state'], -1)))
+            b = s['battery']
+            bs = BatteryState(voltage=float(b['v']) if b['v'] is not None else float('nan'),
+                              current=-float(b['current_a']) if b['current_a'] is not None else float('nan'),
+                              percentage=float(b['pct']) / 100.0 if b['pct'] is not None else float('nan'),
+                              present=b['v'] is not None)
+            bs.header.stamp = self.get_clock().now().to_msg()
+            bs.power_supply_technology = BatteryState.POWER_SUPPLY_TECHNOLOGY_LIPO
+            self.pub_b.publish(bs)
 
 
 def main():

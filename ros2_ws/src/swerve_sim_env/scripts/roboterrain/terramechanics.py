@@ -47,9 +47,11 @@ class Soil:
     phi_deg: float             # internal friction angle, deg
     K: float                   # shear deformation modulus, m
     gamma: float = 15.0e3      # unit weight, N/m^3 (Reece form)
-    form: str = 'bekker'       # 'bekker' | 'reece'
+    form: str = 'bekker'       # 'bekker' | 'reece' | 'mgs2011' | 'mgs2013'
     kc_r: float = 0.0          # Reece k'c (-)
     kphi_r: float = 0.0        # Reece k'phi (-)
+    k_hat: float = 0.0         # Meirion-Griffith & Spenko small-wheel modulus (Pa m^-n m^-m (2011) / m^-2m (2013))
+    m_hat: float = 0.0         # MG&S diameter (2011) / contact-area (2013) exponent
     c1: float = 0.43           # theta_m = (c1 + c2 s) theta1 (Wong & Reece 1967; Wong 2008 recommends ~0.43/0.32)
     c2: float = 0.32
     rebound: float = 0.0       # rear (exit) rebound share of z
@@ -94,15 +96,27 @@ def scaled(soil: Soil, passes: float) -> Soil:
     if soil.mp_alpha <= 0 or passes <= 1.0:
         return soil
     f = passes ** (-soil.mp_alpha)
-    return replace(soil, kc=soil.kc * f, kphi=soil.kphi * f, c=soil.c * f, kc_r=soil.kc_r * f, kphi_r=soil.kphi_r * f)
+    return replace(soil, kc=soil.kc * f, kphi=soil.kphi * f, c=soil.c * f, kc_r=soil.kc_r * f, kphi_r=soil.kphi_r * f,
+                   k_hat=soil.k_hat * f)
 
 
-def pressure(z, soil: Soil, wheel: Wheel, n=None):
-    """Normal pressure (Pa) at sinkage z (m), array-safe."""
+def pressure(z, soil: Soil, wheel: Wheel, n=None, z0=None):
+    """Normal pressure (Pa) at sinkage z (m), array-safe. z0 = maximum sinkage of the contact (mgs2013 only).
+    Forms: bekker  (kc / b + kphi) z^n                        (Bekker 1969)
+           reece   (c k'c + gamma b k'phi) (z / b)^n             (Reece 1965)
+           mgs2011 k^ z^n D^m                                  (Meirion-Griffith & Spenko 2011, small rigid wheels)
+           mgs2013 k^ z^n (b l)^m,  l = sqrt(D z0 - z0^2)      (Meirion-Griffith & Spenko 2013, width-dependent)"""
     n = soil.n if n is None else n
     z = np.maximum(np.asarray(z, dtype=float), 0.0)
     if soil.form == 'reece':
         return (soil.c * soil.kc_r + soil.gamma * wheel.b * soil.kphi_r) * (z / wheel.b) ** n
+    if soil.form == 'mgs2011':
+        return soil.k_hat * z ** n * (2 * wheel.r) ** soil.m_hat
+    if soil.form == 'mgs2013':
+        zz = float(np.max(z)) if z0 is None else z0
+        D = 2 * wheel.r
+        l = math.sqrt(max(D * zz - zz * zz, 1e-12))
+        return soil.k_hat * z ** n * (wheel.b * l) ** soil.m_hat
     return (soil.kc / wheel.b + soil.kphi) * z ** n
 
 
@@ -132,7 +146,7 @@ def integrate(theta1: float, s: float, soil: Soil, wheel: Wheel, npts: int = N_I
     front = th >= thm
     the = np.where(front, th, theta1 - (th - theta2) / (thm - theta2) * (theta1 - thm))
     zt = r * (np.cos(the) - math.cos(theta1))
-    sigma = pressure(zt, soil, wheel, n)
+    sigma = pressure(zt, soil, wheel, n, z0=z)
     rho = velocity_ratio(s)
     j = r * ((theta1 - th) - rho * (math.sin(theta1) - np.sin(th)))
     tau = shear(sigma, j, soil)
@@ -173,7 +187,7 @@ def static_sinkage(W: float, soil: Soil, wheel: Wheel = Wheel()) -> float:
 
     def load(th1):
         th = np.linspace(0.0, th1, N_INT)
-        p = pressure(r * (np.cos(th) - math.cos(th1)), soil, wheel)
+        p = pressure(r * (np.cos(th) - math.cos(th1)), soil, wheel, z0=r * (1 - math.cos(th1)))
         return 2 * r * wheel.b * np.trapezoid(p * np.cos(th), th)
 
     lo, hi = 1e-6, math.radians(85.0)
@@ -194,6 +208,10 @@ def bekker_rolling_sinkage(W: float, soil: Soil, wheel: Wheel = Wheel()) -> floa
     n = soil.n
     if soil.form == 'reece':
         k = (soil.c * soil.kc_r + soil.gamma * wheel.b * soil.kphi_r) / wheel.b ** n
+    elif soil.form == 'mgs2011':
+        k = soil.k_hat * (2 * wheel.r) ** soil.m_hat
+    elif soil.form == 'mgs2013':
+        return float('nan')
     else:
         k = soil.kc / wheel.b + soil.kphi
     return (3 * W / ((3 - n) * wheel.b * k * math.sqrt(2 * wheel.r))) ** (2 / (2 * n + 1))

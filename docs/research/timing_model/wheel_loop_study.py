@@ -125,7 +125,7 @@ def run_case(case, ref, use_slew, duration, seed, w0=None, load=None):
 
         def eff(t):
             j = bisect.bisect_right(ts, t + 1e-12) - 1
-            return events[j][1] if j >= 0 else 0.0
+            return events[j][1] if j >= 0 else ref(0.0)
         r_eff, rate = eff, F                      # sampled every loop tick
     else:
         r_eff, rate = ref, cmd_rate
@@ -138,7 +138,7 @@ def run_case(case, ref, use_slew, duration, seed, w0=None, load=None):
 W0, W1 = 5.0, 5.75          # small-signal step (0.20 -> 0.23 m/s): the loop is not torque-limited
 
 
-def step_metrics(L, t0=0.2, a=W0, b=W1):
+def step_metrics(L, t0=0.4, a=W0, b=W1):
     """Small step a -> b: overshoot % of the step, 10-90 % rise, settling into +-5 % of the step (0.04 rad/s)."""
     t, w = L['t'], L['w']
     after = [(ti, wi) for ti, wi in zip(t, w) if ti >= t0]
@@ -183,15 +183,15 @@ CASES = {
 
 
 def main():
-    seeds = [1, 2, 3, 4, 5]
-    step = lambda t: W1 if t >= 0.2 else W0      # noqa: E731
+    seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     const = lambda t: W0                         # noqa: E731
     lstep = lambda t, w: 0.03 if t >= 0.5 else 0.0   # noqa: E731
     res = {}
     for name, c in CASES.items():
         sm, tm, lm = [], [], []
         for sd in seeds:
-            sm.append(step_metrics(run_case(c, step, False, 1.5, sd, w0=W0)))
+            ts = 0.4 + 0.0019 * sd                  # step time spread over the 10 ms Jetson write period
+            sm.append(step_metrics(run_case(c, lambda t, ts=ts: W1 if t >= ts else W0, False, 1.7, sd, w0=W0), t0=ts))
             lm.append(load_metrics(run_case(c, const, False, 1.5, sd, w0=W0, load=lstep)))
             tm.append(track_metrics(run_case(c, TU.trapezoid, True, 4.5, sd), TU.trapezoid))
         avg = lambda xs, k: round(sum(x[k] for x in xs) / len(xs), 2)    # noqa: E731

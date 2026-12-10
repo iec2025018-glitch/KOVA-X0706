@@ -90,8 +90,13 @@ def real(context):
 
     jsb = spawner('joint_state_broadcaster')
     others = spawner(*[n for n in names if n != 'joint_state_broadcaster'])
+    safety_on = arg('safety') == 'true'
     driver = Node(package='masqiller_description', executable='swerve_driver.py', output='screen',
-                  parameters=[shared])
+                  parameters=[shared] + ([{'speed_scale_topic': '/safety/speed_scale'}] if safety_on else []))
+    # masqiller_safety: watchdogs (cmd 0.25 s, board heartbeat 0.1 s), latching E-stop, LiPo cut-off, over-current
+    safety = [Node(package='masqiller_safety', executable='safety_supervisor.py', name='safety_supervisor',
+                   output='screen', parameters=[os.path.join(get_package_share_directory('masqiller_safety'), 'config',
+                                                             'safety.yaml'), no_sim_time])] if safety_on else []
     odom = Node(package='masqiller_description', executable='swerve_odometry.py', output='screen',
                 parameters=[shared, {'publish_tf': arg('odom_tf') == 'true'}])
     leveler = [Node(package='masqiller_description', executable='corner_leveler.py', output='screen',
@@ -105,7 +110,7 @@ def real(context):
     return [LogInfo(msg=f'[masqiller_bringup] {mode}; controllers {names}; URDF -> {OUT}/masqiller_real.urdf'),
             rsp, cm, jsb,
             RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=[others] + nodes + leveler))] \
-        + sensors
+        + sensors + safety
 
 
 def generate_launch_description():
@@ -116,7 +121,8 @@ def generate_launch_description():
         launch_arguments={'world_name': LaunchConfiguration('world_name'),
                           'rigid_suspension': LaunchConfiguration('rigid_suspension'),
                           'odom_tf': LaunchConfiguration('odom_tf'),
-                          'leveler': LaunchConfiguration('leveler')}.items())
+                          'leveler': LaunchConfiguration('leveler'),
+                          'safety': LaunchConfiguration('safety')}.items())
     return LaunchDescription([
         DeclareLaunchArgument('sim', default_value='true', description='true: Gazebo robot; false: real robot'),
         DeclareLaunchArgument('mock', default_value='false',
@@ -127,6 +133,9 @@ def generate_launch_description():
         DeclareLaunchArgument('odom_tf', default_value='true',
                               description='swerve_odometry publishes odom -> base_footprint (false when the EKF runs)'),
         DeclareLaunchArgument('leveler', default_value='false', description='start corner_leveler.py'),
+        DeclareLaunchArgument('safety', default_value='false',
+                              description='masqiller_safety supervisor (sim: + teensy_sim; real: board heartbeat from '
+                                          'masqiller_hardware); swerve_driver gets speed_scale_topic'),
         DeclareLaunchArgument('driver', default_value='true',
                               description='sim:=false: start swerve_driver + swerve_odometry (false for bench tests)'),
         DeclareLaunchArgument('sensors', default_value='true', description='sim:=false: start the sensor drivers'),

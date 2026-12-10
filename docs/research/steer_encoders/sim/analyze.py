@@ -93,6 +93,7 @@ def metrics(tag, ref_paths=None):
             rp = np.array([r[2]['steer']['report'] for r in st])
             e = np.degrees(np.abs(tr - rp))
             m['belief_err_mean_deg'] = float(e.mean())
+            m['belief_err_rms_deg'] = float(np.sqrt((e ** 2).mean()))
             m['belief_err_max_deg'] = float(e.max())
             m['belief_err_final_deg'] = float(e[-1].max())
             tg = st[-1][2]['steer']['target']

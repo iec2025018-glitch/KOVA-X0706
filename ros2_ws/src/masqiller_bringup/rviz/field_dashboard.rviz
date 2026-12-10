@@ -1,0 +1,141 @@
+# masqiller field dashboard (RViz2). Launch: ros2 launch masqiller_bringup field_dashboard.launch.py
+# Markers from masqiller_safety/field_dashboard.py: wheel discs under the wheels (OK green, SLIPPING yellow, STUCK red,
+# BLOCKED orange, HANGING magenta, grey = no data), stability-margin gauge and battery bar beside the robot, safety
+# banner above it. E-STOP (red) / RESET (green) buttons behind the robot: select the Interact tool (i) and click.
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+    Help Height: 0
+    Property Tree Widget:
+      Expanded: ~
+      Splitter Ratio: 0.55
+  - Class: rviz_common/Tool Properties
+    Name: Tool Properties
+  - Class: rviz_common/Time
+    Name: Time
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 0.5
+      Plane Cell Count: 40
+      Reference Frame: <Fixed Frame>
+      Color: 110; 110; 110
+    - Class: rviz_default_plugins/RobotModel
+      Name: Robot
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+      Visual Enabled: true
+      Collision Enabled: false
+      Alpha: 0.8
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Show Names: false
+      Show Axes: true
+      Show Arrows: false
+      Marker Scale: 0.15
+      Frames:
+        All Enabled: false
+        base_footprint:
+          Value: true
+        odom:
+          Value: true
+        map:
+          Value: true
+        laser_link:
+          Value: true
+    - Class: rviz_default_plugins/Map
+      Name: Friction mu (perception)
+      Enabled: true
+      Topic:
+        Value: /perception/mu_grid
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Color Scheme: costmap
+      Alpha: 0.6
+      Draw Behind: true
+    - Class: rviz_default_plugins/Map
+      Name: Elevation map
+      Enabled: true
+      Topic:
+        Value: /elevation_map/height
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+      Color Scheme: map
+      Alpha: 0.5
+      Draw Behind: true
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Elevation cells
+      Enabled: false
+      Topic:
+        Value: /elevation_map/cells
+        Reliability Policy: Best Effort
+      Style: Boxes
+      Size (m): 0.05
+      Color Transformer: AxisColor
+      Axis: Z
+    - Class: rviz_default_plugins/LaserScan
+      Name: Scan (RPLIDAR A1M8)
+      Enabled: true
+      Topic:
+        Value: /scan
+        Reliability Policy: Best Effort
+      Style: Flat Squares
+      Size (m): 0.03
+      Color Transformer: FlatColor
+      Color: 255; 60; 60
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Dashboard
+      Enabled: true
+      Topic:
+        Value: /dashboard/markers
+        Reliability Policy: Reliable
+      Namespaces:
+        wheel_state: true
+        wheel_text: true
+        stability_gauge: true
+        battery_bar: true
+        safety: true
+        maps: true
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Name: E-STOP / RESET buttons
+      Enabled: true
+      Interactive Markers Namespace: /dashboard_buttons
+      Show Descriptions: true
+      Show Axes: false
+      Show Visual Aids: false
+  Enabled: true
+  Global Options:
+    Fixed Frame: odom
+    Background Color: 32; 34; 40
+    Frame Rate: 15
+  Tools:
+    - Class: rviz_default_plugins/Interact
+      Hide Inactive Objects: true
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Target Frame: base_footprint
+      Distance: 2.6
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0.15
+      Pitch: 0.75
+      Yaw: 3.6
+      Near Clip Distance: 0.01
+Window Geometry:
+  Width: 1400
+  Height: 900
+  Displays:
+    collapsed: false

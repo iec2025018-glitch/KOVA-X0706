@@ -104,7 +104,14 @@ def pred_slip_fast(soil, key):
     return np.array(out)
 
 
-def make_soil(form, phi, K, k, n):
+D_REF, BL_REF = 0.2, 0.1 * 0.05      # normalisation of k^ so that k is comparable across m (MG&S forms)
+
+
+def make_soil(form, phi, K, k, n, m=0.0):
+    if form == 'mgs2011':  # p = k^ z^n D^m, k^ = k kphi_LLL D_REF^-m
+        return replace(base_soil(), form='mgs2011', phi_deg=phi, K=K, k_hat=1528.43e3 * k * D_REF ** (-m), m_hat=m, n=n)
+    if form == 'mgs2013':  # p = k^ z^n (b l)^m
+        return replace(base_soil(), form='mgs2013', phi_deg=phi, K=K, k_hat=1528.43e3 * k * BL_REF ** (-m), m_hat=m, n=n)
     if form == 'reece':   # p = gamma b k'phi (z/b)^n, gamma of Toyoura sand at 1.49 g/cm3
         return replace(base_soil(), form='reece', phi_deg=phi, K=K, kphi_r=k, kc_r=0.0, n=n, gamma=1490 * tm.G)
     return replace(base_soil(), phi_deg=phi, K=K, kphi=1528.43e3 * k, kc=0.0, n=n)
@@ -113,12 +120,48 @@ def make_soil(form, phi, K, k, n):
 def cost(args):
     """per-wheel sum of squared slip errors for one parameter set (all S10 wheels)."""
     form, params = args
-    so = make_soil(form, *params)
+    so = make_soil(form, *params)  # (phi, K, k, n[, m])
     sse = []
     for key in S10:
         meas = np.array([s for _, s in S10[key]])
         sse.append(float(np.sum((pred_slip_fast(so, key) - meas) ** 2)))
     return np.array(sse), args
+
+
+T_AVAIL = 0.108      # N m: JGB37-520 12 V 330 rpm stall torque through the VNH5019 (motor_model.yaml, coordinator)
+
+
+def wheel_metrics(soil, wh, W):
+    """sinkage, torque and pull of one wheel; motor-limited pull: DP at the slip where T(s) = T_AVAIL."""
+    ss = np.array([0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9])
+    q = [tm.solve(W, float(s), soil, wh) for s in ss]
+    T = np.array([x.T for x in q])
+    DP = np.array([x.DP for x in q])
+    if T[0] >= T_AVAIL:
+        s_m, dp_m = 0.0, None        # the motor stalls before the wheel turns at zero slip
+    else:
+        i = int(np.argmax(T >= T_AVAIL)) if (T >= T_AVAIL).any() else len(ss) - 1
+        if T[i] >= T_AVAIL and i > 0:
+            t = (T_AVAIL - T[i - 1]) / (T[i] - T[i - 1])
+            s_m, dp_m = ss[i - 1] + t * (ss[i] - ss[i - 1]), DP[i - 1] + t * (DP[i] - DP[i - 1])
+        else:
+            s_m, dp_m = ss[-1], DP[-1]
+    return dict(z_rest_mm=1e3 * tm.static_sinkage(W, soil, wh), z_s02_mm=1e3 * q[4].z, buried=not q[4].ok,
+                T0_Nm=T[0], T02_Nm=T[4], R0_over_W=(T[0] / wh.r - DP[0]) / W, DP02_over_W=DP[4] / W,
+                DPmax_over_W=float(DP.max() / W), s_motor=float(s_m),
+                DP_motor_over_W=None if dp_m is None else float(dp_m / W))
+
+
+def masqiller_band(fits):
+    """masqiller wheel (D 80, b 30, smooth) in Toyoura-like loose sand with each fitted pressure-sinkage form."""
+    wh, W = tm.Wheel(), tm.masqiller_load()
+    out = {}
+    for form, f in fits.items():
+        so = make_soil(form, *f['joint']['params'])
+        out[form] = dict(params=f['joint']['params'], loo=f['loo_rmse_all'], **wheel_metrics(so, wh, W))
+        print(f'D80 band [{form}]: ' + ', '.join(f'{k} {v:.3f}' if isinstance(v, float) else f'{k} {v}'
+                                                for k, v in out[form].items() if k != 'params'))
+    return out
 
 
 def main():
@@ -138,7 +181,13 @@ def main():
     grids = {'bekker': [(phi, K, ks, n) for phi in (30, 33, 36, 39, 42) for K in (0.002, 0.004, 0.007, 0.012, 0.02, 0.03)
                         for ks in np.geomspace(0.05, 50, 13) for n in (0.5, 0.7, 0.9, 1.1, 1.3, 1.5)],
              'reece': [(phi, K, kr, n) for phi in (30, 33, 36, 39, 42) for K in (0.002, 0.004, 0.007, 0.012, 0.02, 0.03)
-                       for kr in np.geomspace(20, 20000, 13) for n in (0.5, 0.7, 0.9, 1.1, 1.3, 1.5)]}
+                       for kr in np.geomspace(20, 20000, 13) for n in (0.5, 0.7, 0.9, 1.1, 1.3, 1.5)],
+             'mgs2011': [(phi, K, ks, n, m) for phi in (36, 39, 42) for K in (0.004, 0.007, 0.012)
+                         for ks in np.geomspace(0.05, 50, 13) for n in (0.5, 0.7, 0.9, 1.1)
+                         for m in (-1.5, -1.0, -0.5, 0.0, 0.5, 1.0)],
+             'mgs2013': [(phi, K, ks, n, m) for phi in (36, 39, 42) for K in (0.004, 0.007, 0.012)
+                         for ks in np.geomspace(0.05, 50, 13) for n in (0.5, 0.7, 0.9, 1.1)
+                         for m in (-0.75, -0.5, -0.25, 0.0, 0.25, 0.5)]}
     keys = list(S10)
     npts = np.array([len(S10[k]) for k in keys])
     fits = {}
@@ -166,10 +215,13 @@ def main():
               ', '.join(f"{k}: {v['rmse_slip']:.3f}" for k, v in loo.items()) +
               f"\n   D116-only fit {small['params']}: " + ', '.join(f'{k}: {v:.3f}' for k, v in small['rmse_per_wheel'].items()))
     res['fits'] = fits
-    form = min(fits, key=lambda f: fits[f]['loo_rmse_all'])
+    # the simulator keeps the Bekker form (the library and TerrainZones use it); the other forms give the band
+    form = 'bekker'
     res['chosen_form'] = form
+    res['best_loo_form'] = min(fits, key=lambda f: fits[f]['loo_rmse_all'])
     phi, K, kk, n = fits[form]['joint']['params']
     cal = make_soil(form, phi, K, kk, n)
+    res['masqiller_band'] = masqiller_band(fits)
     best_e = fits[form]['joint']['rmse_all']
     print(f'chosen form {form}: phi {phi} K {K} k {kk:.4g} n {n}  (joint rmse {best_e:.3f})')
     # ---------------------------------------------------------------- 3. n1 from A23 sinkage shape

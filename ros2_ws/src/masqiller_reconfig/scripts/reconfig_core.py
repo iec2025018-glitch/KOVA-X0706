@@ -51,6 +51,8 @@ DEFAULTS = dict(
     gap_search=0.80,                  # m half width searched for passage walls
     obstacle_h=0.10,                  # m above ground = wall / obstacle (not drivable)
     min_cells=6,
+    edge_grad=0.70,
+    map_res=0.05,                     # elevation map cell size, m                   # |gradient| above this (35 deg) is an edge cell, not a slope
     # thresholds
     side_on_deg=3.0,                  # below this a side slope is ignored
     tip_reserve_deg=10.0,             # RQ1 / A7 reserve
@@ -137,52 +139,64 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
     rough = cells['rough_m'][sel]
     gv = -cells['grad_x'][sel] * s + cells['grad_y'][sel] * c          # lateral gradient (+ rises to the left)
     gu = cells['grad_x'][sel] * c + cells['grad_y'][sel] * s           # along-track gradient (+ uphill)
-    cor = np.abs(v) <= P['corridor']
-    if z_ref is None:
-        under = cor & (np.abs(u) < 0.25)
-        z_ref = float(np.median(z[under])) if under.sum() >= P['min_cells'] else None
+    cor0 = np.abs(v) <= P['corridor']
+    edge_ok = np.isfinite(gv) & np.isfinite(gu) & (step < P['step_on']) & (np.hypot(gu, gv) < P['edge_grad'])
     b = P['bin']
     edges = np.arange(-P['behind'], u_max + 1e-9, b)
     out = []
-    hy = P['half_track_home']
-    belly = np.abs(v) < hy - 0.07
-    prev_ground = z_ref
+    belly = np.abs(v) < P['half_track_home'] - 0.07
+    prev_ground = None
     for e0 in edges:
-        m = cor & (u >= e0) & (u < e0 + b)
+        mg = (u >= e0) & (u < e0 + b)
+        m0 = cor0 & mg
+        d = dict(u=round(float(e0 + b / 2), 3), n=0)
+        # cross / along slope over a 0.3 m window; edge cells (step layer, or steeper than a drivable slope) left out
+        ok = cor0 & (u >= e0 - b) & (u < e0 + 2 * b) & edge_ok
+        side = float(np.degrees(np.arctan(np.median(gv[ok])))) if ok.sum() >= P['min_cells'] else float('nan')
+        grade = float(np.degrees(np.arctan(np.median(gu[ok])))) if ok.sum() >= P['min_cells'] else float('nan')
+        tilt = math.tan(math.radians(side)) if math.isfinite(side) else 0.0
+        if m0.sum() >= P['min_cells']:
+            # ground: lower half of the detrended heights (walls / posts in the corridor are not ground)
+            zd = z - v * tilt
+            g0 = float(np.percentile(zd[m0], 30))
+            m = m0 & (zd - g0 < P['obstacle_h'])
+        else:
+            m, g0 = m0, None
         n = int(m.sum())
-        d = dict(u=round(float(e0 + b / 2), 3), n=n)
+        d['n'] = n
         if n >= P['min_cells']:
-            zz = z[m]
-            ground = float(np.median(zz))
-            ok = np.isfinite(gv[m]) & (step[m] < P['step_on'])
-            d['side_deg'] = float(np.degrees(np.arctan(np.median(gv[m][ok])))) if ok.sum() >= P['min_cells'] else float('nan')
-            d['grade_deg'] = float(np.degrees(np.arctan(np.median(gu[m][ok])))) if ok.sum() >= P['min_cells'] else float('nan')
+            zd_m = (z - v * tilt)[m]
+            ground = float(np.median(zd_m))
+            d['side_deg'], d['grade_deg'] = side, grade
             st = step[m]
             st = st[np.isfinite(st)]
             smax = float(st.max()) if len(st) else 0.0
             ref = prev_ground if prev_ground is not None else ground
-            sign = 1.0 if ground >= ref - 0.005 else -1.0
-            d['step_m'] = sign * smax
+            d['step_m'] = (1.0 if ground >= ref - 0.005 else -1.0) * smax
             rr = rough[m]
             rr = rr[np.isfinite(rr)]
             d['rough_m'] = float(np.percentile(rr, 90)) if len(rr) else 0.0
             mb = m & belly
-            d['protrude_m'] = float(np.max(z[mb]) - ground) if mb.sum() else 0.0
+            d['protrude_m'] = float(np.max(z[mb] - v[mb] * tilt) - ground) if mb.sum() else 0.0
             d['ground'] = ground
             prev_ground = ground
-        # passage walls (cells well above the local ground, outside the corridor too)
-        mg = (u >= e0) & (u < e0 + b)
-        gref = d.get('ground', prev_ground if prev_ground is not None else (z_ref or 0.0))
-        tilt = math.tan(math.radians(d['side_deg'])) if math.isfinite(d.get('side_deg', float('nan'))) else 0.0
-        obst = mg & (z - (gref + v * tilt) > P['obstacle_h'])     # detrended by the cross slope
-        left = v[obst & (v > 0)]
-        right = v[obst & (v < 0)]
+        # passage walls: cells well above the (detrended) ground, inside or outside the corridor
+        gref = d.get('ground', g0 if g0 is not None else prev_ground)
+        if gref is not None:
+            obst = mg & (z - (gref + v * tilt) > P['obstacle_h'])
+            left = v[obst & (v > 0)]
+            right = v[obst & (v < 0)]
+        else:
+            left = right = []
         if len(left) and len(right):
             d['gap_m'] = float(left.min() - right.max())
             d['gap_centre'] = float(0.5 * (left.min() + right.max()))
         else:
             d['gap_m'] = float('inf')
         out.append(d)
+    if z_ref is None:
+        under = [d['ground'] for d in out if 'ground' in d and abs(d['u']) < 0.25]
+        z_ref = float(np.median(under)) if under else None
     # step direction from the ground on either side of the edge (the step layer marks only the high side)
     for i, d in enumerate(out):
         if abs(d.get('step_m', 0.0)) >= P['step_on']:
@@ -201,19 +215,25 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
             if j < len(out) and 'ground' in out[j] and (j - i) * b <= 0.5:
                 for k in range(i, j):
                     out[k]['hole_m'] = max(out[k].get('hole_m', 0.0), (j - i) * b)
-    # holes: unseen bands in the corridor between seen bins (the D435i cannot see into a ditch)
-    seen = [d['n'] >= P['min_cells'] for d in out]
+    # holes: unseen bands across the wheel corridor flanked by seen ground (the D435i cannot see into a ditch),
+    # on map-resolution slices (a 120 mm ditch is only 2-3 cells long)
+    r = P['map_res']
+    sl = np.arange(-P['behind'], u_max + 1e-9, r)
+    wheel_band = cor0 & (np.abs(v) <= P['corridor'] - 0.05)
+    full = 2 * (P['corridor'] - 0.05) / r
+    cnt = np.histogram(u[wheel_band], bins=np.append(sl, sl[-1] + r))[0]
+    seen = cnt >= 0.4 * full
     i = 0
-    while i < len(out):
+    while i < len(sl):
         if not seen[i]:
             j = i
-            while j < len(out) and not seen[j]:
+            while j < len(sl) and not seen[j]:
                 j += 1
-            if i > 0 and j < len(out):           # flanked by seen ground on both sides
-                L = (j - i) * b
-                for k in range(i, j):
-                    out[k]['hole_m'] = L
-                out[i - 1]['hole_edge'] = True
+            if i > 0 and j < len(sl):
+                L = (j - i) * r
+                for d in out:
+                    if d['u'] - b / 2 < sl[j] and d['u'] + b / 2 > sl[i]:
+                        d['hole_m'] = max(d.get('hole_m', 0.0), L)
             i = j
         else:
             i += 1
@@ -381,7 +401,9 @@ class Policy:
         caps = []
         for r in active or []:
             if r.get('v_cap') is not None and r['u'] < 1.2:   # the feature's own speed cap, from 1 m before it
-                v = min(v, r['v_cap']); caps.append(r['kind'])
+                v = min(v, r['v_cap'])
+                if r['kind'] not in caps:
+                    caps.append(r['kind'])
             needs_w = ('w_min' in r and r['w_min'] > st.get('w', 0.0) + P['hysteresis_w']) or \
                       ('w_max' in r and r['w_max'] < st.get('w', 0.0) - P['hysteresis_w'])
             needs_h = ('h_min' in r and r['h_min'] > st.get('h', 0.0) + P['hysteresis_h']) or \
@@ -392,7 +414,9 @@ class Policy:
                 va = d / tr if d > 0 else 0.0
                 if va < P['v_creep']:
                     va = 0.0
-                v = min(v, va); caps.append('wait_' + r['kind'])
+                v = min(v, va)
+                if 'wait_' + r['kind'] not in caps:
+                    caps.append('wait_' + r['kind'])
         if 'margin_critical' in flags:
             v = 0.0
         return dict(width=round(w, 4), height=round(h, 4), speed_limit=round(v, 3), ready=bool(ready),

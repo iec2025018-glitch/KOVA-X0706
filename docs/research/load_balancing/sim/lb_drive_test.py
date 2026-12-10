@@ -7,6 +7,9 @@ Cases (env CASES, default all; env CONFIGS default off,level,lb):
   up_<a>         C1 uphill a = 5 | 10 deg (motor model, JGB37 330 rpm): rest 8 s on the floor 1 m before the board,
                  vx 0.15 for 16 s, hold 5 s, vx -0.15 for 10 s. Metrics: progress up the board, outcome, pitch, loads.
   pit            C8 pit_wheel_in (FL over the 200 x 200 x 75 mm hole): rest 30 s; loads, roll, pitch.
+  trac_<lane>    traction-mode actuation check (lane flat | side15): lb profile + traction_mode, a synthetic
+                 /terrain/wheel_states flags the front-left wheel SLIPPING for 15 s (t 15..30 s), OK otherwise;
+                 FL load and the diagonal load share before / during / after. Only config 'lb' is meaningful.
   rocks          C9 rock garden: rest 5 s, vx 0.10 for 40 s, stop 5 s; load spread, min load, roll/pitch, oscillation.
 Wheel load = spring k (s - s_ref) (A7 calibration; saturates at the bump stop, 54.9 N) and, as a cross-check, the lift
 screw force from the joint effort + the 2.17 kg below the screw. Prints REPORT lines; json to OUT.
@@ -210,6 +213,29 @@ def run(case, conf):
         procs = start_leveller(CONF[conf], tag)
         R = []; collect(30.0, 0.0, R)
         rep.update(rest=summary(R[-20:]), reversals=reversals(R), fl_spring_mm=round(1e3 * R[-1]['s'][0], 2))
+    elif case.startswith('trac'):
+        lane = case.split('_')[1]
+        prepare(0.0)
+        if lane == 'flat':
+            set_pose(0.0, 0.0, 0.12)
+        else:
+            set_pose(0.0, SIDE[15][0], SIDE[15][1])
+        spin(1.0)
+        params = (CONF[conf] or []) + ['traction_mode:=true', 'traction_hold_s:=1.0'] if conf != 'off' else None
+        procs = start_leveller(params, tag)
+        pub_ws = n.create_publisher(String, '/terrain/wheel_states', 10)
+        T = []
+        def f():
+            t = now() - t0
+            st = ['SLIPPING' if 15.0 <= t < 30.0 else 'OK', 'OK', 'OK', 'OK']
+            pub_ws.publish(String(data=json.dumps(dict(states=st, wheels=[dict(slip=0.6 if s == 'SLIPPING' else 0.0) for s in st]))))
+            if not T or now() - T[-1]['t'] >= 0.1:
+                T.append(sample())
+        t0 = now(); spin(45.0, f, vx=0.0)
+        seg = lambda a, b: [q for q in T if a <= q['t'] - t0 < b]
+        rep.update(before=summary(seg(10, 15)), during=summary(seg(25, 30)), after=summary(seg(40, 45)),
+                   fl_load=[(round(q['t'] - t0, 1), round(q['ls'][0], 1)) for q in T[::10]], reversals=reversals(T))
+        n.destroy_publisher(pub_ws)
     elif case == 'rocks':
         prepare(0.0); set_pose(0.0, -30.0, 0.12); spin(1.0)
         procs = start_leveller(CONF[conf], tag)

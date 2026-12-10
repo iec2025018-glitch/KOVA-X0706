@@ -26,6 +26,22 @@ mod = types.ModuleType('slip_test_regress')
 mod.__file__ = os.path.join(WORK, 'slip_test.py')          # HERE = slip_work: logs/, data/, gt_logger.py shim
 exec(compile(src, SRC, 'exec'), mod.__dict__)
 tag = os.environ.get('TAG', 'regress')
+_start = mod.start
+
+
+def start_and_wait(cmd, name):
+    """slip_test.start(), but the gt logger must be writing before the first scenario: in slip/data/v330 its first
+    sample came at 30.9 s sim, so pit_drive_in had no ground truth and pit_wheel_in none before its drive start."""
+    p = _start(cmd, name)
+    if name == 'gt':
+        out, end = cmd[-1], time.time() + 180
+        while time.time() < end and not (os.path.exists(out) and os.path.getsize(out) > 0):
+            time.sleep(0.5)
+        print(f'gt logger writing after {180 - (end - time.time()):.0f} s wall', flush=True)
+    return p
+
+
+mod.start = start_and_wait
 names = os.environ.get('SLIP_SCENARIOS', '') or ','.join(mod.SCEN)
 t0 = time.time()
 sys.argv = ['slip_test.py', names]

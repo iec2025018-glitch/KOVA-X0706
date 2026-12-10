@@ -167,6 +167,12 @@ def sec_slip(min_age_s=300):
         rows = analyze.load(f)
         outs, _ = analyze.replay(rows, {})
         names = [dd['name'] for t, k, dd, sc in rows if k == 'scenario']
+        # recording quality: scenarios without any Gazebo ground truth cannot be scored (v330: the gt logger's first
+        # sample came at 30.9 s sim, after pit_drive_in had ended and after pit_wheel_in's drive start)
+        has_gt = {sc for t, k, dd, sc in rows if k == 'gt'}
+        nogt = [nm for nm in names if nm not in has_gt]
+        emit(pre + 'scenarios_without_gt', len(nogt), ', '.join(nogt) or 'every scenario has ground truth', mode='eq',
+             warn_only=True, source='recording quality of the slip data file')
         lat = []
         for nm in names:
             r = analyze.scenario_metrics(nm, rows, outs)
