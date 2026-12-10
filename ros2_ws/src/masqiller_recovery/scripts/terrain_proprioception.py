@@ -170,6 +170,7 @@ class Observer:
         s.t_dec = None
         s.t_agree = None
         s.t = None
+        s.ts = None                # sample time of the last integrated IMU sample (None: unknown, receipt times)
         s.innov = 0.0
         s.init = False
         s.hist = []
@@ -181,18 +182,24 @@ class Observer:
     def a_peak(s, t):
         return max((a for tt, a in s.araw if tt > t - s.P['impact_window']), default=0.0)
 
-    def imu(s, t, q, f, gyro, v_ekf, ctx):
+    def imu(s, t, q, f, gyro, v_ekf, ctx, ts=None):
         """q orientation (x,y,z,w) body->world, f specific force (body), gyro (body), v_ekf (vx, vy) or None.
-        ctx: dict(lsq_rms, any_sat, any_droop, stop_cmd) for the recouple rule."""
+        ctx: dict(lsq_rms, any_sat, any_droop, stop_cmd) for the recouple rule. t: receipt time (all the gates and
+        holds run on it); ts: sample time (header stamp) or None. The integration step is the sample interval when
+        stamps are known (else the receipt interval); a sample older than the previous one is ignored."""
         P = s.P
-        if s.t is None or t <= s.t or (not s.init and v_ekf is not None):
-            s.t = t
+        stamped = ts is not None and s.ts is not None
+        if stamped and ts < s.ts:
+            return                       # older than the last integrated sample (out of order): ignore
+        if s.t is None or (ts == s.ts if stamped else t <= s.t) or (not s.init and v_ekf is not None):
+            # first sample, a repeated time (no interval to integrate over) or not initialised: sync to the EKF
+            s.t, s.ts = t, ts
             if v_ekf is not None:
                 s.v = [v_ekf[0], v_ekf[1], 0.0]
                 s.init = True
             return
-        dt = min(t - s.t, 0.05)
-        s.t = t
+        dt = min(ts - s.ts if stamped else t - s.t, 0.05)
+        s.t, s.ts = t, ts
         qi = (-q[0], -q[1], -q[2], q[3])
         g_b = qrot(qi, (0.0, 0.0, -P['gravity']))
         s.g_b = g_b
@@ -717,14 +724,16 @@ class Core:
             return
         for pk in s.deg.due(t):
             s.js = dict(t=t, w=pk['w'], steer=pk['steer'], spring=pk['spring'], effort=None, width=pk['width'])
-            s.w_hist.append((pk['ts'], pk['w']))
+            s.w_hist.append((t, pk['w']))   # /joint_states on the robot are stamped at read(), not at the Teensy frame
             if pk['current'] is not None:
                 s.current = (t, pk['current'])
 
-    def on_js(s, t, names, pos, vel, eff, stamp=None):
-        """t: receipt time (the detector's clock); stamp: when the sample was taken (header stamp), if known.
-        The sim-only Degrader closes its encoder windows on the sample clock, as the Teensy does on its own clock:
-        windows on receipt times would turn the Jetson's read()/link jitter into false wheel-speed errors."""
+    def on_js(s, t, names, pos, vel, eff, stamp=None, sample_t=None):
+        """t: receipt time (the detector's clock); stamp: the header stamp (on the robot: the ros2_control read()
+        time), if known; sample_t: sim-only, when the plant sample was taken (the Teensy's clock).
+        The sim-only Degrader closes its encoder windows on the sample clock (sample_t, else stamp), as the Teensy does
+        on its own clock: windows on receipt times turn the Jetson's read()/link jitter into wheel-speed errors of
+        up to +-50 % in one 20 ms window, which the real robot does not have (firmware: speed = counts / window)."""
         idx = {n: k for k, n in enumerate(names)}
         need = [c + '_wheel_joint' for c in CORNERS] + [c + '_steer_joint' for c in CORNERS]
         if not all(n in idx for n in need) or len(vel) < len(names):
@@ -733,7 +742,8 @@ class Core:
         sp = [g(pos, c + '_suspension_joint') for c in CORNERS]
         if s.deg is not None:
             s.ideal_w = [vel[idx[c + '_wheel_joint']] for c in CORNERS]
-            ts = t if stamp is None or not (t - 0.5 < stamp <= t + 1e-6) else stamp
+            ts = sample_t if sample_t is not None and t - 0.5 < sample_t <= t + 1e-6 else \
+                t if stamp is None or not (t - 0.5 < stamp <= t + 1e-6) else stamp
             s.deg.on_js(ts, dict(pos=[pos[idx[c + '_wheel_joint']] for c in CORNERS],
                                 steer=[pos[idx[c + '_steer_joint']] for c in CORNERS],
                                 spring=sp if sp[0] is not None else None,
@@ -767,14 +777,19 @@ class Core:
             vx, vy = vx + dx - ix, vy + dy - iy
         s.ekf = (t, (vx, vy, wz), t if stamp is None or not (t - 0.5 < stamp <= t + 1e-6) else stamp)
 
-    def on_imu(s, t, q, f, g):
+    def on_imu(s, t, q, f, g, stamp=None):
+        """t receipt time; stamp: the IMU sample time (header stamp; on the robot the Teensy's SPI read time mapped to
+        ROS time), if known. The observer integrates over sample intervals: the receipt intervals jitter by the
+        Teensy frame wait (0-10 ms) and the USB link (2-5 ms), up to 2 samples arrive in one frame, and each
+        sample's accel x a jittered receipt dt is an integration error that random-walks the observer away from the
+        EKF (it then 'decouples' and reports a still body at full speed: false SLIPPING / STUCK)."""
         s.deliver(t)
         r, p, _ = rpy_of(q)
         s.imu = (t, dict(roll=r, pitch=p, wz=g[2]))
         inp = s.inputs(t)
         ekf = inp['ekf'][:2] if inp is not None and inp['ekf'] is not None else None
         ctx = s.det.observer_ctx(inp) if inp is not None else {}
-        s.det.obs.imu(t, q, f, g, ekf, ctx)
+        s.det.obs.imu(t, q, f, g, ekf, ctx, None if stamp is None or not (t - 0.5 < stamp <= t + 1e-6) else stamp)
 
     def on_cmd(s, t, data):
         if len(data) == 4:
@@ -893,7 +908,8 @@ def main():
             s.create_subscription(Imu, imu_topic, lambda m: c.on_imu(
                 s.now(), (m.orientation.x, m.orientation.y, m.orientation.z, m.orientation.w),
                 (m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z),
-                (m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z)), qos_profile_sensor_data)
+                (m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z),
+                m.header.stamp.sec + m.header.stamp.nanosec * 1e-9), qos_profile_sensor_data)
             s.create_subscription(Float64MultiArray, '/wheel_controller/commands', lambda m: c.on_cmd(s.now(), m.data), 10)
             s.create_subscription(String, '/motor_model/state', s.on_motor, 10)
             for i, tc in enumerate(TOF):

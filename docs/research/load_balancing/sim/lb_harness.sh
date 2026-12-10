@@ -8,7 +8,7 @@ set -u
 TAG=${TAG:?TAG}; S=$HOME/swerve_metrics/research/load_balancing/sim/logs; mkdir -p $S
 SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 ~/swerve_metrics/masqiller_tests/sim_gate.sh 7500 || exit 1
-source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
+set +u; source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash; set -u   # ROS setup scripts read unset vars (AMENT_TRACE_SETUP_FILES)
 export ROS_DOMAIN_ID=108 GZ_PARTITION=lean_$TAG MASQILLER_ELECTRONICS=true
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share

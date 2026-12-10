@@ -152,6 +152,8 @@ def load(path):
     rows.sort(key=lambda r: r[0])
     for r in rows:              # sample time of each joint state: a replay that shifts r[0] to a receipt time (timing
         if r[1] == 'js':        # model) keeps it, and the Degrader closes encoder windows on it, as the Teensy does
+            r[2]['ts'] = r[0]   # (the detector itself only sees the read() time = receipt, as on the robot)
+        elif r[1] == 'imu':     # IMU sample time = its header stamp (Teensy-stamped on the robot)
             r[2]['ts'] = r[0]
         elif r[1] == 'ekf' and len(r[2]) == 3:      # EKF twist: its time of validity = header stamp
             r[2] = list(r[2]) + [r[0]]
@@ -181,13 +183,13 @@ def replay(rows, params):
                 outs.append((next_tick, o, sc))
             next_tick += 1.0 / rate
         if k == 'js':
-            core.on_js(t, d['n'], d['p'], d['v'], d['e'], d.get('ts'))
+            core.on_js(t, d['n'], d['p'], d['v'], d['e'], None, d.get('ts'))
         elif k == 'odom':
             core.on_odom(t)
         elif k == 'ekf':
             core.on_ekf(t, *d)
         elif k == 'imu':
-            core.on_imu(t, tuple(d['q']), tuple(d['f']), tuple(d['g']))
+            core.on_imu(t, tuple(d['q']), tuple(d['f']), tuple(d['g']), d.get('ts'))
         elif k == 'cmd':
             core.on_cmd(t, d)
         elif k == 'motor':

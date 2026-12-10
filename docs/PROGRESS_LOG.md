@@ -1018,3 +1018,11 @@ RL then starts without asking again (memory: rl-start-condition).
 - **Bug found and fixed in the scheduler** (`sim_sched.sh`): it started before the chains existed, saw "nothing alive" and skipped groups 1 and 2 straight to group 3. Now a group counts as finished only after it has been seen running (or 180 s with nothing). Restarted: SLAM+Nav2 active, group 2 backfills, group 3 paused (nothing killed).
 - IMU check runner was lost in the reboot → handed to a new agent (writes a durable `masqiller_tests/imu_check/`).
 - Parallel agents (your request): (1) slip detector false alarms under realistic timing (offline), (2) wind test publisher fix (one-shot `gz topic -p` likely lost), (3) IMU check rebuild + run. All sims via sim_gate.
+
+## 11 Dec 05:20 — second restart, network-drop damage found and fixed, relaunched
+- **What stopped the machine (journal):** both stops came from the desktop's own Power Off / Restart dialog, not a crash or out-of-memory: 03:49 "The system will power off now!" (off for 38 min) and 05:11 "The system will reboot now!".
+- **Wi-Fi drop at ~05:05** (agents got "can't reach API server"). Gazebo and ROS discover each other by network multicast, so live sims logged "multicast: Network is unreachable" and lost their topics. Runs hit and now invalid: nav_base1, steer-encoder C_closed, regress, reconfig probe1, timing "off", soil A, calibration (no ground-truth pose → crash).
+  - **Fix:** all sims now run with `GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` (tested: gz topics and the ROS clock bridge work with no network). They no longer depend on Wi-Fi.
+- **Bug: load-balancing harness never ran.** It uses `set -u`, and the ROS setup script reads an unset variable, so both runs died at startup (rc 1, no results). Fixed (`set +u` around the source). No other harness has this bug.
+- **Clean and kept:** nav_terrain1 (10/10 goals, mean error 6.3 cm) and fastsim Rubicon (finished 04:37, before the drop). Everything else re-runs. The planning queue can now resume: it skips runs that already have a clean report.
+- Relaunched 05:15 in your order. SLAM+Nav2 has priority (nav_base1 re-run, then SLAM flat/walled); the 3 agents (slip timing, wind, IMU check) were resumed.

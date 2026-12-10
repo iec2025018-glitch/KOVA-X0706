@@ -1,0 +1,164 @@
+REGRESS {"id": "offline.motor.cfg.effort_scale", "value": 1.0, "detail": "motor_model.yaml effort_scale", "unit": ""}
+REGRESS {"id": "offline.motor.cfg.inertial_effort_ratio", "value": 0.5, "detail": "motor_model.yaml", "unit": ""}
+REGRESS {"id": "offline.motor.cfg.default_variant", "value": "jgb37_520_12v_330rpm", "detail": "motor_model.yaml variant", "unit": ""}
+REGRESS {"id": "offline.motor.cfg.default_driver", "value": "vnh5019", "detail": "motor_model.yaml driver", "unit": ""}
+REGRESS {"id": "offline.motor.preset.vnh5019", "value": "drop 0.0 V, R 0.05 ohm, I_lim 12.0 A", "detail": "drivers: preset in motor_model.yaml", "unit": ""}
+REGRESS {"id": "offline.motor.preset.l298n", "value": "drop 1.9 V, R 0.65 ohm, I_lim 2.0 A", "detail": "drivers: preset in motor_model.yaml", "unit": ""}
+REGRESS {"id": "offline.motor.stall_torque.330rpm.nodriver", "value": 0.107873, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.330rpm.nodriver", "value": 4.215288, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.330rpm.vnh5019", "value": 0.107298, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.330rpm.vnh5019", "value": 4.192778, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.330rpm.l298n", "value": 0.083636, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.330rpm.l298n", "value": 3.267014, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.330rpm_eta06.vnh5019", "value": 0.216632, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.330rpm_eta06.vnh5019", "value": 8.488589, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.107rpm.vnh5019", "value": 0.292659, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.107rpm.vnh5019", "value": 11.502836, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.107rpm_enc.vnh5019", "value": 0.468164, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.107rpm_enc.vnh5019", "value": 18.602776, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.static_load.5deg", "value": 0.127907, "detail": "model tau_load for a held per-wheel effort 0.1279 N m", "unit": "N m"}
+REGRESS {"id": "offline.motor.static_load.10deg", "value": 0.254841, "detail": "model tau_load for a held per-wheel effort 0.2548 N m", "unit": "N m"}
+section motor: 0.7 s
+REGRESS {"id": "offline.motor.cfg.ratio_preserving_limit", "value": true, "detail": "motor_model.yaml", "unit": "", "suggest": {"source": "coordinator fix 11 Dec (flat-arc stall found by the slip agent)"}}
+REGRESS {"id": "offline.motor.ratio.equal_requests_identical", "value": true, "detail": "1500 steps x 4 wheels, 10 random equal requests, seeded random efforts; max |diff| 0 rad/s", "unit": "", "suggest": {"pinned": true, "source": "straight driving must be bit-identical to results/motor_model.py.pre_ratio"}}
+REGRESS {"id": "offline.motor.ratio.arc_085.vs_old_slowest", "value": 0.0, "detail": "common fraction minus the old code's slowest-wheel fraction (cap must not over-limit)", "unit": "", "suggest": {"mode": "max", "limit": 0.005, "pinned": true, "source": "coordinator spec 11 Dec"}}
+REGRESS {"id": "offline.motor.ratio.arc_085.spread", "value": 0.0, "detail": "fractions [0.967, 0.967, 0.967, 0.967] after 3 s at 0.085 N m common load; old code [1.0, 0.967, 1.0, 0.967]", "unit": "", "suggest": {"mode": "max", "limit": 0.005, "pinned": true, "source": "coordinator spec 11 Dec: every wheel the same fraction of its request (+-0.005)"}}
+REGRESS {"id": "offline.motor.ratio.arc_085.fraction", "value": 0.966958, "detail": "common fraction of the request reached", "unit": "", "suggest": {"tol": 0.01, "source": "motor_model.py 03:10 (ratio_caps), hand-checked against the old code's slowest wheel"}}
+REGRESS {"id": "offline.motor.ratio.arc_095.vs_old_slowest", "value": 0.0, "detail": "common fraction minus the old code's slowest-wheel fraction (cap must not over-limit)", "unit": "", "suggest": {"mode": "max", "limit": 0.005, "pinned": true, "source": "coordinator spec 11 Dec"}}
+REGRESS {"id": "offline.motor.ratio.arc_095.spread", "value": 0.0, "detail": "fractions [0.512, 0.512, 0.512, 0.512] after 3 s at 0.095 N m common load; old code [1.0, 0.512, 1.0, 0.512]", "unit": "", "suggest": {"mode": "max", "limit": 0.005, "pinned": true, "source": "coordinator spec 11 Dec: every wheel the same fraction of its request (+-0.005)"}}
+REGRESS {"id": "offline.motor.ratio.arc_095.fraction", "value": 0.512499, "detail": "common fraction of the request reached", "unit": "", "suggest": {"tol": 0.01, "source": "motor_model.py 03:10 (ratio_caps), hand-checked against the old code's slowest wheel"}}
+section ratio: 0.1 s
+REGRESS {"id": "offline.imu_fusion.selftest", "value": "PASS", "detail": "rc 0, 24 s", "unit": ""}
+REGRESS {"id": "offline.imu_fusion.fused_gyro_err_dps_rms", "value": 0.1436, "detail": "seeded selftest", "unit": "deg/s"}
+REGRESS {"id": "offline.imu_fusion.b_fault_flagged_fraction", "value": 0.95, "detail": "seeded selftest", "unit": ""}
+section imu: 23.8 s
+REGRESS {"id": "offline.slope_classifier.steady_climb", "value": "slow", "detail": "v_end 0.1 progress 0.25", "unit": ""}
+REGRESS {"id": "offline.slope_classifier.stall", "value": "stall", "detail": "v_end 0.0 progress 0.203", "unit": ""}
+REGRESS {"id": "offline.slope_classifier.rocking", "value": "stall", "detail": "v_end 0.071 progress 0.396", "unit": ""}
+REGRESS {"id": "offline.slope_classifier.success", "value": "success", "detail": "v_end 0.305 progress 0.762", "unit": ""}
+REGRESS {"id": "offline.slope_classifier.slide", "value": "slide", "detail": "creep 50.0 mm", "unit": ""}
+section slope: 0.0 s
+REGRESS {"id": "offline.slip.v06.data_fingerprint", "value": "ae67b3da1a39", "detail": "size + first MB of the jsonl (+ _gt); changes when re-recorded", "unit": "", "suggest": {"warn_only": true, "source": "slip/data/v06.jsonl as recorded by the slip agent"}}
+REGRESS {"id": "offline.slip.v06.scenarios_without_gt", "value": 0, "detail": "every scenario has ground truth", "unit": "", "suggest": {"mode": "eq", "warn_only": true, "source": "recording quality of the slip data file"}}
+REGRESS {"id": "offline.slip.v06.scenarios_gt_late", "value": 0, "detail": "gt covers every drive start", "unit": "", "suggest": {"mode": "eq", "warn_only": true, "source": "recording quality of the slip data file"}}
+REGRESS {"id": "offline.slip.v06.flat.false_alarms", "value": 0, "detail": "normal driving 25.8 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v06.slope_5.false_alarms", "value": 0, "detail": "normal driving 20.3 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v06.slope_10.false_alarms", "value": 0, "detail": "normal driving 20.3 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v06.slope_15.false_alarms", "value": 0, "detail": "normal driving 20.3 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v06.mu05_flat.detected", "value": true, "detail": "expect SLIPPING, first {'SLIPPING': 10.819}", "unit": ""}
+REGRESS {"id": "offline.slip.v06.mu05_flat.detect_s", "value": 10.819, "detail": "first SLIPPING after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v06.gt_event_scenarios", "value": 0, "detail": "scenarios with a ground-truth stuck event", "unit": "", "suggest": {"mode": "info"}}
+REGRESS {"id": "offline.slip.v06.replay_wall_s", "value": 5.07517, "detail": "replay time (info)", "unit": "s", "suggest": {"mode": "info"}}
+REGRESS {"id": "offline.slip.v330.data_fingerprint", "value": "4a2b8daedb42", "detail": "size + first MB of the jsonl (+ _gt); changes when re-recorded", "unit": "", "suggest": {"warn_only": true, "source": "slip/data/v330.jsonl as recorded by the slip agent"}}
+REGRESS {"id": "offline.slip.v330.scenarios_without_gt", "value": 1, "detail": "pit_drive_in", "unit": "", "suggest": {"mode": "eq", "warn_only": true, "source": "recording quality of the slip data file"}}
+REGRESS {"id": "offline.slip.v330.scenarios_gt_late", "value": 1, "detail": "pit_wheel_in (gt from +1.84 s)", "unit": "", "suggest": {"mode": "eq", "warn_only": true, "source": "recording quality of the slip data file"}}
+REGRESS_SKIP {"prefix": "offline.slip.v330.pit_drive_in.", "reason": "pit_drive_in: gt missing in v330; re-record it with the gt wait"}
+REGRESS_SKIP {"prefix": "offline.slip.v330.pit_wheel_in.", "reason": "pit_wheel_in: gt starts after the drive start in v330; re-record it with the gt wait"}
+REGRESS {"id": "offline.slip.v330.ditch_250.detected", "value": true, "detail": "expect STUCK, first {'BLOCKED': 5.733, 'STUCK': 5.733, 'stuck_topic': 5.733}", "unit": ""}
+REGRESS {"id": "offline.slip.v330.ditch_250.detect_s", "value": 5.733, "detail": "first STUCK after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330.ditch_250.latency_s", "value": 0.152, "detail": "gt_event 5.581 s, detect 5.733 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330.ditch_axle_in.detected", "value": true, "detail": "expect STUCK, first {'STUCK': 0.899, 'stuck_topic': 0.899, 'BLOCKED': 0.979}", "unit": ""}
+REGRESS {"id": "offline.slip.v330.ditch_axle_in.detect_s", "value": 0.899, "detail": "first STUCK after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330.ditch_axle_in.latency_s", "value": 0.113, "detail": "gt_event 0.786 s, detect 0.899 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330.step_60.detected", "value": true, "detail": "expect BLOCKED, first {'BLOCKED': 4.565}", "unit": ""}
+REGRESS {"id": "offline.slip.v330.step_60.detect_s", "value": 4.565, "detail": "first BLOCKED after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330.step_60.latency_s", "value": 0.208, "detail": "gt_event 4.357 s, detect 4.565 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330.step_75.detected", "value": true, "detail": "expect BLOCKED, first {'BLOCKED': 4.535, 'SLIPPING': 11.695}", "unit": ""}
+REGRESS {"id": "offline.slip.v330.step_75.detect_s", "value": 4.535, "detail": "first BLOCKED after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330.step_75.latency_s", "value": 0.156, "detail": "gt_event 4.379 s, detect 4.535 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330.low_mu.detected", "value": false, "detail": "expect SLIPPING, first {}", "unit": ""}
+REGRESS {"id": "offline.slip.v330.low_mu_centre.detected", "value": false, "detail": "expect SLIPPING, first {}", "unit": ""}
+REGRESS {"id": "offline.slip.v330.flat.false_alarms", "value": 0, "detail": "normal driving 25.7 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v330.slope_5.false_alarms", "value": 0, "detail": "normal driving 20.1 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v330.slope_10.false_alarms", "value": 0, "detail": "normal driving 20.1 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v330.slope_15.false_alarms", "value": 0, "detail": "normal driving 20.1 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v330.side_15.false_alarms", "value": 0, "detail": "normal driving 17.1 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v330.gt_event_scenarios", "value": 4, "detail": "scenarios with a ground-truth stuck event", "unit": "", "suggest": {"mode": "info"}}
+REGRESS {"id": "offline.slip.v330.max_latency_s", "value": 0.208, "detail": "over 4 scenarios with a gt event; gate < 0.5 s", "unit": "s", "suggest": {"mode": "max", "limit": 0.5, "pinned": true, "source": "slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s"}}
+REGRESS {"id": "offline.slip.v330.replay_wall_s", "value": 8.825896, "detail": "replay time (info)", "unit": "s", "suggest": {"mode": "info"}}
+REGRESS {"id": "offline.slip.v330L.data_fingerprint", "value": "1288e68381e8", "detail": "size + first MB of the jsonl (+ _gt); changes when re-recorded", "unit": "", "suggest": {"warn_only": true, "source": "slip/data/v330L.jsonl as recorded by the slip agent"}}
+REGRESS {"id": "offline.slip.v330L.scenarios_without_gt", "value": 0, "detail": "every scenario has ground truth", "unit": "", "suggest": {"mode": "eq", "warn_only": true, "source": "recording quality of the slip data file"}}
+REGRESS {"id": "offline.slip.v330L.scenarios_gt_late", "value": 0, "detail": "gt covers every drive start", "unit": "", "suggest": {"mode": "eq", "warn_only": true, "source": "recording quality of the slip data file"}}
+REGRESS {"id": "offline.slip.v330L.flat.false_alarms", "value": 0, "detail": "normal driving 25.9 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v330L.mu05_flat.detected", "value": true, "detail": "expect SLIPPING, first {'SLIPPING': 10.823}", "unit": ""}
+REGRESS {"id": "offline.slip.v330L.mu05_flat.detect_s", "value": 10.823, "detail": "first SLIPPING after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330L.mu10_flat.false_alarms", "value": 0, "detail": "normal driving 14.2 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v330L.mu05_spin.detected", "value": true, "detail": "expect SLIPPING, first {'SLIPPING': 2.813}", "unit": ""}
+REGRESS {"id": "offline.slip.v330L.mu05_spin.detect_s", "value": 2.813, "detail": "first SLIPPING after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330L.split_mu.detected", "value": false, "detail": "expect SLIPPING, first {}", "unit": ""}
+REGRESS {"id": "offline.slip.v330L.mu06_slope3.detected", "value": true, "detail": "expect SLIPPING, first {'BLOCKED': 0.189, 'SLIPPING': 9.349}", "unit": ""}
+REGRESS {"id": "offline.slip.v330L.mu06_slope3.detect_s", "value": 9.349, "detail": "first SLIPPING after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330L.mu10_slope5.detected", "value": true, "detail": "expect BLOCKED, first {'BLOCKED': 0.173}", "unit": ""}
+REGRESS {"id": "offline.slip.v330L.mu10_slope5.detect_s", "value": 0.173, "detail": "first BLOCKED after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330L.mu10_slope5.latency_s", "value": -0.134, "detail": "gt_event 0.307 s, detect 0.173 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330L.step_60.detected", "value": true, "detail": "expect BLOCKED, first {'BLOCKED': 4.579}", "unit": ""}
+REGRESS {"id": "offline.slip.v330L.step_60.detect_s", "value": 4.579, "detail": "first BLOCKED after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330L.step_60.latency_s", "value": 0.225, "detail": "gt_event 4.354 s, detect 4.579 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330L.ditch_250.detected", "value": true, "detail": "expect STUCK, first {'STUCK': 5.78, 'stuck_topic': 5.78, 'BLOCKED': 5.8}", "unit": ""}
+REGRESS {"id": "offline.slip.v330L.ditch_250.detect_s", "value": 5.78, "detail": "first STUCK after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330L.ditch_250.latency_s", "value": 0.173, "detail": "gt_event 5.607 s, detect 5.78 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330L.pit_wheel_in.detected", "value": true, "detail": "expect HANGING, first {'HANGING': -0.489, 'stuck_topic': -0.489, 'BLOCKED': 0.791}", "unit": ""}
+REGRESS {"id": "offline.slip.v330L.pit_wheel_in.detect_s", "value": -0.489, "detail": "first HANGING after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330L.pit_wheel_in.latency_s", "value": -0.489, "detail": "gt_event 0.0 s, detect -0.489 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330L.slope_5.false_alarms", "value": 0, "detail": "normal driving 20.3 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v330L.gt_event_scenarios", "value": 4, "detail": "scenarios with a ground-truth stuck event", "unit": "", "suggest": {"mode": "info"}}
+REGRESS {"id": "offline.slip.v330L.max_latency_s", "value": 0.225, "detail": "over 4 scenarios with a gt event; gate < 0.5 s", "unit": "s", "suggest": {"mode": "max", "limit": 0.5, "pinned": true, "source": "slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s"}}
+REGRESS {"id": "offline.slip.v330L.replay_wall_s", "value": 9.251727, "detail": "replay time (info)", "unit": "s", "suggest": {"mode": "info"}}
+REGRESS {"id": "offline.slip.v330s.data_fingerprint", "value": "3b8043e51bcf", "detail": "size + first MB of the jsonl (+ _gt); changes when re-recorded", "unit": "", "suggest": {"warn_only": true, "source": "slip/data/v330s.jsonl as recorded by the slip agent"}}
+REGRESS {"id": "offline.slip.v330s.scenarios_without_gt", "value": 0, "detail": "every scenario has ground truth", "unit": "", "suggest": {"mode": "eq", "warn_only": true, "source": "recording quality of the slip data file"}}
+REGRESS {"id": "offline.slip.v330s.scenarios_gt_late", "value": 0, "detail": "gt covers every drive start", "unit": "", "suggest": {"mode": "eq", "warn_only": true, "source": "recording quality of the slip data file"}}
+REGRESS {"id": "offline.slip.v330s.mu05_flat.detected", "value": true, "detail": "expect SLIPPING, first {'SLIPPING': 10.829}", "unit": ""}
+REGRESS {"id": "offline.slip.v330s.mu05_flat.detect_s", "value": 10.829, "detail": "first SLIPPING after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330s.mu10_flat.false_alarms", "value": 0, "detail": "normal driving 14.1 s", "unit": "", "suggest": {"mode": "eq"}}
+REGRESS {"id": "offline.slip.v330s.mu05_spin.detected", "value": true, "detail": "expect SLIPPING, first {'SLIPPING': 2.795}", "unit": ""}
+REGRESS {"id": "offline.slip.v330s.mu05_spin.detect_s", "value": 2.795, "detail": "first SLIPPING after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330s.split_mu.detected", "value": false, "detail": "expect SLIPPING, first {}", "unit": ""}
+REGRESS {"id": "offline.slip.v330s.mu06_slope3.detected", "value": true, "detail": "expect SLIPPING, first {'BLOCKED': 0.187, 'SLIPPING': 9.327}", "unit": ""}
+REGRESS {"id": "offline.slip.v330s.mu06_slope3.detect_s", "value": 9.327, "detail": "first SLIPPING after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330s.mu10_slope5.detected", "value": true, "detail": "expect BLOCKED, first {'BLOCKED': 0.182}", "unit": ""}
+REGRESS {"id": "offline.slip.v330s.mu10_slope5.detect_s", "value": 0.182, "detail": "first BLOCKED after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330s.mu10_slope5.latency_s", "value": -0.127, "detail": "gt_event 0.309 s, detect 0.182 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330s.pit_drive_in.detected", "value": true, "detail": "expect HANGING, first {'HANGING': 4.501, 'stuck_topic': 4.501, 'SLIPPING': 5.021, 'BLOCKED': 5.221}", "unit": ""}
+REGRESS {"id": "offline.slip.v330s.pit_drive_in.detect_s", "value": 4.501, "detail": "first HANGING after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330s.pit_drive_in.latency_s", "value": 0.345, "detail": "gt_event 4.156 s, detect 4.501 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330s.ditch_axle_in.detected", "value": true, "detail": "expect STUCK, first {'BLOCKED': 0.967, 'STUCK': 0.967, 'stuck_topic': 0.967}", "unit": ""}
+REGRESS {"id": "offline.slip.v330s.ditch_axle_in.detect_s", "value": 0.967, "detail": "first STUCK after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330s.ditch_axle_in.latency_s", "value": 0.126, "detail": "gt_event 0.841 s, detect 0.967 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330s.step_60.detected", "value": true, "detail": "expect BLOCKED, first {'BLOCKED': 4.554}", "unit": ""}
+REGRESS {"id": "offline.slip.v330s.step_60.detect_s", "value": 4.554, "detail": "first BLOCKED after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330s.step_60.latency_s", "value": 0.179, "detail": "gt_event 4.375 s, detect 4.554 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330s.step_75.detected", "value": true, "detail": "expect BLOCKED, first {'BLOCKED': 4.603}", "unit": ""}
+REGRESS {"id": "offline.slip.v330s.step_75.detect_s", "value": 4.603, "detail": "first BLOCKED after the drive start", "unit": "s", "suggest": {"tol": 0.15}}
+REGRESS {"id": "offline.slip.v330s.step_75.latency_s", "value": 0.236, "detail": "gt_event 4.367 s, detect 4.603 s", "unit": "s", "suggest": {"tol": 0.1}}
+REGRESS {"id": "offline.slip.v330s.gt_event_scenarios", "value": 5, "detail": "scenarios with a ground-truth stuck event", "unit": "", "suggest": {"mode": "info"}}
+REGRESS {"id": "offline.slip.v330s.max_latency_s", "value": 0.345, "detail": "over 5 scenarios with a gt event; gate < 0.5 s", "unit": "s", "suggest": {"mode": "max", "limit": 0.5, "pinned": true, "source": "slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s"}}
+REGRESS {"id": "offline.slip.v330s.replay_wall_s", "value": 5.254498, "detail": "replay time (info)", "unit": "s", "suggest": {"mode": "info"}}
+section slip: 28.6 s
+REGRESS {"id": "offline.lint.get_logger_warn", "value": 0, "detail": "none in ~/ros2_ws/src", "unit": ""}
+section lint: 7.1 s
+REGRESS {"id": "offline.lint.cmd_vel_starvation", "value": 0, "detail": "no test loop blocks on gz while publishing /cmd_vel | allowed by keepalive-ok: a6/grip_test.py:71 (pose comes from a subscription (snap()); the only gz call (wrench) is on the abort path, right before return)", "unit": ""}
+section cmdlint: 0.4 s
+REGRESS {"id": "offline.xacro.v1.ok", "value": true, "detail": "root base_footprint", "unit": ""}
+REGRESS {"id": "offline.xacro.v1.links", "value": 50, "detail": "link count", "unit": ""}
+REGRESS {"id": "offline.xacro.v1.joints", "value": 49, "detail": "joint count", "unit": ""}
+REGRESS {"id": "offline.xacro.v1.mass_kg", "value": 14.957046, "detail": "sum of link masses", "unit": "kg"}
+REGRESS {"id": "offline.xacro.v1.sensors", "value": 12, "detail": "gazebo <sensor> count (sim:=true)", "unit": ""}
+REGRESS {"id": "offline.xacro.v2.ok", "value": true, "detail": "root base_footprint", "unit": ""}
+REGRESS {"id": "offline.xacro.v2.links", "value": 56, "detail": "link count", "unit": ""}
+REGRESS {"id": "offline.xacro.v2.joints", "value": 55, "detail": "joint count", "unit": ""}
+REGRESS {"id": "offline.xacro.v2.mass_kg", "value": 14.957046, "detail": "sum of link masses", "unit": "kg"}
+REGRESS {"id": "offline.xacro.v2.sensors", "value": 16, "detail": "gazebo <sensor> count (sim:=true)", "unit": ""}
+REGRESS {"id": "offline.xacro.v2_electronics.ok", "value": true, "detail": "root base_footprint", "unit": ""}
+REGRESS {"id": "offline.xacro.v2_electronics.links", "value": 61, "detail": "link count", "unit": ""}
+REGRESS {"id": "offline.xacro.v2_electronics.joints", "value": 60, "detail": "joint count", "unit": ""}
+REGRESS {"id": "offline.xacro.v2_electronics.mass_kg", "value": 15.377046, "detail": "sum of link masses", "unit": "kg"}
+REGRESS {"id": "offline.xacro.v2_electronics.sensors", "value": 16, "detail": "gazebo <sensor> count (sim:=true)", "unit": ""}
+REGRESS {"id": "offline.xacro.v1_matches_masqiller_urdf", "value": true, "detail": "xacro sensor_mount:=v1 vs urdf/masqiller.urdf (header comment ignored)", "unit": ""}
+section xacro: 0.9 s
+REGRESS {"id": "offline.mesh.collision_obj_bad", "value": 0, "detail": "544 collision .obj checked", "unit": ""}
+REGRESS {"id": "offline.mesh.collision_obj_missing", "value": 0, "detail": "all referenced meshes exist", "unit": ""}
+REGRESS {"id": "offline.mesh.collision_obj_count", "value": 544, "detail": "collision .obj files checked (info)", "unit": "", "suggest": {"mode": "info"}}
+section mesh: 2.0 s
+REGRESS {"id": "offline.compile.failures", "value": 0, "detail": "241 files compile", "unit": ""}
+REGRESS {"id": "offline.compile.files", "value": 241, "detail": "python files compiled (info)", "unit": "", "suggest": {"mode": "info"}}
+section compile: 0.7 s

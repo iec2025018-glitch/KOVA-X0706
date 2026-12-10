@@ -281,10 +281,16 @@ def wrench():
         emit('vc.wrench.lowmu_disp_mm', None, 'no gz dynamic_pose stream')
         return
     t0, x0, y0, z0 = trace[-1][:4]
-    topic = f'/world/{W}/wrench'
-    ent = 'entity {name: "masqiller::base_footprint" type: LINK}'
-    subprocess.run(['gz', 'topic', '-t', topic + '/persistent', '-m', 'gz.msgs.EntityWrench', '-p',
-                    f'{ent} wrench {{force {{y: {F}}}}}'], timeout=20)
+    # gz_wrench.LinkWrench, not one-shot `gz topic -p` (its single message can be lost before discovery; windfix 11 Dec)
+    sys.path.insert(0, TESTS)
+    from gz_wrench import LinkWrench
+    try:
+        wr = LinkWrench(W, timeout=60.0)
+        wr.set(fy=F)
+    except RuntimeError as ex:
+        emit('vc.wrench.lowmu_disp_mm', None, f'wrench not applied: {ex}')
+        set_pose(W, 0.0, 0.0, 0.12)
+        return
     t_cmd = trace[-1][0]
     moved = None
     end = time.time() + 60
@@ -294,8 +300,7 @@ def wrench():
             moved = next((r[0] for r in list(trace) if r[0] > t_cmd - 0.5 and r[2] - y0 > 0.001), None)
         elif trace[-1][0] - moved >= 0.4:
             break
-    subprocess.run(['gz', 'topic', '-t', topic + '/clear', '-m', 'gz.msgs.Entity', '-p',
-                    'name: "masqiller::base_footprint" type: LINK'], timeout=20)
+    wr.clear()
     t_clear = trace[-1][0]
     sim_sleep(2.0)
     t1, x1, y1, z1 = trace[-1][:4]
