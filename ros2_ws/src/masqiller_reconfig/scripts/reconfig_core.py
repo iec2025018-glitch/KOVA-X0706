@@ -1,0 +1,400 @@
+"""Width / height policy core for masqiller (roadmap D2 + E3). Pure Python + numpy, no ROS: unit-testable offline.
+
+1. features(): elevation-map cells (odom frame) -> per-bin terrain features along the travel direction, in path
+   coordinates u (ahead of the robot centre, m) and v (to the left, m):
+     side_deg   cross slope (+ = ground rises to the left), median of the cells' lateral gradient in the corridor
+     grade_deg  slope along the travel direction (+ = uphill)
+     step_m     largest edge height in the corridor (mapper step layer), sign from the height profile (+ up, - down)
+     rough_m    90th percentile of the roughness layer
+     protrude_m highest point in the belly band above the bin's ground (rocks between the wheel tracks)
+     hole_m     length of an unseen band flanked by seen ground (a ditch / hole the D435i cannot see into)
+     gap_m      free width between obstacles (cells > obstacle_h above ground) left and right, inf if open
+2. Policy.decide(): features + live state -> target width offset, ride height, speed limit, flags, reasons.
+   Rules (ROADMAP D2, RQ1 result research/rq1_analysis):
+     side slope   widen to the narrowest track whose tip limit minus the reserve covers the slope; never wider than
+                  the grip crossover track (past it the wheels slide before the robot tips: widening buys nothing);
+                  ride height low so the corner leveler has travel to lean (level) the body
+     gap          narrow so the overall width clears the gap by gap_clearance per side
+     step / rocks raise for belly / bumper clearance (66 mm at lift 0); slow down; flag steps above climb_max
+     ditch        raise (belly clearance at the rim while one wheel is down), slow down; flag ditches >= wheelbase
+     grade        lower (fore/aft tip and leveler pitch travel); flag grades above the drive motors' climb limit
+     default      lower and home width (lowest CoG, fastest)
+     live margin  below margin_low: lower and widen toward the worst edge; below margin_crit: flag for the BT
+     slip         slow; with a side slope flag grip-limited
+   Anticipation (E3): requirements ahead are applied when the robot is within lookahead of them (anticipatory:
+   2.5 m, reactive: footprint + 0.2 m, i.e. what the ToFs / wheels feel), and a speed governor slows (or stops)
+   the robot so the configuration is reached before the feature arrives.
+"""
+import math
+
+import numpy as np
+
+W_MIN, W_MAX = -0.120, 0.108          # width offset (arm travel per side), m
+H_MIN, H_MAX = 0.0, 0.080             # ride height (lift), m
+
+DEFAULTS = dict(
+    mode='anticipatory',              # anticipatory | reactive | fixed
+    fixed_width=0.0, fixed_height=0.0,
+    default_width=0.0, default_height=0.0,
+    half_wheelbase=0.1403, half_track_home=0.238, half_body_home=0.353, half_length=0.24,
+    belly_clearance=0.066,            # m at lift 0 (battery tray)
+    clearance=0.020,                  # m wanted under belly / bumper
+    gap_clearance=0.017,              # m per side in a passage (C6 envelope)
+    w_rate=0.05, h_rate=0.012,        # m/s width offset and lift actuator speeds
+    settle_s=1.0,
+    # zones
+    lookahead=2.5,                    # m ahead of the robot centre (anticipatory)
+    reactive_reach=0.45,              # m ahead of the robot centre (reactive: footprint front 0.24 + ToF reach)
+    behind=0.35,                      # m behind the centre still considered (the robot is on it)
+    bin=0.10,                         # m
+    corridor=0.40,                    # m half width of the terrain corridor (widest wheel 0.346 + tyre)
+    gap_search=0.80,                  # m half width searched for passage walls
+    obstacle_h=0.10,                  # m above ground = wall / obstacle (not drivable)
+    min_cells=6,
+    # thresholds
+    side_on_deg=3.0,                  # below this a side slope is ignored
+    tip_reserve_deg=10.0,             # RQ1 / A7 reserve
+    grip_reserve_deg=2.0,
+    grade_on_deg=3.0,
+    climb_max_deg=6.0,                # JGB37-520 330 rpm: ~4-8 deg hold (A5); above: flag climb_limited
+    step_on=0.020, step_climb_max=0.040,   # m; climb_max from the probe (see REPORT); above: flag step_too_high
+    rough_on=0.010, rough_raise=0.020,
+    hole_on=0.08, hole_max=0.20,      # m unseen band: >= hole_on is a ditch, >= hole_max swallows an axle
+    hole_depth_assumed=0.06,
+    mu_default=0.8,
+    # speed caps (m/s)
+    v_nominal=0.20, v_step=0.12, v_ditch=0.12, v_rough=0.15, v_side_lean=0.14, v_grip=0.10, v_slip=0.10,
+    v_low_mu=0.15, low_mu=0.35, v_creep=0.04,
+    stop_buffer=0.15,                 # m before a feature where the configuration must be complete
+    # live margin
+    margin_low=15.0, margin_crit=8.0,
+    lean=True,                        # leave lift travel for the corner leveler to lean (level) on slopes
+    hysteresis_w=0.008, hysteresis_h=0.004,
+)
+
+
+# ------------------------------------------------------------------ tip limits
+class TipTable:
+    """side / fore-aft static tip angle (deg) vs width offset and lift. From tip_model.TipModel.table() when the
+    URDF is available (the A7-validated model the stability guard uses), else the guard's fixed-parameter formula."""
+
+    def __init__(self, table=None, widths=None, lifts=None):
+        self.widths = list(widths) if widths else [W_MIN, -0.06, 0.0, 0.054, W_MAX]
+        self.lifts = list(lifts) if lifts else [0.0, 0.02, 0.04, 0.06, 0.08]
+        self.side = self.fore = None
+        if table:
+            self.side = np.minimum(np.array(table['+y']), np.array(table['-y']))
+            self.fore = np.minimum(np.array(table['+x']), np.array(table['-x']))
+        else:
+            hy = np.array(self.widths) + 0.238
+            h = 0.1749 + 0.42 * np.array(self.lifts)
+            loss = np.interp(self.widths, [-0.12, 0.0, 0.108], [5.3, 1.9, 1.4])
+            self.side = np.degrees(np.arctan2(hy[:, None], h[None, :])) - loss[:, None]
+            self.fore = np.degrees(np.arctan2(0.1403, h))[None, :].repeat(len(self.widths), 0) - 3.5
+
+    def _bil(self, a, w, h):
+        w = min(max(w, self.widths[0]), self.widths[-1])
+        h = min(max(h, self.lifts[0]), self.lifts[-1])
+        col = np.array([np.interp(h, self.lifts, a[i]) for i in range(len(self.widths))])
+        return float(np.interp(w, self.widths, col))
+
+    def side_tip(self, w, h):
+        return self._bil(self.side, w, h)
+
+    def fore_tip(self, w, h):
+        return self._bil(self.fore, w, h)
+
+    def width_for_side(self, phi_deg, h, reserve):
+        """narrowest width offset with side tip - reserve >= phi (None if even the widest is not enough)."""
+        for w in np.arange(W_MIN, W_MAX + 1e-9, 0.004):
+            if self.side_tip(w, h) - reserve >= phi_deg:
+                return float(w)
+        return None
+
+    def width_crossover(self, mu, h):
+        """narrowest width whose tip limit reaches the slide limit atan(mu): widening past it buys nothing."""
+        slide = math.degrees(math.atan(max(mu, 0.01)))
+        for w in np.arange(W_MIN, W_MAX + 1e-9, 0.004):
+            if self.side_tip(w, h) >= slide:
+                return float(w)
+        return W_MAX
+
+
+# ------------------------------------------------------------------ terrain features
+def features(cells, pose, heading, P, z_ref=None, u_max=None):
+    """cells: dict of 1-D arrays x y z slope_deg step_m rough_m grad_x grad_y (odom). pose (x, y, yaw); heading:
+    travel direction in odom (rad). Returns a list of bins (dicts, ascending u) and the ground reference z."""
+    x, y = cells['x'], cells['y']
+    c, s = math.cos(heading), math.sin(heading)
+    dx, dy = x - pose[0], y - pose[1]
+    u = dx * c + dy * s
+    v = -dx * s + dy * c
+    u_max = P['lookahead'] if u_max is None else u_max
+    sel = (u > -P['behind'] - 0.3) & (u < u_max + 0.3) & (np.abs(v) < P['gap_search'] + 0.1)
+    u, v = u[sel], v[sel]
+    z = cells['z'][sel]
+    step = cells['step_m'][sel]
+    rough = cells['rough_m'][sel]
+    gv = -cells['grad_x'][sel] * s + cells['grad_y'][sel] * c          # lateral gradient (+ rises to the left)
+    gu = cells['grad_x'][sel] * c + cells['grad_y'][sel] * s           # along-track gradient (+ uphill)
+    cor = np.abs(v) <= P['corridor']
+    if z_ref is None:
+        under = cor & (np.abs(u) < 0.25)
+        z_ref = float(np.median(z[under])) if under.sum() >= P['min_cells'] else None
+    b = P['bin']
+    edges = np.arange(-P['behind'], u_max + 1e-9, b)
+    out = []
+    hy = P['half_track_home']
+    belly = np.abs(v) < hy - 0.07
+    prev_ground = z_ref
+    for e0 in edges:
+        m = cor & (u >= e0) & (u < e0 + b)
+        n = int(m.sum())
+        d = dict(u=round(float(e0 + b / 2), 3), n=n)
+        if n >= P['min_cells']:
+            zz = z[m]
+            ground = float(np.median(zz))
+            ok = np.isfinite(gv[m]) & (step[m] < P['step_on'])
+            d['side_deg'] = float(np.degrees(np.arctan(np.median(gv[m][ok])))) if ok.sum() >= P['min_cells'] else float('nan')
+            d['grade_deg'] = float(np.degrees(np.arctan(np.median(gu[m][ok])))) if ok.sum() >= P['min_cells'] else float('nan')
+            st = step[m]
+            st = st[np.isfinite(st)]
+            smax = float(st.max()) if len(st) else 0.0
+            ref = prev_ground if prev_ground is not None else ground
+            sign = 1.0 if ground >= ref - 0.005 else -1.0
+            d['step_m'] = sign * smax
+            rr = rough[m]
+            rr = rr[np.isfinite(rr)]
+            d['rough_m'] = float(np.percentile(rr, 90)) if len(rr) else 0.0
+            mb = m & belly
+            d['protrude_m'] = float(np.max(z[mb]) - ground) if mb.sum() else 0.0
+            d['ground'] = ground
+            prev_ground = ground
+        # passage walls (cells well above the local ground, outside the corridor too)
+        mg = (u >= e0) & (u < e0 + b)
+        gref = d.get('ground', prev_ground if prev_ground is not None else (z_ref or 0.0))
+        tilt = math.tan(math.radians(d['side_deg'])) if math.isfinite(d.get('side_deg', float('nan'))) else 0.0
+        obst = mg & (z - (gref + v * tilt) > P['obstacle_h'])     # detrended by the cross slope
+        left = v[obst & (v > 0)]
+        right = v[obst & (v < 0)]
+        if len(left) and len(right):
+            d['gap_m'] = float(left.min() - right.max())
+            d['gap_centre'] = float(0.5 * (left.min() + right.max()))
+        else:
+            d['gap_m'] = float('inf')
+        out.append(d)
+    # step direction from the ground on either side of the edge (the step layer marks only the high side)
+    for i, d in enumerate(out):
+        if abs(d.get('step_m', 0.0)) >= P['step_on']:
+            before = [out[k]['ground'] for k in range(max(0, i - 2), i) if 'ground' in out[k]]
+            after = [out[k]['ground'] for k in range(i + 1, min(len(out), i + 3)) if 'ground' in out[k]]
+            if before and after:
+                d['step_m'] = abs(d['step_m']) * (1.0 if np.mean(after) >= np.mean(before) - 0.5 * abs(d['step_m']) else -1.0)
+    # dips: a short run of seen bins lower than the ground before and after it (a ditch seen from close up)
+    for i in range(1, len(out)):
+        if 'ground' not in out[i] or 'ground' not in out[i - 1]:
+            continue
+        if out[i]['ground'] < out[i - 1]['ground'] - 0.03:
+            j = i
+            while j < len(out) and 'ground' in out[j] and out[j]['ground'] < out[i - 1]['ground'] - 0.03:
+                j += 1
+            if j < len(out) and 'ground' in out[j] and (j - i) * b <= 0.5:
+                for k in range(i, j):
+                    out[k]['hole_m'] = max(out[k].get('hole_m', 0.0), (j - i) * b)
+    # holes: unseen bands in the corridor between seen bins (the D435i cannot see into a ditch)
+    seen = [d['n'] >= P['min_cells'] for d in out]
+    i = 0
+    while i < len(out):
+        if not seen[i]:
+            j = i
+            while j < len(out) and not seen[j]:
+                j += 1
+            if i > 0 and j < len(out):           # flanked by seen ground on both sides
+                L = (j - i) * b
+                for k in range(i, j):
+                    out[k]['hole_m'] = L
+                out[i - 1]['hole_edge'] = True
+            i = j
+        else:
+            i += 1
+    return out, z_ref
+
+
+# ------------------------------------------------------------------ policy
+class Policy:
+    def __init__(self, params=None, tip=None):
+        self.P = dict(DEFAULTS)
+        if params:
+            self.P.update(params)
+        self.tip = tip or TipTable()
+
+    def requirements(self, bins, mu, h_plan):
+        """-> list of dicts (u, kind, w_min, w_max, h_min, h_max, v_cap, flag) from terrain bins."""
+        P = self.P
+        R = []
+        hx, hy0 = P['half_wheelbase'], P['half_track_home']
+        for d in bins:
+            u = d['u']
+            if d.get('n', 0) >= P['min_cells']:
+                side = d.get('side_deg', float('nan'))
+                if math.isfinite(side) and abs(side) >= P['side_on_deg']:
+                    phi = abs(side)
+                    r = dict(u=u, kind='side_slope', val=round(side, 1), v_cap=P['v_side_lean'] if P['lean'] else None)
+                    w = self.tip.width_for_side(phi, h_plan, P['tip_reserve_deg'])
+                    slide = math.degrees(math.atan(mu))
+                    wx = self.tip.width_crossover(mu, h_plan)
+                    if phi > slide - P['grip_reserve_deg']:
+                        r['flag'] = 'grip_limited'
+                        r['v_cap'] = P['v_grip']
+                        w = wx if w is None else min(w, wx)
+                    elif w is None:
+                        r['flag'] = 'tip_limited'
+                        w = W_MAX
+                    r['w_min'] = w
+                    if P['lean']:   # lift travel for the leveler to lean the body level across the slope
+                        r['h_max'] = max(H_MIN, H_MAX - 2 * (hy0 + max(w, 0.0)) * math.tan(math.radians(phi)))
+                    else:
+                        r['h_max'] = H_MIN
+                    R.append(r)
+                grade = d.get('grade_deg', float('nan'))
+                if math.isfinite(grade) and abs(grade) >= P['grade_on_deg']:
+                    r = dict(u=u, kind='grade', val=round(grade, 1),
+                             h_max=max(H_MIN, H_MAX - 2 * hx * math.tan(math.radians(abs(grade)))) if P['lean'] else H_MIN)
+                    if grade > P['climb_max_deg']:
+                        r['flag'] = 'climb_limited'
+                    R.append(r)
+                st = d.get('step_m', 0.0)
+                if abs(st) >= P['step_on']:
+                    need = abs(st) + P['clearance'] - P['belly_clearance']
+                    r = dict(u=u, kind='step_up' if st > 0 else 'step_down', val=round(st, 3),
+                             h_min=min(H_MAX, max(H_MIN, need + 0.02)), v_cap=P['v_step'])
+                    if st > P['step_climb_max']:
+                        r['flag'] = 'step_too_high'
+                    R.append(r)
+                pr = d.get('protrude_m', 0.0)
+                rough = d.get('rough_m', 0.0)
+                if rough >= P['rough_on'] or pr > P['belly_clearance'] - P['clearance'] - 0.02:
+                    need = pr + P['clearance'] - P['belly_clearance']
+                    hmin = max(need, 0.04 if rough >= P['rough_raise'] else 0.0)
+                    R.append(dict(u=u, kind='rough', val=round(max(rough, pr), 3), h_min=min(H_MAX, max(H_MIN, hmin)),
+                                  v_cap=P['v_rough']))
+            if d.get('hole_m'):
+                L = d['hole_m']
+                if L >= P['hole_on']:
+                    r = dict(u=u, kind='ditch', val=round(L, 2), v_cap=P['v_ditch'],
+                             h_min=min(H_MAX, max(H_MIN, P['hole_depth_assumed'] * 0.5 + P['clearance']
+                                                  - P['belly_clearance'] + 0.04)))
+                    if L >= P['hole_max']:
+                        r['flag'] = 'ditch_wide'
+                    R.append(r)
+            g = d.get('gap_m', float('inf'))
+            if math.isfinite(g) and g < 2 * (P['half_body_home'] + W_MAX) + 2 * P['gap_clearance'] + 0.05:
+                wmax = (g - 2 * P['gap_clearance'] - 2 * P['half_body_home']) / 2.0
+                r = dict(u=u, kind='gap', val=round(g, 3), w_max=wmax)
+                if wmax < W_MIN:
+                    r['flag'] = 'gap_too_narrow'
+                    r['w_max'] = W_MIN
+                R.append(r)
+        return R
+
+    def decide(self, bins, st):
+        """bins: features() output (may be empty / None). st: live state dict with keys
+           w, h (measured width offset and mean lift), v (speed, m/s), margin (deg or None), worst_edge ('+y'..),
+           roll_deg, pitch_deg, mu (or None), slip_count, stuck (bool), cmd (dict from the BT or None).
+        -> dict(width, height, speed_limit, ready, flags, reasons, active)"""
+        P = self.P
+        flags, reasons = set(), []
+        cmd = st.get('cmd') or {}
+        mu = st.get('mu') if st.get('mu') is not None else P['mu_default']
+        if P['mode'] == 'fixed' or cmd.get('mode') == 'set':
+            w = cmd.get('width', P['fixed_width']) if cmd.get('mode') == 'set' else P['fixed_width']
+            h = cmd.get('height', P['fixed_height']) if cmd.get('mode') == 'set' else P['fixed_height']
+            return self._out(w, h, None, st, flags, ['fixed' if P['mode'] == 'fixed' else 'bt_set'], [])
+        reach = P['lookahead'] if P['mode'] == 'anticipatory' else P['reactive_reach']
+        bins = [b for b in (bins or []) if b['u'] <= reach]
+        # pass 1: lift interval (needs only terrain); pass 2: widths with the planned lift
+        R1 = self.requirements(bins, mu, P['default_height'])
+        Hlo, Hhi = H_MIN, H_MAX
+        for r in sorted(R1, key=lambda r: r['u']):
+            lo, hi = max(Hlo, r.get('h_min', H_MIN)), min(Hhi, r.get('h_max', H_MAX))
+            if lo <= hi + 1e-9:
+                Hlo, Hhi = lo, hi
+            else:   # conflicting: lowering for stability wins over raising for clearance
+                Hhi = min(Hhi, r.get('h_max', H_MAX)); Hlo = min(Hlo, Hhi)
+                flags.add('height_conflict')
+        h = min(max(P['default_height'], Hlo), Hhi)
+        R = self.requirements(bins, mu, h)
+        # proprioceptive (both modes): the measured roll is a side slope under the robot
+        roll = st.get('roll_deg')
+        if roll is not None and abs(roll) >= P['side_on_deg'] + 2.0:
+            w_need = self.tip.width_for_side(abs(roll), h, P['tip_reserve_deg'])
+            R.append(dict(u=0.0, kind='roll', val=round(roll, 1), w_min=W_MAX if w_need is None else w_need,
+                          v_cap=P['v_side_lean'] if P['lean'] else None))
+        # live margin
+        m = st.get('margin')
+        if m is not None and m < P['margin_low']:
+            r = dict(u=0.0, kind='margin', val=round(m, 1), h_max=max(H_MIN, st.get('h', 0.0) - 0.02), no_wait=True)
+            if st.get('worst_edge') in ('+y', '-y'):
+                r['w_min'] = min(W_MAX, st.get('w', 0.0) + 0.03)
+            R.append(r)
+            if m < P['margin_crit']:
+                flags.add('margin_critical')
+        if st.get('slip_count', 0) >= 2:
+            R.append(dict(u=0.0, kind='slip', val=st['slip_count'], v_cap=P['v_slip'], no_wait=True))
+            if any(r['kind'] in ('side_slope', 'roll') for r in R):
+                flags.add('grip_limited')
+        if st.get('mu') is not None and st['mu'] < P['low_mu']:
+            R.append(dict(u=0.5, kind='low_mu', val=round(st['mu'], 2), v_cap=P['v_low_mu'], no_wait=True))
+        # intersect, nearest first; a farther requirement that conflicts waits until the nearer one is passed
+        Wlo, Whi, Hlo, Hhi = W_MIN, W_MAX, H_MIN, H_MAX
+        active = []
+        for r in sorted(R, key=lambda r: r['u']):
+            wlo, whi = max(Wlo, r.get('w_min', W_MIN)), min(Whi, r.get('w_max', W_MAX))
+            hlo, hhi = max(Hlo, r.get('h_min', H_MIN)), min(Hhi, r.get('h_max', H_MAX))
+            if wlo > whi + 1e-9:
+                flags.add('width_conflict'); r['pending'] = True
+                continue
+            if hlo > hhi + 1e-9:
+                hhi = min(Hhi, r.get('h_max', H_MAX)); hlo = min(hlo, hhi)
+            Wlo, Whi, Hlo, Hhi = wlo, whi, hlo, hhi
+            active.append(r)
+            if r.get('flag'):
+                flags.add(r['flag'])
+        w = min(max(P['default_width'], Wlo), Whi)
+        h = min(max(P['default_height'], Hlo), Hhi)
+        if st.get('stuck') or cmd.get('mode') == 'hold':
+            w, h = st.get('w_target', st.get('w', 0.0)), st.get('h_target', st.get('h', 0.0))
+            reasons.append('hold')
+        reasons += sorted({r['kind'] for r in active})
+        return self._out(w, h, active, st, flags, reasons, R)
+
+    def _out(self, w, h, active, st, flags, reasons, R):
+        P = self.P
+        w = min(max(w, W_MIN), W_MAX)
+        h = min(max(h, H_MIN), H_MAX)
+        # speed governor: reach the configuration stop_buffer before each active feature
+        t_w = abs(w - st.get('w', w)) / P['w_rate']
+        t_h = abs(h - st.get('h', h)) / P['h_rate']
+        t_rem = max(t_w, t_h)
+        ready = t_w < P['hysteresis_w'] / P['w_rate'] + 0.2 and t_h < P['hysteresis_h'] / P['h_rate'] + 0.2
+        v = P['v_nominal']
+        caps = []
+        for r in active or []:
+            if r.get('v_cap') is not None and r['u'] < 1.2:   # the feature's own speed cap, from 1 m before it
+                v = min(v, r['v_cap']); caps.append(r['kind'])
+            needs_w = ('w_min' in r and r['w_min'] > st.get('w', 0.0) + P['hysteresis_w']) or \
+                      ('w_max' in r and r['w_max'] < st.get('w', 0.0) - P['hysteresis_w'])
+            needs_h = ('h_min' in r and r['h_min'] > st.get('h', 0.0) + P['hysteresis_h']) or \
+                      ('h_max' in r and r['h_max'] < st.get('h', 0.0) - P['hysteresis_h'])
+            if (needs_w or needs_h) and not r.get('no_wait'):
+                d = r['u'] - P['half_length'] - P['stop_buffer']
+                tr = (t_rem + P['settle_s'])
+                va = d / tr if d > 0 else 0.0
+                if va < P['v_creep']:
+                    va = 0.0
+                v = min(v, va); caps.append('wait_' + r['kind'])
+        if 'margin_critical' in flags:
+            v = 0.0
+        return dict(width=round(w, 4), height=round(h, 4), speed_limit=round(v, 3), ready=bool(ready),
+                    t_remaining=round(t_rem, 2), flags=sorted(flags), reasons=reasons, caps=caps,
+                    active=[{k: (round(x, 3) if isinstance(x, float) else x) for k, x in r.items()} for r in (active or [])][:12])

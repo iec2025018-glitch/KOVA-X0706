@@ -27,6 +27,7 @@ ros_env() {
   export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
   export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json
   export CALIB_SIM_TIME=1
+  export PYTHONPATH=$PKG:${PYTHONPATH:-}
 }
 wait_world() {  # wait_world <world_name> <gz pid>
   local end=$((SECONDS+300))

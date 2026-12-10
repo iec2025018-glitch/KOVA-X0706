@@ -498,3 +498,12 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   3. Two agents were each writing an AS5600 driver. Fix: Stage F reuses the encoder agent's library and pins.
 - **Steering/lift encoders (106):** opt-in stepper model (pull-out curve, lost steps, AS5600) plus closed-loop encoder logic. Teensy library has 38/38 host tests and is bit-exact with the sim. Sim A/B/C (ideal, open-loop, closed-loop) is queued.
 - **Needs the user:** the Teensy toolchain (Teensyduino or arduino-cli) to compile for the real board. Firmware is host-tested only until then.
+
+### 11 Dec ~02:20: Soft-soil model (Wong-Reece) validated offline
+- **Module and tests:** `terramechanics.py`, 36 unit tests pass.
+- **Validation data:** Sutoh et al. 2010 (5 small lugged wheels on Toyoura sand). Literature parameters alone miss badly (slip RMSE 0.17-0.52). One jointly fitted set gives leave-one-wheel-out RMSE 0.14, and drawbar-pull error is 2.7 % of the load on the D116 wheel.
+- **Finding:** the masqiller wheel (r 40 mm, b 30 mm, 37.7 N) is predicted to bog down in loose sand and mud, with negative drawbar pull at every slip. Dense sand gives about 5 mm of sinkage, but rolling resistance is about 0.2 W.
+- **My review and its 3 corrections:**
+  1. **Double-counting:** terrain_zones.cc already applies a Bekker compaction resistance, so the two must not both act on a wheel.
+  2. **Motor torque limit:** this binds first. The 330 rpm motor gives only about 2.7 N per wheel (0.072 W), below the predicted 0.2 W resistance. Result is framed as "no-go terrain" for the planner. The motor is not changed.
+  3. **Wheel size:** D80 is smaller than any validation wheel, so the agent applies a small-wheel sinkage correction (Meirion-Griffith & Spenko 2011) and reports an uncertainty band.

@@ -230,6 +230,8 @@ def strategy(name, course, t, rig, st):
         lifts = [0.0 if i in tr else 0.04 for i in range(4)]
     elif name in ('S2b', 'S3', 'S4', 'S3r'):   # trapped 0, others 80: 80 mm differential
         lifts = [0.0 if i in tr else 0.08 for i in range(4)]
+    elif name in ('S2u', 'S3u', 'S4u'):     # unload by levelling: trapped corner(s) extend to 80, others retract to 0
+        lifts = [0.08 if i in tr else 0.0 for i in range(4)]
     elif name in ('S3t', 'S4t'):            # tripod posture: trapped 0, diagonal opposite 0, the other two 80
         opp = {0: 3, 1: 2, 2: 1, 3: 0}[tr[0]]
         lifts = [0.0 if i in tr or i == opp else 0.08 for i in range(4)]
@@ -237,17 +239,20 @@ def strategy(name, course, t, rig, st):
         raise ValueError(name)
     # drive once the trapped lift is near its target (or after 4 s)
     lf = rig.lifts()
-    ready = st.get('ready') or t > 4.0 or all(abs(lf[i] - lifts[i]) < 0.006 for i in tr)
+    if name.endswith('u'):                  # wait for the whole posture (40 -> 0/80 mm takes 3.3 s)
+        ready = st.get('ready') or t > 8.0 or all(abs(lf[i] - lifts[i]) < 0.006 for i in range(4))
+    else:
+        ready = st.get('ready') or t > 4.0 or all(abs(lf[i] - lifts[i]) < 0.006 for i in tr)
     if ready and not st.get('ready'):
         st['ready'] = True; st['t_ready'] = t
     if not ready:
         return [0.0] * 4, [0.0] * 4, lifts, 0.0
-    if name in ('S2', 'S2b', 'S3r'):        # straight reverse (S3r: trapped wheel gentle)
+    if name in ('S2', 'S2b', 'S3r', 'S2u'):        # straight reverse (S3r: trapped wheel gentle)
         v = [-V] * 4
         if name == 'S3r':
             v = [-V * (0.5 if i in tr else 1.0) for i in range(4)]
         return [0.0] * 4, v, lifts, 0.0
-    if name in ('S3', 'S3t'):
+    if name in ('S3', 'S3t', 'S3u'):
         # traction vector: free wheels steered to pull along the direction from the trapped corner through the
         # body centre (away from the trap); trapped wheel steered the same way, driven at half speed
         if course == 'C8':
@@ -256,8 +261,9 @@ def strategy(name, course, t, rig, st):
         else:
             theta = math.pi                 # front axle trapped: straight back
         a, s = dir_cmd(theta, V)
-        return [a] * 4, [s * (0.5 if i in tr else 1.0) for i in range(4)], lifts, 0.0
-    if name in ('S4', 'S4t'):
+        k = 1.0 if name == 'S3u' else 0.5   # S3u: trapped wheel driven at full speed (it climbs the wall by friction)
+        return [a] * 4, [s * (k if i in tr else 1.0) for i in range(4)], lifts, 0.0
+    if name in ('S4', 'S4t', 'S4u'):
         # S3 + sideways inching with the telescopic width (both arms move together, one belt):
         # phase A (narrow to -0.10): right wheels braked (anchor), left wheels roll sideways (-y) with the arm
         # phase B (widen to +0.10): left wheels braked, right wheels roll -y; net: robot walks to -y (away from a

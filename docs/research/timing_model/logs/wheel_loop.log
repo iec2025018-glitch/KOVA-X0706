@@ -1,8 +1,8 @@
-design (MT_fast, no link)                overshoot   3.60 % (worst  3.60)  rise   79.0 ms  settle(5%)   99.0 ms  dead  12.0 ms | load dip 5.000 rad/s rec  999.0 ms | ramp track rms 0.780 max 3.010 rad/s
-MT_fast + link                           overshoot   6.66 % (worst  7.10)  rise   78.8 ms  settle(5%)  211.8 ms  dead  12.2 ms | load dip 5.000 rad/s rec  999.0 ms | ramp track rms 0.780 max 3.010 rad/s
-MA20 (no link)                           overshoot   1.20 % (worst  1.20)  rise   92.0 ms  settle(5%)  119.0 ms  dead  14.0 ms | load dip 5.000 rad/s rec  999.0 ms | ramp track rms 0.780 max 3.010 rad/s
-MA20 + link (timing model)               overshoot   3.84 % (worst  4.30)  rise   92.4 ms  settle(5%)  116.6 ms  dead  15.2 ms | load dip 5.000 rad/s rec  999.0 ms | ramp track rms 0.780 max 3.010 rad/s
-x2 window MA40 + link                    overshoot  10.34 % (worst 10.50)  rise   76.0 ms  settle(5%)  164.4 ms  dead  14.8 ms | load dip 5.000 rad/s rec  999.0 ms | ramp track rms 0.780 max 3.010 rad/s
-x2 latency MA20 + link U(4,10)           overshoot   3.18 % (worst  4.30)  rise   92.8 ms  settle(5%)  136.2 ms  dead  32.0 ms | load dip 5.000 rad/s rec  999.0 ms | ramp track rms 0.790 max 3.040 rad/s
-x2 Jetson period (50 Hz) MA20 + link     overshoot   3.66 % (worst  4.10)  rise   91.4 ms  settle(5%)  138.6 ms  dead  34.6 ms | load dip 5.000 rad/s rec  999.0 ms | ramp track rms 0.820 max 3.110 rad/s
-x2 drops MA20 + link 2 %                 overshoot   4.04 % (worst  4.60)  rise   92.8 ms  settle(5%)  117.0 ms  dead  15.4 ms | load dip 5.000 rad/s rec  999.0 ms | ramp track rms 0.780 max 3.010 rad/s
+design (MT_fast, no link)                overshoot   3.60 % (worst  3.60)  rise   79.0 ms  settle(5%)   99.0 ms  dead  12.0 ms | load dip 0.130 rad/s rec  103.0 ms | ramp track rms 0.780 max 3.010 rad/s
+MT_fast + link                           overshoot   4.44 % (worst  4.90)  rise   78.2 ms  settle(5%)   99.8 ms  dead  13.8 ms | load dip 0.130 rad/s rec  103.6 ms | ramp track rms 0.790 max 3.040 rad/s
+MA20 (no link)                           overshoot   1.20 % (worst  1.20)  rise   92.0 ms  settle(5%)  119.0 ms  dead  14.0 ms | load dip 0.180 rad/s rec  289.0 ms | ramp track rms 0.780 max 3.010 rad/s
+MA20 + link (timing model)               overshoot   3.00 % (worst  3.60)  rise   86.6 ms  settle(5%)  113.8 ms  dead  16.4 ms | load dip 0.190 rad/s rec  315.8 ms | ramp track rms 0.790 max 3.040 rad/s
+x2 window MA40 + link                    overshoot  10.14 % (worst 10.60)  rise   75.6 ms  settle(5%)  162.6 ms  dead  16.6 ms | load dip 0.170 rad/s rec  170.2 ms | ramp track rms 0.790 max 3.040 rad/s
+x2 latency MA20 + link U(4,10)           overshoot   3.24 % (worst  4.30)  rise   90.0 ms  settle(5%)  133.4 ms  dead  31.8 ms | load dip 0.180 rad/s rec  302.2 ms | ramp track rms 0.800 max 3.070 rad/s
+x2 Jetson period (50 Hz) MA20 + link     overshoot   4.38 % (worst  6.40)  rise   82.6 ms  settle(5%)  137.0 ms  dead  35.6 ms | load dip 0.190 rad/s rec  311.2 ms | ramp track rms 0.840 max 3.140 rad/s
+x2 drops MA20 + link 2 %                 overshoot   2.98 % (worst  3.60)  rise   86.6 ms  settle(5%)  113.8 ms  dead  16.6 ms | load dip 0.190 rad/s rec  315.8 ms | ramp track rms 0.790 max 3.040 rad/s

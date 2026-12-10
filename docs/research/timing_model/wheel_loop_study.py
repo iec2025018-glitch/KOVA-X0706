@@ -30,6 +30,69 @@ CH = S['chosen'][f'{DRV}|{VAR}|{int(F)}']
 W = TU.W_MAX
 
 
+# COPY of wheelsim.run() (pid agent) with one change: the acceleration feed-forward filter is tied to ff_rate (the
+# Jetson write rate) instead of cmd_rate, so a link case can sample its delayed reference at the 1 kHz loop rate
+# without changing the controller itself.
+def run_ff(p, ctrl_kw, ff_rate=100.0, f_loop=200.0, est='MT_tick', est_kw=None, duration=5.0, ref=lambda t: 0.0, load=lambda t, w: 0.0,
+        ocv=lambda t: 11.7, cmd_rate=100.0, slew_rate=18.75, use_slew=True, plant_hz=None, friction='coulomb',
+        tau_roll=0.03, ctrl_model=None, i_noise=0.01, seed=1, w0=None, log_every=1):
+    """Closed loop. ref(t): wheel speed command [rad/s] as sent by the ROS side (sampled at cmd_rate, held);
+    firmware slews it at slew_rate (rad/s^2) and uses the slew as acceleration FF. load(t, w): external torque
+    [N m, + opposes forward]. ctrl_model: the parameter dict the firmware believes (default = nominal plant).
+    Returns dict of lists (t, w, w_meas, ref, duty, i, vb, tau_hat, tau_model)."""
+    import random
+    rnd = random.Random(seed)
+    T = 1.0 / f_loop
+    if plant_hz is None: plant_hz = max(1000.0, 4.0 * f_loop)
+    nsub = max(1, int(round(plant_hz / f_loop))); dt = T / nsub
+    pl = ws.Plant(p, friction=friction, tau_roll=tau_roll)
+    cm = ctrl_model or p
+    ctrl = ws.WheelPI(T, cm, **ctrl_kw)
+    enc = ws.Encoder(p['cpr']); es = ws.SpeedEstimator(est, T, p['cpr'], **(est_kw or {}))
+    if w0:
+        pl.w = w0; es.w = w0
+        ctrl.I = 0.0
+    t = 0.0; ref_held = 0.0; next_cmd = 0.0; r_s = w0 or 0.0; a_f = 0.0
+    vmeas = ocv(0.0); imeas = 0.0
+    L = dict(t=[], w=[], w_meas=[], ref=[], ref_s=[], duty=[], i=[], vb=[], tau_hat=[], tau_model=[], load=[])
+    count = enc.count_at(pl.th * enc.k)
+    n = int(round(duration * f_loop))
+    edges_view = enc.edges
+    for k in range(n):
+        if t >= next_cmd - 1e-12:
+            ref_held = ref(t); next_cmd += 1.0 / cmd_rate
+        r_prev = r_s
+        r_s = ws.slew(r_s, ref_held, slew_rate, T) if use_slew else ref_held
+        # acceleration FF from the slewed reference, low-passed over ~2 command periods (the 100 Hz command
+        # staircase makes the raw slew rate alternate between the limit and 0)
+        a_f += T / (2.0 / ff_rate + T) * ((r_s - r_prev) / T - a_f)
+        a_ref = a_f
+        wm = es.update(t, count, edges_view)
+        vmeas += T / (0.02 + T) * (pl.vb - vmeas)
+        if p['sense']:
+            # CS = |d| |i| (drive direction only), noise, ADC quantisation; firmware divides by |d| (min 0.05)
+            cs = imeas + rnd.gauss(0, ws.CS_NOISE_A)
+            cs = max(0.0, round(cs / ws.ADC_LSB_A) * ws.ADC_LSB_A)
+            im = math.copysign(cs / max(abs(ctrl.duty), 0.05), ctrl.duty) if ctrl.duty != 0 else 0.0
+        else:
+            im = None
+        duty = ctrl.update(r_s, a_ref, wm, vmeas, im)
+        if k % log_every == 0:
+            L['t'].append(t); L['w'].append(pl.w); L['w_meas'].append(wm); L['ref'].append(ref_held)
+            L['ref_s'].append(r_s); L['duty'].append(duty); L['i'].append(pl.i); L['vb'].append(pl.vb)
+            L['tau_hat'].append(ctrl.tau_hat); L['tau_model'].append(ctrl.tau_model)
+        for j in range(nsub):
+            tl = load(t, pl.w)
+            th0, th1 = pl.step(dt, duty, ocv(t), tl)
+            count = enc.update(t, th0, t + dt, th1)
+            hs = abs(duty * pl.i) if duty * pl.i > 0 else 0.0     # high-side current, averaged
+            imeas += dt / (0.001 + dt) * (hs - imeas)
+            t += dt
+        if k % log_every == 0:
+            L['load'].append(load(t, pl.w))
+    return L
+
+
 class Est(ws.SpeedEstimator):
     """wheelsim estimator with a configurable MA window (wheelsim fixes it at max(T, 20 ms))."""
     def __init__(self, mode, T, cpr, ma_window=None, **kw):
@@ -66,7 +129,7 @@ def run_case(case, ref, use_slew, duration, seed, w0=None, load=None):
         r_eff, rate = eff, F                      # sampled every loop tick
     else:
         r_eff, rate = ref, cmd_rate
-    L = ws.run(p, kw, f_loop=F, est=est, est_kw=est_kw, duration=duration, ref=r_eff, cmd_rate=rate,
+    L = run_ff(p, kw, ff_rate=cmd_rate, f_loop=F, est=est, est_kw=est_kw, duration=duration, ref=r_eff, cmd_rate=rate,
                use_slew=use_slew, ocv=lambda t: TU.OCV_NOM, tau_roll=TU.ROLL, seed=seed, w0=w0,
                load=load or (lambda t, w: 0.0))
     return L
@@ -92,7 +155,7 @@ def step_metrics(L, t0=0.2, a=W0, b=W1):
 
 
 def load_metrics(L, t0=0.5, w=W0):
-    """Load step (0.10 N m per wheel at t0, ~4 deg slope) at constant command: speed dip, recovery into 2 %."""
+    """Load step (0.03 N m per wheel at t0, 28 % of stall, ~1 deg slope) at constant command: speed dip, recovery into 2 %."""
     after = [(ti, wi) for ti, wi in zip(L['t'], L['w']) if ti >= t0]
     dip = w - min(wi for _, wi in after)
     rec = t0
@@ -123,7 +186,7 @@ def main():
     seeds = [1, 2, 3, 4, 5]
     step = lambda t: W1 if t >= 0.2 else W0      # noqa: E731
     const = lambda t: W0                         # noqa: E731
-    lstep = lambda t, w: 0.10 if t >= 0.5 else 0.0   # noqa: E731
+    lstep = lambda t, w: 0.03 if t >= 0.5 else 0.0   # noqa: E731
     res = {}
     for name, c in CASES.items():
         sm, tm, lm = [], [], []
