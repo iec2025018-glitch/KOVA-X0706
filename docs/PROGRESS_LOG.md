@@ -874,3 +874,8 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 **Regress**
 - Offline: 111 PASS. One check-definition bug fixed: v06 has no stuck scenarios, so `max_latency_s` was `None` and counted as a FAIL. The check now reports the event count and judges latency only when there are events.
 - The 41 new slip baselines are accepted, with split_mu recorded as a known miss.
+- **03:25 — 101 agent follow-up on the common gate (reviewed and accepted).**
+  - Change: in fault_mode aware, a `steer_stuck` module's working drive now also holds at 0 while the common gate holds. Before, it kept turning against three stopped wheels.
+  - Default runs are unaffected; I re-ran the offline driver tests and the results are identical.
+  - Effect on the naive (not fault-aware) stuck case: the stuck module sits 0.35 rad off, so the wheels wait 1.5 s, then the driver falls back to per-module gating. The 3-wheel analysis will note this.
+  - Backup: stab101/swerve_driver.py.pre_cg_stuck.

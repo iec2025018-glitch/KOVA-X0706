@@ -371,7 +371,8 @@ class SwerveDriver(Node):
                 if self.cg_since is None:
                     self.cg_since = now
                 if now - self.cg_since <= self.cg_timeout:   # a module is still turning: every wheel waits, the ramp too
-                    speeds = [0.0 if (i in errs or not self.failed) else s for i, s in enumerate(speeds)]
+                    speeds = [0.0 if (i in errs or not self.failed or self.failed.get(i, ('',))[0] == 'steer_stuck') else s
+                              for i, s in enumerate(speeds)]   # aware: a stuck-steer module's working drive waits too
                     self.v = v_prev
                 else:                             # fallback: per-module gate, as before 11 Dec
                     if now - self.cg_since - dt <= self.cg_timeout:
