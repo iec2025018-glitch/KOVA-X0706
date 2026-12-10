@@ -124,6 +124,10 @@ if __name__ == '__main__':
         return not any(inside_parity(t, c) for t in fixed_solids.values())
 
     IMU = np.array([0.0, 0.0, 0.030])
+    FOOT = os.environ.get('FOOTPRINT') == '1'     # only inside the chassis footprint (|x| <= 0.200, |y| <= 0.210)
+
+    def in_foot(c, sz):
+        return (not FOOT) or (abs(c[0]) + sz[0] / 2 <= 0.200 and abs(c[1]) + sz[1] / 2 <= 0.210)
     COMP = {   # name: (size, clearance, score(c) lower = better, filter(c))
         'lipo_5000': ((0.155, 0.048, 0.038), 0.003, lambda c: c[2] + 0.5 * np.hypot(c[0], c[1]), lambda c: True),
         'lipo_2200': ((0.105, 0.034, 0.024), 0.003, lambda c: c[2] + 0.5 * np.hypot(c[0], c[1]), lambda c: True),
@@ -140,7 +144,7 @@ if __name__ == '__main__':
         for yaw90 in (False, True):
             sz = (size[1], size[0], size[2]) if yaw90 else size
             cs = free_centres(sz, clear)
-            cs = [c for c in cs if filt(c)]
+            cs = [c for c in cs if filt(c) and in_foot(c, sz)]
             cs.sort(key=score)
             for c in cs[:4000]:
                 if not_inside(c):
@@ -154,4 +158,4 @@ if __name__ == '__main__':
         for b in res[name]:
             print(f'  centre {np.round(np.array(b["centre"]) * 1000)} mm yaw90 {b["yaw90"]} score {b["score"]:.3f} '
                   f'dist to IMU A {b["dist_imu"] * 1000:.0f} mm', flush=True)
-    json.dump(res, open(os.path.join(OUT, 'free_space.json'), 'w'), indent=1, default=float)
+    json.dump(res, open(os.path.join(OUT, 'free_space_foot.json' if FOOT else 'free_space.json'), 'w'), indent=1, default=float)

@@ -14,14 +14,14 @@
        imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,
                    /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)
        camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw
-       electronics: false | true: 3S LiPo (battery_mass kg), Jetson Orin Nano devkit, Teensy 4.1, 2 x L298N as fixed boxes
-                    with mass (MOUNT_STUDY.md 8) -->
+       electronics: false | true: 3S LiPo (battery: small = 2200 mAh 0.19 kg centre | large = 5000 mAh 0.40 kg side pocket),
+                    Jetson Orin Nano devkit, Teensy 4.1, 2 x Pololu Dual VNH5019 as fixed boxes with mass (MOUNT_STUDY.md 8) -->
   <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>
   <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>
   <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>
   <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>
   <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>
-  <xacro:arg name="battery_mass" default="0.30"/>
+  <xacro:arg name="battery" default="small"/>
   <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with
        HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->
   <xacro:arg name="camera_rear_width" default="640"/>
@@ -1542,36 +1542,46 @@
   <joint name="camera_rear_optical_joint" type="fixed"><parent link="camera_rear_link"/><child link="camera_rear_optical_frame"/><origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/></joint>
   </xacro:if>
   <xacro:if value="${electronics}">
-  <link name="elec_lipo_link">
-    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="$(arg battery_mass)"/>
-      <inertia ixx="${$(arg battery_mass) * 0.000341667}" ixy="0" ixz="0" iyy="${$(arg battery_mass) * 0.00213542}" iyz="0" izz="${$(arg battery_mass) * 0.00221042}"/></inertial>
-    <visual><geometry><box size="0.155 0.05 0.04"/></geometry><material name="rubber"/></visual>
+  <xacro:if value="${'$(arg battery)' == 'small'}">
+  <link name="elec_lipo_2200_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.19"/>
+      <inertia ixx="0.000183682" ixy="0" ixz="0" iyy="2.74233e-05" iyz="0" izz="0.000192866"/></inertial>
+    <visual><geometry><box size="0.034 0.105 0.024"/></geometry><material name="rubber"/></visual>
   </link>
-  <joint name="elec_lipo_joint" type="fixed"><parent link="base_link"/><child link="elec_lipo_link"/><origin xyz="0 0 -0.03" rpy="0 0 0"/></joint>
-  <link name="elec_pi5_link">
-    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.07"/>
-      <inertia ixx="${0.07 * 0.000483333}" ixy="0" ixz="0" iyy="${0.07 * 0.000908333}" iyz="0" izz="${0.07 * 0.00124167}"/></inertial>
-    <visual><geometry><box size="0.1 0.07 0.03"/></geometry><material name="printed"/></visual>
+  <joint name="elec_lipo_2200_joint" type="fixed"><parent link="base_link"/><child link="elec_lipo_2200_link"/><origin xyz="0 0 -0.025" rpy="0 0 0"/></joint>
+  </xacro:if>
+  <xacro:if value="${'$(arg battery)' == 'large'}">
+  <link name="elec_lipo_5000_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.4"/>
+      <inertia ixx="0.000848967" ixy="0" ixz="0" iyy="0.000124933" iyz="0" izz="0.000877633"/></inertial>
+    <visual><geometry><box size="0.048 0.155 0.038"/></geometry><material name="rubber"/></visual>
   </link>
-  <joint name="elec_pi5_joint" type="fixed"><parent link="base_link"/><child link="elec_pi5_link"/><origin xyz="-0.13 0 0.02" rpy="0 0 0"/></joint>
-  <link name="elec_esp32_link">
-    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.01"/>
-      <inertia ixx="${0.01 * 7.73333e-05}" ixy="0" ixz="0" iyy="${0.01 * 0.000264083}" iyz="0" izz="${0.01 * 0.000317417}"/></inertial>
-    <visual><geometry><box size="0.055 0.028 0.012"/></geometry><material name="printed"/></visual>
+  <joint name="elec_lipo_5000_joint" type="fixed"><parent link="base_link"/><child link="elec_lipo_5000_link"/><origin xyz="0 -0.098 -0.028" rpy="0 0 0"/></joint>
+  </xacro:if>
+  <link name="elec_jetson_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.175"/>
+      <inertia ixx="0.000137306" ixy="0" ixz="0" iyy="0.000172579" iyz="0" izz="0.000274156"/></inertial>
+    <visual><geometry><box size="0.103 0.0905 0.035"/></geometry><material name="metal"/></visual>
   </link>
-  <joint name="elec_esp32_joint" type="fixed"><parent link="base_link"/><child link="elec_esp32_link"/><origin xyz="-0.06 0 0.012" rpy="0 0 0"/></joint>
-  <link name="elec_l298n_left_link">
-    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.03"/>
-      <inertia ixx="${0.03 * 0.000214833}" ixy="0" ixz="0" iyy="${0.03 * 0.000214833}" iyz="0" izz="${0.03 * 0.000308167}"/></inertial>
-    <visual><geometry><box size="0.043 0.043 0.027"/></geometry><material name="metal"/></visual>
+  <joint name="elec_jetson_joint" type="fixed"><parent link="base_link"/><child link="elec_jetson_link"/><origin xyz="-0.147 0 0.346" rpy="0 0 0"/></joint>
+  <link name="elec_teensy41_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.005"/>
+      <inertia ixx="1.61042e-06" ixy="0" ixz="0" iyy="1.95e-07" iyz="0" izz="1.68542e-06"/></inertial>
+    <visual><geometry><box size="0.018 0.061 0.012"/></geometry><material name="printed"/></visual>
   </link>
-  <joint name="elec_l298n_left_joint" type="fixed"><parent link="base_link"/><child link="elec_l298n_left_link"/><origin xyz="0.15 0.11 0.02" rpy="0 0 0"/></joint>
-  <link name="elec_l298n_right_link">
-    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.03"/>
-      <inertia ixx="${0.03 * 0.000214833}" ixy="0" ixz="0" iyy="${0.03 * 0.000214833}" iyz="0" izz="${0.03 * 0.000308167}"/></inertial>
-    <visual><geometry><box size="0.043 0.043 0.027"/></geometry><material name="metal"/></visual>
+  <joint name="elec_teensy41_joint" type="fixed"><parent link="base_link"/><child link="elec_teensy41_link"/><origin xyz="0.03 0 0.03" rpy="0 0 0"/></joint>
+  <link name="elec_vnh5019_left_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.025"/>
+      <inertia ixx="6.25208e-06" ixy="0" ixz="0" iyy="9.90833e-06" iyz="0" izz="1.44937e-05"/></inertial>
+    <visual><geometry><box size="0.066 0.051 0.02"/></geometry><material name="printed"/></visual>
   </link>
-  <joint name="elec_l298n_right_joint" type="fixed"><parent link="base_link"/><child link="elec_l298n_right_link"/><origin xyz="0.15 -0.11 0.02" rpy="0 0 0"/></joint>
+  <joint name="elec_vnh5019_left_joint" type="fixed"><parent link="base_link"/><child link="elec_vnh5019_left_link"/><origin xyz="0.16 0.17 0.338" rpy="0 0 0"/></joint>
+  <link name="elec_vnh5019_right_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.025"/>
+      <inertia ixx="6.25208e-06" ixy="0" ixz="0" iyy="9.90833e-06" iyz="0" izz="1.44937e-05"/></inertial>
+    <visual><geometry><box size="0.066 0.051 0.02"/></geometry><material name="printed"/></visual>
+  </link>
+  <joint name="elec_vnh5019_right_joint" type="fixed"><parent link="base_link"/><child link="elec_vnh5019_right_link"/><origin xyz="0.16 -0.17 0.338" rpy="0 0 0"/></joint>
   </xacro:if>
 
   <xacro:if value="$(arg sim)">

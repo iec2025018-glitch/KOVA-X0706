@@ -1,0 +1,10 @@
+world up after 7s
+controllers active: 6/6
+5 {'v_end_mps': 0.269, 'progress_m': 0.695, 'creep_mm': 0.0, 'max_pitch_deg': 6.2, 'outcome': 'slow', 'mean_batt_a': 3.38}
+10 {'v_end_mps': 0.09, 'progress_m': 0.394, 'creep_mm': 0.0, 'max_pitch_deg': 12.4, 'outcome': 'slow', 'mean_batt_a': 4.97}
+15 {'v_end_mps': 0.014, 'progress_m': 0.229, 'creep_mm': 0.0, 'max_pitch_deg': 18.1, 'outcome': 'stall', 'mean_batt_a': 5.6}
+20 {'v_end_mps': 0.024, 'progress_m': 0.187, 'creep_mm': 0.0, 'max_pitch_deg': 24.5, 'outcome': 'stall', 'mean_batt_a': 5.52}
+25 {'v_end_mps': 0.079, 'progress_m': 0.176, 'creep_mm': 0.0, 'max_pitch_deg': 30.0, 'outcome': 'slow', 'mean_batt_a': 5.56}
+REPORT {"case": "vnh_107rpm", "slopes": {"5": {"v_end_mps": 0.269, "progress_m": 0.695, "creep_mm": 0.0, "max_pitch_deg": 6.2, "outcome": "slow", "mean_batt_a": 3.38}, "10": {"v_end_mps": 0.09, "progress_m": 0.394, "creep_mm": 0.0, "max_pitch_deg": 12.4, "outcome": "slow", "mean_batt_a": 4.97}, "15": {"v_end_mps": 0.014, "progress_m": 0.229, "creep_mm": 0.0, "max_pitch_deg": 18.1, "outcome": "stall", "mean_batt_a": 5.6}, "20": {"v_end_mps": 0.024, "progress_m": 0.187, "creep_mm": 0.0, "max_pitch_deg": 24.5, "outcome": "stall", "mean_batt_a": 5.52}, "25": {"v_end_mps": 0.079, "progress_m": 0.176, "creep_mm": 0.0, "max_pitch_deg": 30.0, "outcome": "slow", "mean_batt_a": 5.56}}}
+./harness_w.sh: line 24: 343294 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1
+./harness_w.sh: line 24: 343471 Killed                     setsid ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN x:=$X y:=$Y z:=$Z yaw:=$YAW sensors:=${SENSORS:-true} ${LAUNCH_EXTRA:-} > $S/spawn_$TAG.log 2>&1

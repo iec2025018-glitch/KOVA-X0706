@@ -157,10 +157,11 @@ class Encoder:
 
 class SpeedEstimator:
     """Wheel speed from the x4 count. M / MA: count differences. MT_*: M/T method over the recorded edge times,
-    window >= min_counts counts (4 = one quadrature cycle, cancels the uneven Hall edges) and >= min_span seconds;
+    window = a whole number of quadrature cycles (multiple of 4 counts: cancels the uneven Hall edges), >= min_counts
+    and >= min_span seconds;
     edge times are known to the quantum q:
       MT_tick  q = loop period   (hardware counter read once per control tick)
-      MT_fast  q = 100 us        (hardware counter polled by a 10 kHz timer, ~0.5 % CPU on a Teensy 4.1)
+      MT_fast  q = 100 us        (hardware counter polled by a 10 kHz timer, ~0.5 % CPU on a Teensy 4.1), window >= 8 ms
       MT_isr   q = 0             (pin-change ISR / input capture with a cycle-counter timestamp)
     When no edge arrives the estimate decays as 1 count / age (and is 0 after max_age)."""
     QUANT = {'MT_tick': None, 'MT_fast': 1e-4, 'MT_isr': 0.0}
@@ -171,7 +172,8 @@ class SpeedEstimator:
         self.q = self.QUANT.get(mode, 0.0)
         if self.q is None: self.q = T
         if min_span is None:
-            min_span = {'MT_tick': max(4 * T, 0.01), 'MT_fast': 0.002, 'MT_isr': 0.0}.get(mode, 0.0)
+            # windows short enough for a small delay, long enough that the timestamp quantum is <~1 % of the window
+            min_span = {'MT_tick': max(4 * T, 0.01), 'MT_fast': 0.008, 'MT_isr': 0.002}.get(mode, 0.0)
         self.min_counts = min_counts; self.min_span = min_span; self.max_age = max_age
         self.rec = deque(maxlen=256); self._last_raw = -1.0
         self.w = 0.0
@@ -188,7 +190,8 @@ class SpeedEstimator:
         for (tr, cr) in reversed(recs):
             if t_last - tr > self.max_age: break
             if tr < t_last: oldest = (tr, cr)
-            if abs(c_last - cr) >= self.min_counts and t_last - tr >= self.min_span:
+            dc = abs(c_last - cr)
+            if dc >= self.min_counts and dc % 4 == 0 and t_last - tr >= self.min_span:   # whole Hall cycles
                 ref = (tr, cr); break
         if ref is None: ref = oldest
         if ref is None:
@@ -229,6 +232,7 @@ class SpeedEstimator:
         if self.mode == 'M': return self.T / 2
         if self.mode == 'MA': return max(self.T, 0.02) / 2
         win = max(self.min_counts / cps, self.min_span)
+        win = math.ceil(win * cps / 4.0 - 1e-9) * 4.0 / cps          # whole Hall cycles
         return win / 2 + min(0.5 / cps, self.T) + self.q / 2
 
 
@@ -238,12 +242,19 @@ class WheelPI:
     gains: Kp [V/(rad/s)], Ki [V/rad], b setpoint weight; ff: back-EMF + R*I_ff (friction + acceleration).
     aw: 'clamp' (conditional integration) | 'backcalc' (tracking time Tt) | 'none'.
     brake_scale: multiply the PI action by this while the motor brakes (estimated from u, w and the model);
-    1 = off. dob_gain: current-sensed load-torque compensation (needs a current-sensing driver)."""
+    1 = off. dob_gain: current-sensed load-torque compensation (needs a current-sensing driver).
+    Kp_lo / Ki_lo: low-speed gain set (|ref| < w_blend[0]); (Kp, Ki) apply above w_blend[1]; linear blend between.
+    The integrator is in volts, so the blend is bumpless; keep b = 1 (a P term on b*ref with b < 1 makes the
+    braking-branch gain switch bump)."""
 
-    def __init__(self, T, model, Kp, Ki, b=1.0, aw='backcalc', Tt=None, vcomp=True, V_nom=11.1, ff=True,
+    def __init__(self, T, model, Kp, Ki, b=1.0, aw='clamp', Tt=None, vcomp=True, V_nom=11.1, ff=True,
                  ff_accel=True, tau_roll_ff=0.03, pwm_bits=12, brake_scale=1.0, dob_gain=0.0, dob_tau=0.02,
-                 Kd=0.0, d_tau=0.005):
+                 Kd=0.0, d_tau=0.005, Kp_lo=None, Ki_lo=None, w_blend=(1.875, 2.5)):
         self.T = T; self.m = model; self.Kp = Kp; self.Ki = Ki; self.b = b; self.aw = aw
+        # speed schedule: (Kp_lo, Ki_lo) below w_blend[0], (Kp, Ki) above w_blend[1] rad/s of |ref|, linear between
+        self.Kp_hi, self.Ki_hi = Kp, Ki
+        self.Kp_lo = Kp if Kp_lo is None else Kp_lo; self.Ki_lo = Ki if Ki_lo is None else Ki_lo
+        self.w_blend = w_blend
         self.Tt = Tt if Tt else (max(Kp / Ki, T) if Ki > 0 else 1.0)
         self.vcomp = vcomp; self.V_nom = V_nom; self.ff = ff; self.ff_accel = ff_accel; self.tau_roll = tau_roll_ff
         self.q = (1 << pwm_bits) - 1; self.brake_scale = brake_scale
@@ -278,6 +289,8 @@ class WheelPI:
             extra = self.tau_hat - s * self.tau_roll
             u_ff += self.dob_gain * m['R'] * self.i_for_torque(extra, w_ref if w_ref else w_meas)
         e = w_ref - w_meas
+        x = min(1.0, max(0.0, (abs(w_ref) - self.w_blend[0]) / (self.w_blend[1] - self.w_blend[0])))
+        self.Kp = self.Kp_lo + x * (self.Kp_hi - self.Kp_lo); self.Ki = self.Ki_lo + x * (self.Ki_hi - self.Ki_lo)
         # braking-branch gain schedule: the model current sign vs the speed sign
         g = 1.0
         if self.brake_scale != 1.0:

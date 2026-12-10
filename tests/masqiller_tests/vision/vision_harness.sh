@@ -3,13 +3,13 @@
 # Headless world + masqiller for the vision work (pattern: ../harness_w.sh), ROS_DOMAIN_ID 89, GZ_PARTITION vision*.
 # Cleanup kills only the process groups started here, then any leftover PID whose /proc/<pid>/environ carries
 # BOTH our ROS_DOMAIN_ID and our GZ_PARTITION (never pkill -f / pgrep -f).
-# Env: LAUNCH_EXTRA, PART (default vision), TAG, MINMEM (MB available needed before the start, default 7500)
+# Env: LAUNCH_EXTRA, PART (default vision), TAG, MINMEM (MB for sim_gate.sh, default 7500)
 S=$HOME/swerve_metrics/masqiller_tests/vision/logs; mkdir -p $S
 SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 DOM=89; PART=${PART:-vision}; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART; TAG=${TAG:-$WN}
 MINMEM=${MINMEM:-7500}
-until [ $(free -m | awk '/^Mem:/{print $7}') -ge $MINMEM ]; do echo "waiting for memory: $(free -m | awk '/^Mem:/{print $7}') MB available"; sleep 30; done
+~/swerve_metrics/masqiller_tests/sim_gate.sh $MINMEM || exit 1      # shared machine-wide launch gate
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
@@ -21,7 +21,7 @@ cleanup() {
   for g in "${PIDS[@]}"; do kill -9 -$g 2>/dev/null; done
   # leftovers (e.g. nodes that called setsid themselves): explicit PIDs with our domain AND partition only
   for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" = "$$" ] && continue
-    e=$(tr '\0' '\n' < $d/environ 2>/dev/null) || continue
+    e=$( { tr '\0' '\n' < $d/environ; } 2>/dev/null) || continue
     echo "$e" | grep -qx "ROS_DOMAIN_ID=$DOM" && echo "$e" | grep -qx "GZ_PARTITION=$PART" && { echo "leftover $p: $(tr '\0' ' ' < $d/cmdline | cut -c1-80)"; kill -9 $p 2>/dev/null; }
   done
 }

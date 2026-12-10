@@ -21,7 +21,7 @@ cleanup() {
   for p in $L; do ours $p && kill -9 $p 2>/dev/null; done; }
 while true; do
   MEM=$(free -m | awk '/^Mem:/{print $7}'); GPU=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
-  [ "$MEM" -ge 7500 ] && [ "$GPU" -ge 700 ] && break
+  [ "$MEM" -ge ${MEMGATE:-7500} ] && [ "$GPU" -ge 700 ] && break
   echo "$(date +%T) waiting: mem avail $MEM MB, gpu free $GPU MB"; sleep 60
 done
 echo "$(date +%T) start $TAG (mem $MEM, gpu $GPU)"

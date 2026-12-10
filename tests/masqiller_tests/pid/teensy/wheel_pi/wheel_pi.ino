@@ -6,8 +6,8 @@
 //
 // Per wheel:   hardware quadrature decoder (ENC1..4, x4, no ISR load), polled at 10 kHz for edge timestamps
 //              -> M/T speed over >= 4 counts (one Hall cycle; cancels uneven Hall edges)
-//              -> PI on speed + feed-forward (back-EMF + R * (I0 + friction + J * accel)) + back-calculation
-//                 anti-windup, battery-voltage compensation, optional braking-branch gain schedule
+//              -> PI on speed + feed-forward (back-EMF + R * (I0 + friction + J * accel)) + clamping
+//                 anti-windup, battery-voltage compensation, braking-branch gain schedule, low/high-speed gain sets
 //              -> VNH5019 INA / INB (direction) + PWM (20 kHz, 12 bit), CS (current sense), EN/DIAG (fault)
 // Brake vs coast: the PWM pin drives the VNH5019 in sign-magnitude with BRAKE-TO-GND in the PWM off phase
 //   (INA != INB, PWM low -> both low-side MOSFETs on). Why: the average motor voltage is then duty * V_batt
@@ -70,7 +70,7 @@ QuadEncoder enc3(4, PINS[3].encA, PINS[3].encB, 0);
 QuadEncoder *ENC[NW] = {&enc0, &enc1, &enc2, &enc3};
 
 // edge records written by the 10 kHz poll ISR: (time [us], count) each time a counter changed
-static const int REC = 32;
+static const int REC = 64;                     // > counts in the 8 ms window at top speed (107 rpm: ~24)
 struct EdgeRing { volatile uint32_t t[REC]; volatile int32_t c[REC]; volatile uint32_t head; volatile int32_t last; };
 static EdgeRing ring[NW];
 
@@ -88,9 +88,10 @@ void poll_isr() {                                // ~0.3 us per wheel
 }
 
 // M/T speed [rad/s at the wheel]: counts over the window between the newest record and the newest older
-// record that is >= MIN_COUNTS counts and >= MIN_SPAN_US away; bounded by 1 count / age when edges stop.
+// record that is a whole number of Hall cycles (multiple of 4 counts: cancels the uneven Hall edges), >= MIN_COUNTS
+// and >= MIN_SPAN_US away (8 ms: the 100 us timestamp quantum stays ~1 %); bounded by 1 count / age when edges stop.
 static const int MIN_COUNTS = 4;
-static const uint32_t MIN_SPAN_US = 2000, MAX_AGE_US = 250000;
+static const uint32_t MIN_SPAN_US = 8000, MAX_AGE_US = 250000;
 float speed_mt(int k, uint32_t t_now) {
   uint32_t ts[REC]; int32_t cs[REC]; uint32_t h;
   noInterrupts();                                // copy the ring (the poll ISR has higher priority)
@@ -106,7 +107,8 @@ float speed_mt(int k, uint32_t t_now) {
     uint32_t span = tl - ts[j];
     if (span > MAX_AGE_US || ts[j] == 0) break;
     if (span > 0) oldest = j;
-    if (abs(cl - cs[j]) >= MIN_COUNTS && span >= MIN_SPAN_US) { ref = j; break; }
+    int32_t dc = abs(cl - cs[j]);
+    if (dc >= MIN_COUNTS && (dc & 3) == 0 && span >= MIN_SPAN_US) { ref = j; break; }
   }
   if (ref < 0) ref = oldest;
   if (ref < 0) return 0.0f;
@@ -178,17 +180,25 @@ void control_isr() {
     float tau_ff = sgn * TAU_ROLL_FF + MOTOR.J * a_ref;
     float u = MOTOR.Ko * s.ref_s + MOTOR.R * (MOTOR.I0 * sgn + i_for_torque(tau_ff, s.ref_s));
     if (DOB_GAIN > 0) u += DOB_GAIN * MOTOR.R * i_for_torque(s.tau_hat - sgn * TAU_ROLL_FF, s.ref_s != 0 ? s.ref_s : s.w);
-    // PI (setpoint weight b), braking-branch gain schedule
+    // PI gains: low-speed set below W_BLEND_LO, high-speed set above W_BLEND_HI (|ref|), linear blend between
+    // (the integrator is in volts, so the blend is bumpless)
+    float x = constrain((fabsf(s.ref_s) - W_BLEND_LO) / (W_BLEND_HI - W_BLEND_LO), 0.0f, 1.0f);
+    float Kp = GAINS_LO.Kp + x * (GAINS_HI.Kp - GAINS_LO.Kp);
+    float Ki = GAINS_LO.Ki + x * (GAINS_HI.Ki - GAINS_LO.Ki);
+    // braking-branch schedule: while the motor is back-driven (model current opposes the speed) the gearbox
+    // multiplies the motor torque by 1/eta instead of eta -> loop gain x 1/eta^2: scale the PI by eta^2
     float e = s.ref_s - s.w;
     float g = 1.0f;
-    if (GAINS.brake_scale != 1.0f) {
+    if (BRAKE_SCALE != 1.0f) {
       float i_est = (s.u - MOTOR.Ko * s.w) / MOTOR.R;
-      if (i_est * s.w < 0 && fabsf(s.w) > 0.2f) g = GAINS.brake_scale;
+      if (i_est * s.w < 0 && fabsf(s.w) > 0.2f) g = BRAKE_SCALE;
     }
-    u += g * GAINS.Kp * (GAINS.b * s.ref_s - s.w) + s.I;
+    u += g * Kp * e + s.I;                       // setpoint weight b = 1 (FF carries the reference)
     float duty = u / v_av;
     float ds = constrain(duty, -1.0f, 1.0f);
-    s.I += T * (g * GAINS.Ki * e + (ds - duty) * v_av / GAINS.Tt);      // back-calculation anti-windup
+    // anti-windup by conditional integration (clamping): freeze I while the duty is saturated and the error
+    // pushes further into saturation (beat back-calculation with Tt = Kp/Ki in the simulator, RESULTS.md)
+    if (!((duty > 1.0f && e > 0) || (duty < -1.0f && e < 0))) s.I += T * g * Ki * e;
     s.duty = ds; s.u = ds * v_av; s.w_prev = s.w;
     set_output(k, ds);
   }
@@ -270,6 +280,8 @@ void comms_loop() {
 
 void setup() {
   analogReadResolution(12);
+  analogReadAveraging(1);                        // 5 blocking reads per control tick: keep each one short (~2-3 us);
+                                                 // for averaging use the ADC library in continuous / DMA mode instead
   for (int k = 0; k < NW; k++) {
     pinMode(PINS[k].ina, OUTPUT); pinMode(PINS[k].inb, OUTPUT); pinMode(PINS[k].endiag, INPUT);
     analogWriteFrequency(PINS[k].pwm, PWM_HZ);

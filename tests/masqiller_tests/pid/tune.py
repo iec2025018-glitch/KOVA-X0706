@@ -12,7 +12,7 @@ Method, per (driver, motor variant, loop rate):
  4. check in the time-domain simulator (wheelsim.py): step, Nav2 ramp, 5 deg slope up/down, kerb, 0.05 m/s,
     battery sag, plus the +-30 % / battery-range Monte Carlo.
 Outputs: results/summary.json, results/tables.md, plots/*.png, teensy/wheel_pi/gains.h.
-Run: python3 tune.py [--quick]
+Run: python3 tune.py [--quick] [--reuse]
 """
 import argparse
 import cmath
@@ -44,7 +44,9 @@ SLOPE = 0.128                 # N m per wheel, 5 deg
 ROLL = 0.03                   # N m per wheel, flat rolling resistance (plant)
 OCV_NOM = 11.7                # pack open-circuit voltage used for the nominal runs (~50 % SoC, 3.9 V/cell)
 PM_MIN, GM_MIN = 45.0, 6.0
-SPEEDS = [0.05 / R_WHEEL, 0.15 / R_WHEEL, W_MAX]
+SPEEDS = [0.05 / R_WHEEL, 0.15 / R_WHEEL, W_MAX]          # low-speed gain set: margins at all speeds
+SPEEDS_HI = [0.10 / R_WHEEL, 0.15 / R_WHEEL, W_MAX]       # high-speed set: used from |ref| >= 0.10 m/s
+W_BLEND = (0.075 / R_WHEEL, 0.10 / R_WHEEL)               # linear blend of the two sets
 COL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
 INK, INK2 = '#191919', '#666666'
 
@@ -136,22 +138,22 @@ def worst_margins(variant, driver, f_loop, Kp, Ki, est=EST, brake_scale=1.0, spe
     return worst
 
 
-def design(variant, driver, f_loop, ident, est=EST, sched=False, zeta=1.0):
-    """Largest wn (ZETA) whose worst-case margins pass. sched: gain-schedule the braking branch (x eta^2)."""
+def design(variant, driver, f_loop, ident, est=EST, sched=False, zeta=1.0, speeds=SPEEDS):
+    """Largest wn (ZETA) whose worst-case margins pass at `speeds`. sched: gain-schedule the braking branch (x eta^2)."""
     pn = ws.motor_params(variant, driver)
     K, tau = ident['K'], ident['tau_up']
     bscale = pn['eta'] ** 2 if sched else 1.0
     best = None
     for wn in np.exp(np.linspace(math.log(1.0), math.log(200.0), 60)):
         Kp, Ki = pi_gains(K, tau, wn, zeta)
-        wm = worst_margins(variant, driver, f_loop, Kp, Ki, est, bscale)
+        wm = worst_margins(variant, driver, f_loop, Kp, Ki, est, bscale, speeds)
         if wm['pm'] >= PM_MIN and wm['gm'] >= GM_MIN:
             best = dict(wn=float(wn), Kp=Kp, Ki=Ki, brake_scale=bscale, worst=wm)
         else:
             break
     if best is None:
         wn = 1.0; Kp, Ki = pi_gains(K, tau, wn, zeta)
-        best = dict(wn=wn, Kp=Kp, Ki=Ki, brake_scale=bscale, worst=worst_margins(variant, driver, f_loop, Kp, Ki, est, bscale))
+        best = dict(wn=wn, Kp=Kp, Ki=Ki, brake_scale=bscale, worst=worst_margins(variant, driver, f_loop, Kp, Ki, est, bscale, speeds))
     # nominal margins (motoring, 0.15 m/s)
     p = ws.motor_params(variant, driver); Kn, tn = ws.linear_plant(p)
     best['nominal'] = margins(best['Kp'], best['Ki'], 1 / f_loop, Kn, tn, p['te'],
@@ -161,14 +163,22 @@ def design(variant, driver, f_loop, ident, est=EST, sched=False, zeta=1.0):
 
 # ------------------------------------------------------------------------------------------------ scenarios
 def smooth(x, n):
-    if n <= 1: return np.asarray(x)
+    """Centred moving average over n samples (edges padded with the end values, no zero-padding dips)."""
+    x = np.asarray(x, dtype=float)
+    if n <= 1: return x
     k = np.ones(n) / n
-    return np.convolve(np.asarray(x), k, mode='same')
+    xp = np.pad(x, (n // 2, n - 1 - n // 2), mode='edge')
+    return np.convolve(xp, k, mode='valid')
 
 
 def ctrl_kw(d, **over):
-    kw = dict(Kp=d['Kp'], Ki=d['Ki'], b=d.get('b', 1.0), aw=d.get('aw', 'backcalc'), brake_scale=d.get('brake_scale', 1.0),
-              tau_roll_ff=ROLL)
+    """d: a design dict (single set) or a chosen dict with 'lo' and 'hi' sets (speed-scheduled)."""
+    if 'hi' in d and 'lo' in d:
+        kw = dict(Kp=d['hi']['Kp'], Ki=d['hi']['Ki'], Kp_lo=d['lo']['Kp'], Ki_lo=d['lo']['Ki'], w_blend=W_BLEND,
+                  brake_scale=d['hi']['brake_scale'])
+    else:
+        kw = dict(Kp=d['Kp'], Ki=d['Ki'], brake_scale=d.get('brake_scale', 1.0))
+    kw.update(b=d.get('b', 1.0), aw=d.get('aw', 'clamp'), tau_roll_ff=ROLL)
     kw.update(over)
     return kw
 
@@ -250,7 +260,7 @@ def sc_step(p, kw, f, v0=3.75, v1=4.5, est=EST):
     t = np.array(L['t']); w = smooth(L['w'], max(1, int(0.01 * f)))
     a = t >= 0.5; d = v1 - v0
     ov = (w[a].max() - v1) / d * 100
-    bad = np.nonzero(a & (np.abs(w - v1) > 0.05 * d))[0]
+    bad = np.nonzero(a & (np.abs(w - v1) > max(0.05 * d, 0.02 * v1)))[0]     # within 5 % of the step or 2 % of speed
     ts = float(t[bad[-1]] - 0.5) if len(bad) else 0.0
     return dict(overshoot=ov, settle5=ts), L
 
@@ -261,6 +271,7 @@ def job_design(args):
     out = {}
     for sched in (False, True):
         out['sched' if sched else 'plain'] = design(variant, driver, f, ident, sched=sched)
+    out['hi'] = design(variant, driver, f, ident, sched=True, speeds=SPEEDS_HI)
     return (driver, variant, f), out
 
 
@@ -269,24 +280,19 @@ def job_eval(args):
     p = ws.motor_params(variant, driver); kw = ctrl_kw(d)
     r = {}
     r['ramp'], _ = sc_ramp(p, kw, f)
-    # setpoint weight: lower b until the ramp overshoot is < 5 %
-    if r['ramp']['overshoot'] > 5.0:
-        for b in (0.5, 0.0):
-            kw2 = ctrl_kw(d, b=b); rr, _ = sc_ramp(p, kw2, f)
-            if rr['overshoot'] < r['ramp']['overshoot']:
-                r['ramp'] = rr; d = dict(d, b=b); kw = kw2
-            if rr['overshoot'] <= 5.0: break
-    r['b'] = d.get('b', 1.0)
+    r['b'] = d.get('b', 1.0)      # setpoint weight kept at 1 (the FF does the tracking; b < 1 bumps the brake schedule)
+    r['lo_only_up_015'], _ = sc_slope(p, ctrl_kw(d['lo']), f, W_MAX / 2)   # what the speed schedule buys
     r['step'], _ = sc_step(p, kw, f)
     r['slope_up_03'], _ = sc_slope(p, kw, f, W_MAX)
     r['slope_up_015'], _ = sc_slope(p, kw, f, W_MAX / 2)
     r['slope_up_015_ramp'], _ = sc_slope(p, kw, f, W_MAX / 2, ramp_s=0.4 / 0.15, dur=5.0)
     r['slope_dn_015'], _ = sc_slope(p, kw, f, W_MAX / 2, tau=-SLOPE)
     r['slope_dn_005'], _ = sc_slope(p, kw, f, 0.05 / R_WHEEL, tau=-SLOPE)
+    r['slope_dn_005_ramp'], _ = sc_slope(p, kw, f, 0.05 / R_WHEEL, tau=-SLOPE, ramp_s=0.4 / 0.05, dur=10.0)
     r['kerb'], _ = sc_kerb(p, kw, f)
     r['low'], _ = sc_low(p, kw, f)
     r['sag'], _ = sc_sag(p, kw, f)
-    r['sag_novcomp'], _ = sc_sag(p, ctrl_kw(d, b=r['b'], vcomp=False), f)
+    r['sag_novcomp'], _ = sc_sag(p, ctrl_kw(d, vcomp=False), f)
     return (driver, variant, f), r
 
 
@@ -299,12 +305,18 @@ def job_mc(args):
     b, Lb = sc_slope(p, kw, f, W_MAX / 2, ocv=ocv, pm=pn)
     c, Lc = sc_slope(p, kw, f, W_MAX / 2, tau=-SLOPE, ocv=ocv, pm=pn)
     l, Ll = sc_low(p, kw, f, pm=pn)
-    return (driver, variant, f, json.dumps(sc), ocv), dict(ramp=a, up=b, dn=c, low=l,
+    # feasibility of this plant corner at this battery (steady capability at full duty, 10 % margin)
+    vb = ocv - p['r_pack'] * (p['i_elec'] + 4 * 0.5)
+    feas = dict(ramp=ws.capability(p, vb, 0.0, W_MAX)['tau_at_w'] >= 1.1 * (p['J'] * ACC + ROLL + p['Ko'] * p['eta'] * p['I0']),
+                up=ws.capability(p, vb, ROLL + SLOPE)['w_max'] >= 1.1 * W_MAX / 2,
+                low=ws.capability(p, vb, ROLL)['tau_stall'] >= 1.3 * (ROLL + p['Ko'] * p['eta'] * p['I0']))
+    return (driver, variant, f, json.dumps(sc), ocv), dict(ramp=a, up=b, dn=c, low=l, feas=feas,
                                                         trace=dict(t=La['t'][::5], w=La['w'][::5]))
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--quick', action='store_true')
+    ap.add_argument('--reuse', action='store_true', help='reuse the designs in results/summary.json')
     ap.add_argument('--procs', type=int, default=max(1, (os.cpu_count() or 2) - 2))
     a = ap.parse_args()
     os.makedirs(f'{HERE}/results', exist_ok=True); os.makedirs(f'{HERE}/plots', exist_ok=True)
@@ -321,40 +333,50 @@ def main():
             ident[(dr, v)] = idn
             print(f'ident {dr:8s} {SHORT[v]:10s} K={idn["K"]:.3f} (model {Ka:.3f}) tau_up={idn["tau_up"]:.3f} '
                   f'(model {ta:.3f}) tau_down={idn["tau_down"]:.3f} (brake model {tb:.3f})', flush=True)
-    # 2. design
+    # 2. design (--reuse: take the designs of the previous run from results/summary.json)
     jobs = [(dr, v, f, ident[(dr, v)]) for dr in drivers for v in variants for f in rates]
-    with Pool(a.procs) as pool:
-        des = dict(pool.map(job_design, jobs))
+    if a.reuse:
+        old = json.load(open(f'{HERE}/results/summary.json'))['design']
+        des = {(dr, v, f): old[f'{dr}|{v}|{int(f)}'] for dr, v, f, _ in jobs}
+    else:
+        with Pool(a.procs) as pool:
+            des = dict(pool.map(job_design, jobs))
     # choose: the gain-scheduled design when it allows a >= 1.5x faster wn, else the plain one
+    # chosen = braking-branch schedule (it raises wn 2.5-10x in every case) + two speed sets:
+    #   lo = margins at 0.05 / 0.15 / 0.3 m/s, hi = margins at 0.10 / 0.15 / 0.3 m/s, blended over W_BLEND
     chosen = {}
     for k, dd in des.items():
-        c = dd['sched'] if dd['sched']['wn'] >= 1.5 * dd['plain']['wn'] else dd['plain']
-        chosen[k] = dict(c, choice='sched' if c is dd['sched'] else 'plain')
-        print('design', k[0], SHORT[k[1]], int(k[2]), 'plain wn=%.1f sched wn=%.1f -> %s Kp=%.3f Ki=%.2f PMw=%.0f GMw=%.1f'
-              % (dd['plain']['wn'], dd['sched']['wn'], chosen[k]['choice'], c['Kp'], c['Ki'], c['worst']['pm'], c['worst']['gm']), flush=True)
+        chosen[k] = dict(lo=dd['sched'], hi=dd['hi'], b=1.0, choice='sched+speed')
+        print('design', k[0], SHORT[k[1]], int(k[2]), 'plain wn=%.1f  brake-sched wn=%.1f (lo set)  hi set wn=%.1f Kp=%.3f Ki=%.2f'
+              % (dd['plain']['wn'], dd['sched']['wn'], dd['hi']['wn'], dd['hi']['Kp'], dd['hi']['Ki']), flush=True)
     # 3. evaluate
     with Pool(a.procs) as pool:
         ev = dict(pool.map(job_eval, [(k[0], k[1], k[2], chosen[k]) for k in chosen]))
-    for k in chosen: chosen[k]['b'] = ev[k]['b']
     # 4. Monte Carlo robustness
     corners = [dict(R=1.0, Kt=1.0, eta=1.0)] + [dict(R=r, Kt=kt, eta=e) for r, kt, e in itertools.product((0.7, 1.3), repeat=3)]
     mjobs = [(k[0], k[1], k[2], chosen[k], sc, ocv) for k in chosen for sc in corners for ocv in (12.6, 11.1, 9.9)]
     with Pool(a.procs) as pool:
         mc = dict(pool.map(job_mc, mjobs))
     summ = {}
+    mx = lambda xs: max(xs) if xs else None
     for k in chosen:
         rows = [vv for kk, vv in mc.items() if kk[:3] == k]
+        rf = [r for r in rows if r['feas']['ramp']]; uf = [r for r in rows if r['feas']['up']]
+        lf = [r for r in rows if r['feas']['low']]
         summ[k] = dict(
-            ramp_overshoot_max=max(r['ramp']['overshoot'] for r in rows),
-            ramp_ss_err_max=max(abs(r['ramp']['ss_err']) for r in rows),
-            ramp_duty_std_max=max(r['ramp']['duty_std'] for r in rows),
-            up_dip_max=max(r['up']['dip'] for r in rows),
+            n=len(rows), n_ramp_feasible=len(rf), n_up_feasible=len(uf), n_low_feasible=len(lf),
+            ramp_overshoot_max=mx([r['ramp']['overshoot'] for r in rf]),
+            ramp_ss_err_max=mx([abs(r['ramp']['ss_err']) for r in rf]),
+            ramp_duty_std_max=mx([r['ramp']['duty_std'] for r in rf]),
+            up_dip_max=mx([r['up']['dip'] for r in uf]),
+            up_rec_max=mx([r['up']['recovery'] for r in uf]),
             dn_dip_max=max(r['dn']['dip'] for r in rows),
-            low_p2p_max=max(r['low']['p2p'] for r in rows),
-            low_stuck_max=max(r['low']['stuck'] for r in rows))
+            dn_rec_max=max(r['dn']['recovery'] for r in rows),
+            low_p2p_max=mx([r['low']['p2p'] for r in lf]),
+            low_stuck_max=mx([r['low']['stuck'] for r in lf]),
+            all_overshoot_max=max(r['ramp']['overshoot'] for r in rows))
     out = dict(ident={f'{k[0]}|{k[1]}': {kk: vv for kk, vv in v.items() if kk not in ('t', 'w')} for k, v in ident.items()},
-               design={f'{k[0]}|{k[1]}|{int(k[2])}': dict(plain={kk: vv for kk, vv in d['plain'].items()},
-                                                          sched={kk: vv for kk, vv in d['sched'].items()})
+               design={f'{k[0]}|{k[1]}|{int(k[2])}': {n: dict(d[n]) for n in ('plain', 'sched', 'hi')}
                        for k, d in des.items()},
                chosen={f'{k[0]}|{k[1]}|{int(k[2])}': v for k, v in chosen.items()},
                eval={f'{k[0]}|{k[1]}|{int(k[2])}': v for k, v in ev.items()},

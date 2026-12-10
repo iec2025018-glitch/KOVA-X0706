@@ -26,7 +26,7 @@ xacro options, applied to `masqiller_description/tools/gen.py`). Logs: `*.log`, 
 | 5 | 3 x BMI088 | On a rigid plate at **base_link z +30 mm**, at x 0, y 0 / +30 / -30 mm (A / B / C), A identity, B 90 deg about z, C chip x->z, y->x, z->y; Teensy 4.1 next to it (SPI runs < 15 cm) | Lever arm from the CoG 25 / 40 / 38 mm (lift 0), 22 / 38 / 36 mm (lift 80); old imu_link 104 mm; >= 284 mm from every drive motor; motor drivers and Jetson kept away (section 8) |
 | 6 | D435i | **At the top-deck front edge** (+112.5 mm x, camera_link x 0.215), **pitched 30 deg down** (cradle and yoke move with it) | Full track width seen from 0.32 m (lift 0) / 0.37 m (lift 80) ahead of the chassis front to beyond 2.5 m, 99 / 96 % of the 0.3-2 m strip in depth (colour 92 / 89 %), no robot part in the image; was from 0.61 / 0.73 m |
 | 7 | Rear camera | **IMX219 with a 160 deg lens on the Jetson CSI port**, rear face centre (x -0.212, base z 0.300 = 0.42 / 0.50 m above ground), **pitched 20 deg down** | Full track width behind the robot from 0.18 m (lift 0) / 0.22 m (lift 80) behind the rear face to beyond 2.5 m, 100 % of the 0.3-2 m strip, no robot part in the image, 108 mm below the lidar plane (no occlusion). The Pi Camera Module 3 Wide (102 deg) at its best pose: from 0.22-0.38 m |
-| 8 | Electronics | __ELECROW__ | __ELECNUM__ |
+| 8 | Electronics | **Jetson Orin Nano devkit on the deck rear centre**, **2 x VNH5019 on the deck front corners**, **Teensy 4.1 beside the BMI088 plate**, **3S 2200 mAh LiPo in the under-tray centre pocket** (5000 mAh only fits a side pocket, y -98 mm) | Inside the chassis only the under-tray and the IMU-plate level are free (the telescopic width stages fill the rest); the deck carries the boards below the lidar keep-out (base z 0.400). Jetson / drivers 297 / 322 mm from the IMU plate (surface to surface), SPI runs 30-60 mm; all masses +0.42 kg, CoG +3-5 mm up, lever arms 28 / 42 / 40 mm (lift 0) |
 
 Implemented in the sim as xacro options, **v2 is the default** (see "Sim implementation"): `sensor_mount:=v2` turns on
 3 + 4 + 6, and with the other args at `auto` also the 2D lidar (1), three BMI088 (5, plus the legacy `/imu/data`) and
@@ -163,7 +163,10 @@ when it faces that way; keep strafe speed low or add side cliff sensors if straf
 
 ## 5. IMU: three BMI088 for cross-comparison
 
-The coordinator's fusion node merges `/imu/{a,b,c}/data` into `/imu/data`; here only the mount and the sim sensors.
+The coordinator's fusion node (`imu_fusion.py`) merges `/imu/{a,b,c}/data` into `/imu/data_fused`; here only the
+mount and the sim sensors. With v2 the legacy single IMU (`imu_link`, `/imu/data`) is still simulated next to the
+three BMI088 (`imu_config:=triple`), so existing consumers keep working; `imu_config:=triple_only` removes it once the
+fusion output replaces `/imu/data`. The Teensy 4.1 sits beside the plate (section 8).
 
 **Placement:** a rigid plate on the chassis floor plate at base_link z +30 mm (the CoG moves from base_link z
 54.9 mm at lift 0 to 8.5 mm at lift 80; +30 mm is the middle), at x 0 and y 0 / +30 / -30 mm (side by side, 30 mm
@@ -266,7 +269,48 @@ Sim model: gz `camera` 640 x 480 at 15 Hz, HFOV 112 deg (`camera_rear_hfov` 1.95
 lens's vertical field; the real fisheye-like lens reaches further sideways in the image corners (~128 deg H) and is
 strongly distorted (calibrate with the fisheye / equidistant model). Image noise sigma 0.007.
 
-__ELECSECTION__
+## 8. Electronics: reserved space and mass
+
+Parts (11 Dec decisions): NVIDIA Jetson Orin Nano Super devkit (103 x 90.5 x 35 mm with heatsink + fan, ~175 g,
+7-25 W, 9-20 V straight from the LiPo; needs fan intake air, USB 3 to the D435i, CSI to the rear camera), Teensy 4.1
+(61 x 18 mm, ~5 g; SPI to the three BMI088 < 15 cm, wires to the encoders and the drivers), 2 x Pololu Dual VNH5019
+(66 x 51 mm shield, ~25 g, MOSFET, runs cool, 20 mm height assumed with terminals and standoffs), 3S LiPo
+(2200-5000 mAh, 190-400 g, low and central).
+
+Method (`free_space_study.py`): every CAD mesh, the moved camera, the 2D lidar body + spacer, the rear camera and the
+IMU plate voxelised at 5 mm in base_link over width -0.120 / 0 / +0.108, lift 0 / 40 / 80 mm, steering 0 / 45 / 90 deg
+(27 poses, so the telescopic stages, lift carriages and legs sweep their volume). Keep-outs: nothing above base z
+0.400 (lidar plane 0.420), nothing behind x -0.205 (rear camera view), inside the chassis footprint (|x| <= 0.200,
+|y| <= 0.210). Then the chosen boxes were re-checked with an exact triangle-box test, 3 mm clearance, 12 poses
+(`electronics_study.py`): **all free**.
+
+Finding: **inside the chassis there is no room for a board the size of the Jetson or a VNH5019**: the width
+stages (`tel*`, 30-315 mm base z, the whole chassis length) and the rotation shafts fill it. Free inside: the
+under-tray centre pocket (a 2200 mAh pack along y), a side pocket under the chassis floor (a 5000 mAh pack, y -98 mm)
+and the IMU-plate level around x 0, y 0 (where the old under-tray IMU sat above the floor opening). Everything larger
+goes on the top deck, below the lidar keep-out.
+
+| Part | Pose (base_link centre, mm) | Size (mm) | Mass | Why there |
+|---|---|---|---|---|
+| 3S LiPo 2200 mAh (**recommended**) | (0, 0, -25), long axis along y | 34 x 105 x 24 | 0.19 kg | lowest and central: the under-tray pocket; 55 mm below IMU A (no magnetometer on the BMI088; leads heavy-gauge, short to a deck power board) |
+| 3S LiPo 5000 mAh (alternative) | (0, -98, -28), along y | 48 x 155 x 38 | 0.40 kg | the only pocket that fits it: low, but 98 mm to one side (CoG -2.5 mm in y) |
+| Jetson Orin Nano devkit | (-147, 0, 346) on the deck rear centre, 15 mm free over the fan intake | 103 x 90.5 x 35 | 0.175 kg | the only free deck area that big besides the far corners; CSI to the rear camera ~0.15 m, USB 3 to the D435i ~0.40 m along the deck, fan intake open (the A1M8 overhangs only 12 mm of its rear edge, 24 mm above it); 297 mm and a deck plate away from the IMU plate (heat) |
+| Teensy 4.1 | (30, 0, 30) beside the IMU plate, long axis along y | 18 x 61 x 12 | 0.005 kg | SPI to A / B / C: 30-42 mm centre to centre (runs well under 15 cm); encoder and driver wires 0.3-0.4 m (logic level, fine) |
+| VNH5019 left / right | (160, +-170, 338) on the deck front corners | 66 x 51 x 20 | 2 x 0.025 kg | farthest free spots from the IMUs (322 mm surface to surface; 374-401 mm centre to centre); one board per side, so each side's motor leads run straight down the outer chassis side to its two wheels, never across the IMU plate; below the lidar plane and behind the D435i |
+
+Rules kept: IMUs near the CoG with the Teensy beside them; drivers and the Jetson (both heat sources) on the deck,
+~0.3 m above and away from the IMU plate; motor leads along the outer sides; LiPo low and central.
+
+Effect of the masses (`electronics:=true`; +0.42 kg with the 2200 pack, +0.63 kg with the 5000 pack):
+
+| | Robot mass | CoG shift (x, y, z) lift 0 / lift 80 | IMU lever arms A / B / C, lift 0 | lift 80 |
+|---|---|---|---|---|
+| CAD robot (default) | 14.96 kg | - | 25 / 40 / 38 mm | 22 / 38 / 36 mm |
+| + electronics, 2200 mAh | 15.38 kg | (-1.2, 0, +3.2) / (-1.2, 0, +4.5) mm | 28 / 42 / 40 mm | 17 / 36 / 33 mm |
+| + electronics, 5000 mAh | 15.59 kg | (-1.2, -2.5, +2.0) / (-1.2, -2.5, +3.9) mm | 27 / 43 / 38 mm | 18 / 38 / 32 mm |
+
+The IMU placement stays right: the CoG still moves between base z 58 and 13 mm over the lift range, and the plate at
++30 mm stays in the middle of it.
 
 ## Sim implementation
 
@@ -283,7 +327,7 @@ pre-study URDF exactly (diffed with and without `sim:=true`). Launches that do n
 | `lidar` | `auto` (default: 2d with v2, l2 with v1) / `2d` / `l2` | 2d: no L2 mesh or sensor, `laser_link` at (lidar2d_x, 0, lidar2d_plane_z) = (-0.06, 0, 0.420), A1M8 box + spacer visuals, gpu_lidar `lidar_2d` 1 ray x `lidar2d_samples` 1450 at `lidar2d_rate` 5.5 Hz, 0.15-12 m, resolution 0.5 mm, gaussian sigma `lidar2d_noise` 0.02 m -> gz `scan` -> ROS `/scan` (LaserScan, frame laser_link). `lidar_link` stays as an unused frame. |
 | `imu_config` | `auto` (default: triple with v2, single with v1) / `single` / `triple` / `triple_only` | triple: `imu_{a,b,c}_link` + gz IMUs `imu_{a,b,c}` at 200 Hz with BMI088 noise -> `/imu/{a,b,c}/data`, **and** the legacy `imu` sensor on `imu_link` -> `/imu/data` (100 Hz), so the EKF, leveller and guard keep working until the fusion node (`imu_fusion.py`, publishes `/imu/data_fused`) is wired in. triple_only drops the legacy sensor. |
 | `camera_rear` | `auto` (default: true with v2) / `true` / `false` | `camera_rear_link` + `camera_rear_optical_frame`, gz camera `camera_rear` (`camera_rear_width` 640 x `camera_rear_height` 480, `camera_rear_hfov` 1.9548 rad, `camera_rear_rate` 15 Hz) -> `/camera_rear/image_raw` + `/camera_rear/camera_info`, header frame `camera_rear_optical_frame`. |
-| `electronics` | `false` (default) / `true` | adds the boxes of section 8 as fixed links with mass and inertia (`elec_*_link`); `battery_mass` (default 0.30 kg) sets the LiPo. Off by default so the default robot mass stays the CAD 14.96 kg. |
+| `electronics` | `false` (default) / `true` | adds the boxes of section 8 as fixed links with mass, box inertia and a visual (`elec_jetson_link`, `elec_teensy41_link`, `elec_vnh5019_{left,right}_link`, `elec_lipo_2200_link` or `elec_lipo_5000_link`); `battery:=small` (default, 2200 mAh, 0.19 kg, centre) / `large` (5000 mAh, 0.40 kg, side pocket). Off by default so the default robot mass stays the CAD 14.96 kg. |
 
 Frame note: the rear image header is `camera_rear_optical_frame` (z forward, x right), like the D435i's
 `camera_optical_frame`; `camera_rear_link` is the body frame (x backwards out of the lens). Use the optical frame for
@@ -296,6 +340,15 @@ entries (idle when the sensors are absent).
 robot, too low beyond 2 m); a relay node would be needed for 1 % / 2 % / 2.5 % of range.
 `tof_to_cloud.py` (masqiller_navigation) still assumes +-0.2356 rad for its 5 rays; with cone-min output all five
 ranges are equal, so only the projected height of the outer rays is slightly off with v2.
+
+**What the v2 default changes for other sims** (anything spawned with the default xacro from now on):
+- no `/lidar/points` (L2) any more; `/scan` comes straight from the gz A1M8 at 5.5 Hz in `laser_link`. A
+  `pointcloud_to_laserscan` that also publishes `/scan` from the L2 cloud would now have no input (and must not be
+  run as a second `/scan` publisher). Set `MASQILLER_SENSOR_MOUNT=v1` (or `MASQILLER_LIDAR=l2`) to keep the old setup.
+- `camera_link` moved (0.215, 0, 0.386), pitched 30 deg: TF carries it; only hard-coded camera poses need updating.
+- ToF obstacle / cliff frames and cone widths changed (frame names unchanged), see the table above.
+- `/imu/data` is unchanged (legacy sensor kept); three more IMU topics at 200 Hz each.
+- one more camera (640 x 480 at 15 Hz) rendered: see the RTF in the sim check.
 
 Real robot (`masqiller_bringup`): `config/sensors/lidar_rplidar_a1.yaml` + `launch/sensors/lidar_rplidar_a1.launch.py`
 (rplidar_ros `rplidar_node` or sllidar_ros2 `sllidar_node`, /dev/ttyUSB0 @ 115200, frame laser_link,

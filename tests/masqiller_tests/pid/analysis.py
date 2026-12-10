@@ -68,7 +68,7 @@ def study_estimators(variant='jgb37_520_12v_330rpm_eta06', driver='vnh5019'):
 
 def study_antiwindup(variant='jgb37_520_12v_330rpm_eta06', driver='vnh5019', f=1000.0):
     p = ws.motor_params(variant, driver); d = gains(driver, variant, f); res = {}; traces = {}
-    for aw in ('backcalc', 'clamp', 'none'):
+    for aw in ('clamp', 'backcalc', 'none'):
         L = ws.run(p, kw(d, aw=aw), f_loop=f, est=T.EST, duration=2.5, ref=lambda t: T.W_MAX if t >= 0.2 else 0.0,
                    ocv=lambda t: T.OCV_NOM, use_slew=False, tau_roll=T.ROLL)
         w = np.array(L['w']); t = np.array(L['t'])
@@ -109,6 +109,40 @@ def study_current_fb(driver='vnh5019', f=1000.0):
                                                 model=float(np.mean(np.array(L['tau_model'])[m])),
                                                 sensed_std=float(np.std(np.array(L['tau_hat'])[m])),
                                                 model_std=float(np.std(np.array(L['tau_model'])[m])))
+    return res
+
+
+def study_postbench(driver='vnh5019', f=1000.0, unc=0.10):
+    """What the bench identification buys: redesign the high-speed set with R, Kt, eta known to +-10 %."""
+    import itertools
+    res = {}
+    save_u = T.uncertainty_set
+    def u10():
+        for r, k, e in itertools.product((1 - unc, 1.0, 1 + unc), repeat=3):
+            yield dict(R=r, Kt=k, eta=e)
+    T.uncertainty_set = u10
+    try:
+        for v in T.VARIANTS:
+            idn = S['ident'][f'{driver}|{v}']
+            hi = T.design(v, driver, f, idn, sched=True, speeds=T.SPEEDS_HI)
+            lo = T.design(v, driver, f, idn, sched=True, speeds=T.SPEEDS)
+            p = ws.motor_params(v, driver); d = dict(lo=lo, hi=hi)
+            up, _ = T.sc_slope(p, kw(d), f, T.W_MAX / 2); up3, _ = T.sc_slope(p, kw(d), f, T.W_MAX)
+            dn, _ = T.sc_slope(p, kw(d), f, T.W_MAX / 2, tau=-T.SLOPE); lo_r, _ = T.sc_low(p, kw(d), f)
+            res[v] = dict(wn_lo=lo['wn'], wn_hi=hi['wn'], Kp_hi=hi['Kp'], Ki_hi=hi['Ki'], Kp_lo=lo['Kp'], Ki_lo=lo['Ki'],
+                          pm=hi['worst']['pm'], gm=hi['worst']['gm'], up015=up, up03=up3, dn015=dn, low=lo_r)
+    finally:
+        T.uncertainty_set = save_u
+    return res
+
+
+def study_vcomp(variant='jgb37_520_12v_330rpm_eta06', driver='vnh5019', f=1000.0):
+    """Battery-voltage compensation: Nav2 ramp at a full / nominal / empty pack, compensation on vs off."""
+    p = ws.motor_params(variant, driver); d = gains(driver, variant, f); res = {}
+    for ocv in (12.6, 11.1, 9.9):
+        for vc in (True, False):
+            r, _ = T.sc_ramp(p, kw(d, vcomp=vc), f, ocv=ocv)
+            res[f'{ocv}|{vc}'] = r
     return res
 
 
@@ -230,13 +264,13 @@ def plot_bode():
             d = gains('vnh5019', v, f); p = ws.motor_params(v, 'vnh5019')
             K, tau = ws.linear_plant(p); dl = ws.SpeedEstimator(T.EST, 1 / f, p['cpr']).delay(3.75)
             wv = np.logspace(-1, math.log10(0.98 * math.pi * f), 400)
-            L = np.array([T.loop_tf(x, d['Kp'], d['Ki'], 1 / f, K, tau, p['te'], dl) for x in wv])
+            L = np.array([T.loop_tf(x, d['hi']['Kp'], d['hi']['Ki'], 1 / f, K, tau, p['te'], dl) for x in wv])
             axs[0, k].semilogx(wv, 20 * np.log10(np.abs(L)), color=c, lw=1.1, label=f'{int(f)} Hz')
             axs[1, k].semilogx(wv, np.unwrap(np.angle(L)) * 180 / math.pi, color=c, lw=1.1)
         axs[0, k].axhline(0, color=INK2, lw=0.8); axs[1, k].axhline(-180, color=INK2, lw=0.8)
         axs[0, k].set_title(f'{T.SHORT[v]} rpm', fontsize=9); axs[1, k].set_xlabel('rad/s'); axs[1, k].set_ylim(-270, 0)
     axs[0, 0].set_ylabel('|L| [dB]'); axs[1, 0].set_ylabel('phase [deg]'); axs[0, 0].legend(fontsize=7)
-    fig.suptitle('Open loop L = PI(z) ZOH P(s) e^{-s delay}: VNH5019, nominal plant, motoring, 0.15 m/s', fontsize=10)
+    fig.suptitle('Open loop L = PI(z) ZOH P(s) e^{-s delay}: VNH5019, high-speed gain set, nominal plant, motoring, 0.15 m/s', fontsize=10)
     save(fig, 'bode_vnh5019.png')
 
 
@@ -286,6 +320,8 @@ def main():
     aw, aw_tr = study_antiwindup(); out['antiwindup'] = aw; print('aw done', aw, flush=True)
     out['derivative'] = study_derivative(); print('derivative done', out['derivative'], flush=True)
     out['current_fb'] = study_current_fb(); print('current fb done', flush=True)
+    out['postbench'] = study_postbench(); print('postbench done', flush=True)
+    out['vcomp'] = study_vcomp(); print('vcomp done', flush=True)
     json.dump(out, open(f'{HERE}/results/studies.json', 'w'), indent=1)
     plot_ident(); plot_bode(); plot_robust(); plot_drivers(cap)
     for v in T.VARIANTS:
@@ -299,7 +335,7 @@ def main():
     axs[0].set_title('raw step 0 -> 0.3 m/s', fontsize=9); axs[1].set_title('kerb at 0.15 m/s', fontsize=9)
     for a in axs: a.legend(fontsize=7); a.set_xlabel('time [s]')
     axs[0].set_ylabel('wheel speed [rad/s]')
-    fig.suptitle('Anti-windup: 330 rpm (eta 0.6) + VNH5019, 1 kHz', fontsize=10)
+    fig.suptitle('Anti-windup: 330 rpm (eta 0.6) + VNH5019, 1 kHz (back-calculation with Tt = Kp/Ki)', fontsize=10)
     save(fig, 'antiwindup_330_eta06_vnh5019.png')
     print('plots done')
 

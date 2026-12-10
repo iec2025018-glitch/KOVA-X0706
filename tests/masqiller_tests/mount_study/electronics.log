@@ -10,27 +10,14 @@ config 0.108 0.0 0.0 done
 config 0.108 0.0 1.57 done
 config 0.108 0.08 0.0 done
 config 0.108 0.08 1.57 done
-lipo_3s   cand 0 centre [  0.   0. -30.] size [155.  50.  40.] mm: blocked by IMU_1, IMU_mount_hardware_1, Under_tray_1, legBL_carrier_1, legFR_carrier_1
-lipo_3s   cand 1 centre [  0.   0. -25.] size [105.  35.  25.] mm: blocked by Under_tray_1
-pi5_fan   cand 0 centre [-130.    0.   20.] size [100.  70.  30.] mm: blocked by fixed_1
-pi5_fan   cand 1 centre [-130.    0.   40.] size [100.  70.  30.] mm: blocked by fixed_1
-pi5_fan   cand 2 centre [-130.    0.  200.] size [100.  70.  30.] mm: blocked by fixed_1, telL2_1, telL4_1, telR2_1, telR4_1
-pi5_fan   cand 3 centre [-130.    0.  270.] size [100.  70.  30.] mm: blocked by fixed_1
-esp32     cand 0 centre [-60.   0.  12.] size [55. 28. 12.] mm: blocked by fixed_1
-esp32     cand 1 centre [-60.   0.  40.] size [55. 28. 12.] mm: FREE
-esp32     cand 2 centre [-70.   0. 200.] size [55. 28. 12.] mm: blocked by fixed_1, telL2_1, telR2_1, telR4_1
-l298n_l   cand 0 centre [150. 110.  20.] size [43. 43. 27.] mm: blocked by LIFT_FL_carriage_1, SPC_FL_spindle_spacers_1, legFL_input_1, legFL_steer_1, telL4_1
-l298n_l   cand 1 centre [150. 110.  40.] size [43. 43. 27.] mm: blocked by LIFT_FL_carriage_1, legFL_steer_1, telL4_1
-l298n_l   cand 2 centre [150. 110. 200.] size [43. 43. 27.] mm: blocked by telL4_1, tipFL_1
-l298n_l   cand 3 centre [160. 140. 250.] size [43. 43. 27.] mm: blocked by fixed_1, telL4_1
-l298n_r   cand 0 centre [ 150. -110.   20.] size [43. 43. 27.] mm: blocked by LIFT_FR_carriage_1, SPC_FR_spindle_spacers_1, legFR_input_1, legFR_steer_1, telR4_1
-l298n_r   cand 1 centre [ 150. -110.   40.] size [43. 43. 27.] mm: blocked by LIFT_FR_carriage_1, legFR_steer_1, telR4_1
-l298n_r   cand 2 centre [ 150. -110.  200.] size [43. 43. 27.] mm: blocked by telR4_1, tipFR_1
-l298n_r   cand 3 centre [ 160. -140.  250.] size [43. 43. 27.] mm: blocked by fixed_1, telR4_1
+lipo_small cand 0 centre [  0.   0. -25.] size [ 34. 105.  24.] mm: FREE
+lipo_large cand 0 centre [  0. -98. -28.] size [ 48. 155.  38.] mm: FREE
+jetson    cand 0 centre [-147.    0.  346.] size [103.  90.  35.] mm: FREE
+jetson_fan cand 0 centre [-147.    0.  370.] size [70. 70. 14.] mm: FREE
+teensy41  cand 0 centre [30.  0. 30.] size [18. 61. 12.] mm: FREE
+vnh5019_l cand 0 centre [160. 170. 338.] size [66. 51. 20.] mm: FREE
+vnh5019_r cand 0 centre [ 160. -170.  338.] size [66. 51. 20.] mm: FREE
 imu_a     cand 0 centre [ 0.  0. 30.] size [25. 20.  5.] mm: FREE
-imu_a     cand 1 centre [  0.   0. 200.] size [25. 20.  5.] mm: blocked by telL2_1, telR2_1, telR4_1
 imu_b     cand 0 centre [ 0. 30. 30.] size [20. 25.  5.] mm: FREE
-imu_b     cand 1 centre [  0.  30. 200.] size [20. 25.  5.] mm: blocked by telL2_1, telR4_1
 imu_c     cand 0 centre [  0. -30.  30.] size [ 5. 25. 20.] mm: FREE
-imu_c     cand 1 centre [  0. -30. 200.] size [ 5. 25. 20.] mm: blocked by telL4_1, telR2_1, telR4_1
-cam_rear  cand 0 centre [-212.    0.  300.] size [12. 25. 24.] mm: FREE
+cam_rear  cand 0 centre [-206.    0.  300.] size [12. 25. 25.] mm: FREE

@@ -302,12 +302,68 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   - Still missing: authors, unit tests, a DOI release and CONTRIBUTING.
   - 8 references to verify.
 
+- **Sensor-mount study done; the recommended "v2" mount is now the sim default** (`masqiller_tests/mount_study/MOUNT_STUDY.md`; the old CAD mount is `sensor_mount:=v1`, identical to the old URDF).
+  - **RPLIDAR A1M8:** 62 mm spacer at the old L2 spot, scan plane 540 / 620 mm above ground (lift 0 / 80), 360° free at every width, lift and steering. It cannot see anything lower (kerbs, the platform, rocks). The floor enters `/scan` within 5 m from about 6–7° of body pitch, so scans need IMU-pitch gating.
+  - **ToF:** obstacle pods 4° up with an 8×8 ROI (floor at 2.0 / 2.8 m, was 0.44 / 0.61 m). Cliff sensors moved onto each wheel's own track, 60° down, 4×4 ROI: a hole under the wheel is seen 0.17 / 0.20 m before contact; the old pods never saw it.
+  - **3 × BMI088:** plate at base z +30 mm, lever arms 25 / 40 / 38 mm from the CoG. The sim publishes `/imu/{a,b,c}/data` (200 Hz, datasheet noise) and keeps the single `/imu/data`.
+  - **D435i:** moved to the deck front edge, pitched 30°. Full track width is now seen from 0.32 / 0.37 m (was 0.61 / 0.73 m), with no robot part in the image.
+  - **Rear camera (sim only):** IMX219 with a 160° lens on the Jetson CSI port, rear face, 20° down. `/camera_rear/image_raw` at 640×480, 15 Hz. It sees the track from 0.18 / 0.22 m behind the robot, beating the Pi Camera 3 Wide (0.33 / 0.38 m).
+  - **Electronics space:** inside the chassis the telescopic stages leave room only for the LiPo (2200 mAh pocket in the centre; 5000 mAh only in a side pocket) and the IMU plate with the Teensy beside it. The Jetson (deck rear) and the 2 × VNH5019 (deck front corners) go on the top deck, about 0.3 m from the IMUs and below the lidar plane. `electronics:=true` adds their masses (+0.42 kg, CoG up by 3–5 mm).
+  - **Real robot:** RPLIDAR launch and config in `masqiller_bringup` (they fail with a clear message if no driver is installed); `lidar:=rplidar_a1` is the default.
+  - **Sim check:** __PLSIM__
+
+- **Slope ladder, VNH5019 vs L298N (12 V, 3S LiPo; 3 of 4 motors done).** Distance up the board in 6 s at 0.3 m/s; ≥ 0.70 m = success, "slow" = still climbing:
+
+  | Motor | Driver | 5° | 10° | 15° |
+  |---|---|---|---|---|
+  | 330 rpm, catalogue torque | L298N | 0.34 m, stall | stall | stall |
+  | 330 rpm, catalogue torque | VNH5019 | 0.43 m, slow (0.12 m/s) | stall | stall |
+  | 330 rpm, η 0.6 | L298N | success | 0.28 m, stall | stall |
+  | 330 rpm, η 0.6 | VNH5019 | success (0.31 m/s) | 0.34 m, slow (0.05 m/s) | stall |
+  | 107 rpm | L298N | 0.55 m* | 0.25 m* | stall |
+  | 107 rpm | VNH5019 | 0.70 m at 0.27 m/s | 0.39 m, slow (0.09 m/s) | stall |
+
+  *L298N runs used the old test without a "slow" outcome.
+  - The VNH5019 gains about one 5° step. Battery current rises from about 2.8 A to 5.7 A because the 2 A cap is gone.
+  - 107 rpm tops out near 12°, matching the hand value of 11.6° (m g r = 5.87 N m, 4 × 0.294 N m).
+  - **The datasheet JGB37-520 is weak for a 15 kg robot on 40 mm wheels whatever the gearing.** The bench test of the real motor matters.
+  - Test flaw: the 107 rpm VNH run reports "slow" at 25° with only 0.18 m progress (rocking in place). Fixed: "slow" now needs each of the last four 0.5 s steps to gain ground, with speed over 2 s.
+- **Slip/stuck test started for the new hardware (user request, 01:24).** 330 rpm motor + VNH5019 current, all scenarios, with priority over the other runs.
+  - Then offline replay with realistic Teensy 4.1 inputs:
+    - encoder 827 counts/rev, 20 ms windows;
+    - VNH5019 current sense via the 12-bit ADC (about 23 mA per step, ±10 % gain, noise);
+    - 100 Hz USB link with latency and drops;
+    - plus 107 rpm and L298N (no current sense) comparisons.
+  - Gate: detection < 0.5 s, 0 false alarms.
+- **Yosemite crop (user request): `yosemite_core.sdf` built.**
+  - Kept: the 1.2 × 1.2 km box with meadows, forest and river.
+  - Removed: backdrop and horizon. Edge walls added.
+  - Collision: coarser outside ±300 m, tiled; cylinder trunks.
+  - The user's GUI now runs it (launcher `user_sim/yosemite_gui.sh`); the old full-world session is closed. The full-world files are kept: the core is generated from them, and they are needed for the comparison.
+  - **Bug found:** the rock collision tiles had no normals. Gazebo ignored 37 of them (no rock collision), and ODE aborted when a robot spawned. Fixed in the builder and regenerated: all 235 meshes have normals, and a fresh load shows 0 errors.
+  - **Memory correction:** the GUI on the core world still uses about 7.5 GB (server 3.6 + GUI 3.9). Visuals inside the box dominate: 5.2M triangles and about 570 MB of textures, held twice. A lighter-visual option is proposed (vegetation density, half-size textures, visual radius) but not applied.
+  - RTF and penetration (ODE vs Bullet) runs are queued.
+- **Vision (Stage E):** code done:
+  - exact per-pixel ground truth;
+  - 423 capture poses with randomised sun;
+  - features (8 ms per frame on one core);
+  - terrain node with a μ grid and μ-ahead;
+  - feel logger;
+  - rear camera.
+
+  No accuracy numbers yet: the capture crashed in the overload below and is re-queued.
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|
+| 7 sims started at once when the user's GUI closed (load 41, swap 9.8 GB); vision world crashed | Every agent had its own memory loop; all saw the freed 8 GB at the same moment | Stopped the vision and planning runs. New shared gate `masqiller_tests/sim_gate.sh`: one machine-wide lock, memory and sim-count check, 90 s hold after each launch. All agents switched to it |
+| Rocks in the cropped Yosemite had no collision | Builder wrote rock tiles without normals; Gazebo drops those meshes, and ODE aborts on the empty trimesh | Builder computes normals; meshes regenerated and checked; the GUI restarted on them |
+| Claimed the cropped GUI uses 2.5 GB | Read while it was still loading | Corrected to 7.5 GB once loaded |
+| Slope test called rocking in place "slow" | Speed was taken from only 2 samples | Steady climb required over the last 2 s |
 | Third-party author's name found in our repo | `terrain_costmap` copied from his public repo (as requested); the vision agent reused his name as maintainer of our new package | Kept his credit on his code, fixed our package, credited him in the README. A history rewrite was started and abandoned: removing credit would break the licence; GitHub never received it |
 | Slope test scored slow climbing as "stall" | Fixed 6 s window; outcome only looked at distance | Added end-of-climb speed and a `slow` outcome |
 | Fusion test: a healthy IMU voted out permanently | Accel offsets (±0.2 m/s² each) exceeded the vote gate; excluded units could never re-qualify | Learn relative accel offsets at rest, gate 0.45 m/s², re-check excluded units against the fused value |
+| Mount study at first said the D435i sees the ground only from 1.19 m | Raster drew large near triangles as straight polygons in angle space, overstating occlusion | Subdivided triangles over 2° and checked with exact ray-mesh tests: 0.54 m |
 | Motor model stalled on 5° | `effort_scale 2.0` (from an acceleration test) doubled static loads | Scale only the inertial term (0.5); re-running |
 | Local repo copy was in a temporary folder | Built there for the first upload | Moved to `~/KOVA-X0706` |
 

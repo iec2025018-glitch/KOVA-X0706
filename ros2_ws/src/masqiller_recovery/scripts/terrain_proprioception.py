@@ -55,6 +55,7 @@ DEFAULTS = dict(
     # STUCK / BLOCKED
     stuck_slip=0.60,
     stuck_load=0.25,          # torque ratio (|tau| / tau_max) needed for STUCK when torque is known
+    stuck_slip_notorque=0.85, # ... or this slip alone, held t_on STUCK_SLIP (torque lags or is absent)
     blocked_frac=0.25,        # wheel rim speed under this fraction of the requested speed = not turning
     blocked_v=0.012,          # m/s: ... or under this absolute rim speed
     blocked_load=0.45,        # torque ratio needed for BLOCKED when torque is known
@@ -65,7 +66,7 @@ DEFAULTS = dict(
     hanging_load=0.25,        # per-wheel torque ratio under this = unloaded (checked only with per-wheel torque)
     hanging_needs_tof=True,
     # timing (min duration in, min duration out)
-    t_on=dict(SLIPPING=0.20, STUCK=0.12, BLOCKED=0.12, HANGING=0.12),
+    t_on=dict(SLIPPING=0.20, STUCK=0.12, STUCK_SLIP=0.25, BLOCKED=0.12, HANGING=0.12),
     t_off=0.30,
     # torque
     torque_source='auto',     # auto (motor model, else joint effort) | motor | effort | none
@@ -76,12 +77,40 @@ DEFAULTS = dict(
     k_track=3.0,              # 1/s pull toward the EKF while coupled
     k_bias=0.3,               # 1/s^2 accelerometer bias integrator (coupled only)
     decouple_gate=0.07,       # m/s
+    decouple_hold=0.08,       # s the innovation must stay above the gate
+    acc_spike=3.0,            # m/s^2: a sample this far from the median of the last 5 is a contact spike (gz IMU
+                              # samples the 1 ms physics without anti-alias filtering) and is replaced by the median
+    zupt_gain=10.0,           # 1/s pull to zero while decoupled, wheels stopped and gyro quiet
+    zupt_gyro=0.10,           # rad/s
+    v_bound_margin=0.05,      # m/s: decoupled |v| <= max(|v_ekf|, |requested|) + margin
+    decouple_vmax=0.06,       # m/s: the observer may only decouple to say "stopped" (|v_obs| under this) ...
+    rock_gyro=0.25,           # rad/s: ... and not while the body rocks (roll/pitch rate: lever-arm and impact terms)
+    kmin_ref=True,            # ground reference = EKF twist x min over driven, gripping wheels of rim / predicted
     recouple_gate=0.03,       # m/s
     recouple_hold=0.25,       # s
     decouple_max_s=30.0,
     lsq_rms_ok=0.015,         # m/s: wheel odometry self-consistent
     gravity=9.80665,
     stuck_states=('STUCK', 'HANGING'),
+    # wheel current -> torque (torque_source 'current'): tau = (|I| - current_i0) * current_kout, tau_max =
+    # motor-model tau_avail if published, else current_stall_torque. Defaults: JGB37-520 330 rpm (1:18.8).
+    current_kout=0.0963,      # N m/A at the gearbox output (Kt N eta)
+    current_i0=0.08,          # A no-load current
+    current_stall_torque=0.108,
+    # input degradation (real Teensy 4.1 + VNH5019 + Hall encoders), applied to /joint_states and the motor
+    # current before the detector. Off by default (the sim inputs are ideal).
+    degrade=False,
+    enc_cpr=827.0,            # encoder counts per wheel rev: 11 PPR x 4 edges x 18.8 (107 rpm: x 56 = 2464)
+    enc_window=0.020,         # s: speed = counts in the window / window
+    link_rate=100.0,          # Hz Teensy -> Jetson packets
+    link_latency=[0.002, 0.005],   # s, uniform
+    link_drop=0.01,           # packet loss
+    cs_v_per_a=0.14,          # VNH5019 current-sense output
+    adc_vref=3.3, adc_bits=10.0,   # effective bits
+    cs_gain_err=0.10,         # +- per channel (fixed, random)
+    cs_noise_a=0.030,         # A RMS
+    cs_rc_tau=0.001,          # s
+    degrade_seed=1,
 )
 
 
@@ -119,21 +148,31 @@ class Observer:
         s.t_agree = None
         s.t = None
         s.innov = 0.0
+        s.init = False
+        s.hist = []
+        s.t_over = None
 
     def imu(s, t, q, f, gyro, v_ekf, ctx):
         """q orientation (x,y,z,w) body->world, f specific force (body), gyro (body), v_ekf (vx, vy) or None.
         ctx: dict(lsq_rms, any_sat, any_droop, stop_cmd) for the recouple rule."""
         P = s.P
-        if s.t is None or t <= s.t:
+        if s.t is None or t <= s.t or (not s.init and v_ekf is not None):
             s.t = t
             if v_ekf is not None:
                 s.v = [v_ekf[0], v_ekf[1], 0.0]
+                s.init = True
             return
         dt = min(t - s.t, 0.05)
         s.t = t
         qi = (-q[0], -q[1], -q[2], q[3])
         g_b = qrot(qi, (0.0, 0.0, -P['gravity']))
         a = [f[0] + g_b[0] - s.bias[0], f[1] + g_b[1] - s.bias[1], f[2] + g_b[2]]
+        s.hist = (s.hist + [a])[-5:]
+        if len(s.hist) >= 3:
+            for k in range(3):
+                med = sorted(h[k] for h in s.hist)[len(s.hist) // 2]
+                if abs(a[k] - med) > P['acc_spike']:
+                    a[k] = med
         wx, wy, wz = gyro
         v = s.v
         # dv/dt = a - w x v  (body frame)
@@ -147,8 +186,13 @@ class Observer:
         s.innov = math.hypot(ex, ey)
         if s.coupled:
             if s.innov > P['decouple_gate']:
-                s.coupled, s.t_dec, s.t_agree = False, t, None
+                s.t_over = t if s.t_over is None else s.t_over
             else:
+                s.t_over = None
+            calm = math.hypot(wx, wy) < P['rock_gyro'] and math.hypot(v[0], v[1]) < P['decouple_vmax']
+            if s.t_over is not None and t - s.t_over >= P['decouple_hold'] and calm:
+                s.coupled, s.t_dec, s.t_agree, s.t_over = False, t, None, None
+            elif s.t_over is None:             # innovation gating: no pull while it is above the gate
                 k = min(1.0, P['k_track'] * dt)
                 v[0] += k * ex
                 v[1] += k * ey
@@ -163,9 +207,18 @@ class Observer:
             else:
                 s.t_agree = None
             if ((s.t_agree is not None and t - s.t_agree >= P['recouple_hold']) or ctx.get('stop_cmd', False)
-                    or t - s.t_dec > P['decouple_max_s']):
+                    or t - s.t_dec > P['decouple_max_s'] or math.hypot(v[0], v[1]) > P['decouple_vmax'] + 0.02):
                 s.coupled, s.t_dec = True, None
                 v[0], v[1] = v_ekf[0], v_ekf[1]
+            else:
+                if ctx.get('wheels_stopped', False) and math.sqrt(wx * wx + wy * wy + wz * wz) < P['zupt_gyro']:
+                    k = min(1.0, P['zupt_gain'] * dt)       # zero-velocity update: wheels stopped, body quiet
+                    v[0] -= k * v[0]
+                    v[1] -= k * v[1]
+                vmax = max(math.hypot(*v_ekf), ctx.get('v_req', 0.0)) + P['v_bound_margin']
+                vn = math.hypot(v[0], v[1])
+                if vn > vmax:
+                    v[0], v[1] = v[0] * vmax / vn, v[1] * vmax / vn
         s.v = v
 
 
@@ -218,6 +271,19 @@ class Detector:
         """-> (ratio |tau|/tau_max or None, tau N m or None, source, saturated, per_wheel)."""
         P = s.P
         src = P['torque_source']
+        if src == 'auto' and inp.get('degraded'):
+            src = 'current'          # real robot: the current sense is the only torque measurement
+        cur = inp.get('current')
+        if src in ('auto', 'current') and cur is not None and cur[i] is not None:
+            mo = inp.get('motor')
+            tmax = mo['tau_avail'][i] if mo is not None and mo.get('tau_avail') and mo['tau_avail'][i] > 0.01 \
+                else P['current_stall_torque']
+            tau = max(0.0, abs(cur[i]) - P['current_i0']) * P['current_kout']
+            ratio = tau / tmax
+            per = mo.get('per_wheel', True) if mo is not None else True   # sim motor model: common load sharing
+            return ratio, tau, 'current', ratio > 0.9, per
+        if src == 'current':
+            return None, None, 'none', False, False
         mo = inp.get('motor')
         if src in ('auto', 'motor') and mo is not None:
             tau = mo['tau_load'][i]
@@ -249,12 +315,24 @@ class Detector:
         if ekf is None:
             ekf = (lvx, lvy, lwz)
         wz = imu['wz'] if imu is not None and imu.get('wz') is not None else ekf[2]
-        if s.obs.t is not None and not s.obs.coupled:
-            vx, vy, src_v = s.obs.v[0], s.obs.v[1], 'observer'
-        else:
-            vx, vy, src_v = ekf[0], ekf[1], 'ekf'
-        body_v = math.hypot(vx, vy)
         cmd = inp.get('cmd')
+        # slowest gripping wheel: k_i = rim_i / (EKF contact speed along the wheel), driven wheels not at full droop,
+        # only while the motors drive (not brake). A rigid body cannot outrun a driven wheel that grips.
+        kmin, ks = 1.0, []
+        if P['kmin_ref'] and cmd is not None:
+            for i in range(4):
+                x, y = xy[i]
+                el = (ekf[0] - ekf[2] * y) * math.cos(steer[i]) + (ekf[1] + ekf[2] * x) * math.sin(steer[i])
+                rim, rq = w[i] * r, cmd[i] * r
+                if abs(rq) > P['cmd_min_v'] and abs(el) > P['slip_v_eps'] and not s.droop[i] \
+                        and abs(rq) >= abs(rim) - 0.02 and rq * el > 0:
+                    ks.append(clamp(rim / el, 0.0, 1.0))
+            if ks:
+                kmin = min(ks)
+        vx, vy, src_v = ekf[0] * kmin, ekf[1] * kmin, 'ekf' if kmin > 0.999 else 'ekf*kmin'
+        if s.obs.t is not None and not s.obs.coupled and math.hypot(*s.obs.v[:2]) < math.hypot(vx, vy):
+            vx, vy, src_v = s.obs.v[0], s.obs.v[1], 'observer'
+        body_v = math.hypot(vx, vy)
         a_slip = 1.0 - math.exp(-dt / P['slip_tau']) if dt > 0 else 1.0
         a_load = 1.0 - math.exp(-dt / P['torque_tau']) if dt > 0 else 1.0
         wheels = []
@@ -297,6 +375,8 @@ class Detector:
             # commanded?
             rq = cmd[i] * r if cmd is not None else None
             driven = abs(rq) > P['cmd_min_v'] if rq is not None else abs(rim) > P['cmd_min_v']
+            # body still: the wheel-based EKF OR the IMU observer says stopped (a body moving while the wheels
+            # stand still is a skid, which BLOCKED/STUCK do not need to cover)
             corner_v = math.hypot(cx, cy)
             still = corner_v < P['still_v'] and body_v < P['still_v'] and abs(wz) < P['still_wz']
             sf = s.slip_f[i]
@@ -306,7 +386,9 @@ class Detector:
             not_turning = rq is not None and abs(rim) < max(P['blocked_frac'] * abs(rq), P['blocked_v'])
             blocked = driven and rq is not None and not_turning and still and (load is None or load > P['blocked_load'])
             spin = sf * (1.0 if rim >= 0 else -1.0)          # > 0: the rim runs ahead of the ground
-            stuck = driven and spin > P['stuck_slip'] and still and (load is None or load > P['stuck_load'] or sat)
+            stuck_t = driven and spin > P['stuck_slip'] and still and (load is not None and (load > P['stuck_load'] or sat))
+            stuck_s = driven and spin > (P['stuck_slip'] if load is None else P['stuck_slip_notorque']) and still
+            stuck = stuck_t or stuck_s
             cur = s.state[i]
             slipping = abs(sf) > (P['slip_off'] if cur == 'SLIPPING' else P['slip_on'])
             raw = 'HANGING' if hanging else 'BLOCKED' if blocked else 'STUCK' if stuck else \
@@ -316,7 +398,7 @@ class Detector:
                     'BLOCKED': driven and not_turning and corner_v < 2 * P['still_v'],
                     'STUCK': driven and spin > P['slip_on'] and corner_v < 2 * P['still_v'],
                     'SLIPPING': slipping}.get(cur, False)
-            s.update_state(i, t, raw, hold)
+            s.update_state(i, t, raw, hold, 'STUCK_SLIP' if raw == 'STUCK' and not stuck_t else raw)
             wheels.append(dict(
                 name=CORNERS[i], state=s.state[i], raw=raw, slip=round(sf, 3), slip_ekf=round(slip_ekf, 3),
                 rim_v=round(rim, 4), ground_v=round(v_long, 4), lat_v=round(v_lat, 4), cmd_v=None if rq is None else round(rq, 4),
@@ -326,10 +408,12 @@ class Detector:
                 tof_expected=None if te is None else round(te, 4), tof_long=tof_long,
                 torque=None if tau is None else round(tau, 4), load=None if load is None else round(load, 3),
                 torque_saturated=sat, torque_source=tsrc,
-                current_a=None if inp.get('motor') is None or 'i_motor' not in inp['motor'] else inp['motor']['i_motor'][i],
+                current_a=(round(inp['current'][i], 3) if inp.get('current') is not None and inp['current'][i] is not None
+                           else None if inp.get('motor') is None or not inp['motor'].get('i_motor')
+                           else inp['motor']['i_motor'][i]),
                 since=round(t - s.since[i], 2)))
         rp = (imu['roll'], imu['pitch']) if imu is not None else (None, None)
-        body = dict(vx=round(vx, 4), vy=round(vy, 4), wz=round(wz, 4), v_source=src_v,
+        body = dict(vx=round(vx, 4), vy=round(vy, 4), wz=round(wz, 4), v_source=src_v, kmin=round(kmin, 3),
                     ekf=[round(e, 4) for e in ekf], observer=[round(e, 4) for e in s.obs.v[:2]],
                     observer_coupled=s.obs.coupled, innovation=round(s.obs.innov, 4),
                     wheel_lsq=[round(lvx, 4), round(lvy, 4), round(lwz, 4)], wheel_lsq_rms=round(rms, 4),
@@ -347,9 +431,12 @@ class Detector:
         cmd = inp.get('cmd')
         stop = cmd is not None and all(abs(c) * s.P['wheel_radius'] < 0.005 for c in cmd) and \
             all(abs(x) * s.P['wheel_radius'] < 0.005 for x in inp['w'])
-        return dict(lsq_rms=rms, any_sat=sat, any_droop=any(s.droop), stop_cmd=stop)
+        r = s.P['wheel_radius']
+        return dict(lsq_rms=rms, any_sat=sat, any_droop=any(s.droop), stop_cmd=stop,
+                    wheels_stopped=all(abs(x) * r < 0.01 for x in inp['w']),
+                    v_req=max(abs(c) for c in cmd) * r if cmd is not None else 0.0)
 
-    def update_state(s, i, t, raw, hold):
+    def update_state(s, i, t, raw, hold, ton_key=None):
         P = s.P
         cur = s.state[i]
         if raw == cur:
@@ -360,7 +447,7 @@ class Detector:
         if raw != 'OK' and (PRIORITY[raw] > PRIORITY[cur] or not hold):
             if s.cand[i] is None or s.cand[i][0] != raw:
                 s.cand[i] = (raw, t)
-            if t - s.cand[i][1] >= P['t_on'][raw] - 1e-9:
+            if t - s.cand[i][1] >= P['t_on'][ton_key or raw] - 1e-9:
                 s.set(i, t, raw)
             return
         s.cand[i] = None
@@ -417,6 +504,71 @@ def tof_expected(t, q, z_ground, cone_half, n=5):
     return best
 
 
+# ==================================================================== real-sensor degradation
+class Degrader:
+    """Turns ideal sim joint states + motor current into what the Jetson gets from the Teensy 4.1:
+      encoder   wheel position -> counts (enc_cpr per rev); speed = counts in each enc_window / window (held)
+      current   VNH5019 CS (cs_v_per_a) -> 1 ms RC -> ADC (adc_vref, adc_bits) with a fixed per-channel gain error
+                (+-cs_gain_err) and cs_noise_a RMS noise; the sim current is the motor model's i_motor (10 Hz, held)
+      link      packets at link_rate, each delayed U(link_latency) and dropped with probability link_drop
+    Steering angle and spring travel pass through (sampled into the same packets)."""
+
+    def __init__(s, P):
+        import random
+        s.P = P
+        s.rng = random.Random(int(P['degrade_seed']))
+        s.gain = [1.0 + s.rng.uniform(-P['cs_gain_err'], P['cs_gain_err']) for _ in range(4)]
+        s.cnt_prev = None
+        s.t_win = None
+        s.w_enc = [0.0] * 4
+        s.t_pkt = None
+        s.queue = []                 # (deliver_t, packet)
+        s.i_true = None
+        s.i_rc = [0.0] * 4
+        s.t_rc = None
+        s.latest = None
+
+    def counts(s, pos):
+        return [math.floor(p * s.P['enc_cpr'] / (2 * math.pi)) for p in pos]
+
+    def on_current(s, t, i_motor):
+        s.i_true = [abs(x) for x in i_motor]
+
+    def on_js(s, t, js):
+        """js: dict(w, pos, steer, spring, width) ideal. Generates the packets due up to t."""
+        P = s.P
+        s.latest = js
+        if s.t_win is None:
+            s.t_win, s.cnt_prev, s.t_pkt = t, s.counts(js['pos']), t
+            return
+        while t - s.t_win >= P['enc_window'] - 1e-9:     # encoder window(s) closed
+            c = s.counts(js['pos'])
+            dtw = max(t - s.t_win, P['enc_window'])
+            s.w_enc = [(c[i] - s.cnt_prev[i]) * 2 * math.pi / P['enc_cpr'] / dtw for i in range(4)]
+            s.cnt_prev, s.t_win = c, t
+        while t - s.t_pkt >= 1.0 / P['link_rate'] - 1e-9:
+            s.t_pkt += 1.0 / P['link_rate']
+            cur = None
+            if s.i_true is not None:
+                lsb = P['adc_vref'] / (2 ** P['adc_bits']) / P['cs_v_per_a']
+                a = 1.0 if s.t_rc is None else 1.0 - math.exp(-(s.t_pkt - s.t_rc) / P['cs_rc_tau'])
+                s.t_rc = s.t_pkt
+                cur = []
+                for k in range(4):
+                    s.i_rc[k] += a * (s.i_true[k] - s.i_rc[k])
+                    v = s.gain[k] * s.i_rc[k] + s.rng.gauss(0.0, P['cs_noise_a'])
+                    cur.append(min(max(round(v / lsb) * lsb, 0.0), P['adc_vref'] / P['cs_v_per_a']))
+            if s.rng.random() < P['link_drop']:
+                continue
+            pk = dict(w=list(s.w_enc), steer=list(js['steer']), spring=js['spring'], width=js['width'], current=cur)
+            s.queue.append((s.t_pkt + s.rng.uniform(*P['link_latency']), pk))
+
+    def due(s, t):
+        out = [pk for d, pk in s.queue if d <= t]
+        s.queue = [(d, pk) for d, pk in s.queue if d > t]
+        return out
+
+
 # ==================================================================== input bookkeeping (shared by node and replay)
 class Core:
     """Latest inputs + the Detector. The ROS node (and the offline replay) call on_*() with plain values and
@@ -433,6 +585,17 @@ class Core:
         s.xy = [(sx * s.P['half_wheelbase'], sy * s.P['half_track_home']) for sx, sy in SIGNS]
         s.tof_exp = [None] * 4
         s.last_out = None
+        s.deg = Degrader(s.P) if s.P['degrade'] else None
+        s.current = None
+        s.ideal_w = None
+
+    def deliver(s, t):
+        if s.deg is None:
+            return
+        for pk in s.deg.due(t):
+            s.js = dict(t=t, w=pk['w'], steer=pk['steer'], spring=pk['spring'], effort=None, width=pk['width'])
+            if pk['current'] is not None:
+                s.current = (t, pk['current'])
 
     def on_js(s, t, names, pos, vel, eff):
         idx = {n: k for k, n in enumerate(names)}
@@ -441,6 +604,14 @@ class Core:
             return
         g = lambda arr, n: (arr[idx[n]] if n in idx and len(arr) == len(names) else None)  # noqa: E731
         sp = [g(pos, c + '_suspension_joint') for c in CORNERS]
+        if s.deg is not None:
+            s.ideal_w = [vel[idx[c + '_wheel_joint']] for c in CORNERS]
+            s.deg.on_js(t, dict(pos=[pos[idx[c + '_wheel_joint']] for c in CORNERS],
+                                steer=[pos[idx[c + '_steer_joint']] for c in CORNERS],
+                                spring=sp if sp[0] is not None else None,
+                                width=(g(pos, 'width_left_joint'), g(pos, 'width_right_joint'))))
+            s.deliver(t)
+            return
         s.js = dict(t=t, w=[vel[idx[c + '_wheel_joint']] for c in CORNERS],
                     steer=[pos[idx[c + '_steer_joint']] for c in CORNERS],
                     spring=sp if sp[0] is not None else None,
@@ -453,9 +624,17 @@ class Core:
                     for sx, sy in SIGNS]
 
     def on_ekf(s, t, vx, vy, wz):
+        s.deliver(t)
+        if s.deg is not None and s.ideal_w is not None and s.js is not None:
+            # the real EKF would see the degraded wheel speeds: add their least-squares difference
+            r = s.P['wheel_radius']
+            (dx, dy, _), _ = Detector.lsq_twist(s.js['w'], s.js['steer'], s.xy, r)
+            (ix, iy, _), _ = Detector.lsq_twist(s.ideal_w, s.js['steer'], s.xy, r)
+            vx, vy = vx + dx - ix, vy + dy - iy
         s.ekf = (t, (vx, vy, wz))
 
     def on_imu(s, t, q, f, g):
+        s.deliver(t)
         r, p, _ = rpy_of(q)
         s.imu = (t, dict(roll=r, pitch=p, wz=g[2]))
         ekf = s.ekf[1][:2] if s.ekf is not None and t - s.ekf[0] < s.stale else None
@@ -471,6 +650,8 @@ class Core:
         if not d.get('enabled', True) or 'tau_load' not in d:
             return
         tl = d['tau_load']
+        if s.deg is not None and d.get('i_motor'):
+            s.deg.on_current(t, d['i_motor'])
         s.motor = (t, dict(tau_load=tl, tau_avail=d.get('tau_avail'), i_motor=d.get('i_motor'),
                            limited=d.get('limited', [False] * 4),
                            per_wheel=(max(tl) - min(tl)) > 1e-3 or d.get('load_sharing') == 'per_wheel'))
@@ -490,6 +671,7 @@ class Core:
             s.tof_exp = [tof_expected(tt[0], tt[1], zg, s.cone_half) if tt is not None else None for tt in tof_tf]
 
     def inputs(s, t):
+        s.deliver(t)
         if s.js is None or t - s.js['t'] > s.stale:
             return None
         fresh = lambda x, lim=s.stale: x is not None and t - x[0] < lim  # noqa: E731
@@ -498,7 +680,8 @@ class Core:
                     cmd=s.cmd[1] if fresh(s.cmd, 1.0) else None, xy=s.xy,
                     ekf=s.ekf[1] if fresh(s.ekf) else None, imu=s.imu[1] if fresh(s.imu) else None,
                     tof=tof if any(x is not None for x in tof) else None, tof_exp=s.tof_exp,
-                    motor=s.motor[1] if fresh(s.motor, s.P['motor_timeout']) else None)
+                    motor=s.motor[1] if fresh(s.motor, s.P['motor_timeout']) else None,
+                    current=s.current[1] if fresh(s.current) else None, degraded=s.deg is not None)
 
     def tick(s, t):
         inp = s.inputs(t)

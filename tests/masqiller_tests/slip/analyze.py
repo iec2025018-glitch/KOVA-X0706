@@ -24,7 +24,31 @@ import terrain_proprioception as TP  # noqa: E402
 
 def load(path):
     rows = [json.loads(l) for l in open(path)]
+    gtp = path.replace('.jsonl', '_gt.jsonl')
+    if os.path.exists(gtp) and not path.endswith('_gt.jsonl'):
+        rows = [r for r in rows if r[1] != 'gt']
+        for l in open(gtp):
+            try:
+                r = json.loads(l)
+            except ValueError:
+                continue
+            d = r[2]
+            m = d.get('masqiller')
+            if m is None:
+                continue
+            for k, v in list(d.items()):       # wheel links: pose relative to the model -> world
+                if k != 'masqiller':
+                    w = TP.qrot(tuple(m[3:7]), tuple(v[:3]))
+                    d[k] = [m[0] + w[0], m[1] + w[1], m[2] + w[2]] + v[3:]
+            rows.append(r)
     rows.sort(key=lambda r: r[0])
+    # rows without a scenario (ground truth) belong to the scenario running at that time
+    cur = ''
+    for r in rows:
+        if r[1] == 'scenario':
+            cur = r[2]['name']
+        elif not r[3]:
+            r[3] = cur
     return rows
 
 
@@ -218,8 +242,63 @@ def dump(name, rows, outs, every=0.1):
                          for w in ws))
 
 
+MOTOR = {   # gearbox-output Kt N eta (N m/A), no-load current, stall torque (motor_model.yaml constants)
+    '330': dict(enc_cpr=827.0, current_kout=0.0963, current_i0=0.08, current_stall_torque=0.108),
+    '107': dict(enc_cpr=2464.0, current_kout=0.2581, current_i0=0.06, current_stall_torque=0.294),
+}
+
+
+def configs(motor):
+    m = MOTOR[motor]
+    base = dict(current_kout=m['current_kout'], current_i0=m['current_i0'],
+                current_stall_torque=m['current_stall_torque'])
+    return {
+        'ideal': dict(base),                                                  # sim truth, motor-model torque
+        'degraded': dict(base, degrade=True, enc_cpr=m['enc_cpr']),           # Teensy + VNH5019 CS + encoder
+        'L298N_ideal': dict(base, torque_source='none'),                      # no current sense
+        'L298N_degraded': dict(base, degrade=True, enc_cpr=m['enc_cpr'], torque_source='none'),
+    }
+
+
+def summarize(res):
+    stuck = [r for r in res if r['expect'] != 'none']
+    normal = [r for r in res if r['expect'] == 'none']
+    lat = [r['latency'] for r in stuck if r.get('latency') is not None]
+    return dict(n_stuck=len(stuck), detected=sum(1 for r in stuck if r.get('detect') is not None),
+                max_latency=max(lat) if lat else None, latencies={r['scenario']: r.get('latency') for r in stuck},
+                false_alarms_normal=sum(r['false_alarms'] for r in normal),
+                false_alarm_s_normal=round(sum(r['false_alarm_s'] for r in normal), 2),
+                false_alarms_before_event=sum(r['false_alarms'] for r in stuck),
+                normal_drive_s=round(sum(r['drive_s'] for r in normal), 1))
+
+
+def matrix(files, motor, seeds, extra):
+    rows = []
+    for f in files:
+        rows += [r for r in load(f)]
+    rows.sort(key=lambda r: r[0])
+    names = [d['name'] for t, k, d, sc in rows if k == 'scenario']
+    out = {}
+    for cname, prm in configs(motor).items():
+        runs = []
+        for sd in (seeds if prm.get('degrade') else [1]):
+            p = dict(prm, degrade_seed=sd, **extra)
+            outs, _ = replay(rows, p)
+            res = [scenario_metrics(nm, rows, outs) for nm in names]
+            runs.append(dict(seed=sd, summary=summarize(res), scenarios=res))
+        out[cname] = runs
+        for rr in runs:
+            sm = rr['summary']
+            print(f"{cname:15s} seed {rr['seed']}: detected {sm['detected']}/{sm['n_stuck']} max latency "
+                  f"{sm['max_latency']} | false alarms normal {sm['false_alarms_normal']} ({sm['false_alarm_s_normal']} s of "
+                  f"{sm['normal_drive_s']} s), before event {sm['false_alarms_before_event']} | {sm['latencies']}", flush=True)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--matrix', default='', help='330 | 107: ideal / degraded / L298N replays')
+    ap.add_argument('--seeds', default='1,2,3')
     ap.add_argument('files', nargs='+')
     ap.add_argument('--params', default='{}')
     ap.add_argument('--live', action='store_true')
@@ -227,6 +306,11 @@ def main():
     ap.add_argument('--every', type=float, default=0.1)
     ap.add_argument('--json', default='')
     a = ap.parse_args()
+    if a.matrix:
+        out = matrix(a.files, a.matrix, [int(x) for x in a.seeds.split(',')], json.loads(a.params))
+        if a.json:
+            json.dump(out, open(a.json, 'w'), indent=1)
+        return
     allres = []
     for f in a.files:
         rows = load(f)

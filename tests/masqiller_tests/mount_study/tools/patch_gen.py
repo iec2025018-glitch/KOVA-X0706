@@ -26,7 +26,7 @@ r'''# ---------------- mount-study options (~/swerve_metrics/masqiller_tests/mou
 #   (imu_{a,b,c}_link, /imu/{a,b,c}/data, 200 Hz, datasheet noise) PLUS the legacy imu_link -> /imu/data |
 #   triple_only: the three BMI088 without the legacy IMU (for when the fusion node publishes /imu/data).
 # camera_rear:=auto (true with v2) | true | false: rear IMX219 160 deg CSI camera, /camera_rear/image_raw.
-# electronics:=false (default) | true: reserved masses for the LiPo, Jetson Orin Nano devkit, Teensy 4.1 and 2 x L298N.
+# electronics:=false (default) | true: reserved masses for the LiPo, Jetson Orin Nano devkit, Teensy 4.1, 2 x VNH5019.
 V2_OBS_PITCH = math.radians(-4.0)
 V2_CLIFF_PITCH = math.radians(60.0)
 TOF_HALF = {'v1': (0.2356, 0.2356), 'v2': (0.1745, 0.1309)}     # (obstacle, cliff) half FoV, rad
@@ -68,12 +68,15 @@ V2_FRAMES['camera_link'] = (CAM2_XYZ, np.array([0.0, CAM2_PITCH, 0.0]))
 # rear camera (IMX219 with a 160 deg diagonal lens on the Jetson CSI port, sim only): rear face centre, 300 mm above
 # base_link (420 / 500 mm above ground at lift 0 / 80), looking backwards, pitched 20 deg down.
 REAR_CAM = ((-0.212, 0.0, 0.300), (0.0, math.radians(20.0), math.pi))
-# electronics:=true reserved masses (MOUNT_STUDY.md 8): name -> (xyz base_link, box size, mass or None = battery_mass arg, material)
-ELEC = {'lipo': ((0.0, 0.0, -0.030), (0.155, 0.050, 0.040), None, 'rubber'),
-        'pi5': ((-0.130, 0.0, 0.020), (0.100, 0.070, 0.030), 0.070, 'printed'),
-        'esp32': ((-0.060, 0.0, 0.012), (0.055, 0.028, 0.012), 0.010, 'printed'),
-        'l298n_left': ((0.150, 0.110, 0.020), (0.043, 0.043, 0.027), 0.030, 'metal'),
-        'l298n_right': ((0.150, -0.110, 0.020), (0.043, 0.043, 0.027), 0.030, 'metal')}
+# electronics:=true reserved masses (MOUNT_STUDY.md 8): name -> (xyz base_link, box size, mass kg, material, battery choice or None)
+# (free_space_study.py + electronics_study.py: the only free volumes for the boards are on the top deck, below the
+#  0.400 m lidar keep-out; the inside of the chassis is filled by the telescopic width stages.) cond: battery choice.
+ELEC = {'lipo_2200': ((0.0, 0.0, -0.025), (0.034, 0.105, 0.024), 0.19, 'rubber', 'small'),     # under-tray centre pocket
+        'lipo_5000': ((0.0, -0.098, -0.028), (0.048, 0.155, 0.038), 0.40, 'rubber', 'large'),  # side pocket under the floor
+        'jetson': ((-0.147, 0.0, 0.346), (0.103, 0.0905, 0.035), 0.175, 'metal', None),        # Orin Nano Super devkit, deck rear
+        'teensy41': ((0.030, 0.0, 0.030), (0.018, 0.061, 0.012), 0.005, 'printed', None),      # beside the BMI088 plate
+        'vnh5019_left': ((0.160, 0.170, 0.338), (0.066, 0.051, 0.020), 0.025, 'printed', None),   # deck front corners
+        'vnh5019_right': ((0.160, -0.170, 0.338), (0.066, 0.051, 0.020), 0.025, 'printed', None)}
 def _box_I(s):      # inertia per kg of a solid box
     return ((s[1] ** 2 + s[2] ** 2) / 12, (s[0] ** 2 + s[2] ** 2) / 12, (s[0] ** 2 + s[1] ** 2) / 12)
 
@@ -90,14 +93,14 @@ w('       lidar: auto (2d with v2, l2 with v1) | 2d (RPLIDAR A1M8 360 deg 2D lid
 w('       imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,')
 w('                   /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)')
 w('       camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw')
-w('       electronics: false | true: 3S LiPo (battery_mass kg), Jetson Orin Nano devkit, Teensy 4.1, 2 x L298N as fixed boxes')
-w('                    with mass (MOUNT_STUDY.md 8) -->')
+w('       electronics: false | true: 3S LiPo (battery: small = 2200 mAh 0.19 kg centre | large = 5000 mAh 0.40 kg side pocket),')
+w('                    Jetson Orin Nano devkit, Teensy 4.1, 2 x Pololu Dual VNH5019 as fixed boxes with mass (MOUNT_STUDY.md 8) -->')
 w('  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>')
 w('  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>')
 w('  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>')
 w('  <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>')
 w('  <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>')
-w('  <xacro:arg name="battery_mass" default="0.30"/>')
+w('  <xacro:arg name="battery" default="small"/>')
 w('  <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with')
 w('       HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->')
 for an, av in (('camera_rear_width', '640'), ('camera_rear_height', '480'), ('camera_rear_hfov', '1.9548'), ('camera_rear_rate', '15')):
@@ -202,15 +205,19 @@ w('  <link name="camera_rear_optical_frame"/>')
 w('  <joint name="camera_rear_optical_joint" type="fixed"><parent link="camera_rear_link"/><child link="camera_rear_optical_frame"/><origin xyz="0 0 0" rpy="%s"/></joint>' % vec((-math.pi / 2, 0, -math.pi / 2)))
 w('  </xacro:if>')
 w('  <xacro:if value="${electronics}">')
-for en, (exyz, esz, em, emat) in ELEC.items():
+for en, (exyz, esz, em, emat, econd) in ELEC.items():
     Ik = _box_I(esz)
-    mexpr = '$(arg battery_mass)' if em is None else f(em)
+    mexpr = f(em)
+    if econd:
+        w('  <xacro:if value="${\'$(arg battery)\' == \'%s\'}">' % econd)
     w('  <link name="elec_%s_link">' % en)
     w('    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="%s"/>' % mexpr)
-    w('      <inertia ixx="${%s * %s}" ixy="0" ixz="0" iyy="${%s * %s}" iyz="0" izz="${%s * %s}"/></inertial>' % (mexpr, f(Ik[0]), mexpr, f(Ik[1]), mexpr, f(Ik[2])))
+    w('      <inertia ixx="%s" ixy="0" ixz="0" iyy="%s" iyz="0" izz="%s"/></inertial>' % (f(em * Ik[0]), f(em * Ik[1]), f(em * Ik[2])))
     w('    <visual><geometry><box size="%s"/></geometry><material name="%s"/></visual>' % (vec(esz), emat))
     w('  </link>')
     w('  <joint name="elec_%s_joint" type="fixed"><parent link="base_link"/><child link="elec_%s_link"/><origin xyz="%s" rpy="0 0 0"/></joint>' % (en, en, vec(exyz)))
+    if econd:
+        w('  </xacro:if>')
 w('  </xacro:if>')""")
 
 # ---------------------------------------------------------------- gazebo: lidar, imu, tof

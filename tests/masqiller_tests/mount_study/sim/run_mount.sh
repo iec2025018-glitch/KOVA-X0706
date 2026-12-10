@@ -1,14 +1,12 @@
 #!/bin/bash
-# run_mount.sh <tag> : one headless masqiller_test world with the mount-study options, domain 98, after the memory gate.
+# run_mount.sh <tag> : one headless masqiller_test world with the mount-study options, domain 98, after the shared sim gate.
 # Default xacro (sensor_mount v2 and its auto choices): MASQILLER_* overrides are cleared unless KEEP_ENV=1.
 # Kills only by PID / process group of what it started, plus an environ-checked sweep (ROS_DOMAIN_ID=98 + GZ_PARTITION).
 TAG=${1:-mount}; H=$(cd "$(dirname "$0")" && pwd); L=$H/logs; mkdir -p $L
 export ROS_DOMAIN_ID=98 GZ_PARTITION=mount_$TAG
 [ "${KEEP_ENV:-0}" = 1 ] || unset MASQILLER_LIDAR MASQILLER_IMU_CONFIG MASQILLER_SENSOR_MOUNT MASQILLER_CAMERA_REAR MASQILLER_ELECTRONICS
-while true; do
-  MEM=$(free -m | awk '/^Mem:/{print $7}'); [ "$MEM" -ge 7500 ] && break
-  echo "$(date +%T) waiting: mem available $MEM MB"; sleep 60
-done
+~/swerve_metrics/masqiller_tests/sim_gate.sh 7500 || exit 1      # shared machine-wide launch gate (lock, memory, sim count)
+MEM=$(free -m | awk '/^Mem:/{print $7}')
 echo "$(date +%T) start $TAG (mem $MEM MB) env: $(env | grep ^MASQILLER_ | tr '\n' ' ')"
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env

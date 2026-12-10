@@ -57,10 +57,13 @@ def identify(d, v_drop=0.0, settle_frac=1.0):
         r = fit_first_order(t[e:stop], w[e:stop])
         segs.append(dict(i0=e, i1=stop, duty=float(du[e]), duty_prev=float(du[e - 1]), vb=float(np.mean(vb[e:stop])), **r))
     Ks, up, dn = [], [], []
-    for s in segs:
+    for k, s in enumerate(segs):
         if abs(s['duty']) < 1e-3 or abs(s['duty_prev']) < 1e-3: continue      # from / to standstill: friction
         dd = s['duty'] - s['duty_prev']
-        Ks.append((s['w_ss'] - s['w_start']) / (dd * (s['vb'] - v_drop)))
+        # fitted steady speeds of this and the previous segment (the previous one need not have settled)
+        prev = segs[k - 1] if k > 0 and segs[k - 1]['i1'] == s['i0'] else None
+        w_prev = prev['w_ss'] if prev else s['w_start']
+        Ks.append((s['w_ss'] - w_prev) / (dd * (s['vb'] - v_drop)))
         (up if dd * s['duty'] > 0 else dn).append(s['tau'])
     if not Ks: sys.exit('need at least two consecutive non-zero duty levels')
     return dict(K=float(np.median(Ks)), tau=float(np.median(up)) if up else float(np.median(dn)),
@@ -113,7 +116,7 @@ def selftest():
     K_true, tau_true = ws.linear_plant(p)
     pl = ws.Plant(p, tau_roll=0.03); enc = ws.Encoder(p['cpr']); es = ws.SpeedEstimator('MT_fast', 1e-3, p['cpr'])
     rows = []; t = 0.0; dt = 2.5e-4; cnt = 0
-    prog = [(1.0, 0.0), (4.0, 0.30), (4.0, 0.37), (4.0, 0.30), (1.0, 0.0)]
+    prog = [(1.0, 0.0), (4.0, 0.35), (4.0, 0.45), (4.0, 0.35), (1.0, 0.0)]   # ~0.15 / 0.25 m/s on this plant
     tk = 0.0
     for dur, d in prog:
         for k in range(int(dur / 1e-3)):

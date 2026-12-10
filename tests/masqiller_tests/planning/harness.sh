@@ -1,6 +1,6 @@
 #!/bin/bash
 # harness.sh <world.sdf> <world_name> <x> <y> <z> <yaw> <test.py> [args]
-# One headless world + masqiller in ROS_DOMAIN_ID 88 / GZ_PARTITION plan* (env PART), after the memory/GPU gate.
+# One headless world + masqiller in ROS_DOMAIN_ID 88 / GZ_PARTITION plan* (env PART), after the shared sim_gate.sh.
 # Cleanup only by PID: processes whose /proc/<pid>/environ has exactly ROS_DOMAIN_ID=88 AND GZ_PARTITION=$PART.
 # Env: PART (plan*), TAG, SENSORS, LAUNCH_EXTRA ("arg:=v ..."), MEM_MIN (MB, default 7500)
 T=$HOME/swerve_metrics/masqiller_tests/planning; S=$T/logs; mkdir -p $S $T/results
@@ -10,7 +10,7 @@ case "$PART" in plan*) ;; *) echo "PART must start with plan"; exit 2;; esac
 ours() {  # PIDs in our domain + partition (exact env entries), never this shell
   for p in $(ls /proc | grep -E '^[0-9]+$'); do
     [ "$p" = "$$" ] && continue
-    e=$(tr '\0' '\n' < /proc/$p/environ 2>/dev/null) || continue
+    e=$(tr '\0' '\n' 2>/dev/null < /proc/$p/environ) 2>/dev/null || continue
     grep -qx "ROS_DOMAIN_ID=88" <<< "$e" && grep -qx "GZ_PARTITION=$PART" <<< "$e" && echo $p
   done; }
 cleanup() {
@@ -19,12 +19,10 @@ cleanup() {
   L=$(ours); [ -n "$L" ] && { echo "cleanup (KILL):" $L; kill -9 $L 2>/dev/null; sleep 1; }
 }
 [ -n "$(ours)" ] && { echo "leftover processes in domain 88/$PART:"; cleanup; }
-while true; do
-  MEM=$(free -m | awk '/^Mem:/{print $7}'); GPU=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
-  [ "$MEM" -ge ${MEM_MIN:-7500} ] && [ "$GPU" -ge 900 ] && break
-  echo "$(date +%T) waiting: mem avail $MEM MB, gpu free $GPU MB"; sleep 30
-done
-echo "$(date +%T) start $TAG (mem $MEM, gpu $GPU)"
+# shared machine-wide launch gate (lock + >= 7500 MB available + < 4 gz-sim-main), as required for all agents
+$HOME/swerve_metrics/masqiller_tests/sim_gate.sh ${MEM_MIN:-7500} || exit 1
+MEM=$(free -m | awk '/^Mem:/{print $7}'); SECONDS=0
+echo "$(date +%T) start $TAG (mem $MEM)"
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 export ROS_DOMAIN_ID=88 GZ_PARTITION=$PART TAG
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env

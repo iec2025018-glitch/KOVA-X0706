@@ -44,11 +44,13 @@ for a in [int(v) for v in os.environ.get('SLOPES', '5,10,15,20,25').split(',')]:
     ph = hold_log[2] if len(hold_log) > 2 else p1                  # ~1 s into the hold: after the 0.6 m/s^2 ramp-down
     creep = (math.hypot(p2[0] - ph[0], p2[2] - ph[2]) * 1e3) if ph and p2 else None
     slid_back = p1 and p2 and p2[0] < p1[0] - 0.02
-    # climb speed over the last ~1 s of the drive (samples every 0.5 s sim): tells 'slow but climbing' from 'stalled'
-    v_end = ((up[-1][0] - up[-3][0]) / ca / 1.0) if len(up) >= 3 else None
+    # climb speed over the last ~2 s of the drive (samples every 0.5 s sim). 'slow' needs a steady climb: every one of
+    # the last 4 half-second steps must gain ground (a robot rocking in place on a steep board gives a noisy +v_end)
+    v_end = ((up[-1][0] - up[-5][0]) / ca / 2.0) if len(up) >= 5 else None
+    steady = len(up) >= 5 and all(up[k][0] - up[k - 1][0] > 0.005 for k in range(len(up) - 4, len(up)))
     rep[a] = dict(v_end_mps=round(v_end, 3) if v_end is not None else None, progress_m=round(prog, 3) if prog is not None else None, creep_mm=round(creep, 1) if creep is not None else None,
                   max_pitch_deg=round(max(abs(math.degrees(p[4])) for p in up), 1) if up else None,
-                  outcome='success' if prog and prog >= 0.70 else ('slide' if slid_back else ('slow' if v_end and v_end > 0.03 else 'stall')),
+                  outcome='success' if prog and prog >= 0.70 else ('slide' if slid_back else ('slow' if steady and v_end and v_end > 0.03 else 'stall')),
                   mean_batt_a=round(sum(cur) / len(cur), 2) if cur else None)
     print(a, rep[a], flush=True)
 print('REPORT ' + json.dumps(dict(case=os.environ.get('CASE', ''), slopes=rep)))

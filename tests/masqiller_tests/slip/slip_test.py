@@ -198,8 +198,7 @@ def main():
         time.sleep(0.2)
     procs = [start(['ros2', 'launch', 'masqiller_navigation', 'localization.launch.py', 'sim:=true', 'scan:=false',
                     'tof:=false'], 'loc'),
-             start(['ros2', 'run', 'ros_gz_bridge', 'parameter_bridge',
-                    f'/world/{WORLD}/dynamic_pose/info@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V'], 'gtbridge')]
+             start(['python3', os.path.join(HERE, 'gt_logger.py'), os.path.join(HERE, 'data', f'{TAG}_gt.jsonl')], 'gt')]
     tp = ['ros2', 'run', 'masqiller_recovery', 'terrain_proprioception.py', '--ros-args', '-p', 'use_sim_time:=true']
     for k, v in json.loads(os.environ.get('TP_PARAMS', '{}')).items():
         tp += ['-p', f'{k}:={json.dumps(v)}']

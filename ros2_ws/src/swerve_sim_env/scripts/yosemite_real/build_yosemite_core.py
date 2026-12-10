@@ -69,8 +69,11 @@ def write_tiles(prefix, V, Fc, vn=None):
         sel = Fc[tid == t]
         extra = (vn,) if vn is not None else ()
         r = F.compact(V, sel, *extra)
+        # dartsim drops any OBJ submesh without one normal per vertex (and ODE then aborts on the
+        # empty trimesh), so meshes read without normals get computed ones
+        nrm = r[2] if vn is not None else F.vertex_normals(r[0], r[1])
         name = f'{prefix}_{t // n}_{t % n}'
-        F.write_obj(CORE / 'meshes' / f'{name}.obj', r[0], r[1], vn=r[2] if vn is not None else None)
+        F.write_obj(CORE / 'meshes' / f'{name}.obj', r[0], r[1], vn=nrm)
         out.append((name, len(sel)))
     return out
 
