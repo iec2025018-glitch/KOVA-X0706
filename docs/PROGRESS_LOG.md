@@ -898,3 +898,22 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - gates: 0 false alarms under both ideal and realistic timing, latency < 0.5 s, the timing-off matrix bit-identical, regress offline all PASS.
 
 **Gate:** the Yosemite vision capture (~54 min in, ~10 min left) is still the only sim running. Available memory is 6.5 GB, and 21+ runs are queued.
+
+## 11 Dec ~03:40 — soft-soil model (offline): every soft soil is NO-GO for the fixed motor
+**Done (soil agent; sims A–D queued at the gate)**
+- loose_sand now uses diameter-dependent sinkage (Meirion-Griffith & Spenko 2011, m = −0.5). Leave-one-wheel-out slip error: 0.120 vs 0.139 for Bekker.
+- D80 uncertainty band over 4 model forms:
+  - static sinkage 10–37 mm;
+  - required torque 0.35–0.92 N·m;
+  - resistance/load R/W 0.27–0.69.
+- No double counting: soil_contact stays idle whenever /terrain/* topics exist. TerrainZones is unchanged.
+
+**Result (motor fixed; stated as a band)**
+- Available tractive effort per wheel, as a fraction of the ~36.8 N wheel load: 0.073 at η 0.297 and 0.147 at η 0.6.
+- Soft soils need R/W ≥ 0.15, even at 1–2 mm sinkage.
+  - Soils: dry, loose and firm sand, loam, clay, wet clay, and Yosemite classes 0/1/3/4/7.
+  - Verdict: NO-GO with all wheels in the soil, at both η.
+  - My check: clearly NO-GO at η 0.297. At η 0.6 the margin is marginal (0.147 vs 0.15) and inside the model uncertainty, so the bench η test decides it.
+- Only dirt trail is GO, up to 1.3°.
+- Traversability cost for planning: research/terramechanics/soil_traversability.yaml.
+- Consequence for planning/RL: soft-soil patches must be high-cost or lethal in the planner, and partial entry (1–2 wheels) is the only usable case.

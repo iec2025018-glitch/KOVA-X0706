@@ -713,7 +713,10 @@ class Core:
             if pk['current'] is not None:
                 s.current = (t, pk['current'])
 
-    def on_js(s, t, names, pos, vel, eff):
+    def on_js(s, t, names, pos, vel, eff, stamp=None):
+        """t: receipt time (the detector's clock); stamp: when the sample was taken (header stamp), if known.
+        The sim-only Degrader closes its encoder windows on the sample clock, as the Teensy does on its own clock:
+        windows on receipt times would turn the Jetson's read()/link jitter into false wheel-speed errors."""
         idx = {n: k for k, n in enumerate(names)}
         need = [c + '_wheel_joint' for c in CORNERS] + [c + '_steer_joint' for c in CORNERS]
         if not all(n in idx for n in need) or len(vel) < len(names):
@@ -722,7 +725,8 @@ class Core:
         sp = [g(pos, c + '_suspension_joint') for c in CORNERS]
         if s.deg is not None:
             s.ideal_w = [vel[idx[c + '_wheel_joint']] for c in CORNERS]
-            s.deg.on_js(t, dict(pos=[pos[idx[c + '_wheel_joint']] for c in CORNERS],
+            ts = t if stamp is None or not (t - 0.5 < stamp <= t + 1e-6) else stamp
+            s.deg.on_js(ts, dict(pos=[pos[idx[c + '_wheel_joint']] for c in CORNERS],
                                 steer=[pos[idx[c + '_steer_joint']] for c in CORNERS],
                                 spring=sp if sp[0] is not None else None,
                                 width=(g(pos, 'width_left_joint'), g(pos, 'width_right_joint'))))
@@ -852,7 +856,9 @@ def main():
             s.pub_diag = s.create_publisher(DiagnosticArray, '/diagnostics', 10)
             c = s.core
             s.create_subscription(JointState, '/joint_states',
-                                  lambda m: c.on_js(s.now(), list(m.name), list(m.position), list(m.velocity), list(m.effort)), 50)
+                                  lambda m: c.on_js(s.now(), list(m.name), list(m.position), list(m.velocity),
+                                                    list(m.effort), m.header.stamp.sec + m.header.stamp.nanosec * 1e-9),
+                                  50)
             s.create_subscription(Odometry, '/odometry/filtered', lambda m: c.on_ekf(
                 s.now(), m.twist.twist.linear.x, m.twist.twist.linear.y, m.twist.twist.angular.z), 20)
             s.create_subscription(Odometry, '/odom', lambda m: c.on_odom(s.now()), 20)

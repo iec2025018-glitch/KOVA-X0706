@@ -150,6 +150,9 @@ def load(path):
                     d[k] = [m[0] + w[0], m[1] + w[1], m[2] + w[2]] + list(qmul(m[3:7], v[3:7]))
             rows.append(r)
     rows.sort(key=lambda r: r[0])
+    for r in rows:              # sample time of each joint state: a replay that shifts r[0] to a receipt time (timing
+        if r[1] == 'js':        # model) keeps it, and the Degrader closes encoder windows on it, as the Teensy does
+            r[2]['ts'] = r[0]
     # rows without a scenario (ground truth) belong to the scenario running at that time
     cur = ''
     for r in rows:
@@ -176,7 +179,7 @@ def replay(rows, params):
                 outs.append((next_tick, o, sc))
             next_tick += 1.0 / rate
         if k == 'js':
-            core.on_js(t, d['n'], d['p'], d['v'], d['e'])
+            core.on_js(t, d['n'], d['p'], d['v'], d['e'], d.get('ts'))
         elif k == 'odom':
             core.on_odom(t)
         elif k == 'ekf':
