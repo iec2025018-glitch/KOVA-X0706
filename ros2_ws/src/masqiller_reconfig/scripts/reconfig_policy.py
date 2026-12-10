@@ -18,7 +18,7 @@ Inputs
                               "width": m, "height": m, "heading": rad (odom, optional travel direction hint)}
 Outputs
   /track_width_offset         std_msgs/Float64 (through stability_guard.py when it runs: no narrowing at low margin)
-  /ride_height                std_msgs/Float64: the base of corner_leveler.py (it adds the lean / load-balance
+  height_topic (/ride_height) std_msgs/Float64: the base of corner_leveler.py (it adds the lean / load-balance
                               corrections on top; per-corner overrides go through lift_arbiter.py)
   /reconfig/speed_limit       std_msgs/Float64 m/s (the BT caps its velocity commands with it)
   /reconfig/ready             std_msgs/Bool: measured configuration = target
@@ -111,7 +111,10 @@ class ReconfigPolicy(Node):
         if self.declare_parameter('tip_from_urdf', True).value:
             self.create_subscription(String, '/robot_description', self.on_description, qos)
         self.pub_w = self.create_publisher(Float64, '/track_width_offset', 10)
-        self.pub_h = self.create_publisher(Float64, '/ride_height', 10)
+        # '/ride_height' (default): the driver applies it to all four lifts (no leveler / arbiter running). With the
+        # reconfig launch: '/reconfig/ride_height', the base of corner_leveler + lift_arbiter, so the driver never
+        # writes the lifts and nothing fights the leveler.
+        self.pub_h = self.create_publisher(Float64, self.declare_parameter('height_topic', '/ride_height').value, 10)
         self.pub_v = self.create_publisher(Float64, '/reconfig/speed_limit', 10)
         self.pub_r = self.create_publisher(Bool, '/reconfig/ready', 10)
         self.pub_s = self.create_publisher(String, '/reconfig/status', 10)

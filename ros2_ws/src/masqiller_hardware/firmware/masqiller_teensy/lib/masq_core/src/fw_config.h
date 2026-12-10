@@ -1,0 +1,66 @@
+// masqiller Teensy 4.1 firmware: build-time constants (hardware-independent; used by the host tests and the SIL).
+// Everything marked MEASURE must be checked on the bench (BRINGUP.md).
+#pragma once
+#include <stdint.h>
+
+namespace fw
+{
+// ------------------------------------------------------------------ protocol axis ids (hardware.yaml board 0)
+constexpr uint8_t N_WHEEL = 4, N_STEER = 4, N_LIFT = 4, N_STEPPER = 9, N_AXES = 13;
+constexpr uint8_t AX_WHEEL0 = 0;   // 0..3  wheels FL FR RL RR   VELOCITY, counts / counts/s
+constexpr uint8_t AX_STEER0 = 4;   // 4..7  steering FL FR RL RR POSITION, microsteps
+constexpr uint8_t AX_LIFT0 = 8;    // 8..11 lifts FL FR RL RR    POSITION, microsteps
+constexpr uint8_t AX_WIDTH = 12;   // 12    width belt           POSITION, microsteps
+// stepper index (0..8) = protocol axis - 4: steer 0..3, lift 4..7, width 8; AS5600 mux channel = stepper index (0..7)
+
+// ------------------------------------------------------------------ task rates
+constexpr uint32_t STEP_TICK_HZ = 50000;     // step-pulse ISR (DDA): max 25 kHz per axis (lift needs 19.2 kHz)
+constexpr uint32_t POLL_HZ = 10000;          // wheel encoder edge-timestamp poll (wheel_pi M/T method)
+constexpr uint32_t CONTROL_HZ = 1000;        // wheel PI + safety + stepper planner + FSM
+constexpr uint32_t IMU_HZ = 400;             // 3 x BMI088 read (main loop, stamped at the SPI read)
+constexpr uint32_t ENC_POLL_US = 500;        // one AS5600 per slot (106's As5600Bus::poll_next): 8 ch -> 250 Hz each
+constexpr uint32_t INA226_PERIOD_US = 10000; // 100 Hz pack voltage / current (Wire2)
+constexpr uint32_t STEPPER_STALE_US = 8000;  // no fresh AS5600 reading for this long -> update with valid = false
+
+// ------------------------------------------------------------------ wheels (JGB37-520 12 V 330 rpm, 1:18.8, 11 PPR hall)
+constexpr float WHEEL_COUNTS_PER_REV = 44.0f * 18.8f;   // 827.2 x4 counts per wheel rev (= hardware.yaml scale x 2 pi)
+constexpr int8_t WHEEL_ENC_SIGN[N_WHEEL] = {1, 1, 1, 1};   // MEASURE: + duty must give + counts (fw_console.py duty)
+constexpr float WHEEL_MAX_RAD_S = 20.0f;     // hard cap (URDF); CONFIG max_vel (hardware.yaml 15 rad/s) is tighter
+constexpr float WHEEL_MAX_ACC = 40.0f;       // rad/s^2 cap of the CONFIG acceleration
+constexpr float CS_V_PER_A = 0.14f;          // Pololu VNH5019 CS
+constexpr float VBAT_DIVIDER = 4.3f;         // 33k / 10k divider on the VBAT pin: MEASURE and correct
+// wrong-polarity detector: |duty| above this while the wheel turns the other way for POLARITY_MS -> latched fault
+constexpr float POLARITY_DUTY = 0.35f, POLARITY_RAD_S = 1.0f;
+constexpr uint32_t POLARITY_MS = 250;
+
+// ------------------------------------------------------------------ steppers (PR42HS40-1504-D, TMC2209 1/16, STEP/DIR)
+constexpr float STEER_USTEPS_PER_RAD = 200.0f * 16.0f * 3.0f / 6.28318530718f;   // 1527.89 (3:1)
+constexpr float LIFT_USTEPS_PER_M = 200.0f * 16.0f / 0.002f;                      // 1.6e6 (T8x2)
+constexpr float WIDTH_USTEPS_PER_M = 80000.0f;   // MEASURE: placeholder (GT2 20T, 1/16) = hardware.yaml width scale
+constexpr float WIDTH_MIN_M = -0.120f, WIDTH_MAX_M = 0.108f;
+constexpr float WIDTH_MAX_VEL = 0.05f, WIDTH_MAX_ACC = 0.2f;
+constexpr int8_t ENC_SIGN[8] = {1, 1, 1, 1, 1, 1, 1, 1};   // MEASURE: AS5600 direction per steer / lift axis
+constexpr bool LIFT_HAS_ENCODER = true;      // false: lifts open loop (persisted position only)
+// lift seek homing (first boot / no valid saved position): down at SEEK speed until the encoder stops (bottom stop)
+constexpr float LIFT_SEEK_M_S = 0.002f;
+constexpr float LIFT_SEEK_TIMEOUT_S = 50.0f;   // 80 mm at 2 mm/s = 40 s
+constexpr uint32_t LIFT_STALL_MS = 150;        // encoder moved < LIFT_STALL_FRAC of the commanded travel for this long
+constexpr float LIFT_STALL_FRAC = 0.25f;
+
+// ------------------------------------------------------------------ BMI088 (x3 on SPI0, CS through the 74HC595)
+constexpr uint8_t N_IMU = 3;
+constexpr uint32_t SPI_HZ = 8000000;         // BMI088 max 10 MHz; 30-42 mm runs
+constexpr uint8_t ACC_RANGE = 0x01;          // +/-6 g
+constexpr uint8_t ACC_CONF = 0xAA;           // ODR 400 Hz, normal filter (BW 145 Hz)
+constexpr uint8_t GYR_RANGE = 0x01;          // +/-1000 dps
+constexpr uint8_t GYR_BW = 0x03;             // ODR 400 Hz, filter BW 47 Hz (timing_model.yaml filter_delay)
+
+// ------------------------------------------------------------------ INA226 (Wire2) battery monitor
+constexpr uint8_t INA226_ADDR = 0x40;
+constexpr float INA226_SHUNT_OHM = 0.002f;   // BUY a 2 mOhm shunt module (the common R100 0.1 Ohm boards read only 0.8 A)
+constexpr float INA226_I_LSB = 0.001f;       // A per LSB -> CAL = 0.00512 / (I_LSB * R) = 2560, +/-32 A range
+
+// ------------------------------------------------------------------ safety / link
+constexpr uint32_t HEARTBEAT_MS = 100;       // no valid CMD for this long -> wheels brake, steppers hold (safety core)
+constexpr uint8_t FW_MAJOR = 2, FW_MINOR = 0, PROTO_VERSION = 2;
+}  // namespace fw

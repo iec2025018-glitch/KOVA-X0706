@@ -2,8 +2,15 @@
 // with g++ (test/host). The Teensy glue (src/main.cpp) only samples pins / ADCs into SafetyInputs, calls step()
 // every control tick and applies SafetyOutputs to the VNH5019 pins.
 //
+// E-STOP IS HARDWARE (stop category 0, IEC 60204-1): the mushroom's normally-closed contact drives a relay /
+// contactor that breaks MOTOR power (VNH5019 VIN and stepper VMOT). A broken wire opens the loop = E-stop. Logic power
+// (Teensy, Jetson, sensors) stays on. Firmware and ROS only SENSE the loop (a second NC contact or the coil side on
+// the E-stop sense pin) and report / latch it; they never switch motor power back on.
+//
 // Authority (highest first):
-//   1. E-stop loop open (mushroom pressed or wire broken)   -> LATCHED, outputs disabled (EN/DIAG pulled low)
+//   0. Hardware E-stop loop: motor power cut by the contactor (not software)
+//   1. E-stop loop sensed open                              -> LATCHED, outputs also disabled (EN/DIAG low) so the
+//                                                              motors stay off when the contactor closes again
 //   2. VNH5019 EN/DIAG pulled low by the chip (thermal shutdown, short, under/over-voltage) -> LATCHED, disabled
 //   3. over-current (peak or I^2t), over-temperature estimate (motor winding / driver junction), battery cut-off
 //                                                             -> LATCHED, motors braked (low-side brake)
@@ -13,6 +20,7 @@
 //   5. battery LIMIT / temperature LIMIT stage                -> speed_scale < 1 (still driving)
 // LATCHED is left only by a host CLEAR_FAULTS request when every cause is gone and the command is ~0 (re-arm on
 // zero: the robot never lurches when the joystick is still deflected).
+// API stability: masqiller_teensy (Stage F, all 13 axes) links this module unmodified; keep the API unchanged.
 #pragma once
 #include <stdint.h>
 

@@ -539,3 +539,16 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   1. The stepper driver (TMC2209) is an assumption the user must confirm; EN polarity becomes a compile-time option.
   2. SD-socket pins 42-47 are kept as spare and debug pins.
   3. The E-stop must cut motor power in hardware (relay on VNH VIN and stepper VMOT, normally-closed contact). Pin 21 only senses it. Same requirement sent to the safety-layer agent.
+
+### 11 Dec ~02:40: Fast RL simulator ("lite", numpy) built and validated
+- **Speed** (dt 0.01, 1 thread, machine load 12.7):
+  - 1 env: 15x real time (about 34x Gazebo)
+  - 64 envs: 478x real time
+  - 1024 envs: 2035x real time (about 4500x Gazebo)
+- **Agreement with Gazebo:**
+  - tip angles within 1.1° (18/18 cases)
+  - drawbar and slip within 0.01
+  - 5° motor load 0.1279 vs 0.1275 N m
+  - slope-ladder class 39/40 (lite about 0.09 m more conservative)
+- **Shortcoming under investigation:** the 39/40 gap comes from a 0.3 s load filter in the Gazebo motor model. A real motor responds in milliseconds, so if the filter has no physical basis, Gazebo is optimistic on slopes.
+- **Also requested:** a rough-terrain (heightfield) comparison and a steering-transient comparison, because flat ground and slopes aren't enough before RL.
