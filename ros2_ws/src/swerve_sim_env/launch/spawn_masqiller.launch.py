@@ -252,6 +252,34 @@ def apply_physics_params(root, path):
     return f'physics_params {os.path.basename(path)}: {n} joint/link overrides'
 
 
+def add_kinematic_imu(urdf, source, cutoff='', debug_csv='', notes=None):
+    """imu_accel_source: gz (default, untouched) | kinematic | diagnose. kinematic adds the KinematicImu model
+    plugin (swerve_sim_env src/masqiller/kinematic_imu.cc): every gz IMU of the robot then takes its acceleration
+    from d/dt of the sensor point's true velocity at the physics rate, low-passed to the BMI088 accelerometer
+    bandwidth (normal mode: ODR 100 Hz -> 40 Hz, 200 Hz -> 80 Hz), instead of one per-step DART sample; gravity,
+    noise, gyro and topics stay those of the gz IMU. diagnose: plugin loaded but the gz value is kept (logging only)."""
+    source = (source or 'gz').strip().lower()
+    if source == 'gz':
+        return urdf
+    if source not in ('kinematic', 'diagnose'):
+        raise ValueError(f'imu_accel_source must be gz | kinematic | diagnose, not {source!r}')
+    root = ET.fromstring(urdf)
+    if not any(s.find('imu') is not None or s.get('type') == 'imu' for s in root.iter('sensor')):
+        if notes is not None:
+            notes.append(f'imu_accel_source={source}: no IMU in the URDF, plugin not added')
+        return urdf
+    pl = ET.SubElement(ET.SubElement(root, 'gazebo'), 'plugin',
+                       {'filename': 'gz-sim-masq-kinematic-imu-system', 'name': 'masqiller::KinematicImu'})
+    ET.SubElement(pl, 'mode').text = source
+    if cutoff:
+        ET.SubElement(pl, 'cutoff_hz').text = str(float(cutoff))
+    if debug_csv:
+        ET.SubElement(pl, 'debug_csv').text = debug_csv
+    if notes is not None:
+        notes.append(f'IMU accel: {source} (KinematicImu, low-pass {cutoff + " Hz" if cutoff else "BMI088 table"})')
+    return ET.tostring(root, encoding='unicode')
+
+
 def controller_yaml(share):
     src = yaml.safe_load(open(os.path.join(share, 'config', 'ros2_controllers.yaml')))
     cm = src['controller_manager']['ros__parameters']
@@ -292,6 +320,7 @@ def setup(context):
                                               wheel_collision=arg('wheel_collision'),
                                               noise_skip=('tof',) if tof_cone else (),
                                               physics_params=arg('physics_params'), grip_overrides=arg('grip_overrides'))
+    urdf = add_kinematic_imu(urdf, arg('imu_accel_source'), arg('imu_accel_cutoff'), arg('imu_accel_debug_csv'), notes)
     present = {e.get('name') for e in ET.fromstring(urdf).iter('sensor')}
     tofs = sorted(n[len('tof_'):] for n in present if n and n.startswith('tof_'))
     if tof_cone and tofs:
@@ -562,6 +591,14 @@ def generate_launch_description():
                               description='A6 wheel-ground preset from config/masqiller_models/grip_presets.yaml (default = mu 1.0, no slip model)'),
         DeclareLaunchArgument('sensor_noise', default_value='off',
                               description='A8 sensor noise level: off | datasheet | x2 (config/masqiller_models/sensor_noise.yaml)'),
+        DeclareLaunchArgument('imu_accel_source', default_value='gz',
+                              description='IMU accelerometer source: gz (one DART sample per output, as before) | kinematic '
+                                          '(d/dt of the true sensor-point velocity every physics step, BMI088 low-pass; '
+                                          'KinematicImu plugin) | diagnose (plugin logs only)'),
+        DeclareLaunchArgument('imu_accel_cutoff', default_value='',
+                              description='with imu_accel_source:=kinematic: low-pass cutoff in Hz (empty = BMI088 table by ODR, < 0 = none)'),
+        DeclareLaunchArgument('imu_accel_debug_csv', default_value='',
+                              description='with imu_accel_source:=kinematic|diagnose: per-physics-step log (dart / kinematic / output accel)'),
         DeclareLaunchArgument('tof_output', default_value='cone_min',
                               description='ToF LaserScans: cone_min = min over the 5x5 grid in all 5 ranges (VL53L1X / firmware, '
                                           'tof_cone_min.py) | middle_row = old ros_gz_bridge output (middle row of the grid)'),

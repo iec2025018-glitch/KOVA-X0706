@@ -553,7 +553,14 @@ def hardware_handoff(o):
     """Values for masqiller_bringup/config/hardware.yaml (real robot; printed, not written)."""
     s = ['# masqiller_bringup/config/hardware.yaml, joints.wheel (from the bench fit):']
     if 'counts_per_rev' in o:
-        s.append(f"#   scale: {o['counts_per_rev']['value'] / (2 * math.pi):.4f}   # counts per rad = {o['counts_per_rev']['value']:.1f} counts/rev / 2 pi (the current 210.08 assumes 1:30)")
+        cur = '?'
+        try:
+            import re as _re
+            hw = open(os.path.expanduser('~/ros2_ws/src/masqiller_bringup/config/hardware.yaml')).read()
+            mm = _re.search(r'^\s*wheel:\s*\n(?:.*\n)*?\s*scale:\s*([0-9.]+)', hw, _re.M); cur = mm.group(1) if mm else '?'
+        except OSError:
+            pass
+        s.append(f"#   scale: {o['counts_per_rev']['value'] / (2 * math.pi):.4f}   # counts per rad = {o['counts_per_rev']['value']:.1f} counts/rev / 2 pi (hardware.yaml now: {cur})")
     e = o['_eta_used']
     s.append(f"#   effort_scale: {o['Ko']['value'] * e['value'] / 1000:.6f}   # N m per mA above the friction current {o['I0']['value'] * 1000:.0f} mA (Ko eta / 1000)")
     if 'cs_gain' in o:

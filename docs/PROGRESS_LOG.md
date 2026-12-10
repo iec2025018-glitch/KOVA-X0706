@@ -25,33 +25,33 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 | Docs | ROADMAP, REPORT §13, Status Report draft 2, Research Plan draft 3 (11 Dec); RQ5 JOSS draft done |
 | GitHub | **Public**, Apache-2.0: https://github.com/iec2025018-glitch/KOVA-X0706 (synced after every result) |
 
-## Stage tracker (before RL), 11 Dec
+## Stage tracker (before RL), updated 11 Dec ~03:35
 
-Every roadmap item before Stage G has an owner. All sims share one launch gate (`masqiller_tests/sim_gate.sh`), so work runs in parallel without overloading the machine.
+RL (Stage G) is NOT started; it waits for the user's go-ahead. All sims share one launch gate (`masqiller_tests/sim_gate.sh`). The Yosemite vision capture (about 6 GB) is holding memory, so about 20 sim runs are queued.
 
-| Stage | Item | Owner (work stream) | State |
-|---|---|---|---|
-| A1–A3 | Model = CAD, every DoF, numerics | done | Pass |
-| A4 | Sim speed (RTF) | RTF optimisation + Yosemite queue | Running: profiling; exclusive-gate RTF runs; `yosemite_core_fast` |
-| A5 | Real motors | System identification + PID | Model done; PI pre-tuned; bench procedure in progress (user's 330 rpm encoder motor) |
-| A6 | Contact and terrain | Yosemite queue (ODE vs Bullet), soft-soil agent, sysid (grip) | Running |
-| A7 | Stability envelope | Tip-over-with-electronics agent | Running |
-| A8 | Sensor realism | Sensor fixes, timing-model agent, calibration tools | Running |
-| A9 | Environment | Wind done; battery done; lighting via vision | Partial |
-| A10 | Validation courses + regression | Regression-suite agent | Running |
-| B1/B3 | EKF + localisation for rough ground | Localisation agent (slip-corrected odometry, lidar odometry, visual odometry) | Running |
-| B2 | 2D lidar + SLAM with the A1M8 | Planning agent | Queued |
-| B4 | Elevation map | Planning agent | Built; accuracy 2 mm RMSE; slope/climb/ditch runs |
-| B5/D3 | Slip/stuck detection | Slip agent | Stalls PASS (< 0.22 s); true-slip tests running |
-| C1–C5 | Nav2 + terrain layer + footprint + Rubicon/Yosemite gates | Planning agent | Running |
-| D1 | Stability guard | done (limits updating for electronics) | Pass |
-| D2/D5, E3 | Width/height policy, behaviour tree, anticipation | Reconfiguration/BT agent | Started |
-| D4 | Stuck-wheel extraction (RQ2) | RQ2 agent | Running |
-| D extra | 3-wheel fault tolerance; lift load balancing | Fault-tolerance and load-balancing agents | Running |
-| E1/E2/E4 | Terrain classes, μ ahead, felt labels | Vision agent | Capture queued |
-| F | Integrated Teensy firmware + hardware interface + bring-up | Firmware agent (merges PID, safety, AS5600 and timing pieces) | Started |
-| F extra | Safety layer, dashboard, calibration tools, AS5600 steering | Separate agents | Running |
-| G prep | Fast simulator for RL (MuJoCo model + numpy batch sim) | Fast-sim agent | Running; MuJoCo needs the user's install |
+| Stage | Item | State |
+|---|---|---|
+| A1–A3 | Model = CAD, every DoF, numerics | **DONE** |
+| A4 | Sim speed (RTF) | Code done (`rtf_cap:=false`, `yosemite_core_fast`, profiler); measurement runs queued |
+| A5 | Real motors | Model + 330 rpm/VNH5019 PI pre-tune done; **arc-stall bug fixed** (ratio-preserving limit); sysid bench tool done (synthetic η 0.446 ± 0.006); needs the user's bench test |
+| A6 | Contact and terrain | Rock collision mesh fixed; ODE/Bullet penetration queued; soft-soil model validated offline (Sutoh 2010), Gazebo coupling next |
+| A7 | Stability envelope | Guard limits from URDF (15.38 kg) done; load-balancing analysis **DONE** (static, dynamic, MIL); tilt/D1 replay queued |
+| A8 | Sensor realism | Timing model, calibration tools, attitude-source switch done; **IMU accel under-read bug found** (assigned) |
+| A9 | Environment | Wind, battery done; lighting via vision capture (126 samples so far) |
+| A10 | Regression suite | Offline tier **DONE**: 111 PASS, including cmd_vel-starvation lint and ratio-limit checks; live tier queued |
+| B1/B3 | Localisation | Slip-odom, lidar-odom, visual-odom built, self-tests pass; sim eval queued |
+| B2 | SLAM (A1M8) | Queued |
+| B4 | Elevation map | Steps 2 mm RMSE **PASS**; 10° board 1.1 cm; height-drift bug fixed (re-run queued); ditch/slopes queued |
+| B5/D3 | Slip/stuck detection | Stalls 0.13–0.24 s, hard-stop skids about 0.2 s, 0 false alarms in normal driving **PASS**; ramp-stop skids missed (needs VO/IMU fix); live validation queued |
+| C1–C5 | Nav2 + gates | Terrain layer and footprint done; nav, Rubicon and Yosemite gates (ideal + real motor, gentle DEM route) queued |
+| D1 | Stability guard | **DONE**; 3 new opt-in limits (slope entry, spin while leaning, a_y) unit-tested; sim check queued |
+| D2/D5, E3 | Reconfig policy + behaviour tree | Code done, 15 tests pass, climb limit derived from the motor model; sim eval queued |
+| D4 | Stuck-wheel escape (RQ2) | Running |
+| D extra | 3-wheel fault tolerance | Fault-mode import bug fixed; runs queued |
+| E1/E2/E4 | Terrain vision | Image capture running (Yosemite) |
+| F | Teensy firmware | Architecture, protocol v2, 42-pin map done; safety core 44/44 and link 223/223 host tests pass; needs a toolchain |
+| F extra | Safety layer + dashboard | Code **DONE** (10/10 ROS tests, mock bring-up OK); sim tests queued. AS5600 encoders: library 38/38, sim queued |
+| G prep | Fast sim | numpy lite **DONE**: 2035× real time, matches Gazebo; rough-terrain check pending; MuJoCo needs install |
 
 ## Waiting on you
 

@@ -21,6 +21,21 @@ Guard (sits between the commands and the driver; launch remaps the driver's inpu
   margin < stop_deg           zero velocity, block narrowing (widening is always allowed); backing straight out
                               (reverse of the last travel direction) is allowed at min_scale speed
 Publishes /stability/margin_deg (Float64, worst edge), /stability/state (String).
+
+Dynamic limits from the load-balancing study (research/load_balancing/ANALYSIS.md sections 5, 10). All opt-in
+(defaults 0 / off: nothing below runs, outputs bit-identical); applied after the margin logic above, as the hard
+backstop behind the planners' own caps. Ground slope = IMU body attitude plus the lean the corner lifts make
+(atan of the left-right / front-rear lift difference over track / wheelbase), so a levelled body on a slope still
+counts as on a slope. No raw accelerometer a_y is used (sim IMU accel issue): lateral accel = v (odometry) x wz.
+  entry_speed_cap   m/s, > 0 enables: |v| capped when (contact track < entry_track_max (0.300 m) and |ground side
+                    slope| >= entry_slope_deg (15)) or while any lift is > lift_settle_tol (0.010 m) from its target
+                    (/lift_controller/commands). Study: 0.30 m/s onto 20 deg narrow leaves 9.1-9.7 deg, 0.15 -> 10.8.
+  spin_lean_mode    off | forbid | cap: while the lift lean (roll or pitch) exceeds spin_lean_deg (3): forbid = no
+                    yaw rate (|wz| <= 0.05 passes), cap = |wz| <= spin_lean_speed (0.012 m/s) / (r tan lean),
+                    r = module radius (~0.19 rad/s on the narrow track). A frozen lean during a spin: 27.5 -> 2.4 deg.
+  lat_accel_max     m/s^2, > 0 enables (study: 0.36): on slopes (|ground roll| or |pitch| >= slope_min_deg, 5),
+                    |wz| <= lat_accel_max / max(|v_odom|, |v_cmd|).
+State strings gain '+entry_cap', '+spin_lean', '+lat_acc' when one of them changed the command.
 """
 import math
 import os
@@ -67,6 +82,20 @@ class Guard(Node):
         self.grid_h = list(P('limit_lifts', [0.0, 0.02, 0.04, 0.06, 0.08]))
         self.desc_timeout = P('description_timeout', 30.0)
         self.table = None                    # {edge: grid[width][lift]} once computed from the URDF
+        # dynamic limits (load-balancing study), all off by default
+        self.entry_cap = P('entry_speed_cap', 0.0)
+        self.entry_track = P('entry_track_max', 0.300)
+        self.entry_slope = P('entry_slope_deg', 15.0)
+        self.lift_tol = P('lift_settle_tol', 0.010)
+        self.spin_mode = P('spin_lean_mode', 'off')
+        self.spin_lean = P('spin_lean_deg', 3.0)
+        self.spin_speed = P('spin_lean_speed', 0.012)
+        self.lat_max = P('lat_accel_max', 0.0)
+        self.slope_min = P('slope_min_deg', 5.0)
+        self.dyn_on = self.entry_cap > 0 or self.spin_mode in ('forbid', 'cap') or self.lat_max > 0
+        self.lifts = None                    # FL FR RL RR measured
+        self.lift_tgt = None
+        self.v_odom = 0.0
         self.rp = (0.0, 0.0)
         self.width = 0.0
         self.lift = 0.0
@@ -83,6 +112,13 @@ class Guard(Node):
         self.create_subscription(Float64, '/track_width_offset', self.on_width, 10)
         self.state = 'ok'
         self.create_timer(0.1, self.tick)
+        if self.dyn_on:
+            from nav_msgs.msg import Odometry
+            from std_msgs.msg import Float64MultiArray
+            self.create_subscription(Float64MultiArray, '/lift_controller/commands', self.on_lift_cmd, 10)
+            self.create_subscription(Odometry, '/odom', self.on_odom, 20)
+            self.get_logger().info(f'dynamic limits: entry_speed_cap {self.entry_cap}, spin_lean_mode {self.spin_mode}, '
+                                   f'lat_accel_max {self.lat_max}')
         if self.source == 'urdf':
             qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.create_subscription(String, '/robot_description', self.on_description, qos)
@@ -136,6 +172,56 @@ class Guard(Node):
         ls = [d[k] for k in LIFTS if k in d]
         if ls:
             self.lift = sum(ls) / len(ls)
+            if len(ls) == 4:
+                self.lifts = ls
+
+    # ---------------- dynamic limits (opt-in)
+    def on_lift_cmd(self, m):
+        if len(m.data) == 4:
+            self.lift_tgt = list(m.data)
+
+    def on_odom(self, m):
+        self.v_odom = math.hypot(m.twist.twist.linear.x, m.twist.twist.linear.y)
+
+    def lift_lean(self):
+        """(roll, pitch) rad the lifts tilt the body against the ground (+roll = body left side up)."""
+        if self.lifts is None:
+            return 0.0, 0.0
+        fl, fr, rl, rr = self.lifts
+        track = 2 * (self.hy0 + self.width)
+        return (math.atan2(0.5 * ((fl + rl) - (fr + rr)), track),
+                math.atan2(0.5 * ((rl + rr) - (fl + fr)), 2 * self.hx))
+
+    def dynamic_limits(self, o):
+        tags = []
+        lr, lp = self.lift_lean()
+        g_roll = math.degrees(self.rp[0] - lr)                # ground side slope
+        g_pitch = math.degrees(self.rp[1] - lp)
+        v_cmd = math.hypot(o.linear.x, o.linear.y)
+        if self.entry_cap > 0 and v_cmd > self.entry_cap:
+            unsettled = (self.lifts is not None and self.lift_tgt is not None and
+                         max(abs(a - b) for a, b in zip(self.lifts, self.lift_tgt)) > self.lift_tol)
+            narrow_slope = 2 * (self.hy0 + self.width) < self.entry_track and abs(g_roll) >= self.entry_slope
+            if unsettled or narrow_slope:
+                k = self.entry_cap / v_cmd
+                o.linear.x *= k
+                o.linear.y *= k
+                tags.append('entry_cap')
+        lean = max(abs(lr), abs(lp))
+        if self.spin_mode in ('forbid', 'cap') and math.degrees(lean) > self.spin_lean and abs(o.angular.z) > 0.05:
+            if self.spin_mode == 'forbid':
+                wmax = 0.05
+            else:
+                wmax = self.spin_speed / (math.hypot(self.hx, self.hy0 + self.width) * math.tan(lean))
+            if abs(o.angular.z) > wmax:
+                o.angular.z = math.copysign(wmax, o.angular.z)
+                tags.append('spin_lean')
+        if self.lat_max > 0 and max(abs(g_roll), abs(g_pitch)) >= self.slope_min:
+            v = max(self.v_odom, math.hypot(o.linear.x, o.linear.y))
+            if v * abs(o.angular.z) > self.lat_max:
+                o.angular.z = math.copysign(self.lat_max / v, o.angular.z)
+                tags.append('lat_acc')
+        return tags
 
     # ---------------- margin
     def compute_margin(self):
@@ -207,6 +293,10 @@ class Guard(Node):
                 o.linear.x *= k
                 o.linear.y *= k
                 o.angular.z *= k
+        if self.dyn_on and self.enabled:
+            tags = self.dynamic_limits(o)
+            if tags:
+                state = state + ''.join('+' + t for t in tags)
         if math.hypot(o.linear.x, o.linear.y) > 1e-3:
             self.dir = math.atan2(o.linear.y, o.linear.x)
         self.state = state
