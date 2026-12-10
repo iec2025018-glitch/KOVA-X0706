@@ -128,7 +128,7 @@ class CornerLeveler(Node):
         self.w_cmd = P('width_command', False)
         # narrowest-track table: width offset -> static safe side slope with leaning (deg), lb_analysis.py
         self.w_tab = list(P('width_table_offsets', [-0.120, -0.060, 0.0, 0.054, 0.108]))
-        self.w_safe = list(P('width_table_safe_deg', [31.0, 39.0, 40.0, 40.0, 40.0]))
+        self.w_safe = list(P('width_table_safe_deg', [31.2, 39.5, 44.1, 48.6, 51.9]))
         self.w_margin = P('width_hint_margin_deg', 2.0)
 
         self.T = 0.0; self.theta = 0.0; self.phi = 0.0     # twist (m), pitch and roll of the lift plane (rad)

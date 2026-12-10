@@ -297,6 +297,18 @@ def synth_bench(t=TRUTH_330, seed=0, noise=NOISE, outdir=None):
     ts = np.arange(0, 0.004, 5e-5); tau_e = t['L'] / R; i_inf = (3.0 - Vb) / R
     ii = np.where(ts >= 0.0005, i_inf * (1 - np.exp(-(ts - 0.0005) / tau_e)), 0.0) + rng.normal(0, nz['adc_i_a'], len(ts))
     T['motor_lstep'] = (dict(time_s=ts, current_a=ii), dict(step_time_s=0.0005, voltage_v=3.0))
+    # 1.8 load step ("lift-off"): 12 V fixed duty (open loop), a 0.25 kg water mass on a slack string lifts off the
+    #     table at t = 0.5 s -> load torque m g r and inertia m r^2 appear at once. CS current and encoder speed
+    #     logged at 1 kHz (current: ADC noise 15 mA; speed: encoder period timing ~0.3 rad/s).
+    m_l = 0.25; i_ = 0.0; w = 0.0; h = 1e-5; tl, il, wl = [], [], []; nxt = 0.0; tm = 0.0
+    while tm < 1.5:
+        on = tm >= 0.5; tau_l = m_l * G * r_true if on else 0.0; Jt = J + (m_l * r_true ** 2 if on else 0.0)
+        i_ += h * (12.0 - R * i_ - Ko * w - Vb * math.tanh(i_ / 0.02)) / t['L']
+        w += h * (Ko * eta * (i_ - I0 * math.tanh(w / 0.5) - cv * w) - tau_l) / Jt; tm += h
+        if tm >= nxt:
+            tl.append(round(tm, 4)); il.append(i_ + rng.normal(0, 0.015)); wl.append(w + rng.normal(0, 0.3)); nxt += 0.001
+    T['motor_loadstep'] = (dict(time_s=np.array(tl), current_a=np.array(il), speed_rad_s=np.array(wl)),
+                           dict(mode='open', step_time_s=0.5, load_mass_kg=m_l, drum_radius_m=DRUM_R, voltage_v=12.0))
     if outdir:
         for k, (cols, meta) in T.items():
             write_csv(os.path.join(outdir, f'{k}.csv'), cols, meta, comment=f'synthetic {k} (fit_motor.synth_bench seed {seed})')
@@ -305,7 +317,8 @@ def synth_bench(t=TRUTH_330, seed=0, noise=NOISE, outdir=None):
 
 def load_bench(d):
     T = {}
-    for k in ('motor_encoder', 'motor_cs_cal', 'motor_locked', 'motor_noload', 'motor_pull', 'motor_spindown', 'motor_lstep'):
+    for k in ('motor_encoder', 'motor_cs_cal', 'motor_locked', 'motor_noload', 'motor_pull', 'motor_spindown', 'motor_lstep',
+              'motor_loadstep'):
         p = os.path.join(d, f'{k}.csv')
         if os.path.exists(p):
             T[k] = read_csv(p)
@@ -320,6 +333,22 @@ def _exp_rise(t, y, t0):
         if best is None or sse < best[0]: best = (sse, tau, A)
     r = lmfit(lambda x, p: p[0] * (1 - np.exp(-x / p[1])), [best[2], best[1]], tt, yy)
     return float(r['p'][1]), float(r['se'][1]), float(r['p'][0])
+
+
+def _step_tau(t, y, t0):
+    """First-order step response after t0: y = a + b (1 - exp(-(t - t0 - d)/tau)), small dead time d >= 0.
+    Grid over (d, tau) + linear LS for (a, b); LM polish for the sigmas. Returns tau, se, t90 (from t0)."""
+    pre = t < t0; post = (t >= t0) & (t <= t0 + 1.0)
+    a0 = float(np.mean(y[pre][-200:])) if pre.any() else float(y[0]); best = None
+    for d in np.arange(0.0, 0.006, 0.0005):
+        for tau in np.exp(np.linspace(np.log(2e-4), np.log(3.0), 200)):
+            e = np.where(t[post] - t0 - d > 0, 1 - np.exp(-(t[post] - t0 - d) / tau), 0.0)
+            A = np.c_[np.ones(post.sum()), e]; cc, *_ = np.linalg.lstsq(A, y[post], rcond=None); sse = float(np.sum((A @ cc - y[post]) ** 2))
+            if best is None or sse < best[0]: best = (sse, d, tau, cc)
+    _, d, tau, cc = best
+    f = lambda x, p: p[0] + p[1] * np.where(x - d > 0, 1 - np.exp(-(x - d) / max(p[2], 1e-5)), 0.0)
+    r = lmfit(f, [cc[0], cc[1], tau], t[post] - t0, y[post])
+    return dict(tau=float(r['p'][2]), se=float(r['se'][2]), dead=d, t90=d + 2.303 * float(r['p'][2]), a=a0, b=float(r['p'][1]))
 
 
 def fit_bench(T, ratio_nominal=18.8, v_nom=12.0, wheel_J=1.45e-4, verbose=True):
@@ -417,6 +446,21 @@ def fit_bench(T, ratio_nominal=18.8, v_nom=12.0, wheel_J=1.45e-4, verbose=True):
         tau_e, s_tau, _ = _exp_rise(c['time_s'], c['current_a'], float(m.get('step_time_s', 0.0)))
         out['tau_e'] = vs(tau_e, s_tau, 's', 'L/R')
         out['L'] = vs(tau_e * R, math.hypot(s_tau * R, tau_e * out['R']['sigma']), 'H')
+    # ---- 1.8 load step: response time of current and speed to a sudden load (vs the sim's effort_filter_s)
+    if 'motor_loadstep' in T:
+        c, m = T['motor_loadstep']
+        t = np.asarray(c['time_s']); ts0 = float(m.get('step_time_s', t[np.argmax(np.abs(np.diff(c['current_a'])))]))
+        ri = _step_tau(t, np.asarray(c['current_a']), ts0)
+        out['loadstep_tau_current'] = vs(ri['tau'], ri['se'], 's', f"load -> current, {m.get('mode', 'open')} loop; t90 {ri['t90'] * 1000:.0f} ms")
+        if 'speed_rad_s' in c:
+            rw = _step_tau(t, np.asarray(c['speed_rad_s']), ts0)
+            out['loadstep_tau_speed'] = vs(rw['tau'], rw['se'], 's', 'load -> speed')
+        # prediction of the identified model (open loop): tau = J_total / (Ko eta (Ko / R + cv)), J incl. the mass
+        if 'J_out' in out and m.get('mode', 'open') == 'open':
+            Jl = out['J_out']['value'] + float(m.get('load_mass_kg', 0.0)) * float(m.get('drum_radius_m', DRUM_R)) ** 2
+            tm_ = Jl / (Ko * eta['value'] * (Ko / R + cv))
+            out['loadstep_tau_model'] = vs(tm_, tm_ * math.hypot(out['J_out']['sigma'] / out['J_out']['value'], eta['sigma'] / eta['value']),
+                                           's', 'identified model, same inertia (sim effort_filter_s is 0.3 s on top of this)')
     # ---- derived at v_nom (no driver): no-load speed, stall torque and current
     def derived(p, e_):
         R_, Ko_, Vb_, I0_, cv_ = p
@@ -511,7 +555,8 @@ def selftest_bench(n_mc=200, outdir=None, verbose=True):
     """Synthetic bench day with truth TRUTH_330; one detailed fit (seed 0) and a Monte-Carlo coverage check."""
     t = TRUTH_330; c = truth_constants(t)
     truth = dict(ratio=t['ratio'], R=t['R'], Ko=c['Ko'], Vb=t['Vb'], I0=t['I0'], cv=t['cv'], eta_dynamic=t['eta'],
-                 eta_static=t['eta'], J_out=c['J'], L=t['L'], cs_gain=t['cs_gain'])
+                 eta_static=t['eta'], J_out=c['J'], L=t['L'], cs_gain=t['cs_gain'],
+                 loadstep_tau_current=(c['J'] + 0.25 * DRUM_R ** 2) / (c['Ko'] * t['eta'] * (c['Ko'] / t['R'] + t['cv'])))
     T = synth_bench(t, seed=0, outdir=outdir)
     o = fit_bench(T, verbose=verbose)
     rows = []

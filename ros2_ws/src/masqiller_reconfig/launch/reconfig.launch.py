@@ -7,12 +7,15 @@ stability_guard:=true. This launch runs its own corner_leveler.py (unchanged cod
 over the lifts:
   leveler output /lift_controller/commands -> /corner_leveler/lift_commands   (merged by lift_arbiter.py)
   leveler input  /ride_height              -> /reconfig/ride_height           (the policy's common lift)
-lift_arbiter.py is then the only writer of /lift_controller/commands (override > leveler > base). The driver never
+lift_arbiter.py is then the only writer of /lift_controller/commands (override > leveler > base), and
+reconfig_policy.py the only writer of /track_width_offset (the leveler's width_command is forced off; its width_hint
+becomes a policy requirement). leveler_profile / leveler_imu as in spawn_masqiller.launch.py. The driver never
 sees /ride_height, so it does not write the lifts either. arbiter:=false: no leveler, no arbiter, the policy publishes
 /ride_height and the driver applies it to all four lifts.
 Inputs the policy uses when present: /elevation_map/cells (masqiller_navigation terrain.launch.py), /stability/*
 (stability_guard), /terrain/wheel_states (masqiller_recovery terrain_proprioception.launch.py), /perception/mu_ahead.
 """
+import json
 import os
 
 from ament_index_python.packages import get_package_share_directory
@@ -38,11 +41,23 @@ def setup(context):
     nodes = [Node(package=PKG, executable='reconfig_policy.py', name='reconfig_policy', output='screen',
                   parameters=[cfg, sim, pol])]
     if arb:
+        # same profiles as spawn_masqiller.launch.py (leveler_profile / leveler_imu), plus leveler_params (JSON) for any
+        # other corner_leveler parameter. width_command is always forced off here: reconfig_policy is the only width
+        # writer; the leveler's /corner_leveler/width_hint is read by the policy as a minimum-width requirement.
+        lev = {'level_body': a('level_body') == 'true', 'imu_topic': imu}
+        if a('leveler_profile') == 'load_balance':
+            lev.update({'load_mode': 'load', 'lean_mode': 'centre', 'traction_mode': True, 'width_hint': True,
+                        'tilt_source': 'auto', 'yaw_feedforward': True})
+        if a('leveler_imu'):
+            lev.update({'imu_topic': a('leveler_imu'), 'tilt_source': 'auto'})
+        if a('leveler_params'):
+            lev.update(json.loads(a('leveler_params')))
+        lev['width_command'] = False
         nodes += [
             Node(package='masqiller_description', executable='corner_leveler.py', name='corner_leveler', output='screen',
-                 parameters=[sim, {'level_body': a('level_body') == 'true'}],
+                 parameters=[sim, lev],
                  remappings=[('/lift_controller/commands', '/corner_leveler/lift_commands'),
-                             ('/ride_height', '/reconfig/ride_height')] + ([('/imu/data', imu)] if imu != '/imu/data' else [])),
+                             ('/ride_height', '/reconfig/ride_height')]),
             Node(package=PKG, executable='lift_arbiter.py', name='lift_arbiter', output='screen',
                  parameters=[cfg, sim, {'base_topic': '/reconfig/ride_height'}])]
     if a('bt') == 'true':
@@ -62,6 +77,11 @@ def generate_launch_description():
         DeclareLaunchArgument('fixed_height', default_value='', description='mode fixed: ride height (m)'),
         DeclareLaunchArgument('arbiter', default_value='true', description='run corner_leveler + lift_arbiter'),
         DeclareLaunchArgument('level_body', default_value='true', description='leveler levels roll/pitch (lean)'),
+        DeclareLaunchArgument('leveler_profile', default_value='default',
+                              description='corner_leveler profile: default | load_balance (as spawn_masqiller.launch.py)'),
+        DeclareLaunchArgument('leveler_imu', default_value='', description="leveler IMU topic (tilt_source auto)"),
+        DeclareLaunchArgument('leveler_params', default_value='', description='JSON dict of extra corner_leveler params '
+                              '(width_command is always forced false: the policy is the only width writer)'),
         DeclareLaunchArgument('imu_topic', default_value='/imu/data', description='/imu/data_filtered with sensor noise'),
         DeclareLaunchArgument('bt', default_value='false', description='run mission_bt.py'),
         DeclareLaunchArgument('backend', default_value='follow', description='follow | nav2'),

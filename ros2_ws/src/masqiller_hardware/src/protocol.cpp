@@ -17,6 +17,15 @@ void put_f32(std::vector<uint8_t> & b, float v)
   for (int i = 0; i < 4; ++i) {b.push_back(static_cast<uint8_t>((u >> (8 * i)) & 0xFF));}
 }
 uint16_t get_u16(const uint8_t * p) {return static_cast<uint16_t>(p[0] | (p[1] << 8));}
+void put_u32(std::vector<uint8_t> & b, uint32_t v)
+{
+  for (int i = 0; i < 4; ++i) {b.push_back(static_cast<uint8_t>((v >> (8 * i)) & 0xFF));}
+}
+uint32_t get_u32(const uint8_t * p)
+{
+  return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) | (static_cast<uint32_t>(p[2]) << 16) |
+         (static_cast<uint32_t>(p[3]) << 24);
+}
 float get_f32(const uint8_t * p)
 {
   uint32_t u = static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
@@ -208,6 +217,126 @@ void Parser::scan()
     buf_.erase(buf_.begin(), buf_.begin() + total);
     ready_.push_back(std::move(f));
   }
+}
+
+// ------------------------------------------------------------------------------------------------ v2
+const char * fsm_name(uint8_t fsm)
+{
+  static const char * n[] = {"BOOT", "UNHOMED", "HOMING", "READY", "DRIVING", "FAULT", "ESTOP"};
+  return fsm < 7 ? n[fsm] : "?";
+}
+
+std::string fault_names(uint32_t faults)
+{
+  static const char * n[32] = {
+    "ESTOP_HW", "ESTOP_SW", "HEARTBEAT", "DISABLED", "VNH_DIAG", "OVERCURRENT", "OT_MOTOR", "OT_DRIVER",
+    "LV_STOP", "LV_LIMIT", "LV_WARN", "OT_LIMIT", "OT_WARN", "NO_HOST_YET", "", "",
+    "IMU_A", "IMU_B", "IMU_C", "ENCODER", "INA226", "STEP_LOSS", "HOMING_FAIL", "LOOP_OVERRUN",
+    "UNCALIBRATED", "NO_SAVED_POS", "WHEEL_POLARITY", "", "", "", "", ""};
+  std::string s;
+  for (int b = 0; b < 32; ++b) {
+    if ((faults & (1u << b)) && n[b][0]) {s += (s.empty() ? "" : ",") + std::string(n[b]);}
+  }
+  return s;
+}
+
+std::vector<uint8_t> encode_state2(const StateMsg & s)
+{
+  std::vector<uint8_t> p;
+  put_u32(p, s.t_us);
+  put_u8(p, s.status);
+  put_u8(p, s.fsm);
+  put_u32(p, s.faults);
+  put_u16(p, s.vbat_mv);
+  put_u16(p, static_cast<uint16_t>(s.ibat_10ma));
+  put_u8(p, static_cast<uint8_t>(s.axes.size()));
+  for (const auto & a : s.axes) {
+    put_u8(p, a.axis);
+    put_u8(p, a.flags);
+    put_f32(p, a.pos);
+    put_f32(p, a.vel);
+    put_f32(p, a.effort);
+  }
+  return encode_frame(STATE2, s.seq, p);
+}
+
+bool decode_state2(const Frame & f, StateMsg & out)
+{
+  const auto & p = f.payload;
+  if (f.type != STATE2 || p.size() < 15) {return false;}
+  const size_t n = p[14];
+  if (p.size() != 15 + n * 14) {return false;}
+  out.v2 = true;
+  out.seq = f.seq;
+  out.t_us = get_u32(&p[0]);
+  out.status = p[4];
+  out.fsm = p[5];
+  out.faults = get_u32(&p[6]);
+  out.vbat_mv = get_u16(&p[10]);
+  out.ibat_10ma = static_cast<int16_t>(get_u16(&p[12]));
+  out.axes.resize(n);
+  for (size_t i = 0; i < n; ++i) {
+    const uint8_t * a = &p[15 + i * 14];
+    out.axes[i].axis = a[0];
+    out.axes[i].flags = a[1];
+    out.axes[i].pos = get_f32(a + 2);
+    out.axes[i].vel = get_f32(a + 6);
+    out.axes[i].effort = get_f32(a + 10);
+  }
+  return true;
+}
+
+std::vector<uint8_t> encode_imu(const std::vector<ImuSample> & samples)
+{
+  std::vector<uint8_t> p;
+  put_u8(p, static_cast<uint8_t>(samples.size()));
+  for (const auto & s : samples) {
+    put_u32(p, s.t_us);
+    put_u8(p, s.imu);
+    put_u8(p, s.flags);
+    for (float v : s.acc) {put_f32(p, v);}
+    for (float v : s.gyr) {put_f32(p, v);}
+  }
+  return encode_frame(IMU, 0, p);
+}
+
+bool decode_imu(const Frame & f, std::vector<ImuSample> & out)
+{
+  const auto & p = f.payload;
+  if (f.type != IMU || p.empty()) {return false;}
+  const size_t n = p[0];
+  if (p.size() != 1 + n * 30) {return false;}
+  out.resize(n);
+  for (size_t i = 0; i < n; ++i) {
+    const uint8_t * a = &p[1 + i * 30];
+    out[i].t_us = get_u32(a);
+    out[i].imu = a[4];
+    out[i].flags = a[5];
+    for (int k = 0; k < 3; ++k) {out[i].acc[k] = get_f32(a + 6 + 4 * k); out[i].gyr[k] = get_f32(a + 18 + 4 * k);}
+  }
+  return true;
+}
+
+std::vector<uint8_t> encode_calib(uint8_t seq, uint16_t axis_mask)
+{
+  std::vector<uint8_t> p;
+  put_u16(p, axis_mask);
+  return encode_frame(CALIB, seq, p);
+}
+
+bool decode_calib(const Frame & f, uint16_t & mask)
+{
+  if (f.type != CALIB || f.payload.size() != 2) {return false;}
+  mask = get_u16(f.payload.data());
+  return true;
+}
+
+std::vector<uint8_t> encode_pong(uint8_t seq, uint8_t version, uint8_t fw_major, uint8_t fw_minor, uint8_t n_axes,
+  uint32_t t_us)
+{
+  std::vector<uint8_t> p = {version, fw_major, fw_minor, n_axes};
+  if (version >= 2) {put_u32(p, t_us);}
+  return encode_frame(PONG, seq, p);
 }
 
 }  // namespace masqiller_hardware::protocol

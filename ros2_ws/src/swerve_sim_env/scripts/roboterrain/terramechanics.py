@@ -313,11 +313,15 @@ SOILS = {
     'dry_sand': Soil('dry_sand', n=1.1, kc=0.99e3, kphi=1528.43e3, c=1.04e3, phi_deg=28.0, K=0.010,
                      gamma=15.7e3, n1=0.15, mp_alpha=0.25,
                      source='Wong 2008 Tab. 2.3: dry sand (Land Locomotion Lab), 0 % moisture; K firm sand 1 cm'),
+    # diameter-dependent pressure-sinkage p = k^ z^n D^m (Meirion-Griffith & Spenko 2011), m = -0.5: the form with
+    # the lowest leave-one-wheel-out error (0.120 vs 0.139 for Bekker). kphi is the Bekker-form value of the same fit
+    # (kept for the band / closed-form comparisons; at D 0.2 m both forms give the same pressure).
     'loose_sand': Soil('loose_sand', n=0.7, kc=0.0, kphi=241.67e3, c=0.0, phi_deg=39.0, K=0.007,
-                       gamma=14.6e3, n1=0.15, mp_alpha=0.25,
-                       source='CALIBRATED: Toyoura sand (rho 1.49 g/cm3), joint fit of this model to the 5 lugged '
-                              'small wheels of Sutoh et al. 2010 (D 116-327 mm, 29.4 N; leave-one-wheel-out slip '
-                              'RMSE 0.14); n1 from the sinkage-slip shape of Abubakar et al. 2023. '
+                       gamma=14.6e3, n1=0.15, mp_alpha=0.25, form='mgs2011', k_hat=108076.32, m_hat=-0.5,
+                       source='CALIBRATED: Toyoura sand (rho 1.49 g/cm3), joint fit of this model (MG&S 2011 '
+                              'diameter-dependent sinkage, m -0.5) to the 5 lugged small wheels of Sutoh et al. 2010 '
+                              '(D 116-327 mm, 29.4 N; leave-one-wheel-out slip RMSE 0.12); n1 from the sinkage-slip '
+                              'shape of Abubakar et al. 2023. '
                               '~/swerve_metrics/research/terramechanics/validation.json'),
     'firm_sand': Soil('firm_sand', n=0.793, kc=102e3, kphi=5301e3, c=1.3e3, phi_deg=31.1, K=0.012,
                       gamma=16.5e3, n1=0.15, mp_alpha=0.25,

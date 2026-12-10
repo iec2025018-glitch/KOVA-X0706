@@ -336,7 +336,7 @@ def figures(res):
         sl = math.degrees(math.atan(mu)); ax.axhline(sl, color='#bbb', lw=0.7, ls=(0, (4, 3)))
         ax.text(700, sl, f' {s}', va='center', fontsize=6.5, color='#555')
     ax.set_xlabel('Track width (mm)'); ax.set_ylabel('Steepest safe side slope (°)'); ax.set_xlim(220, 760)
-    ax.legend(fontsize=7, frameon=False, loc='lower right')
+    ax.legend(fontsize=7, frameon=False, loc='upper left')
     ax.set_title('Leaning lets the narrow track take the slopes only the mid track could', fontsize=8.5, loc='left')
     for s in ('top', 'right'):
         ax.spines[s].set_visible(False)

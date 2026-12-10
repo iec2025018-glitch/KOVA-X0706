@@ -90,11 +90,11 @@ DEFAULTS = dict(
                               # after (accelerometer integration under-reads the ramps in Gazebo: impulsive servo
                               # accelerations sampled at 100 Hz, lever-arm pitch terms)
     vref_limit=True,          # rate-limit the wheel-derived reference to the physical body acceleration
-    a_body_max=0.8,           # m/s^2: 4 tau_stall / (r m) = 0.72 for the 330 rpm motor at 15 kg, +10 %
+    a_body_max=0.8,           # m/s^2 (+ uphill gravity): 4 tau_stall / (r m) = 0.72 for the 330 rpm motor at 15 kg
     impact_acc=1.0,           # m/s^2: raw IMU horizontal accel above this (and a_lim) = real hard stop, follow
     impact_window=0.15,       # s
     a_slide_min=0.05,         # m/s^2: the skid reference decays at least this fast (on a slope) ...
-    a_slide_flat=0.3,         # ... and at least this minus g sin(tilt): a flat slide needs mu > 0.03
+    a_slide_flat=0.3,         # ... and at least this minus the downhill gravity: a flat slide needs mu > 0.03
     skid_window=0.1,          # s: wheel-speed drop measured over this window ...
     skid_margin=0.04,         # m/s: ... must exceed a_lim * window + this (encoder quantization)
     skid_cmd_window=0.25,     # s: ... and the wheel command must have stepped down within this
@@ -171,6 +171,7 @@ class Observer:
         s.t_over = None
         s.araw = []                # (t, |horizontal accel|) raw, incl. contact spikes, for the impact test
         s.a_f = [0.0, 0.0]         # spike-filtered horizontal accel (body), low-passed acc_tau
+        s.g_b = (0.0, 0.0, -P['gravity'])   # gravity in the body frame (last IMU attitude)
 
     def a_peak(s, t):
         return max((a for tt, a in s.araw if tt > t - s.P['impact_window']), default=0.0)
@@ -189,6 +190,7 @@ class Observer:
         s.t = t
         qi = (-q[0], -q[1], -q[2], q[3])
         g_b = qrot(qi, (0.0, 0.0, -P['gravity']))
+        s.g_b = g_b
         a = [f[0] + g_b[0] - s.bias[0], f[1] + g_b[1] - s.bias[1], f[2] + g_b[2]]
         s.araw = [x for x in s.araw if x[0] > t - P['impact_window']] + [(t, math.hypot(a[0], a[1]))]
         s.hist = (s.hist + [a])[-5:]
@@ -372,9 +374,12 @@ class Detector:
                 s.t_brake = t
             braking = s.t_brake is not None and t - s.t_brake < P['brake_hold']
             rp = (imu['roll'], imu['pitch']) if imu is not None else (0.0, 0.0)
-            a_lim = P['a_body_max'] + P['gravity'] * math.hypot(math.sin(rp[0]), math.sin(rp[1]))
-            impact = s.obs.a_peak(t) > max(a_lim, P['impact_acc'])
             ve, vr = math.hypot(ex, ey), (math.hypot(*s.vref) if s.vref is not None else 0.0)
+            # gravity along the direction of travel (body frame): uphill it adds to the braking, downhill not
+            ux, uy = (s.vref[0] / vr, s.vref[1] / vr) if vr > 1e-3 else ((ex / ve, ey / ve) if ve > 1e-3 else (1.0, 0.0))
+            g_al = s.obs.g_b[0] * ux + s.obs.g_b[1] * uy
+            a_lim = P['a_body_max'] + max(0.0, -g_al)
+            impact = s.obs.a_peak(t) > max(a_lim, P['impact_acc'])
             cm = sum(abs(c) for c in cmd) / 4 * r if cmd is not None else 0.0
             s.ve_hist = [h for h in s.ve_hist if h[0] >= t - P['skid_window']] + [(t, ve, ex, ey, cm)]
             h0 = s.ve_hist[0]
@@ -403,7 +408,7 @@ class Detector:
                 ux, uy = s.vref[0] / vr, s.vref[1] / vr
                 af = s.obs.a_f
                 # a slide on flat ground decelerates at least at mu g; less only where gravity drives it downhill
-                a_min = max(P['a_slide_min'], P['a_slide_flat'] - P['gravity'] * math.hypot(math.sin(rp[0]), math.sin(rp[1])))
+                a_min = max(P['a_slide_min'], P['a_slide_flat'] - max(0.0, g_al))
                 a_dec = clamp(-(af[0] * ux + af[1] * uy), a_min, a_lim)
                 vn = max(vr - a_dec * dt, 0.0)
                 s.vref = [ux * vn, uy * vn]

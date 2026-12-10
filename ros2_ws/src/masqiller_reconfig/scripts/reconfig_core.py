@@ -60,7 +60,9 @@ DEFAULTS = dict(
     tip_reserve_deg=10.0,             # RQ1 / A7 reserve
     grip_reserve_deg=2.0,
     grade_on_deg=3.0,
-    climb_max_deg=6.0,                # JGB37-520 330 rpm: ~4-8 deg hold (A5); above: flag climb_limited
+    climb_max_deg=4.0,                # JGB37-520 330 rpm on VNH5019, catalogue torque: ~4 deg hold (A5, 11 Dec);
+                                      # above: flag climb_limited (the motor, not tipping, limits climbing)
+    v_climb=0.10,                     # m/s on grades between grade_on_deg and climb_max_deg (the motor is near stall)
     step_on=0.020, step_climb_max=0.040,   # m; climb_max from the probe (see REPORT); above: flag step_too_high
     rough_on=0.010, rough_raise=0.020,
     hole_on=0.08, hole_max=0.20,      # m unseen band: >= hole_on is a ditch, >= hole_max swallows an axle
@@ -275,15 +277,16 @@ class Policy:
                         r['flag'] = 'tip_limited'
                         w = W_MAX
                     r['w_min'] = w
-                    if P['lean']:   # lift travel for the leveler to lean the body level across the slope
-                        r['h_max'] = max(H_MIN, H_MAX - 2 * (hy0 + max(w, 0.0)) * math.tan(math.radians(phi)))
-                    else:
-                        r['h_max'] = H_MIN
+                    # common lift to 0 on any side slope: it leaves the leveler all 80 mm to lean, and the static
+                    # model (load-balancing agent, 11 Dec) puts the cost of a 40 mm base at 5-11 deg of tip margin
+                    r['h_max'] = H_MIN
                     R.append(r)
                 grade = d.get('grade_deg', float('nan'))
                 if math.isfinite(grade) and abs(grade) >= P['grade_on_deg']:
                     r = dict(u=u, kind='grade', val=round(grade, 1),
                              h_max=max(H_MIN, H_MAX - 2 * hx * math.tan(math.radians(abs(grade)))) if P['lean'] else H_MIN)
+                    if grade > 0:
+                        r['v_cap'] = P['v_climb']
                     if grade > P['climb_max_deg']:
                         r['flag'] = 'climb_limited'
                     R.append(r)
@@ -353,6 +356,10 @@ class Policy:
             w_need = self.tip.width_for_side(abs(roll), h, P['tip_reserve_deg'])
             R.append(dict(u=0.0, kind='roll', val=round(roll, 1), w_min=W_MAX if w_need is None else w_need,
                           v_cap=P['v_side_lean'] if P['lean'] else None))
+        # corner_leveler width hint (load-balancing profile: narrowest track that covers the ground roll with
+        # leaning). The leveler never writes the width itself under this stack: its hint is one more requirement.
+        if st.get('w_hint') is not None:
+            R.append(dict(u=0.0, kind='leveler_hint', val=round(st['w_hint'], 3), w_min=min(W_MAX, st['w_hint']), no_wait=True))
         # live margin
         m = st.get('margin')
         if m is not None and m < P['margin_low']:

@@ -1,4 +1,4 @@
-// Masqiller motor-board link protocol (host <-> ESP32/STM32 boards), version 1.
+// Masqiller board link protocol (host <-> boards), version 2 (v1 frames unchanged; v1 boards still accepted).
 //
 // Binary, little-endian, one frame per message:
 //
@@ -37,7 +37,17 @@
 //                        bit6 OVERCURRENT, bit7 OVERTEMP
 //                effort: motor current in mA (DC) or 0 (steppers without current sensing)
 //   0x82 ACK     u8 acked_type, u8 code (0 = ok, 1 = bad axis, 2 = busy, 3 = estop, 4 = bad length)
-//   0x84 PONG    u8 protocol_version, u8 fw_major, u8 fw_minor, u8 n_axes
+//   0x84 PONG    u8 protocol_version, u8 fw_major, u8 fw_minor, u8 n_axes  (v2: + u32 board time [us])
+//
+// Version 2 additions (Teensy 4.1 single board, firmware/masqiller_teensy; the firmware codec is cross-checked
+// against this file by firmware/masqiller_teensy/test/host):
+//   CMD mode 3 = DUTY (bring-up only): open-loop duty -1..1 on a wheel.
+//   0x05 CALIB   u16 axis_mask: store the current absolute-encoder reading of these axes as joint zero (EEPROM). ACK.
+//   0x86 STATE2  reply to every CMD from a v2 board (instead of STATE):
+//                u32 t_us (board clock at the sample), u8 status (as STATE), u8 fsm (Fsm), u32 faults (bits 0..13:
+//                board safety core, 16..26: SysFault), u16 vbat_mv, i16 ibat [10 mA], u8 n, n x axis (as STATE)
+//   0x83 IMU     u8 n, n x {u32 t_us, u8 imu, u8 flags (1 OK, 2 DUP, 4 FAIL), f32 acc[3] m/s^2, f32 gyr[3] rad/s}
+//                sent by the board on its own at the IMU rate (400 Hz, 3 samples per frame)
 #pragma once
 
 #include <array>
@@ -46,6 +56,7 @@
 #include <cstring>
 #include <deque>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace masqiller_hardware::protocol
@@ -53,7 +64,8 @@ namespace masqiller_hardware::protocol
 
 constexpr uint8_t SYNC0 = 0xA5;
 constexpr uint8_t SYNC1 = 0x5A;
-constexpr uint8_t VERSION = 1;
+constexpr uint8_t VERSION = 2;
+constexpr uint8_t MIN_VERSION = 1;   // oldest board protocol the host still speaks
 constexpr size_t MAX_PAYLOAD = 240;
 constexpr size_t HEADER = 5;   // SYNC0 SYNC1 LEN TYPE SEQ
 constexpr size_t TRAILER = 2;  // CRC
@@ -64,13 +76,28 @@ enum MsgType : uint8_t
   HOME = 0x02,
   CONFIG = 0x03,
   PING = 0x04,
+  CALIB = 0x05,
   STATE = 0x81,
   ACK = 0x82,
+  IMU = 0x83,
   PONG = 0x84,
+  STATE2 = 0x86,
 };
 
 enum CmdFlags : uint8_t { CMD_ENABLE = 0x01, CMD_SW_ESTOP = 0x02, CMD_CLEAR_FAULTS = 0x04 };
-enum AxisMode : uint8_t { MODE_STOP = 0, MODE_POSITION = 1, MODE_VELOCITY = 2 };
+enum AxisMode : uint8_t { MODE_STOP = 0, MODE_POSITION = 1, MODE_VELOCITY = 2, MODE_DUTY = 3 };
+// v2 board state machine (STATE2 fsm)
+enum Fsm : uint8_t { FSM_BOOT = 0, FSM_UNHOMED = 1, FSM_HOMING = 2, FSM_READY = 3, FSM_DRIVING = 4, FSM_FAULT = 5,
+  FSM_ESTOP = 6 };
+// v2 STATE2 faults: bits 0..13 = board safety core (masq::Fault), plus
+enum SysFault : uint32_t
+{
+  SF_IMU0 = 1u << 16, SF_IMU1 = 1u << 17, SF_IMU2 = 1u << 18, SF_ENC = 1u << 19, SF_INA226 = 1u << 20,
+  SF_STEP_LOSS = 1u << 21, SF_HOMING = 1u << 22, SF_OVERRUN = 1u << 23, SF_UNCALIBRATED = 1u << 24,
+  SF_NO_SAVED_POS = 1u << 25, SF_POLARITY = 1u << 26
+};
+const char * fsm_name(uint8_t fsm);
+std::string fault_names(uint32_t faults);   // comma list of the set bits
 enum StatusFlags : uint8_t
 {
   STATUS_HW_ESTOP = 0x01, STATUS_WATCHDOG = 0x02, STATUS_UNDERVOLT = 0x04, STATUS_FAULT = 0x08,
@@ -112,7 +139,23 @@ struct StateMsg
   uint8_t status = 0;
   uint16_t vbat_mv = 0;
   std::vector<AxisState> axes;
+  // v2 (STATE2) only
+  bool v2 = false;
+  uint32_t t_us = 0;
+  uint8_t fsm = 0;
+  uint32_t faults = 0;
+  int16_t ibat_10ma = 0;
 };
+
+struct ImuSample
+{
+  uint32_t t_us = 0;
+  uint8_t imu = 0;
+  uint8_t flags = 0;
+  float acc[3] = {0.f, 0.f, 0.f};
+  float gyr[3] = {0.f, 0.f, 0.f};
+};
+enum ImuFlags : uint8_t { IMU_OK = 0x01, IMU_DUP = 0x02, IMU_FAIL = 0x04 };
 
 struct Frame
 {
@@ -137,6 +180,16 @@ bool decode_state(const Frame & f, StateMsg & out);
 bool decode_cmd(const Frame & f, uint8_t & flags, std::vector<AxisCommand> & out);
 bool decode_home(const Frame & f, uint16_t & mask);
 bool decode_config(const Frame & f, uint16_t & watchdog_ms, std::vector<AxisConfig> & out);
+
+// v2
+std::vector<uint8_t> encode_state2(const StateMsg & s);
+std::vector<uint8_t> encode_imu(const std::vector<ImuSample> & samples);
+std::vector<uint8_t> encode_calib(uint8_t seq, uint16_t axis_mask);
+std::vector<uint8_t> encode_pong(uint8_t seq, uint8_t version, uint8_t fw_major, uint8_t fw_minor, uint8_t n_axes,
+  uint32_t t_us);
+bool decode_state2(const Frame & f, StateMsg & out);
+bool decode_imu(const Frame & f, std::vector<ImuSample> & out);
+bool decode_calib(const Frame & f, uint16_t & mask);
 
 /// Incremental byte-stream parser: feed() any number of bytes, then pop complete, CRC-checked frames.
 /// Garbage and corrupted frames are skipped (counted in crc_errors / dropped_bytes).

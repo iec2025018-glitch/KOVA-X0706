@@ -32,6 +32,9 @@ class Rec(Node):
     def __init__(s):
         super().__init__('physics_check', parameter_overrides=[Parameter('use_sim_time', value=True)])
         s.pub = s.create_publisher(Twist, '/cmd_vel', 10)
+        import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from cmd_keepalive import CmdKeepAlive
+        s.ka = CmdKeepAlive(s.pub)   # keeps /cmd_vel alive while gt() blocks at the sample marks
         s.log = []
         s.create_subscription(JointState, '/joint_states', s.on_js, 100)
 
@@ -49,16 +52,16 @@ class Rec(Node):
 
     def drive(s, vx, vy, wz, sim_s):
         """publish for sim_s sim-seconds; ground truth at 40 % and 95 % of the run"""
-        t = Twist(); t.linear.x, t.linear.y, t.angular.z = float(vx), float(vy), float(wz)
+        s.ka.set(vx, vy, wz)
         t0 = s.now(); i0 = len(s.log); marks = [0.4, 0.95]; samples = []; tilt = 0.0
         while s.now() - t0 < sim_s:
-            s.pub.publish(t); rclpy.spin_once(s, timeout_sec=0.02)
+            rclpy.spin_once(s, timeout_sec=0.02)
             if marks and s.now() - t0 >= marks[0] * sim_s:
                 marks.pop(0); g = gt(); g['sim'] = s.now(); samples.append(g)
                 tilt = max(tilt, abs(g['roll']), abs(g['pitch']))
-        z = Twist(); t1 = s.now()
+        s.ka.set(); t1 = s.now()
         while s.now() - t1 < 1.0:
-            s.pub.publish(z); rclpy.spin_once(s, timeout_sec=0.02)
+            rclpy.spin_once(s, timeout_sec=0.02)
         return samples, s.log[i0:], tilt
 
 

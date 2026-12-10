@@ -1,9 +1,9 @@
-# B5/D3 terrain proprioception + stuck detection (scripts/terrain_proprioception.py).
-# Tuned on the validation_courses sim runs (motor_model:=true, jgb37_520_12v_330rpm / 107rpm, VNH5019):
-# ~/swerve_metrics/masqiller_tests/slip/RESULTS.md. Generated from the script's DEFAULTS (same values);
-# the comments there document every key.
-# 107 rpm gearmotor (ratio 56): current_kout 0.2581, current_i0 0.06, current_stall_torque 0.294.
-# L298N (no current sense): torque_source: none.  Robot without the sim: degrade: false (it is a sim-only layer).
+# B5/D3 terrain proprioception + stuck/slip detection (scripts/terrain_proprioception.py).
+# Tuned on validation_courses sim runs, motor_model:=true jgb37_520_12v_330rpm + VNH5019 (the robot's motor):
+# ~/swerve_metrics/masqiller_tests/slip/RESULTS.md. Generated from the script's DEFAULTS (same values); the
+# comments there document every key.
+# Other gearmotor: current_kout = Kt N eta, current_i0, current_stall_torque, a_body_max = 4 tau_stall / (r m).
+# L298N (no current sense): torque_source: none.  degrade: sim-only input-degradation layer (keep false).
 terrain_proprioception:
   ros__parameters:
     rate: 50.0
@@ -52,6 +52,19 @@ terrain_proprioception:
     decouple_vmax: 0.06                     # m/s: the observer may only decouple to say "stopped" (|v_obs| under this) ...
     rock_gyro: 0.25                         # rad/s: ... and not while the body rocks (roll/pitch rate: lever-arm and impact terms)
     cmd_steady_s: 0.3                       # s: the observer hard-syncs to the EKF while the wheel commands change and this long
+    vref_limit: true                        # rate-limit the wheel-derived reference to the physical body acceleration
+    a_body_max: 0.8                         # m/s^2 (+ uphill gravity): 4 tau_stall / (r m) = 0.72 for the 330 rpm motor at 15 kg
+    impact_acc: 1.0                         # m/s^2: raw IMU horizontal accel above this (and a_lim) = real hard stop, follow
+    impact_window: 0.15                     # s
+    a_slide_min: 0.05                       # m/s^2: the skid reference decays at least this fast (on a slope) ...
+    a_slide_flat: 0.3                       # ... and at least this minus the downhill gravity: a flat slide needs mu > 0.03
+    skid_window: 0.1                        # s: wheel-speed drop measured over this window ...
+    skid_margin: 0.04                       # m/s: ... must exceed a_lim * window + this (encoder quantization)
+    skid_cmd_window: 0.25                   # s: ... and the wheel command must have stepped down within this
+    skid_cmd_step: 3.0                      # a step = one-cycle drop of the mean wheel command > this x a_lim x dt
+    skid_max_s: 3.0                         # s
+    acc_tau: 0.05                           # s: low-pass on the IMU accel used for the slide deceleration
+    brake_hold: 0.5                         # s: the limit stays armed this long after the motors last braked (wheels stop first)
     kmin_ref: true                          # ground reference = EKF twist x min over driven, gripping wheels of rim / predicted
     kmin_apply: 0.5                         # ... applied only when that ratio is under this (a wheel really stalling, not motor lag)
     recouple_gate: 0.03                     # m/s

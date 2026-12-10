@@ -8,6 +8,7 @@ imu_fusion:
 slip_odometry:
   ros__parameters:
     out_topic: /odom_slip
+    attitude_topic: /imu/attitude_fused           # roll/pitch for consumers that need tilt (elevation mapper)
     imu_topic: /imu/data_fused
     wheel_states_topic: /terrain/wheel_states     # terrain_proprioception (optional; read only)
     motor_state_topic: /motor_model/state         # sim motor model / real VNH5019 current sense (optional)

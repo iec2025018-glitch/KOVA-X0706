@@ -19,7 +19,7 @@ import numpy as np
 
 from masqiller_calibration import results
 from masqiller_calibration.geom import se2, se2_params
-from masqiller_calibration.lidar import Icp2D, mean_scan, to_xy
+from masqiller_calibration.lidar import ICP_MIN_RANGE, Icp2D, mean_scan, to_xy
 from masqiller_calibration.nominal import NAMES, WHEEL_COUNTS_PER_REV, module_xy, sensor_joint, wheel_radius_nominal
 from masqiller_calibration.rosio import JS_NAMES, WHEEL, WIDTH, Session, js_arrays, scans_to_arrays
 
@@ -93,7 +93,7 @@ def solve(a):
         else:
             meta = A['scan_meta']
             ra, rb = mean_scan(A['scan_r'], meta), mean_scan(B['scan_r'], meta)
-            Pa, _, _ = to_xy(ra, meta); Pb, _, _ = to_xy(rb, meta)
+            Pa, _, _ = to_xy(ra, meta, min_range=ICP_MIN_RANGE); Pb, _, _ = to_xy(rb, meta, min_range=ICP_MIN_RANGE)
             icp = Icp2D(Pa)
             guess = (np.mean(dth) * nominal_r, 0.0, 0.0)        # lidar moves ~ the body travel
             x, st = icp.align(Pb, init=guess, iters=60)

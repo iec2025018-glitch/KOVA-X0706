@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Set a model pose through the gz UserCommands service (sim only).
   gz_set_pose.py <world> <model> x y z roll pitch yaw
-  gz_set_pose.py <world> imu_jig --face +x|-x|+y|-y|+z|-z     (cube with that plate axis up)"""
+  gz_set_pose.py <world> imu_jig --face +x|-x|+y|-y|+z|-z [x y]     (cube with that plate axis up, at x y)"""
 import math
 import sys
 

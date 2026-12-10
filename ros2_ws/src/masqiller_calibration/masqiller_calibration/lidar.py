@@ -16,8 +16,10 @@ def valid(r, meta):
     return np.isfinite(r) & (r > rmin) & (r < rmax)
 
 
-def to_xy(r, meta, mask=None):
-    a = beam_angles(meta, len(r)); ok = valid(r, meta)
+def to_xy(r, meta, mask=None, min_range=0.0):
+    """scan -> 2D points.  min_range drops returns closer than it (body-fixed parts such as cables, the mast or
+    the width-calibration rods move with the lidar and would pull scan matching towards zero motion)."""
+    a = beam_angles(meta, len(r)); ok = valid(r, meta) & (np.nan_to_num(r, nan=0.0) > min_range)
     if mask is not None:
         ok &= mask
     return np.stack([r[ok] * np.cos(a[ok]), r[ok] * np.sin(a[ok])], 1), a[ok], r[ok]
@@ -112,14 +114,17 @@ class Icp2D:
         return x, stats
 
 
-def track_poses(scans, meta, ref_index=0, stride=1, chain=True):
+ICP_MIN_RANGE = 0.5
+
+
+def track_poses(scans, meta, ref_index=0, stride=1, chain=True, min_range=ICP_MIN_RANGE):
     """lidar poses (x, y, theta) of each scan in the reference scan's frame (ICP, each scan initialised from the
     previous result)."""
-    ref, _a, _r = to_xy(scans[ref_index], meta)
+    ref, _a, _r = to_xy(scans[ref_index], meta, min_range=min_range)
     icp = Icp2D(ref)
     poses = np.full((len(scans), 3), np.nan); x = np.zeros(3); rms = np.full(len(scans), np.nan)
     for i in range(ref_index, len(scans), stride):
-        P, _a, _r = to_xy(scans[i], meta)
+        P, _a, _r = to_xy(scans[i], meta, min_range=min_range)
         if len(P) < 50:
             continue
         x, st = icp.align(P, init=x if chain else (0, 0, 0))

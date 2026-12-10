@@ -598,3 +598,13 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - **Tests:** offline 12/12. In the ROS plumbing test, the robot narrowed about 1.2 m before a 560 mm gap and capped speed on a side slope.
 - **Integration issue I sent back:** the load-balancing agent's new corner_leveler modes (including its own width_command) must pass through lift_arbiter, with one width writer only. Capability probes use motor_model:=true.
 - **Throughput:** 21 harnesses are waiting at sim_gate. While the vision run (full Yosemite with cameras, about 6 GB) loads, only about 2 GB is free, so this is the real 15 GB limit, not a leak (/dev/shm is 110 MB). The queue will drain as runs finish.
+
+### 11 Dec ~02:50: Regression findings: invalid pit slip latencies + lint for command gaps
+- **Pit-scenario slip latencies (0.25 s / 0.46 s) are invalid.** Ground-truth logging started at t=30.9 s, after pit_drive_in (10.3-24.0 s) and after pit_wheel_in's drive started (29.0 s). The detector and the replay are fine; the recording started too late. Fixes: sim_slip.py waits for gt_logger before driving, and a new offline check `scenarios_without_gt` catches this. Those pit numbers were never put in this log. The ditch and kerb latencies are unaffected.
+- **New lint `cmd_vel_starvation`:** flagged 3 files.
+  - physics_check.py: fixed with CmdKeepAlive.
+  - a6/grip_test.py: false positive (pose from a subscription; gz is called only on abort). An allow-marker has been requested.
+  - rtf_opt/step_test.py: sent to the RTF agent to fix.
+  - regress sim_vc.py had the same pattern and is fixed.
+- **Slope and wind baselines:** marked PROVISIONAL until the slope_keepalive re-run lands.
+- **Offline tier:** passes in 53 s. The live quick run is waiting at sim_gate (about 22 waiters).

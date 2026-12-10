@@ -50,6 +50,7 @@ EST = ['/odometry/filtered', '/odometry/e_odom_fimu', '/odometry/e_slip', '/odom
        '/odometry/e_slip_vis', '/odometry/fused', '/odom', '/odom_slip', '/lidar_odom', '/visual_odom']
 TWIST_LOG = {'/odom': 10, '/odom_slip': 10, '/lidar_odom': 1, '/visual_odom': 1}   # decimation
 INFO = ['/odom_slip/info', '/lidar_odom/info', '/visual_odom/info']
+ATT = ['/imu/data', '/imu/data_filtered', '/imu/attitude_fused']   # roll/pitch sources (gz /imu/data = ground truth)
 
 
 def wrap(a):
@@ -190,6 +191,10 @@ class Run(Node):
         for topic in INFO:
             s.create_subscription(String, topic, lambda m, t=topic: s.w(['info', t, m.data]), 20)
         s.create_subscription(String, '/terrain/wheel_states', s.on_ws, 10)
+        from sensor_msgs.msg import Imu
+        s.t_att = {}
+        for topic in ATT:
+            s.create_subscription(Imu, topic, lambda m, t=topic: s.on_att(t, m), qos_profile_sensor_data)
         s.t_ws = -1.0
         s.frames = None
         if os.environ.get('FRAMES') == '1':
@@ -211,6 +216,16 @@ class Run(Node):
 
     def now(s):
         return s.get_clock().now().nanoseconds * 1e-9
+
+    def on_att(s, topic, m):
+        t = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
+        if t - s.t_att.get(topic, -1.0) < 0.05 or m.orientation_covariance[0] < 0:
+            return
+        s.t_att[topic] = t
+        q = m.orientation
+        pitch = math.asin(max(-1.0, min(1.0, 2 * (q.w * q.y - q.z * q.x))))
+        roll = math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y))
+        s.w(['att', topic, round(t, 4), round(roll, 6), round(pitch, 6)])
 
     def on_ws(s, m):
         t = s.now()
@@ -406,6 +421,9 @@ def drive_pattern(drv, gt, pat, out_w, speed):
         drv.follow(path)
     elif name == 'ramp':           # loc_arena: up the 10 deg ramp onto the platform and back down in reverse
         for _ in range(rep):
+            # stop halfway up for a static-on-slope attitude sample, then on to the platform
+            drv.follow(densify([(gt.get()[1], -6.0), (-6.0, -6.0)]))
+            drv.hold(6.0)
             drv.follow(densify([(gt.get()[1], -6.0), (-2.3, -6.0)]))
             drv.hold(2.0)
             drv.follow(densify([(gt.get()[1], -6.0), (-10.0, -6.0)]), direction=-1)
@@ -440,7 +458,7 @@ def main():
         bag = start(['ros2', 'bag', 'record', '-s', 'mcap', '-o', os.path.join(DATA, f'{TAG}_bag'), '/scan',
                      '/joint_states', '/imu/data_fused', '/imu/data', '/imu/data_filtered', '/odom', '/odom_slip',
                      '/terrain/wheel_states', '/motor_model/state', '/tf_static', '/camera/camera_info',
-                     '/camera/depth/camera_info', '/lidar_odom', '/visual_odom'], 'bag')
+                     '/camera/depth/camera_info', '/lidar_odom', '/visual_odom', '/imu/attitude_fused'], 'bag')
     t_wall0 = time.time()
     while gt.get() is None and time.time() - t_wall0 < 60:
         time.sleep(0.5)

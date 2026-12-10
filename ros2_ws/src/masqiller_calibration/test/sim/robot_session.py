@@ -3,7 +3,10 @@
 exactly as on the real robot, by calling the CLIs. The sim stands in only for the tape measure / inclinometer
 (/calib/truth/base_pose from truth_node.py) and the accel-scale relay.
 
-  robot_session.py <session_dir> [steps]     steps: comma list of square,camera,crab,tilt,steer,wheel (default all)
+  robot_session.py <session_dir> [steps]
+  steps: comma list of imubench,intrinsics,square,camera,crab,tilt,steer,wheel,width (default all)
+  imubench / intrinsics use the bench jigs at x = 20 m (sub-sessions <session>/imu_bench, <session>/camera_jig);
+  width drives the belt through belt_plant_sim.py (/calib_sim/width_cmd) and reads the calib_rod fixtures.
 """
 import json
 import math
@@ -23,6 +26,8 @@ from masqiller_calibration.rosio import CalibNode  # noqa: E402
 SCR = os.path.join(PKG, 'scripts')
 IMU = 'a=/calib_sim/imu/a/data,b=/calib_sim/imu/b/data,c=/calib_sim/imu/c/data'
 TRUTH = '/calib/truth/base_pose'
+TOOLS = os.path.join(HERE, 'tools')
+ALL = ['imubench', 'intrinsics', 'square', 'camera', 'crab', 'tilt', 'steer', 'wheel', 'width']
 
 
 def sh(args):
@@ -43,11 +48,22 @@ def truth_pose(node, dur=1.0):
 
 def main():
     S = os.path.abspath(sys.argv[1]); os.makedirs(S, exist_ok=True)
-    steps = sys.argv[2].split(',') if len(sys.argv) > 2 else ['square', 'camera', 'crab', 'tilt', 'steer', 'wheel']
+    steps = sys.argv[2].split(',') if len(sys.argv) > 2 else ALL
+    tg = yaml.safe_load(open(os.path.join(PKG, 'worlds', 'calib_room_targets.yaml')))
+    if 'imubench' in steps:
+        B = os.path.join(S, 'imu_bench'); jx, jy = tg['imu_jig_xy']
+        sh([f'{SCR}/calib_imu.py', 'bench-run', '--session', B, '--sim-time', '--duration', '20', '--settle', '3',
+            '--imu-topics', 'a=/calib_sim/jig/a/data,b=/calib_sim/jig/b/data,c=/calib_sim/jig/c/data',
+            '--jig-cmd', f'python3 {TOOLS}/gz_set_pose.py calib_room imu_jig --face {{pose}} {jx} {jy}'])
+    if 'intrinsics' in steps:
+        C = os.path.join(S, 'camera_jig')
+        for cam, n in (('pin', 30), ('fish', 30)):
+            sh([f'{SCR}/calib_camera_intrinsics.py', 'capture', '--session', C, '--name', cam, '--topic',
+                f'/jig/cam_{cam}/image', '--count', str(n), '--poses', '45', '--min-move', '0.0', '--settle', '1.0',
+                '--pose-cmd', f'python3 {TOOLS}/jig_board.py {cam} {{i}}', '--sim-time'])
     node = CalibNode('calib_session', sim_time=True, imu_topics={}, scan_topic='/scan', truth_topic=TRUTH)
     node.wait_for(['scan', 'js', 'truth'], 120)
     node.stop(3.0)
-    tg = yaml.safe_load(open(os.path.join(PKG, 'worlds', 'calib_room_targets.yaml')))
     info = {}
     if 'square' in steps:
         T = truth_pose(node); info['square_base_pose'] = dict(xyz=T[:3, 3].tolist(), rpy=R_to_rpy(T[:3, :3]).tolist())
@@ -81,6 +97,10 @@ def main():
         sh([f'{SCR}/calib_steer_zero.py', 'run', '--session', S, '--sim-time'])
     if 'wheel' in steps:
         sh([f'{SCR}/calib_wheel_radius.py', 'run', '--session', S, '--distance', '1.5', '--speed', '0.15', '--sim-time'])
+    if 'width' in steps:
+        W = os.path.join(S, 'width')
+        sh([f'{SCR}/calib_width.py', 'run', '--session', W, '--cmd-topic', '/calib_sim/width_cmd',
+            '--values=-0.09:0.09:0.03', '--sim-time'])
     print('session done', flush=True)
 
 

@@ -1,0 +1,30 @@
+| soil | variant | z rest mm | z(s=.2) mm | T(s=0) N m | R/W | DP/W s=.2 | motor point s*, DP*/W | all-in | slope max | 1 wheel | 2 wheels | TZ closed form z mm, DP/W(.2) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| dry_sand | bekker | 23.08 | 39.3 (buried) | 0.6236 | 0.665 | -0.207 | -0.521, -0.385 (torque-limited) | no-go | 0.0 | STUCK | STUCK | 32.0, -0.217 |
+| dry_sand | mgs_size_corr | 17.05 | 37.66 | 0.6277 | 0.685 | -0.307 | -0.539, -0.632 (torque-limited) | no-go | 0.0 | STUCK | STUCK |  |
+| loose_sand | bekker | 19.19 | 39.3 (buried) | 0.9191 | 0.691 | -0.121 | -0.546, -0.489 (torque-limited) | no-go | 0.0 | STUCK | STUCK |  |
+| loose_sand | reece | 9.99 | 19.31 | 0.601 | 0.469 | 0.005 | -0.254, -0.462 (torque-limited) | no-go | 0.0 | STUCK | STUCK |  |
+| loose_sand | mgs2011 | 19.19 | 39.3 (buried) | 0.9191 | 0.691 | -0.121 | -0.546, -0.489 (torque-limited) | no-go | 0.0 | STUCK | STUCK |  |
+| loose_sand | mgs2013 | 36.51 | 39.3 (buried) | 0.3465 | 0.272 | -0.039 | -0.478, -0.12 (torque-limited) | no-go | 0.0 | go | STUCK |  |
+| firm_sand | bekker | 2.19 | 5.73 | 0.05 | 0.242 | -0.141 | 0.075, -0.181 (torque-limited) | no-go | 0.0 | go | STUCK | 3.6, -0.081 |
+| firm_sand | mgs_size_corr | 1.53 | 4.04 | 0.029 | 0.2 | -0.123 | 0.121, -0.145 (torque-limited) | no-go | 0.0 | go | STUCK |  |
+| sandy_loam | bekker | 5.26 | 13.81 | 0.2087 | 0.392 | -0.168 | -0.109, -0.346 (torque-limited) | no-go | 0.0 | STUCK | STUCK | 8.8, -0.122 |
+| sandy_loam | mgs_size_corr | 3.57 | 9.54 | 0.1204 | 0.319 | -0.153 | -0.015, -0.25 (torque-limited) | no-go | 0.0 | STUCK | STUCK |  |
+| clay | bekker | 2.53 | 6.47 | 0.068 | 0.282 | -0.172 | 0.06, -0.213 (torque-limited) | no-go | 0.0 | go | STUCK | 4.7, -0.116 |
+| clay | mgs_size_corr | 1.59 | 4.07 | 0.0329 | 0.221 | -0.142 | 0.144, -0.155 (torque-limited) | no-go | 0.0 | go | STUCK |  |
+| wet_clay | bekker | 4.99 | 12.09 | 0.0769 | 0.391 | -0.319 | 0.085, -0.329 (torque-limited) | no-go | 0.0 | STUCK | STUCK | 8.4, -0.200 |
+| wet_clay | mgs_size_corr | 3.39 | 8.13 | 0.0418 | 0.314 | -0.264 | 0.216, -0.262 (torque-limited) | no-go | 0.0 | STUCK | STUCK |  |
+| compact_sand(verif.) | bekker | 2.19 | 4.8 | 0.1758 | 0.238 | 0.102 | -0.027, -0.168 (torque-limited) | no-go | 0.0 | go | STUCK | 3.6, +0.100 |
+| compact_sand(verif.) | mgs_size_corr | 1.53 | 3.4 | 0.1065 | 0.199 | 0.087 | 0.001, -0.127 (torque-limited) | no-go | 0.0 | go | STUCK |  |
+| yos0_dry_meadow | bekker | 5.26 | 12.18 | 0.2087 | 0.392 | -0.163 | -0.093, -0.329 (torque-limited) | no-go | 0.0 | STUCK | STUCK | 8.8, -0.122 |
+| yos0_dry_meadow | mgs_size_corr | 3.57 | 8.33 | 0.1204 | 0.319 | -0.147 | -0.013, -0.248 (torque-limited) | no-go | 0.0 | STUCK | STUCK |  |
+| yos1_wet_marsh | bekker | 1.44 | 3.68 | 0.028 | 0.209 | -0.136 | 0.162, -0.144 (torque-limited) | no-go | 0.0 | go | STUCK | 2.7, -0.089 |
+| yos1_wet_marsh | mgs_size_corr | 0.91 | 2.32 | 0.0135 | 0.165 | -0.111 | 0.247, -0.102 (torque-limited) | no-go | 0.0 | go | STUCK |  |
+| yos3_sand_bank | bekker | 23.08 | 39.3 (buried) | 0.6236 | 0.665 | -0.237 | -0.533, -0.542 (torque-limited) | no-go | 0.0 | STUCK | STUCK | 32.0, -0.217 |
+| yos3_sand_bank | mgs_size_corr | 17.05 | 34.84 | 0.6277 | 0.685 | -0.286 | -0.505, -0.766 (torque-limited) | no-go | 0.0 | STUCK | STUCK |  |
+| yos4_forest_duff | bekker | 1.17 | 3.16 | 0.0178 | 0.195 | -0.138 | 0.237, -0.131 (torque-limited) | no-go | 0.0 | go | STUCK | 2.4, -0.095 |
+| yos4_forest_duff | mgs_size_corr | 0.7 | 1.89 | 0.0081 | 0.149 | -0.108 | 0.336, -0.088 (torque-limited) | no-go | 0.0 | go | STUCK |  |
+| yos5_dirt_trail | bekker | 0.06 | 0.18 | 0.0007 | 0.047 | -0.006 | 0.351, 0.023 (torque-limited) | GO | 1.3 | go | go | 0.1, -0.002 |
+| yos5_dirt_trail | mgs_size_corr | 0.03 | 0.09 | 0.0002 | 0.034 | -0.007 | 0.542, 0.036 (torque-limited) | GO | 2.0 | go | go |  |
+| yos7_riverbed | bekker | 2.06 | 5.02 | 0.0571 | 0.245 | -0.122 | 0.065, -0.176 (torque-limited) | no-go | 0.0 | go | STUCK | 3.7, -0.077 |
+| yos7_riverbed | mgs_size_corr | 1.36 | 3.3 | 0.0302 | 0.197 | -0.103 | 0.12, -0.13 (torque-limited) | no-go | 0.0 | go | STUCK |  |

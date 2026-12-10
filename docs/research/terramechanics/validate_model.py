@@ -282,7 +282,7 @@ def main():
         a.plot(dps, meas, 'o', color=cols[key], label=f'{lab} measured [S10]')
         Wn = W_S10
         dp = dp_curve(replace(cal, n1=0.0), key, Wn)
-        a.plot(dp, SLIPS, '-', color=cols[key], label=f'{lab} model ({FORM[0]} joint fit)')
+        a.plot(dp, SLIPS, '-', color=cols[key], label=f'{lab} model ({res["chosen_form"]} joint fit)')
         dpb = dp_curve(replace(tm.SOILS['dry_sand'], n1=0.0, mp_alpha=0.0), key, Wn)
         a.plot(dpb, SLIPS, ':', color=cols[key], alpha=0.7, label=f'{lab} model (blind, Wong dry sand)')
     for a, t in zip(ax, ('b = 100 mm, three diameters', 'D = 202 mm, three widths (b 100 in left panel)')):

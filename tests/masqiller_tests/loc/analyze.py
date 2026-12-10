@@ -58,10 +58,72 @@ def load(path):
             segs.append(r[1:])
         elif k == 'ws':
             ws.append(r[1:])
+        elif k == 'att':
+            ATTD.setdefault(r[1], []).append(r[2:])
     gt = np.array(sorted(gt))
     pose = {k: np.array(sorted(v)) for k, v in pose.items()}
     tw = {k: np.array(sorted(v)) for k, v in tw.items()}
     return gt, pose, tw, info, pats, segs, ws
+
+
+ATTD = {}
+
+
+def attitude(gt, t0, t1, slope_deg=4.0):
+    """roll/pitch error of each attitude source vs ground truth, split into static/moving x flat/slope.
+    The 2D EKFs (default and fused) publish roll = pitch = 0: their error is the tilt itself (row 'EKF (2D)')."""
+    g = gt[(gt[:, 0] >= t0) & (gt[:, 0] <= t1)]
+    if len(g) < 20:
+        return {}
+    v = np.hypot(np.gradient(g[:, 1], g[:, 0]), np.gradient(g[:, 2], g[:, 0]))
+    v = np.convolve(v, np.ones(15) / 15, mode='same')
+    tilt = np.degrees(np.hypot(g[:, 4], g[:, 5]))
+    cls = np.where(tilt > slope_deg, 'slope', 'flat')
+    mov = np.where(v > 0.02, 'moving', 'static')
+    out = {}
+    srcs = dict(ATTD)
+    srcs['EKF (2D)'] = [[t, 0.0, 0.0] for t in g[::5, 0]]
+    for topic, rows in srcs.items():
+        A = np.array(rows)
+        A = A[(A[:, 0] >= t0) & (A[:, 0] <= t1)]
+        if len(A) < 5:
+            continue
+        gr = np.interp(A[:, 0], g[:, 0], g[:, 4])
+        gp = np.interp(A[:, 0], g[:, 0], g[:, 5])
+        c = np.array([cls[min(np.searchsorted(g[:, 0], t), len(g) - 1)] + '_' + mov[min(np.searchsorted(g[:, 0], t), len(g) - 1)]
+                      for t in A[:, 0]])
+        er, ep = np.degrees(A[:, 1] - gr), np.degrees(A[:, 2] - gp)
+        d = {}
+        for k in sorted(set(c)):
+            m = c == k
+            d[k] = dict(n=int(m.sum()), roll_mean=round(float(er[m].mean()), 3), roll_rms=round(float(np.sqrt((er[m] ** 2).mean())), 3),
+                        pitch_mean=round(float(ep[m].mean()), 3), pitch_rms=round(float(np.sqrt((ep[m] ** 2).mean())), 3),
+                        pitch_maxabs=round(float(np.abs(ep[m]).max()), 3),
+                        gt_pitch_mean=round(float(np.degrees(gp[m]).mean()), 2))
+        out[topic] = d
+    return out
+
+
+def zint(gt, t0, t1):
+    """base z integrated from the body-axis speed and the BODY pitch (what a 2D EKF + IMU-pitch z integrator
+    does) vs ground-truth z, and the same with the PATH slope (direction of the ground-truth velocity)."""
+    g = gt[(gt[:, 0] >= t0) & (gt[:, 0] <= t1)]
+    if len(g) < 20:
+        return {}
+    t = g[:, 0]
+    vel = np.column_stack([np.gradient(g[:, k], t) for k in (1, 2, 3)])
+    p, y = g[:, 5], g[:, 6]
+    xax = np.column_stack([np.cos(p) * np.cos(y), np.cos(p) * np.sin(y), -np.sin(p)])
+    vb = (vel * xax).sum(1)                              # speed along the body x axis
+    dt = np.diff(t, prepend=t[0])
+    z_body = np.cumsum(vb * -np.sin(p) * dt)
+    z_gt = g[:, 3] - g[0, 3]
+    i = int(np.argmax(np.abs(z_gt)))
+    return dict(z_gt_max=round(float(z_gt[i]), 4), z_bodypitch_at_max=round(float(z_body[i]), 4),
+                z_err_at_max_mm=round(1000 * float(z_body[i] - z_gt[i]), 1), z_err_end_mm=round(1000 * float(z_body[-1] - z_gt[-1]), 1),
+                body_pitch_on_slope_deg=round(float(np.degrees(np.median(p[np.abs(np.degrees(p)) > 4]))) if (np.abs(np.degrees(p)) > 4).any() else 0.0, 2),
+                path_slope_on_slope_deg=round(float(np.degrees(np.median(np.arctan2(vel[:, 2], np.hypot(vel[:, 0], vel[:, 1]))[
+                    (np.abs(np.degrees(p)) > 4) & (np.hypot(vel[:, 0], vel[:, 1]) > 0.05)]))) if ((np.abs(np.degrees(p)) > 4) & (np.hypot(vel[:, 0], vel[:, 1]) > 0.05)).any() else 0.0, 2))
 
 
 def windows(pats, segs):
@@ -233,6 +295,9 @@ def main():
                             p90=round(float(np.percentile(slips, 90)), 3) if slips else None, states=dict(states))
         if '--calib' in sys.argv:
             row['_calib'] = calib(gt, tw, t0, t1)
+        if ATTD:
+            row['_attitude'] = attitude(gt, t0, t1)
+            row['_zint'] = zint(gt, t0, t1)
         res[name] = row
     # print
     for name, row in res.items():
@@ -246,6 +311,13 @@ def main():
             print(f"{k:14s} {m['end_m']:7.3f} {m['max_m']:7.3f} {m['drift10']:8.3f}{'*' if m['scaled'] else ' '}"
                   f"{m['drift10_max']:7.3f} {m['yaw10']:6.2f} {m['yaw_end']:7.2f} {m['yaw_max']:7.2f} "
                   f"{m.get('cover', '')} {m.get('rejected', '') or ''}")
+        if row.get('_attitude'):
+            print('  attitude error vs GT (deg):')
+            for k, d in row['_attitude'].items():
+                for c, e in d.items():
+                    print(f"    {k:22s} {c:14s} n={e['n']:5d} pitch mean {e['pitch_mean']:7.3f} rms {e['pitch_rms']:6.3f} "
+                          f"max {e['pitch_maxabs']:6.3f} | roll mean {e['roll_mean']:7.3f} rms {e['roll_rms']:6.3f} (gt pitch {e['gt_pitch_mean']})")
+            print(f"  z integration with body pitch: {row['_zint']}")
         if '_calib' in row:
             for k, c in row['_calib'].items():
                 print(f'  calib {k}: {c}')

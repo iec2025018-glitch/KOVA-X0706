@@ -33,6 +33,9 @@ correlation between inputs of the same EKF, hence opt-in.
 Topics in : /joint_states, imu_topic (default /imu/data_fused: 3 x BMI088, bias-corrected), /terrain/wheel_states
             (String JSON, optional), /motor_model/state (String JSON, optional), learn_ref_topic (Odometry, optional)
 Topics out: out_topic (default /odom_slip, nav_msgs/Odometry, odom -> base_footprint, no TF),
+            attitude_topic (optional, sensor_msgs/Imu): roll/pitch of the internal attitude filter (gyro of the
+            fused IMU + gravity from the accelerometer after removing the body acceleration dv/dt + w x v measured
+            by the wheels, Mahony-style gyro bias integral) and gyro-integrated yaw,
             out_topic + '/info' (String JSON at info_rate: weights, residuals, flags, slip cues)
 The core (class SlipOdomCore) has no ROS dependency; `--selftest` runs it on synthetic slip cases.
 """
@@ -58,6 +61,8 @@ DEFAULTS = dict(
     gyro_bias_learn=True,                 # learn a residual gyro z bias while all wheels stand still
     still_v=0.004, still_s=0.5, bias_tau_s=4.0,
     att_tau_s=1.5,                        # complementary filter time constant (accel tilt correction)
+    att_bias_ki=0.02,                     # 1/s^2: roll/pitch gyro bias integral (Mahony-style)
+    att_comp=True,                        # remove the body acceleration (dv/dt + w x v from the wheels) before the tilt
     k_obs=1.5,                            # 1/s, observer pull toward the wheel twist
     innov_floor=0.04,                     # m/s: observer innovation below this is accel bias / vibration
     k_innov=1.0,                          # sigma added per m/s of innovation above the floor
@@ -91,6 +96,9 @@ class SlipOdomCore:
         self.acc = None
         self.roll = self.pitch = 0.0
         self.att_init = False
+        self.bias_xy = np.zeros(2)
+        self.a_body = np.zeros(3)            # body acceleration from the wheel twist (for the tilt correction)
+        self.t_abody = -1e9
         self.bias_z = 0.0
         self.still_t = 0.0
         # observer
@@ -115,17 +123,24 @@ class SlipOdomCore:
         if self.gz is not None and acc is not None and self.att_init:
             dt = min(max(t - self.t_imu, 0.0), 0.05)
             # roll/pitch: gyro integration (Euler-rate kinematics) + accel tilt correction (complementary)
-            p, q, r = gyro
+            p, q, r = gyro[0] - self.bias_xy[0], gyro[1] - self.bias_xy[1], gyro[2]
             cr, sr = math.cos(self.roll), math.sin(self.roll)
             tp = math.tan(self.pitch)
             self.roll += dt * (p + (q * sr + r * cr) * tp)
             self.pitch += dt * (q * cr - r * sr)
             ax, ay, az = acc
+            if P['att_comp'] and t - self.t_abody < 0.1:
+                # specific force = a_body - g_body: remove the motion part so only gravity is left
+                ax, ay, az = ax - self.a_body[0], ay - self.a_body[1], az - self.a_body[2]
             nrm = math.sqrt(ax * ax + ay * ay + az * az)
             if abs(nrm - G) < 0.15 * G:       # skip the correction during shocks / strong manoeuvres
                 k = dt / P['att_tau_s']
-                self.roll += k * _wrap(math.atan2(ay, az) - self.roll)
-                self.pitch += k * _wrap(math.atan2(-ax, math.hypot(ay, az)) - self.pitch)
+                er = _wrap(math.atan2(ay, az) - self.roll)
+                ep = _wrap(math.atan2(-ax, math.hypot(ay, az)) - self.pitch)
+                self.roll += k * er
+                self.pitch += k * ep
+                # gyro bias (body x, y) from the persistent gravity error (small-angle mapping)
+                self.bias_xy -= P['att_bias_ki'] * dt * np.array([er, ep])
         elif acc is not None and not self.att_init:
             ax, ay, az = acc
             self.roll, self.pitch = math.atan2(ay, az), math.atan2(-ax, math.hypot(ay, az))
@@ -220,6 +235,13 @@ class SlipOdomCore:
             wz_from_gyro = True
         v = np.array([vx, vy])
         speed = float(np.linalg.norm(v))
+        # body acceleration for the attitude filter: d/dt of the wheel twist (low-passed) + w x v (centripetal)
+        if n_in >= 3 and dt > 0:
+            dv = (v - self.v_prev) / dt
+            wzz = gz if gz is not None else wz
+            a_new = np.array([dv[0] - wzz * vy, dv[1] + wzz * vx, 0.0])
+            self.a_body += min(1.0, dt / 0.08) * (a_new - self.a_body)
+            self.t_abody = t
 
         # 3. slip cues
         # 3a IMU velocity observer (body frame, planar)
@@ -299,7 +321,7 @@ class SlipOdomCore:
                     weights=[round(float(x), 3) for x in w], resid=[round(float(x), 4) for x in e],
                     n_in=n_in, rms=rms, innov=self.innov, demand=demand, s_exp=s_exp, slope=slope,
                     yaw_err=yaw_err, gz=gz, bias_z=self.bias_z, states=st, s_hat=s_hat, s_applied=applied,
-                    wz_from_gyro=wz_from_gyro)
+                    wz_from_gyro=wz_from_gyro, roll=self.roll, pitch=self.pitch)
 
 
 # ------------------------------------------------------------------------------------------------ ROS node
@@ -332,6 +354,11 @@ def main():
             self.steers = [n + '_steer_joint' for n in NAMES]
             self.pub = self.create_publisher(Odometry, self.out, 20)
             self.pub_info = self.create_publisher(String, self.out + '/info', 5)
+            # optional: roll/pitch (+ gyro-integrated yaw) as sensor_msgs/Imu, e.g. for the elevation mapper
+            self.att_topic = p('attitude_topic', '')
+            self.pub_att = self.create_publisher(Imu, self.att_topic, 20) if self.att_topic else None
+            self.yaw_att = 0.0
+            self.t_att = None
             self.last_info = -1e9
             self.create_subscription(JointState, p('joint_states_topic', '/joint_states'), self.on_js, 50)
             imu_topic = p('imu_topic', '/imu/data_fused')
@@ -356,7 +383,28 @@ def main():
         def on_imu(self, m):
             acc = None if m.linear_acceleration_covariance[0] < 0 else \
                 (m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z)
-            self.core.on_imu(self.stamp(m), (m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z), acc)
+            t = self.stamp(m)
+            self.core.on_imu(t, (m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z), acc)
+            if self.pub_att is not None and self.core.att_init:
+                if self.t_att is not None:
+                    self.yaw_att += (m.angular_velocity.z - self.core.bias_z) * min(max(t - self.t_att, 0.0), 0.05)
+                self.t_att = t
+                r, pt, y = self.core.roll, self.core.pitch, self.yaw_att
+                cr, sr, cp, sp, cy, sy = (math.cos(r / 2), math.sin(r / 2), math.cos(pt / 2), math.sin(pt / 2),
+                                          math.cos(y / 2), math.sin(y / 2))
+                o = Imu()
+                o.header = m.header
+                o.orientation.x = sr * cp * cy - cr * sp * sy
+                o.orientation.y = cr * sp * cy + sr * cp * sy
+                o.orientation.z = cr * cp * sy - sr * sp * cy
+                o.orientation.w = cr * cp * cy + sr * sp * sy
+                sa = math.radians(0.2) ** 2
+                o.orientation_covariance = [sa, 0.0, 0.0, 0.0, sa, 0.0, 0.0, 0.0, 1e3]
+                o.angular_velocity = m.angular_velocity
+                o.angular_velocity_covariance = m.angular_velocity_covariance
+                o.linear_acceleration = m.linear_acceleration
+                o.linear_acceleration_covariance = m.linear_acceleration_covariance
+                self.pub_att.publish(o)
 
         def on_states(self, m):
             try:

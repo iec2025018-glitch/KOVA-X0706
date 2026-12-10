@@ -122,3 +122,6 @@ def test_validation_regression():
     cal = v['calibrated']
     assert so.phi_deg == pytest.approx(cal['phi_deg']) and so.K == pytest.approx(cal['K'])
     assert so.n == pytest.approx(cal['n']) and so.kphi == pytest.approx(cal['kphi'], rel=1e-3)
+    assert so.form == cal['form']
+    if cal['form'].startswith('mgs'):
+        assert so.k_hat == pytest.approx(cal['k_hat'], rel=1e-4) and so.m_hat == pytest.approx(cal['m_hat'])

@@ -14,6 +14,7 @@ Inputs
   /perception/mu_ahead        std_msgs/Float32 friction ahead (masqiller_perception; NaN / stale = mu_default)
   /perception/terrain_ahead   vision_msgs/Classification (optional: a no-go class ahead is flagged)
   travel_topic (/cmd_vel)     direction of travel (the last non-zero command, latched while stopped)
+  /corner_leveler/width_hint  std_msgs/Float64 (corner_leveler width_hint:=true): a minimum-width requirement
   /reconfig/command           std_msgs/String JSON from the behaviour tree: {"mode": "auto" | "hold" | "set",
                               "width": m, "height": m, "heading": rad (odom, optional travel direction hint)}
 Outputs
@@ -107,6 +108,9 @@ class ReconfigPolicy(Node):
             pass
         self.create_subscription(Twist, travel_topic, self.on_travel, 10)
         self.create_subscription(String, '/reconfig/command', self.on_command, 10)
+        # corner_leveler (load_balance profile, width_hint:=true) suggests a minimum width; consumed as a requirement
+        self.w_hint = None; self.t_hint = None
+        self.create_subscription(Float64, '/corner_leveler/width_hint', self.on_hint, 10)
         qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         if self.declare_parameter('tip_from_urdf', True).value:
             self.create_subscription(String, '/robot_description', self.on_description, qos)
@@ -191,6 +195,10 @@ class ReconfigPolicy(Node):
         if sp > 0.02:
             self.heading_body = math.atan2(m.linear.y, m.linear.x)
 
+    def on_hint(self, m):
+        if math.isfinite(m.data):
+            self.w_hint, self.t_hint = float(m.data), self.get_clock().now()
+
     def on_command(self, m):
         try:
             self.cmd = json.loads(m.data)
@@ -261,7 +269,8 @@ class ReconfigPolicy(Node):
                   roll_deg=math.degrees(self.rp[0]) if self.rp else None,
                   pitch_deg=math.degrees(self.rp[1]) if self.rp else None, mu=mu,
                   slip_count=sum(1 for s in states if s == 'SLIPPING'),
-                  stuck=any(s in ('STUCK', 'HANGING', 'BLOCKED') for s in states), cmd=self.cmd)
+                  stuck=any(s in ('STUCK', 'HANGING', 'BLOCKED') for s in states), cmd=self.cmd,
+                  w_hint=self.w_hint if (self.t_hint is not None and (now - self.t_hint).nanoseconds * 1e-9 < 1.0) else None)
         if self.target is not None:
             st['w_target'], st['h_target'] = self.target
         out = self.pol.decide(bins, st)

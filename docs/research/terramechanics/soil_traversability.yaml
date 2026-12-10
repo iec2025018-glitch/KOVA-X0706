@@ -1,0 +1,614 @@
+# masqiller soil traversability (traversability.py): motor-limited, W 37.7 N/wheel, T_avail 0.108 N m.
+# cost: 254 = lethal (no-go with all wheels in the soil), else 252 x (torque needed / available).
+wheel:
+  r: 0.04
+  b: 0.03
+W: 37.71
+T_avail_Nm: 0.108
+F_rigid_N: 2.7
+soils:
+  dry_sand:
+    bekker:
+      z_rest_mm: 23.08
+      z_s02_mm: 39.3
+      buried: true
+      T_s0_Nm: 0.6236
+      T_s02_Nm: 0.5214
+      R_s0_over_W: 0.665
+      DP_s02_over_W: -0.207
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.521
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.385
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 32.0
+        Rc_over_W: 0.429
+        H_over_W: 0.213
+        DP_over_W: -0.217
+    mgs_size_corr:
+      z_rest_mm: 17.05
+      z_s02_mm: 37.66
+      buried: false
+      T_s0_Nm: 0.6277
+      T_s02_Nm: 0.7256
+      R_s0_over_W: 0.685
+      DP_s02_over_W: -0.307
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.539
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.632
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+  loose_sand:
+    bekker:
+      z_rest_mm: 19.19
+      z_s02_mm: 39.3
+      buried: true
+      T_s0_Nm: 0.9191
+      T_s02_Nm: 0.9314
+      R_s0_over_W: 0.691
+      DP_s02_over_W: -0.121
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.546
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.489
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+    reece:
+      z_rest_mm: 9.99
+      z_s02_mm: 19.31
+      buried: false
+      T_s0_Nm: 0.601
+      T_s02_Nm: 0.758
+      R_s0_over_W: 0.469
+      DP_s02_over_W: 0.005
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.254
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.462
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+    mgs2011:
+      z_rest_mm: 19.19
+      z_s02_mm: 39.3
+      buried: true
+      T_s0_Nm: 0.9191
+      T_s02_Nm: 0.9314
+      R_s0_over_W: 0.691
+      DP_s02_over_W: -0.121
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.546
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.489
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+    mgs2013:
+      z_rest_mm: 36.51
+      z_s02_mm: 39.3
+      buried: true
+      T_s0_Nm: 0.3465
+      T_s02_Nm: 0.2952
+      R_s0_over_W: 0.272
+      DP_s02_over_W: -0.039
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.478
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.12
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+  firm_sand:
+    bekker:
+      z_rest_mm: 2.19
+      z_s02_mm: 5.73
+      buried: false
+      T_s0_Nm: 0.05
+      T_s02_Nm: 0.1983
+      R_s0_over_W: 0.242
+      DP_s02_over_W: -0.141
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.075
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.181
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 3.608
+        Rc_over_W: 0.161
+        H_over_W: 0.08
+        DP_over_W: -0.081
+    mgs_size_corr:
+      z_rest_mm: 1.53
+      z_s02_mm: 4.04
+      buried: false
+      T_s0_Nm: 0.029
+      T_s02_Nm: 0.1575
+      R_s0_over_W: 0.2
+      DP_s02_over_W: -0.123
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.121
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.145
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+  sandy_loam:
+    bekker:
+      z_rest_mm: 5.26
+      z_s02_mm: 13.81
+      buried: false
+      T_s0_Nm: 0.2087
+      T_s02_Nm: 0.4009
+      R_s0_over_W: 0.392
+      DP_s02_over_W: -0.168
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.109
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.346
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 8.829
+        Rc_over_W: 0.255
+        H_over_W: 0.133
+        DP_over_W: -0.122
+    mgs_size_corr:
+      z_rest_mm: 3.57
+      z_s02_mm: 9.54
+      buried: false
+      T_s0_Nm: 0.1204
+      T_s02_Nm: 0.307
+      R_s0_over_W: 0.319
+      DP_s02_over_W: -0.153
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.015
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.25
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+  clay:
+    bekker:
+      z_rest_mm: 2.53
+      z_s02_mm: 6.47
+      buried: false
+      T_s0_Nm: 0.068
+      T_s02_Nm: 0.1819
+      R_s0_over_W: 0.282
+      DP_s02_over_W: -0.172
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.06
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.213
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 4.711
+        Rc_over_W: 0.194
+        H_over_W: 0.078
+        DP_over_W: -0.116
+    mgs_size_corr:
+      z_rest_mm: 1.59
+      z_s02_mm: 4.07
+      buried: false
+      T_s0_Nm: 0.0329
+      T_s02_Nm: 0.1324
+      R_s0_over_W: 0.221
+      DP_s02_over_W: -0.142
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.144
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.155
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+  wet_clay:
+    bekker:
+      z_rest_mm: 4.99
+      z_s02_mm: 12.09
+      buried: false
+      T_s0_Nm: 0.0769
+      T_s02_Nm: 0.1438
+      R_s0_over_W: 0.391
+      DP_s02_over_W: -0.319
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.085
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.329
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 8.392
+        Rc_over_W: 0.249
+        H_over_W: 0.048
+        DP_over_W: -0.2
+    mgs_size_corr:
+      z_rest_mm: 3.39
+      z_s02_mm: 8.13
+      buried: false
+      T_s0_Nm: 0.0418
+      T_s02_Nm: 0.1037
+      R_s0_over_W: 0.314
+      DP_s02_over_W: -0.264
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.216
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.262
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+  compact_sand(verif.):
+    bekker:
+      z_rest_mm: 2.19
+      z_s02_mm: 4.8
+      buried: false
+      T_s0_Nm: 0.1758
+      T_s02_Nm: 0.5201
+      R_s0_over_W: 0.238
+      DP_s02_over_W: 0.102
+      self_propelled_slip: 0.091
+      T_self_propelled_Nm: 0.3611
+      torque_ratio: 3.34
+      motor_slip: -0.027
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.168
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 3.608
+        Rc_over_W: 0.161
+        H_over_W: 0.261
+        DP_over_W: 0.1
+    mgs_size_corr:
+      z_rest_mm: 1.53
+      z_s02_mm: 3.4
+      buried: false
+      T_s0_Nm: 0.1065
+      T_s02_Nm: 0.4408
+      R_s0_over_W: 0.199
+      DP_s02_over_W: 0.087
+      self_propelled_slip: 0.104
+      T_self_propelled_Nm: 0.3038
+      torque_ratio: 2.81
+      motor_slip: 0.001
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.127
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+  yos0_dry_meadow:
+    bekker:
+      z_rest_mm: 5.26
+      z_s02_mm: 12.18
+      buried: false
+      T_s0_Nm: 0.2087
+      T_s02_Nm: 0.366
+      R_s0_over_W: 0.392
+      DP_s02_over_W: -0.163
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.093
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.329
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 8.829
+        Rc_over_W: 0.255
+        H_over_W: 0.133
+        DP_over_W: -0.122
+    mgs_size_corr:
+      z_rest_mm: 3.57
+      z_s02_mm: 8.33
+      buried: false
+      T_s0_Nm: 0.1204
+      T_s02_Nm: 0.2787
+      R_s0_over_W: 0.319
+      DP_s02_over_W: -0.147
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.013
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.248
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+  yos1_wet_marsh:
+    bekker:
+      z_rest_mm: 1.44
+      z_s02_mm: 3.68
+      buried: false
+      T_s0_Nm: 0.028
+      T_s02_Nm: 0.1236
+      R_s0_over_W: 0.209
+      DP_s02_over_W: -0.136
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.162
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.144
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 2.695
+        Rc_over_W: 0.147
+        H_over_W: 0.058
+        DP_over_W: -0.089
+    mgs_size_corr:
+      z_rest_mm: 0.91
+      z_s02_mm: 2.32
+      buried: false
+      T_s0_Nm: 0.0135
+      T_s02_Nm: 0.0923
+      R_s0_over_W: 0.165
+      DP_s02_over_W: -0.111
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.247
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.102
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+  yos3_sand_bank:
+    bekker:
+      z_rest_mm: 23.08
+      z_s02_mm: 39.3
+      buried: true
+      T_s0_Nm: 0.6236
+      T_s02_Nm: 0.5797
+      R_s0_over_W: 0.665
+      DP_s02_over_W: -0.237
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.533
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.542
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 32.0
+        Rc_over_W: 0.429
+        H_over_W: 0.213
+        DP_over_W: -0.217
+    mgs_size_corr:
+      z_rest_mm: 17.05
+      z_s02_mm: 34.84
+      buried: false
+      T_s0_Nm: 0.6277
+      T_s02_Nm: 0.6952
+      R_s0_over_W: 0.685
+      DP_s02_over_W: -0.286
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: -0.505
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.766
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: false
+      go_two_wheels_one_side: false
+      cost: 254
+  yos4_forest_duff:
+    bekker:
+      z_rest_mm: 1.17
+      z_s02_mm: 3.16
+      buried: false
+      T_s0_Nm: 0.0178
+      T_s02_Nm: 0.0954
+      R_s0_over_W: 0.195
+      DP_s02_over_W: -0.138
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.237
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.131
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 2.353
+        Rc_over_W: 0.141
+        H_over_W: 0.047
+        DP_over_W: -0.095
+    mgs_size_corr:
+      z_rest_mm: 0.7
+      z_s02_mm: 1.89
+      buried: false
+      T_s0_Nm: 0.0081
+      T_s02_Nm: 0.0706
+      R_s0_over_W: 0.149
+      DP_s02_over_W: -0.108
+      self_propelled_slip: null
+      T_self_propelled_Nm: null
+      torque_ratio: null
+      motor_slip: 0.336
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.088
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+  yos5_dirt_trail:
+    bekker:
+      z_rest_mm: 0.06
+      z_s02_mm: 0.18
+      buried: false
+      T_s0_Nm: 0.0007
+      T_s02_Nm: 0.0636
+      R_s0_over_W: 0.047
+      DP_s02_over_W: -0.006
+      self_propelled_slip: 0.229
+      T_self_propelled_Nm: 0.0723
+      torque_ratio: 0.67
+      motor_slip: 0.351
+      motor_mode: torque-limited
+      DP_motor_over_W: 0.023
+      go_all_wheels: true
+      max_slope_deg: 1.3
+      go_one_wheel: true
+      go_two_wheels_one_side: true
+      cost: 169
+      terrainzones_closed_form:
+        z_mm: 0.149
+        Rc_over_W: 0.039
+        H_over_W: 0.037
+        DP_over_W: -0.002
+    mgs_size_corr:
+      z_rest_mm: 0.03
+      z_s02_mm: 0.09
+      buried: false
+      T_s0_Nm: 0.0002
+      T_s02_Nm: 0.0416
+      R_s0_over_W: 0.034
+      DP_s02_over_W: -0.007
+      self_propelled_slip: 0.253
+      T_self_propelled_Nm: 0.0523
+      torque_ratio: 0.48
+      motor_slip: 0.542
+      motor_mode: torque-limited
+      DP_motor_over_W: 0.036
+      go_all_wheels: true
+      max_slope_deg: 2.0
+      go_one_wheel: true
+      go_two_wheels_one_side: true
+      cost: 121
+  yos7_riverbed:
+    bekker:
+      z_rest_mm: 2.06
+      z_s02_mm: 5.02
+      buried: false
+      T_s0_Nm: 0.0571
+      T_s02_Nm: 0.1999
+      R_s0_over_W: 0.245
+      DP_s02_over_W: -0.122
+      self_propelled_slip: 0.749
+      T_self_propelled_Nm: 0.4445
+      torque_ratio: 4.12
+      motor_slip: 0.065
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.176
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
+      terrainzones_closed_form:
+        z_mm: 3.651
+        Rc_over_W: 0.167
+        H_over_W: 0.09
+        DP_over_W: -0.077
+    mgs_size_corr:
+      z_rest_mm: 1.36
+      z_s02_mm: 3.3
+      buried: false
+      T_s0_Nm: 0.0302
+      T_s02_Nm: 0.1541
+      R_s0_over_W: 0.197
+      DP_s02_over_W: -0.103
+      self_propelled_slip: 0.635
+      T_self_propelled_Nm: 0.3475
+      torque_ratio: 3.22
+      motor_slip: 0.12
+      motor_mode: torque-limited
+      DP_motor_over_W: -0.13
+      go_all_wheels: false
+      max_slope_deg: 0.0
+      go_one_wheel: true
+      go_two_wheels_one_side: false
+      cost: 254
