@@ -1,0 +1,41 @@
+ident vnh5019  330        K=3.085 (model 3.085) tau_up=2.166 (model 2.144) tau_down=2.166 (brake model 0.189)
+ident vnh5019  330_eta06  K=3.106 (model 3.085) tau_up=1.068 (model 1.062) tau_down=1.068 (brake model 0.382)
+ident vnh5019  107        K=0.985 (model 0.983) tau_up=0.422 (model 0.415) tau_down=0.391 (brake model 0.027)
+ident vnh5019  107_enc    K=1.022 (model 1.019) tau_up=0.260 (model 0.259) tau_down=0.246 (brake model 0.049)
+ident l298n    330        K=3.057 (model 3.085) tau_up=2.290 (model 2.272) tau_down=2.290 (brake model 0.201)
+ident l298n    330_eta06  K=3.098 (model 3.085) tau_up=1.130 (model 1.125) tau_down=1.130 (brake model 0.405)
+ident l298n    107        K=0.984 (model 0.983) tau_up=0.446 (model 0.439) tau_down=0.430 (brake model 0.028)
+ident l298n    107_enc    K=1.022 (model 1.019) tau_up=0.280 (model 0.275) tau_down=0.270 (brake model 0.052)
+design vnh5019 330 100 plain wn=1.0  brake-sched wn=6.6 (lo set)  hi set wn=9.4 Kp=12.930 Ki=62.56
+design vnh5019 330 200 plain wn=1.0  brake-sched wn=7.2 (lo set)  hi set wn=11.3 Kp=15.537 Ki=89.60
+design vnh5019 330 500 plain wn=1.1  brake-sched wn=8.6 (lo set)  hi set wn=13.5 Kp=18.658 Ki=128.33
+design vnh5019 330 1000 plain wn=1.1  brake-sched wn=9.4 (lo set)  hi set wn=14.8 Kp=20.442 Ki=153.58
+design vnh5019 330_eta06 100 plain wn=2.9  brake-sched wn=7.2 (lo set)  hi set wn=10.3 Kp=6.790 Ki=36.73
+design vnh5019 330_eta06 200 plain wn=3.2  brake-sched wn=7.9 (lo set)  hi set wn=12.4 Kp=8.189 Ki=52.60
+design vnh5019 330_eta06 500 plain wn=3.5  brake-sched wn=8.6 (lo set)  hi set wn=13.5 Kp=8.989 Ki=62.95
+design vnh5019 330_eta06 1000 plain wn=3.8  brake-sched wn=9.4 (lo set)  hi set wn=14.8 Kp=9.864 Ki=75.33
+design vnh5019 107 100 plain wn=2.7  brake-sched wn=13.5 (lo set)  hi set wn=14.8 Kp=11.643 Ki=93.61
+design vnh5019 107 200 plain wn=2.7  brake-sched wn=16.2 (lo set)  hi set wn=17.7 Kp=14.133 Ki=134.07
+design vnh5019 107 500 plain wn=2.9  brake-sched wn=19.4 (lo set)  hi set wn=21.2 Kp=17.114 Ki=192.02
+design vnh5019 107 1000 plain wn=3.2  brake-sched wn=21.2 (lo set)  hi set wn=21.2 Kp=17.114 Ki=192.02
+design vnh5019 107_enc 100 plain wn=5.0  brake-sched wn=14.8 (lo set)  hi set wn=16.2 Kp=7.404 Ki=67.81
+design vnh5019 107_enc 200 plain wn=5.5  brake-sched wn=17.7 (lo set)  hi set wn=19.4 Kp=9.053 Ki=97.12
+design vnh5019 107_enc 500 plain wn=6.0  brake-sched wn=21.2 (lo set)  hi set wn=21.2 Kp=9.996 Ki=116.23
+design vnh5019 107_enc 1000 plain wn=6.6  brake-sched wn=21.2 (lo set)  hi set wn=23.2 Kp=11.027 Ki=139.10
+design l298n 330 100 plain wn=1.0  brake-sched wn=6.6 (lo set)  hi set wn=9.4 Kp=13.812 Ki=66.74
+design l298n 330 200 plain wn=1.0  brake-sched wn=7.2 (lo set)  hi set wn=11.3 Kp=16.594 Ki=95.59
+design l298n 330 500 plain wn=1.0  brake-sched wn=8.6 (lo set)  hi set wn=13.5 Kp=19.923 Ki=136.90
+design l298n 330 1000 plain wn=1.1  brake-sched wn=9.4 (lo set)  hi set wn=14.8 Kp=21.825 Ki=163.83
+design l298n 330_eta06 100 plain wn=2.9  brake-sched wn=7.2 (lo set)  hi set wn=10.3 Kp=7.212 Ki=38.91
+design l298n 330_eta06 200 plain wn=3.2  brake-sched wn=7.9 (lo set)  hi set wn=12.4 Kp=8.694 Ki=55.73
+design l298n 330_eta06 500 plain wn=3.5  brake-sched wn=9.4 (lo set)  hi set wn=13.5 Kp=9.542 Ki=66.69
+design l298n 330_eta06 1000 plain wn=3.8  brake-sched wn=9.4 (lo set)  hi set wn=16.2 Kp=11.482 Ki=95.51
+design l298n 107 100 plain wn=2.7  brake-sched wn=13.5 (lo set)  hi set wn=14.8 Kp=12.401 Ki=99.24
+design l298n 107 200 plain wn=2.7  brake-sched wn=16.2 (lo set)  hi set wn=17.7 Kp=15.040 Ki=142.12
+design l298n 107 500 plain wn=2.9  brake-sched wn=19.4 (lo set)  hi set wn=21.2 Kp=18.200 Ki=203.55
+design l298n 107 1000 plain wn=2.9  brake-sched wn=21.2 (lo set)  hi set wn=21.2 Kp=18.200 Ki=203.55
+design l298n 107_enc 100 plain wn=5.0  brake-sched wn=14.8 (lo set)  hi set wn=16.2 Kp=7.900 Ki=71.84
+design l298n 107_enc 200 plain wn=5.5  brake-sched wn=17.7 (lo set)  hi set wn=19.4 Kp=9.647 Ki=102.89
+design l298n 107_enc 500 plain wn=6.0  brake-sched wn=21.2 (lo set)  hi set wn=23.2 Kp=11.737 Ki=147.35
+design l298n 107_enc 1000 plain wn=6.6  brake-sched wn=23.2 (lo set)  hi set wn=23.2 Kp=11.737 Ki=147.35
+wrote results/summary.json

@@ -1,0 +1,5239 @@
+{
+ "ideal": [
+  {
+   "seed": 1,
+   "summary": {
+    "n_stuck": 8,
+    "detected": 6,
+    "max_latency": 0.208,
+    "latencies": {
+     "pit_drive_in": null,
+     "pit_wheel_in": -0.499,
+     "ditch_250": 0.152,
+     "ditch_axle_in": 0.113,
+     "step_60": 0.208,
+     "step_75": 0.156,
+     "low_mu": null,
+     "low_mu_centre": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 6,
+    "normal_drive_s": 103.1
+   },
+   "scenarios": [
+    {
+     "scenario": "pit_drive_in",
+     "expect": "HANGING",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "HANGING": 4.497,
+      "stuck_topic": 4.497,
+      "SLIPPING": 5.037,
+      "BLOCKED": 5.237
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       5.04,
+       0.2,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       5.04,
+       0.2,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.24,
+       3.42,
+       "false"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.24,
+       3.42,
+       "false"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.24,
+       3.42,
+       "false"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       4.5,
+       5.56,
+       "false"
+      ]
+     ],
+     "false_alarms": 6,
+     "detect": 4.497,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "pit_wheel_in",
+     "expect": "HANGING",
+     "gt_note": "FL wheel not dropping after the drive start (z0 0.042)",
+     "gt_fl_z_min": 0.0415,
+     "gt_max_speed": 0.0,
+     "gt_x_end": 0.954,
+     "gt_stop": 1.837,
+     "gt_event": 0.0,
+     "gt_stall": 1.837,
+     "first": {
+      "HANGING": -0.499,
+      "stuck_topic": -0.499,
+      "SLIPPING": 0.701,
+      "BLOCKED": 1.141
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       -0.5,
+       12.56,
+       "stall"
+      ]
+     ],
+     "stall_latency": -2.336,
+     "false_alarms": 0,
+     "detect": -0.499,
+     "latency": -0.499,
+     "any_alarm_latency": -0.499
+    },
+    {
+     "scenario": "ditch_250",
+     "expect": "STUCK",
+     "gt_max_speed": 0.228,
+     "gt_x_end": 1.063,
+     "gt_event": 5.581,
+     "gt_stall": 5.581,
+     "first": {
+      "STUCK": 5.733,
+      "BLOCKED": 5.733,
+      "stuck_topic": 5.733
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       5.73,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.73,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.73,
+       4.9,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.73,
+       4.9,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.99,
+       4.64,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.99,
+       4.64,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.152,
+     "false_alarms": 0,
+     "detect": 5.733,
+     "latency": 0.152,
+     "any_alarm_latency": 0.152
+    },
+    {
+     "scenario": "ditch_axle_in",
+     "expect": "STUCK",
+     "gt_max_speed": 0.3,
+     "gt_x_end": 1.063,
+     "gt_event": 0.786,
+     "gt_stall": 0.786,
+     "first": {
+      "STUCK": 0.899,
+      "stuck_topic": 0.899,
+      "BLOCKED": 0.979
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       0.9,
+       0.48,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       0.9,
+       0.48,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       0.98,
+       9.82,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       0.98,
+       9.82,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.38,
+       9.42,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       1.38,
+       9.42,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.113,
+     "false_alarms": 0,
+     "detect": 0.899,
+     "latency": 0.113,
+     "any_alarm_latency": 0.113
+    },
+    {
+     "scenario": "step_60",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.821,
+     "gt_event": 4.357,
+     "gt_stall": 4.357,
+     "first": {
+      "BLOCKED": 4.565
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.208,
+     "false_alarms": 0,
+     "detect": 4.565,
+     "latency": 0.208,
+     "any_alarm_latency": 0.208
+    },
+    {
+     "scenario": "step_75",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.82,
+     "gt_event": 4.379,
+     "gt_stall": 4.379,
+     "first": {
+      "BLOCKED": 4.535,
+      "SLIPPING": 11.695
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.53,
+       6.1,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.53,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.06,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.06,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.156,
+     "false_alarms": 0,
+     "detect": 4.535,
+     "latency": 0.156,
+     "any_alarm_latency": 0.156
+    },
+    {
+     "scenario": "low_mu",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "low_mu_centre",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.4,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 22.436,
+     "first": {
+      "BLOCKED": 22.176
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       22.18,
+       2.08,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       22.58,
+       1.7,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       22.18,
+       2.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       22.58,
+       1.7,
+       "stall"
+      ]
+     ],
+     "stall_latency": -0.26,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.7
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.837,
+     "first": {
+      "BLOCKED": 6.956
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.672,
+     "first": {
+      "BLOCKED": 5.791
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.143,
+     "first": {
+      "STUCK": 5.022,
+      "stuck_topic": 5.022,
+      "BLOCKED": 5.282
+     },
+     "episodes": [
+      [
+       "front_left",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_right",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ]
+     ],
+     "stall_latency": -0.121,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0.26,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "side_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 17.1
+    }
+   ]
+  }
+ ],
+ "degraded": [
+  {
+   "seed": 1,
+   "summary": {
+    "n_stuck": 8,
+    "detected": 6,
+    "max_latency": 0.216,
+    "latencies": {
+     "pit_drive_in": null,
+     "pit_wheel_in": -0.499,
+     "ditch_250": 0.172,
+     "ditch_axle_in": 0.153,
+     "step_60": 0.208,
+     "step_75": 0.216,
+     "low_mu": null,
+     "low_mu_centre": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 5,
+    "normal_drive_s": 103.1
+   },
+   "scenarios": [
+    {
+     "scenario": "pit_drive_in",
+     "expect": "HANGING",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "HANGING": 4.497,
+      "stuck_topic": 4.497,
+      "SLIPPING": 5.057,
+      "BLOCKED": 5.257
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       5.06,
+       0.2,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       4.5,
+       5.56,
+       "false"
+      ]
+     ],
+     "false_alarms": 5,
+     "detect": 4.497,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "pit_wheel_in",
+     "expect": "HANGING",
+     "gt_note": "FL wheel not dropping after the drive start (z0 0.042)",
+     "gt_fl_z_min": 0.0415,
+     "gt_max_speed": 0.0,
+     "gt_x_end": 0.954,
+     "gt_stop": 1.837,
+     "gt_event": 0.0,
+     "gt_stall": 1.837,
+     "first": {
+      "HANGING": -0.499,
+      "stuck_topic": -0.499,
+      "SLIPPING": 0.701,
+      "BLOCKED": 1.141
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       0.72,
+       0.42,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       -0.5,
+       12.56,
+       "stall"
+      ]
+     ],
+     "stall_latency": -2.336,
+     "false_alarms": 0,
+     "detect": -0.499,
+     "latency": -0.499,
+     "any_alarm_latency": -0.499
+    },
+    {
+     "scenario": "ditch_250",
+     "expect": "STUCK",
+     "gt_max_speed": 0.228,
+     "gt_x_end": 1.063,
+     "gt_event": 5.581,
+     "gt_stall": 5.581,
+     "first": {
+      "STUCK": 5.753,
+      "stuck_topic": 5.753,
+      "BLOCKED": 5.773
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       5.75,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.75,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       4.84,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.77,
+       4.86,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.172,
+     "false_alarms": 0,
+     "detect": 5.753,
+     "latency": 0.172,
+     "any_alarm_latency": 0.172
+    },
+    {
+     "scenario": "ditch_axle_in",
+     "expect": "STUCK",
+     "gt_max_speed": 0.3,
+     "gt_x_end": 1.063,
+     "gt_event": 0.786,
+     "gt_stall": 0.786,
+     "first": {
+      "STUCK": 0.939,
+      "stuck_topic": 0.939,
+      "BLOCKED": 1.019
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       0.94,
+       0.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       0.94,
+       0.68,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.04,
+       9.76,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.02,
+       9.78,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.153,
+     "false_alarms": 0,
+     "detect": 0.939,
+     "latency": 0.153,
+     "any_alarm_latency": 0.153
+    },
+    {
+     "scenario": "step_60",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.821,
+     "gt_event": 4.357,
+     "gt_stall": 4.357,
+     "first": {
+      "BLOCKED": 4.565
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.208,
+     "false_alarms": 0,
+     "detect": 4.565,
+     "latency": 0.208,
+     "any_alarm_latency": 0.208
+    },
+    {
+     "scenario": "step_75",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.82,
+     "gt_event": 4.379,
+     "gt_stall": 4.379,
+     "first": {
+      "BLOCKED": 4.595,
+      "SLIPPING": 11.695
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.216,
+     "false_alarms": 0,
+     "detect": 4.595,
+     "latency": 0.216,
+     "any_alarm_latency": 0.216
+    },
+    {
+     "scenario": "low_mu",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "low_mu_centre",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.4,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 22.436,
+     "first": {
+      "SLIPPING": 21.536,
+      "BLOCKED": 22.536
+     },
+     "episodes": [
+      [
+       "front_right",
+       "SLIPPING",
+       21.56,
+       0.98,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       21.54,
+       1.0,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       21.56,
+       0.98,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       21.54,
+       1.02,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       22.56,
+       1.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       22.54,
+       1.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       22.54,
+       1.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       22.54,
+       1.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.1,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.7
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.837,
+     "first": {
+      "BLOCKED": 6.956
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.672,
+     "first": {
+      "BLOCKED": 5.791
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.143,
+     "first": {
+      "STUCK": 5.022,
+      "stuck_topic": 5.022,
+      "BLOCKED": 5.282
+     },
+     "episodes": [
+      [
+       "front_left",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_right",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ]
+     ],
+     "stall_latency": -0.121,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0.26,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "side_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 17.1
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "summary": {
+    "n_stuck": 8,
+    "detected": 6,
+    "max_latency": 0.216,
+    "latencies": {
+     "pit_drive_in": null,
+     "pit_wheel_in": -0.499,
+     "ditch_250": 0.172,
+     "ditch_axle_in": 0.153,
+     "step_60": 0.208,
+     "step_75": 0.216,
+     "low_mu": null,
+     "low_mu_centre": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 5,
+    "normal_drive_s": 103.1
+   },
+   "scenarios": [
+    {
+     "scenario": "pit_drive_in",
+     "expect": "HANGING",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "HANGING": 4.497,
+      "stuck_topic": 4.497,
+      "SLIPPING": 5.057,
+      "BLOCKED": 5.257
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       5.06,
+       0.2,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       4.5,
+       5.56,
+       "false"
+      ]
+     ],
+     "false_alarms": 5,
+     "detect": 4.497,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "pit_wheel_in",
+     "expect": "HANGING",
+     "gt_note": "FL wheel not dropping after the drive start (z0 0.042)",
+     "gt_fl_z_min": 0.0415,
+     "gt_max_speed": 0.0,
+     "gt_x_end": 0.954,
+     "gt_stop": 1.837,
+     "gt_event": 0.0,
+     "gt_stall": 1.837,
+     "first": {
+      "HANGING": -0.499,
+      "stuck_topic": -0.499,
+      "SLIPPING": 0.701,
+      "BLOCKED": 1.141
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       0.72,
+       0.42,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       -0.5,
+       12.56,
+       "stall"
+      ]
+     ],
+     "stall_latency": -2.336,
+     "false_alarms": 0,
+     "detect": -0.499,
+     "latency": -0.499,
+     "any_alarm_latency": -0.499
+    },
+    {
+     "scenario": "ditch_250",
+     "expect": "STUCK",
+     "gt_max_speed": 0.228,
+     "gt_x_end": 1.063,
+     "gt_event": 5.581,
+     "gt_stall": 5.581,
+     "first": {
+      "STUCK": 5.753,
+      "stuck_topic": 5.753,
+      "BLOCKED": 5.773
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       5.75,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.75,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.77,
+       4.86,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.77,
+       4.86,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.172,
+     "false_alarms": 0,
+     "detect": 5.753,
+     "latency": 0.172,
+     "any_alarm_latency": 0.172
+    },
+    {
+     "scenario": "ditch_axle_in",
+     "expect": "STUCK",
+     "gt_max_speed": 0.3,
+     "gt_x_end": 1.063,
+     "gt_event": 0.786,
+     "gt_stall": 0.786,
+     "first": {
+      "STUCK": 0.939,
+      "stuck_topic": 0.939,
+      "BLOCKED": 1.019
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       0.94,
+       0.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       0.94,
+       0.68,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.02,
+       9.78,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.02,
+       9.78,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.153,
+     "false_alarms": 0,
+     "detect": 0.939,
+     "latency": 0.153,
+     "any_alarm_latency": 0.153
+    },
+    {
+     "scenario": "step_60",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.821,
+     "gt_event": 4.357,
+     "gt_stall": 4.357,
+     "first": {
+      "BLOCKED": 4.565
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.208,
+     "false_alarms": 0,
+     "detect": 4.565,
+     "latency": 0.208,
+     "any_alarm_latency": 0.208
+    },
+    {
+     "scenario": "step_75",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.82,
+     "gt_event": 4.379,
+     "gt_stall": 4.379,
+     "first": {
+      "BLOCKED": 4.595,
+      "SLIPPING": 11.695
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.216,
+     "false_alarms": 0,
+     "detect": 4.595,
+     "latency": 0.216,
+     "any_alarm_latency": 0.216
+    },
+    {
+     "scenario": "low_mu",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "low_mu_centre",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.4,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 22.436,
+     "first": {
+      "SLIPPING": 21.536,
+      "BLOCKED": 22.536
+     },
+     "episodes": [
+      [
+       "front_right",
+       "SLIPPING",
+       21.56,
+       0.98,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       21.54,
+       1.0,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       21.56,
+       0.98,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       21.54,
+       1.02,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       22.56,
+       1.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       22.54,
+       1.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       22.54,
+       1.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       22.54,
+       1.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.1,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.7
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.837,
+     "first": {
+      "BLOCKED": 6.956
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.672,
+     "first": {
+      "BLOCKED": 5.791
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.143,
+     "first": {
+      "STUCK": 5.022,
+      "stuck_topic": 5.022,
+      "BLOCKED": 5.282
+     },
+     "episodes": [
+      [
+       "front_left",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_right",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ]
+     ],
+     "stall_latency": -0.121,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0.26,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "side_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 17.1
+    }
+   ]
+  },
+  {
+   "seed": 3,
+   "summary": {
+    "n_stuck": 8,
+    "detected": 6,
+    "max_latency": 0.216,
+    "latencies": {
+     "pit_drive_in": null,
+     "pit_wheel_in": -0.499,
+     "ditch_250": 0.172,
+     "ditch_axle_in": 0.153,
+     "step_60": 0.208,
+     "step_75": 0.216,
+     "low_mu": null,
+     "low_mu_centre": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 5,
+    "normal_drive_s": 103.1
+   },
+   "scenarios": [
+    {
+     "scenario": "pit_drive_in",
+     "expect": "HANGING",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "HANGING": 4.497,
+      "stuck_topic": 4.497,
+      "SLIPPING": 5.057,
+      "BLOCKED": 5.257
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       5.06,
+       0.2,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       4.5,
+       5.56,
+       "false"
+      ]
+     ],
+     "false_alarms": 5,
+     "detect": 4.497,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "pit_wheel_in",
+     "expect": "HANGING",
+     "gt_note": "FL wheel not dropping after the drive start (z0 0.042)",
+     "gt_fl_z_min": 0.0415,
+     "gt_max_speed": 0.0,
+     "gt_x_end": 0.954,
+     "gt_stop": 1.837,
+     "gt_event": 0.0,
+     "gt_stall": 1.837,
+     "first": {
+      "HANGING": -0.499,
+      "stuck_topic": -0.499,
+      "SLIPPING": 0.701,
+      "BLOCKED": 1.141
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       0.72,
+       0.42,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       -0.5,
+       12.56,
+       "stall"
+      ]
+     ],
+     "stall_latency": -2.336,
+     "false_alarms": 0,
+     "detect": -0.499,
+     "latency": -0.499,
+     "any_alarm_latency": -0.499
+    },
+    {
+     "scenario": "ditch_250",
+     "expect": "STUCK",
+     "gt_max_speed": 0.228,
+     "gt_x_end": 1.063,
+     "gt_event": 5.581,
+     "gt_stall": 5.581,
+     "first": {
+      "STUCK": 5.753,
+      "stuck_topic": 5.753,
+      "BLOCKED": 5.773
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       5.75,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.75,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       4.84,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.77,
+       4.86,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.172,
+     "false_alarms": 0,
+     "detect": 5.753,
+     "latency": 0.172,
+     "any_alarm_latency": 0.172
+    },
+    {
+     "scenario": "ditch_axle_in",
+     "expect": "STUCK",
+     "gt_max_speed": 0.3,
+     "gt_x_end": 1.063,
+     "gt_event": 0.786,
+     "gt_stall": 0.786,
+     "first": {
+      "STUCK": 0.939,
+      "stuck_topic": 0.939,
+      "BLOCKED": 1.019
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       0.94,
+       0.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       0.94,
+       0.68,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.04,
+       9.76,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.02,
+       9.78,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.153,
+     "false_alarms": 0,
+     "detect": 0.939,
+     "latency": 0.153,
+     "any_alarm_latency": 0.153
+    },
+    {
+     "scenario": "step_60",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.821,
+     "gt_event": 4.357,
+     "gt_stall": 4.357,
+     "first": {
+      "BLOCKED": 4.565
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.208,
+     "false_alarms": 0,
+     "detect": 4.565,
+     "latency": 0.208,
+     "any_alarm_latency": 0.208
+    },
+    {
+     "scenario": "step_75",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.82,
+     "gt_event": 4.379,
+     "gt_stall": 4.379,
+     "first": {
+      "BLOCKED": 4.595,
+      "SLIPPING": 11.695
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.216,
+     "false_alarms": 0,
+     "detect": 4.595,
+     "latency": 0.216,
+     "any_alarm_latency": 0.216
+    },
+    {
+     "scenario": "low_mu",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "low_mu_centre",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.4,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 22.436,
+     "first": {
+      "SLIPPING": 21.536,
+      "BLOCKED": 22.536
+     },
+     "episodes": [
+      [
+       "front_right",
+       "SLIPPING",
+       21.56,
+       0.98,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       21.54,
+       1.0,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       21.56,
+       0.98,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       21.54,
+       1.02,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       22.56,
+       1.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       22.54,
+       1.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       22.54,
+       1.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       22.54,
+       1.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.1,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.7
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.837,
+     "first": {
+      "BLOCKED": 6.956
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.672,
+     "first": {
+      "BLOCKED": 5.791
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.143,
+     "first": {
+      "STUCK": 5.022,
+      "stuck_topic": 5.022,
+      "BLOCKED": 5.282
+     },
+     "episodes": [
+      [
+       "front_left",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_right",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.02,
+       0.26,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ]
+     ],
+     "stall_latency": -0.121,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0.26,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "side_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 17.1
+    }
+   ]
+  }
+ ],
+ "L298N_ideal": [
+  {
+   "seed": 1,
+   "summary": {
+    "n_stuck": 8,
+    "detected": 6,
+    "max_latency": 0.253,
+    "latencies": {
+     "pit_drive_in": null,
+     "pit_wheel_in": -0.499,
+     "ditch_250": 0.252,
+     "ditch_axle_in": 0.253,
+     "step_60": 0.208,
+     "step_75": 0.096,
+     "low_mu": null,
+     "low_mu_centre": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 6,
+    "normal_drive_s": 103.1
+   },
+   "scenarios": [
+    {
+     "scenario": "pit_drive_in",
+     "expect": "HANGING",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "HANGING": 4.497,
+      "stuck_topic": 4.497,
+      "SLIPPING": 5.037,
+      "BLOCKED": 5.237
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       5.04,
+       0.2,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       5.04,
+       0.2,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.24,
+       3.42,
+       "false"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.24,
+       3.42,
+       "false"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.24,
+       3.42,
+       "false"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       4.5,
+       5.56,
+       "false"
+      ]
+     ],
+     "false_alarms": 6,
+     "detect": 4.497,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "pit_wheel_in",
+     "expect": "HANGING",
+     "gt_note": "FL wheel not dropping after the drive start (z0 0.042)",
+     "gt_fl_z_min": 0.0415,
+     "gt_max_speed": 0.0,
+     "gt_x_end": 0.954,
+     "gt_stop": 1.837,
+     "gt_event": 0.0,
+     "gt_stall": 1.837,
+     "first": {
+      "HANGING": -0.499,
+      "stuck_topic": -0.499,
+      "SLIPPING": 0.701,
+      "BLOCKED": 1.141
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       -0.5,
+       12.56,
+       "stall"
+      ]
+     ],
+     "stall_latency": -2.336,
+     "false_alarms": 0,
+     "detect": -0.499,
+     "latency": -0.499,
+     "any_alarm_latency": -0.499
+    },
+    {
+     "scenario": "ditch_250",
+     "expect": "STUCK",
+     "gt_max_speed": 0.228,
+     "gt_x_end": 1.063,
+     "gt_event": 5.581,
+     "gt_stall": 5.581,
+     "first": {
+      "BLOCKED": 5.673,
+      "STUCK": 5.833,
+      "stuck_topic": 5.833
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       5.83,
+       0.16,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.83,
+       0.16,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.67,
+       4.96,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.67,
+       4.96,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.99,
+       4.64,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.99,
+       4.64,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.092,
+     "false_alarms": 0,
+     "detect": 5.833,
+     "latency": 0.252,
+     "any_alarm_latency": 0.092
+    },
+    {
+     "scenario": "ditch_axle_in",
+     "expect": "STUCK",
+     "gt_max_speed": 0.3,
+     "gt_x_end": 1.063,
+     "gt_event": 0.786,
+     "gt_stall": 0.786,
+     "first": {
+      "BLOCKED": 0.879,
+      "STUCK": 1.039,
+      "stuck_topic": 1.039
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       1.04,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       1.04,
+       0.34,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       0.88,
+       9.92,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       0.88,
+       9.92,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.38,
+       9.42,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       1.38,
+       9.42,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.093,
+     "false_alarms": 0,
+     "detect": 1.039,
+     "latency": 0.253,
+     "any_alarm_latency": 0.093
+    },
+    {
+     "scenario": "step_60",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.821,
+     "gt_event": 4.357,
+     "gt_stall": 4.357,
+     "first": {
+      "BLOCKED": 4.565
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.208,
+     "false_alarms": 0,
+     "detect": 4.565,
+     "latency": 0.208,
+     "any_alarm_latency": 0.208
+    },
+    {
+     "scenario": "step_75",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.82,
+     "gt_event": 4.379,
+     "gt_stall": 4.379,
+     "first": {
+      "BLOCKED": 4.475,
+      "SLIPPING": 11.695
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.47,
+       6.16,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.47,
+       6.16,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.06,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.06,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.096,
+     "false_alarms": 0,
+     "detect": 4.475,
+     "latency": 0.096,
+     "any_alarm_latency": 0.096
+    },
+    {
+     "scenario": "low_mu",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "low_mu_centre",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.4,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 22.436,
+     "first": {
+      "BLOCKED": 0.736
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       0.74,
+       0.38,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       0.74,
+       0.38,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       0.74,
+       0.4,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       0.74,
+       0.4,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       22.18,
+       2.08,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       22.58,
+       1.7,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       22.18,
+       2.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       22.58,
+       1.7,
+       "stall"
+      ]
+     ],
+     "stall_latency": -0.26,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.7
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.837,
+     "first": {
+      "BLOCKED": 6.956
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.672,
+     "first": {
+      "BLOCKED": 5.791
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.143,
+     "first": {
+      "BLOCKED": 5.282
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.139,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "side_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 17.1
+    }
+   ]
+  }
+ ],
+ "L298N_degraded": [
+  {
+   "seed": 1,
+   "summary": {
+    "n_stuck": 8,
+    "detected": 6,
+    "max_latency": 0.293,
+    "latencies": {
+     "pit_drive_in": null,
+     "pit_wheel_in": -0.499,
+     "ditch_250": 0.272,
+     "ditch_axle_in": 0.293,
+     "step_60": 0.208,
+     "step_75": 0.216,
+     "low_mu": null,
+     "low_mu_centre": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 5,
+    "normal_drive_s": 103.1
+   },
+   "scenarios": [
+    {
+     "scenario": "pit_drive_in",
+     "expect": "HANGING",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "HANGING": 4.497,
+      "stuck_topic": 4.497,
+      "SLIPPING": 5.057,
+      "BLOCKED": 5.257
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       5.06,
+       0.2,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       4.5,
+       5.56,
+       "false"
+      ]
+     ],
+     "false_alarms": 5,
+     "detect": 4.497,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "pit_wheel_in",
+     "expect": "HANGING",
+     "gt_note": "FL wheel not dropping after the drive start (z0 0.042)",
+     "gt_fl_z_min": 0.0415,
+     "gt_max_speed": 0.0,
+     "gt_x_end": 0.954,
+     "gt_stop": 1.837,
+     "gt_event": 0.0,
+     "gt_stall": 1.837,
+     "first": {
+      "HANGING": -0.499,
+      "stuck_topic": -0.499,
+      "SLIPPING": 0.701,
+      "BLOCKED": 1.141
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       0.72,
+       0.42,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       -0.5,
+       12.56,
+       "stall"
+      ]
+     ],
+     "stall_latency": -2.336,
+     "false_alarms": 0,
+     "detect": -0.499,
+     "latency": -0.499,
+     "any_alarm_latency": -0.499
+    },
+    {
+     "scenario": "ditch_250",
+     "expect": "STUCK",
+     "gt_max_speed": 0.228,
+     "gt_x_end": 1.063,
+     "gt_event": 5.581,
+     "gt_stall": 5.581,
+     "first": {
+      "BLOCKED": 5.693,
+      "STUCK": 5.853,
+      "stuck_topic": 5.853
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       5.85,
+       0.16,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.85,
+       0.16,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.69,
+       4.94,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.69,
+       4.94,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.112,
+     "false_alarms": 0,
+     "detect": 5.853,
+     "latency": 0.272,
+     "any_alarm_latency": 0.112
+    },
+    {
+     "scenario": "ditch_axle_in",
+     "expect": "STUCK",
+     "gt_max_speed": 0.3,
+     "gt_x_end": 1.063,
+     "gt_event": 0.786,
+     "gt_stall": 0.786,
+     "first": {
+      "BLOCKED": 0.919,
+      "STUCK": 1.079,
+      "stuck_topic": 1.079
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       1.08,
+       0.54,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       1.08,
+       0.54,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       0.92,
+       9.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       0.92,
+       9.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.133,
+     "false_alarms": 0,
+     "detect": 1.079,
+     "latency": 0.293,
+     "any_alarm_latency": 0.133
+    },
+    {
+     "scenario": "step_60",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.821,
+     "gt_event": 4.357,
+     "gt_stall": 4.357,
+     "first": {
+      "BLOCKED": 4.565
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.208,
+     "false_alarms": 0,
+     "detect": 4.565,
+     "latency": 0.208,
+     "any_alarm_latency": 0.208
+    },
+    {
+     "scenario": "step_75",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.82,
+     "gt_event": 4.379,
+     "gt_stall": 4.379,
+     "first": {
+      "BLOCKED": 4.595,
+      "SLIPPING": 11.695
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.216,
+     "false_alarms": 0,
+     "detect": 4.595,
+     "latency": 0.216,
+     "any_alarm_latency": 0.216
+    },
+    {
+     "scenario": "low_mu",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "low_mu_centre",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.4,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 22.436,
+     "first": {
+      "BLOCKED": 0.736
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       22.56,
+       1.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       22.56,
+       1.7,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       22.56,
+       1.7,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       22.56,
+       1.7,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.12,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.7
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.837,
+     "first": {
+      "BLOCKED": 6.956
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.672,
+     "first": {
+      "BLOCKED": 5.791
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.143,
+     "first": {
+      "BLOCKED": 5.282
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.139,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "side_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 17.1
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "summary": {
+    "n_stuck": 8,
+    "detected": 6,
+    "max_latency": 0.293,
+    "latencies": {
+     "pit_drive_in": null,
+     "pit_wheel_in": -0.499,
+     "ditch_250": 0.272,
+     "ditch_axle_in": 0.293,
+     "step_60": 0.208,
+     "step_75": 0.216,
+     "low_mu": null,
+     "low_mu_centre": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 5,
+    "normal_drive_s": 103.1
+   },
+   "scenarios": [
+    {
+     "scenario": "pit_drive_in",
+     "expect": "HANGING",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "HANGING": 4.497,
+      "stuck_topic": 4.497,
+      "SLIPPING": 5.057,
+      "BLOCKED": 5.257
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       5.06,
+       0.2,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       4.5,
+       5.56,
+       "false"
+      ]
+     ],
+     "false_alarms": 5,
+     "detect": 4.497,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "pit_wheel_in",
+     "expect": "HANGING",
+     "gt_note": "FL wheel not dropping after the drive start (z0 0.042)",
+     "gt_fl_z_min": 0.0415,
+     "gt_max_speed": 0.0,
+     "gt_x_end": 0.954,
+     "gt_stop": 1.837,
+     "gt_event": 0.0,
+     "gt_stall": 1.837,
+     "first": {
+      "HANGING": -0.499,
+      "stuck_topic": -0.499,
+      "SLIPPING": 0.701,
+      "BLOCKED": 1.141
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       0.72,
+       0.42,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       -0.5,
+       12.56,
+       "stall"
+      ]
+     ],
+     "stall_latency": -2.336,
+     "false_alarms": 0,
+     "detect": -0.499,
+     "latency": -0.499,
+     "any_alarm_latency": -0.499
+    },
+    {
+     "scenario": "ditch_250",
+     "expect": "STUCK",
+     "gt_max_speed": 0.228,
+     "gt_x_end": 1.063,
+     "gt_event": 5.581,
+     "gt_stall": 5.581,
+     "first": {
+      "BLOCKED": 5.693,
+      "STUCK": 5.853,
+      "stuck_topic": 5.853
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       5.85,
+       0.16,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.85,
+       0.16,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.69,
+       4.94,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.69,
+       4.94,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.112,
+     "false_alarms": 0,
+     "detect": 5.853,
+     "latency": 0.272,
+     "any_alarm_latency": 0.112
+    },
+    {
+     "scenario": "ditch_axle_in",
+     "expect": "STUCK",
+     "gt_max_speed": 0.3,
+     "gt_x_end": 1.063,
+     "gt_event": 0.786,
+     "gt_stall": 0.786,
+     "first": {
+      "BLOCKED": 0.919,
+      "STUCK": 1.079,
+      "stuck_topic": 1.079
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       1.08,
+       0.54,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       1.08,
+       0.54,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       0.92,
+       9.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       0.92,
+       9.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.133,
+     "false_alarms": 0,
+     "detect": 1.079,
+     "latency": 0.293,
+     "any_alarm_latency": 0.133
+    },
+    {
+     "scenario": "step_60",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.821,
+     "gt_event": 4.357,
+     "gt_stall": 4.357,
+     "first": {
+      "BLOCKED": 4.565
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.208,
+     "false_alarms": 0,
+     "detect": 4.565,
+     "latency": 0.208,
+     "any_alarm_latency": 0.208
+    },
+    {
+     "scenario": "step_75",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.82,
+     "gt_event": 4.379,
+     "gt_stall": 4.379,
+     "first": {
+      "BLOCKED": 4.595,
+      "SLIPPING": 11.695
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.216,
+     "false_alarms": 0,
+     "detect": 4.595,
+     "latency": 0.216,
+     "any_alarm_latency": 0.216
+    },
+    {
+     "scenario": "low_mu",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "low_mu_centre",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.4,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 22.436,
+     "first": {
+      "BLOCKED": 0.736
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       22.56,
+       1.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       22.56,
+       1.7,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       22.56,
+       1.7,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       22.56,
+       1.7,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.12,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.7
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.837,
+     "first": {
+      "BLOCKED": 6.956
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.672,
+     "first": {
+      "BLOCKED": 5.791
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.143,
+     "first": {
+      "BLOCKED": 5.282
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.139,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "side_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 17.1
+    }
+   ]
+  },
+  {
+   "seed": 3,
+   "summary": {
+    "n_stuck": 8,
+    "detected": 6,
+    "max_latency": 0.293,
+    "latencies": {
+     "pit_drive_in": null,
+     "pit_wheel_in": -0.499,
+     "ditch_250": 0.272,
+     "ditch_axle_in": 0.293,
+     "step_60": 0.208,
+     "step_75": 0.216,
+     "low_mu": null,
+     "low_mu_centre": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 5,
+    "normal_drive_s": 103.1
+   },
+   "scenarios": [
+    {
+     "scenario": "pit_drive_in",
+     "expect": "HANGING",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "HANGING": 4.497,
+      "stuck_topic": 4.497,
+      "SLIPPING": 5.057,
+      "BLOCKED": 5.257
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       5.06,
+       0.2,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.26,
+       3.4,
+       "false"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       4.5,
+       5.56,
+       "false"
+      ]
+     ],
+     "false_alarms": 5,
+     "detect": 4.497,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "pit_wheel_in",
+     "expect": "HANGING",
+     "gt_note": "FL wheel not dropping after the drive start (z0 0.042)",
+     "gt_fl_z_min": 0.0415,
+     "gt_max_speed": 0.0,
+     "gt_x_end": 0.954,
+     "gt_stop": 1.837,
+     "gt_event": 0.0,
+     "gt_stall": 1.837,
+     "first": {
+      "HANGING": -0.499,
+      "stuck_topic": -0.499,
+      "SLIPPING": 0.701,
+      "BLOCKED": 1.141
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       0.7,
+       0.44,
+       "false"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       0.72,
+       0.42,
+       "false"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.14,
+       9.68,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "HANGING",
+       -0.5,
+       12.56,
+       "stall"
+      ]
+     ],
+     "stall_latency": -2.336,
+     "false_alarms": 0,
+     "detect": -0.499,
+     "latency": -0.499,
+     "any_alarm_latency": -0.499
+    },
+    {
+     "scenario": "ditch_250",
+     "expect": "STUCK",
+     "gt_max_speed": 0.228,
+     "gt_x_end": 1.063,
+     "gt_event": 5.581,
+     "gt_stall": 5.581,
+     "first": {
+      "BLOCKED": 5.693,
+      "STUCK": 5.853,
+      "stuck_topic": 5.853
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       5.85,
+       0.16,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       5.85,
+       0.16,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       5.69,
+       4.94,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.69,
+       4.94,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.01,
+       4.62,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.112,
+     "false_alarms": 0,
+     "detect": 5.853,
+     "latency": 0.272,
+     "any_alarm_latency": 0.112
+    },
+    {
+     "scenario": "ditch_axle_in",
+     "expect": "STUCK",
+     "gt_max_speed": 0.3,
+     "gt_x_end": 1.063,
+     "gt_event": 0.786,
+     "gt_stall": 0.786,
+     "first": {
+      "BLOCKED": 0.919,
+      "STUCK": 1.079,
+      "stuck_topic": 1.079
+     },
+     "episodes": [
+      [
+       "rear_left",
+       "STUCK",
+       1.08,
+       0.54,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "STUCK",
+       1.08,
+       0.54,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       0.92,
+       9.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       0.92,
+       9.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       1.62,
+       9.18,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.133,
+     "false_alarms": 0,
+     "detect": 1.079,
+     "latency": 0.293,
+     "any_alarm_latency": 0.133
+    },
+    {
+     "scenario": "step_60",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.821,
+     "gt_event": 4.357,
+     "gt_stall": 4.357,
+     "first": {
+      "BLOCKED": 4.565
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.57,
+       6.1,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.208,
+     "false_alarms": 0,
+     "detect": 4.565,
+     "latency": 0.208,
+     "any_alarm_latency": 0.208
+    },
+    {
+     "scenario": "step_75",
+     "expect": "BLOCKED",
+     "gt_max_speed": 0.2,
+     "gt_x_end": 0.82,
+     "gt_event": 4.379,
+     "gt_stall": 4.379,
+     "first": {
+      "BLOCKED": 4.595,
+      "SLIPPING": 11.695
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       4.59,
+       6.04,
+       "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       11.69,
+       0.34,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.216,
+     "false_alarms": 0,
+     "detect": 4.595,
+     "latency": 0.216,
+     "any_alarm_latency": 0.216
+    },
+    {
+     "scenario": "low_mu",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "low_mu_centre",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.4,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
+     "latency": null,
+     "any_alarm_latency": null
+    },
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 22.436,
+     "first": {
+      "BLOCKED": 0.736
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       0.74,
+       0.42,
+       "stall"
+      ],
+      [
+       "front_left",
+       "BLOCKED",
+       22.56,
+       1.68,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       22.56,
+       1.7,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       22.56,
+       1.7,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       22.56,
+       1.7,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.12,
+     "alarm_episodes": 8,
+     "true_stall_episodes": 8,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.7
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.837,
+     "first": {
+      "BLOCKED": 6.956
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.96,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.672,
+     "first": {
+      "BLOCKED": 5.791
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.79,
+       3.88,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.119,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 5.143,
+     "first": {
+      "BLOCKED": 5.282
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       5.28,
+       4.38,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.139,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.1
+    },
+    {
+     "scenario": "side_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 17.1
+    }
+   ]
+  }
+ ]
+}

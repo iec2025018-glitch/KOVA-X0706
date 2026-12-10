@@ -1,0 +1,10 @@
+# hold B: physics factors, sensors off, uncapped
+B_s1       flat_s1.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false
+B_pgs      flat_pgs.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false
+B_pgs10    flat_pgs_it10.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false
+B_pgs60    flat_pgs_it60.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false
+B_bullet   flat_bullet.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false
+B_mc4      flat_mc4.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false
+B_mc1      flat_mc1.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false
+B_sphere   flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=wheel_collision:=sphere
+B_cm200    flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=controller_rate:=200

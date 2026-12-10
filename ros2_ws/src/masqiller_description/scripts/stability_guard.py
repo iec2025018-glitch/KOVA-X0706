@@ -4,9 +4,15 @@
 Margin: force-angle style (Papadopoulos & Rey 1996, static form). For each edge of the support rectangle
 (wheel contacts at x = +-half_wheelbase, y = +-half_track(width)), the tip angle about that edge is the
 angle between gravity and the line from the edge to the CoG, measured in the plane normal to the edge.
-CoG height from the A1 table (174.9 mm at lift 0, +0.42 mm per mm of lift). Spring/compliance losses from
-the A7 tilt test are subtracted per edge (sides: 5.3 deg narrow, 1.9 mid, 1.4 wide; front/back: 3.5 deg).
-A7 checked this model against the sim tilt test within 0.6 deg.
+Limits per edge (static slope angle at tip-over), limits_source:
+  urdf (default)  computed at start-up from /robot_description (the masses actually spawned: electronics, battery,
+                  payload) with tip_model.py, the A7-validated FK + spring model (springs, wheel-centre contact), on a
+                  width x lift grid, interpolated live; asymmetric CoG (e.g. the 5000 mAh side pack) included. Until
+                  the description arrives (or if it never does: description_timeout) the params below are used.
+  params          the fixed 10 Dec values: CoG height from the A1 table (174.9 mm at lift 0, +0.42 mm per mm of
+                  lift), rigid atan(d/h) minus the A7 spring losses (sides: 5.3 deg narrow, 1.9 mid, 1.4 wide;
+                  front/back: 3.5 deg). Valid for the 14.96 kg CAD robot only (11 Dec: electronics cost up to 1 deg).
+A7 checked the model against the sim tilt test within 0.6 deg.
 
 Guard (sits between the commands and the driver; launch remaps the driver's inputs to *_safe):
   margin >= warn_deg          pass everything
@@ -17,11 +23,18 @@ Guard (sits between the commands and the driver; launch remaps the driver's inpu
 Publishes /stability/margin_deg (Float64, worst edge), /stability/state (String).
 """
 import math
+import os
+import sys
+
 import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import Imu, JointState
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Float64, String
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import tip_model  # noqa: E402
 
 LIFTS = ('front_left_lift_joint', 'front_right_lift_joint', 'rear_left_lift_joint', 'rear_right_lift_joint')
 
@@ -49,6 +62,11 @@ class Guard(Node):
         self.min_scale = P('min_scale', 0.3)
         self.max_turn = math.radians(P('max_turn_deg', 30.0))
         self.enabled = P('enabled', True)
+        self.source = P('limits_source', 'urdf')              # urdf | params
+        self.grid_w = list(P('limit_widths', [-0.120, -0.060, 0.0, 0.054, 0.108]))
+        self.grid_h = list(P('limit_lifts', [0.0, 0.02, 0.04, 0.06, 0.08]))
+        self.desc_timeout = P('description_timeout', 30.0)
+        self.table = None                    # {edge: grid[width][lift]} once computed from the URDF
         self.rp = (0.0, 0.0)
         self.width = 0.0
         self.lift = 0.0
@@ -65,6 +83,44 @@ class Guard(Node):
         self.create_subscription(Float64, '/track_width_offset', self.on_width, 10)
         self.state = 'ok'
         self.create_timer(0.1, self.tick)
+        if self.source == 'urdf':
+            qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            self.create_subscription(String, '/robot_description', self.on_description, qos)
+            self.t_start = self.get_clock().now()
+            self.create_timer(1.0, self.check_description)
+        self.get_logger().info(f'limits_source {self.source}: fixed params until the URDF limits are computed'
+                               if self.source == 'urdf' else 'limits_source params (fixed 10 Dec values)')
+
+    # ---------------- limits from the URDF
+    def on_description(self, m):
+        if self.table is not None:
+            return
+        try:
+            mimic = None
+            try:
+                from ament_index_python.packages import get_package_share_directory
+                mimic = open(os.path.join(get_package_share_directory('masqiller_description'), 'urdf',
+                                          'masqiller.urdf')).read()
+            except Exception:  # noqa: BLE001  mimic stages only move symmetric masses: < 0.01 deg without them
+                pass
+            mdl = tip_model.TipModel(m.data, mimic)
+            self.table = mdl.table(self.grid_w, self.grid_h)
+            c0 = mdl.cog(0.0, 0.0)
+            self.get_logger().info(
+                f'URDF limits: mass {mdl.mass:.3f} kg, CoG ({1e3*c0[0]:+.1f}, {1e3*c0[1]:+.1f}, {1e3*c0[2]:.1f}) mm '
+                f'(width 0, lift 0), sprung={mdl.sprung}; tip deg at lift 0 / max lift, narrow / home / wide: ' +
+                '; '.join(f"{e} " + ' '.join(f'{self.table[e][i][0]:.1f}/{self.table[e][i][-1]:.1f}'
+                                             for i in (0, self.grid_w.index(0.0) if 0.0 in self.grid_w else 0, -1))
+                          for e in tip_model.EDGES))
+            self.margin = self.compute_margin()
+        except Exception as e:  # noqa: BLE001
+            self.get_logger().warning(f'URDF limits failed ({e}); keeping the fixed params')
+            self.table = False
+
+    def check_description(self):
+        if self.table is None and (self.get_clock().now() - self.t_start).nanoseconds * 1e-9 > self.desc_timeout:
+            self.get_logger().warning(f'no /robot_description after {self.desc_timeout:.0f} s: fixed params in use')
+            self.table = False
 
     # ---------------- inputs
     def on_imu(self, m):
@@ -89,13 +145,17 @@ class Guard(Node):
         hy = self.hy0 + self.width
         h = self.h0 + self.dh * self.lift
         side_loss = interp(self.width, [-0.12, 0.0, 0.108], [5.3, 1.9, 1.4])
-        # edges: (outward normal in the ground plane, distance from the CoG projection, loss)
-        edges = (((1, 0), self.hx, 3.5), ((-1, 0), self.hx, 3.5), ((0, 1), hy, side_loss), ((0, -1), hy, side_loss))
+        # edges: (outward normal in the ground plane, distance from the CoG projection, loss, tip_model edge)
+        edges = (((1, 0), self.hx, 3.5, '+x'), ((-1, 0), self.hx, 3.5, '-x'), ((0, 1), hy, side_loss, '+y'),
+                 ((0, -1), hy, side_loss, '-y'))
         worst = 90.0
-        for (nx, ny), d, loss in edges:
+        for (nx, ny), d, loss, e in edges:
             # tip angle about this edge: gravity's component toward the edge vs the vertical, compared with
-            # the static limit atan(d/h) (rigid), minus the measured compliance loss
-            lim = math.degrees(math.atan2(d, h)) - loss
+            # the static limit: from the URDF table, else atan(d/h) (rigid) minus the measured compliance loss
+            if self.table:
+                lim = tip_model.bilinear(self.grid_w, self.grid_h, self.table[e], self.width, self.lift)
+            else:
+                lim = math.degrees(math.atan2(d, h)) - loss
             gout = g[0] * nx + g[1] * ny                     # gravity component pointing over the edge
             tilt = math.degrees(math.atan2(gout, -g[2]))     # tilt toward this edge
             worst = min(worst, lim - tilt)

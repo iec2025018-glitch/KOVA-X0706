@@ -1,10 +1,78 @@
-# B5/D3 terrain proprioception + stuck detection (terrain_proprioception.py). Values tuned on the sim runs in
-# ~/swerve_metrics/masqiller_tests/slip/ (RESULTS.md). Every parameter is documented in the script's DEFAULTS.
+# B5/D3 terrain proprioception + stuck detection (scripts/terrain_proprioception.py).
+# Tuned on the validation_courses sim runs (motor_model:=true, jgb37_520_12v_330rpm / 107rpm, VNH5019):
+# ~/swerve_metrics/masqiller_tests/slip/RESULTS.md. Generated from the script's DEFAULTS (same values);
+# the comments there document every key.
+# 107 rpm gearmotor (ratio 56): current_kout 0.2581, current_i0 0.06, current_stall_torque 0.294.
+# L298N (no current sense): torque_source: none.  Robot without the sim: degrade: false (it is a sim-only layer).
 terrain_proprioception:
   ros__parameters:
     rate: 50.0
-    slip_on: 0.30
+    wheel_radius: 0.04
+    half_wheelbase: 0.1403
+    half_track_home: 0.238
+    slip_v_eps: 0.03                        # m/s: below this on both rim and ground the slip is undefined (0)
+    slip_tau: 0.04                          # s: low-pass on the slip
+    slip_on: 0.3
     slip_off: 0.15
-    stuck_slip: 0.60
-    still_v: 0.03
-    torque_source: auto
+    still_v: 0.03                           # m/s: contact point (and body) speed under this = not moving
+    still_wz: 0.06                          # rad/s
+    cmd_min_v: 0.03                         # m/s: |requested wheel speed * r| above this = the wheel is being driven
+    min_driven: 3                           # STUCK / BLOCKED need at least this many driven modules
+    stuck_slip: 0.6
+    stuck_load: 0.25                        # torque ratio (|tau| / tau_max) needed for STUCK when torque is known
+    stuck_slip_notorque: 0.85               # ... or this slip alone, held t_on STUCK_SLIP (torque lags or is absent)
+    blocked_frac: 0.25                      # wheel rim speed under this fraction of the requested speed = not turning
+    blocked_v: 0.012                        # m/s: ... or under this absolute rim speed
+    blocked_load: 0.45                      # torque ratio needed for BLOCKED when torque is known
+    droop_on: 0.003                         # m above the spring's lower limit
+    droop_off: 0.006
+    spring_lower: -0.025
+    spring_upper: 0.0095
+    tof_long: 0.03                          # m longer than expected on flat ground = hole / drop
+    hanging_load: 0.25                      # per-wheel torque ratio under this = unloaded (checked only with per-wheel torque)
+    hanging_needs_tof: true
+    t_on_slipping: 0.2
+    t_on_stuck: 0.12
+    t_on_stuck_slip: 0.25
+    t_on_blocked: 0.12
+    t_on_hanging: 0.12
+    t_off: 0.3
+    torque_source: auto                     # auto (motor model, else joint effort) | motor | effort | none
+    effort_limit: 1.5                       # N m, wheel joint effort limit (URDF)
+    torque_tau: 0.06                        # s: low-pass on the torque ratio
+    motor_timeout: 0.5
+    k_track: 3.0                            # 1/s pull toward the EKF while coupled
+    k_bias: 0.3                             # 1/s^2 accelerometer bias integrator (coupled only)
+    decouple_gate: 0.07                     # m/s
+    decouple_hold: 0.08                     # s the innovation must stay above the gate
+    acc_spike: 3.0                          # m/s^2: a sample this far from the median of the last 5 is a contact spike (gz IMU
+    zupt_gain: 10.0                         # 1/s pull to zero while decoupled, wheels stopped and gyro quiet
+    zupt_gyro: 0.1                          # rad/s
+    v_bound_margin: 0.05                    # m/s: decoupled |v| <= max(|v_ekf|, |requested|) + margin
+    decouple_vmax: 0.06                     # m/s: the observer may only decouple to say "stopped" (|v_obs| under this) ...
+    rock_gyro: 0.25                         # rad/s: ... and not while the body rocks (roll/pitch rate: lever-arm and impact terms)
+    cmd_steady_s: 0.3                       # s: the observer hard-syncs to the EKF while the wheel commands change and this long
+    kmin_ref: true                          # ground reference = EKF twist x min over driven, gripping wheels of rim / predicted
+    kmin_apply: 0.5                         # ... applied only when that ratio is under this (a wheel really stalling, not motor lag)
+    recouple_gate: 0.03                     # m/s
+    recouple_hold: 0.25                     # s
+    decouple_max_s: 30.0
+    lsq_rms_ok: 0.015                       # m/s: wheel odometry self-consistent
+    gravity: 9.80665
+    stuck_states: [STUCK, HANGING]
+    current_kout: 0.0963                    # N m/A at the gearbox output (Kt N eta)
+    current_i0: 0.08                        # A no-load current
+    current_stall_torque: 0.108
+    degrade: false
+    enc_cpr: 827.0                          # encoder counts per wheel rev: 11 PPR x 4 edges x 18.8 (107 rpm: x 56 = 2464)
+    enc_window: 0.02                        # s: speed = counts in the window / window
+    link_rate: 100.0                        # Hz Teensy -> Jetson packets
+    link_latency: [0.002, 0.005]            # s, uniform
+    link_drop: 0.01                         # packet loss
+    cs_v_per_a: 0.14                        # VNH5019 current-sense output
+    adc_vref: 3.3                           # effective bits
+    adc_bits: 10.0
+    cs_gain_err: 0.1                        # +- per channel (fixed, random)
+    cs_noise_a: 0.03                        # A RMS
+    cs_rc_tau: 0.001                        # s
+    degrade_seed: 1

@@ -347,6 +347,21 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   - Shortcomings: 31 false lethal cells beside edges (window spreads the edge); sim depth has no noise yet.
   - Built, not yet run in Nav2: C++ traversability costmap layer (step/slope/uphill/roughness, limits from the measured width and lift) and a dynamic footprint. The BT server timeout was 20 ms, raised to 300 ms.
   - Slope, climb and ditch accuracy runs are queued.
+- **Slip/stuck detection on the new hardware: PASS on stalls.** Every stall caught within 0.22 s. Configuration: 330 rpm, VNH5019; realistic inputs are Teensy encoder 827 counts at 20 ms, current sense through the ADC with noise and ±10 % gain, 100 Hz USB with drops.
+
+  | Scenario | Perfect readings | Realistic readings |
+  |---|---|---|
+  | 250 mm ditch | 0.15 s | 0.17 s |
+  | Axle in ditch | 0.11 s | 0.15 s |
+  | 60 mm kerb | 0.21 s | 0.21 s |
+  | 75 mm kerb | 0.16 s | 0.22 s |
+  | L298N, no current sense (slowest case) | 0.25 s | 0.29 s |
+
+  - False alarms: 0 in 103 s of normal driving.
+  - **Shortcoming:** no test produced real wheel slip. The 330 rpm motor runs out of torque before the tyre runs out of grip, even at μ 0.4, so only stalls were tested.
+
+    Fix (running): the 107 rpm encoder motor, μ 0.15–0.2 with hard acceleration, a low-grip slope, and split grip.
+  - Re-running 4 scenarios from the period when the odometry node was crashing.
 - **Slip/stuck first results** (330 rpm + VNH5019, ideal inputs): stuck in a 250 mm ditch flagged 0.15 s after the robot stopped; axle in ditch 0.11 s; wheel in pit 0.46 s after the first wheel command; drive into pit "hanging" 0.25 s after the wheel dropped. All under the 0.5 s gate. Degraded-input (real Teensy/encoder/current-sense) and L298N replays pending.
 - **Tests on the cropped world (user request, 01:37):** closed the user's GUI (its robot had lost 2 controllers to the memory squeeze) to run the queue: RTF with sensors, a new rock-collision drive test (3 rocks), full/flat comparisons, ODE vs Bullet sinking.
 - **Sensor and electronics mount study done (v2 is now the sim default; `sensor_mount:=v1` restores the old URDF byte for byte).** Geometry checked at every width, at lift 0 and 80 mm, and at all steering angles.

@@ -59,6 +59,7 @@ static const float PWM_HZ = 20000.0f;
 static const float POLL_HZ = 10000.0f;         // encoder counter polling for edge timestamps (MT method)
 static const float SLEW = 18.75f;              // rad/s^2: firmware slew of the command (1.25 x the Nav2 0.6 m/s^2)
 static const float CMD_TIMEOUT_S = 0.5f;
+static const float A_REF_TAU = 0.02f;          // s, acceleration feed-forward filter
 static const float VBAT_CUTOFF = 9.9f;         // 3.3 V/cell, held 1 s -> latch off
 static const float W_LIMIT = 9.0f;             // rad/s command clamp (0.36 m/s)
 
@@ -115,7 +116,7 @@ float speed_mt(int k, uint32_t t_now) {
   const float rad_per_count = 2.0f * PI / (44.0f * MOTOR.ratio);
   float w = (float)(cl - cs[ref]) * rad_per_count / ((float)(tl - ts[ref]) * 1e-6f);
   if (age > 0) {
-    float bound = rad_per_count / ((float)age * 1e-6f);
+    float bound = 1.25f * rad_per_count / ((float)age * 1e-6f);   // 1.25: widest uneven Hall gap ~1.11 counts
     if (fabsf(w) > bound) w = copysignf(bound, w);
   }
   return w;
@@ -123,7 +124,7 @@ float speed_mt(int k, uint32_t t_now) {
 
 // ------------------------------------------------------------------------------------------------ controller
 struct WheelState {
-  float ref_s = 0, I = 0, u = 0, duty = 0, w = 0, w_prev = 0, i_meas = 0, tau_hat = 0;
+  float ref_s = 0, a_ref = 0, I = 0, u = 0, duty = 0, w = 0, w_prev = 0, i_meas = 0, tau_hat = 0;
   bool fault = false;
 };
 static WheelState W[NW];
@@ -148,6 +149,10 @@ void set_output(int k, float duty) {
   digitalWriteFast(p.inb, d > 0 ? LOW : HIGH);
   analogWrite(p.pwm, q);                         // PWM low phase = brake to GND (slow decay)
 }
+// L298N comparison build (DRIVER_VNH5019 0): wire IN1 -> INA pin, IN2 -> INB pin, ENA -> PWM pin. Caveat: with
+// PWM on ENA the L298N off phase is COAST (fast decay through the external diodes), not brake: the duty -> voltage
+// gain then depends on the load (discontinuous current at light load). For the linear, brake-mode behaviour the
+// gains assume, tie ENA high and PWM IN1 (forward, IN2 low) or IN2 (reverse, IN1 low) instead (not implemented).
 
 void control_isr() {
   uint32_t t_now = now_us();
@@ -167,7 +172,7 @@ void control_isr() {
     float cs = analogRead(PINS[k].cs) * (3.3f / 4095.0f) / CS_V_PER_A;
     s.i_meas = (fabsf(s.duty) > 0.05f) ? copysignf(cs / fabsf(s.duty), s.duty) : 0.0f;
     float i_mod = (s.duty * fmaxf(vbat_f - MOTOR.Vd0, 0.0f) - MOTOR.Ko * s.w) / MOTOR.R;
-    float i_use = (i_mod * s.duty > 0) ? s.i_meas : i_mod;
+    float i_use = (DRIVER_VNH5019 && i_mod * s.duty > 0) ? s.i_meas : i_mod;   // L298N build: model only
     float tm = MOTOR.Ko * i_use * ((i_use * s.w >= 0) ? MOTOR.eta : 1.0f / MOTOR.eta);
     s.tau_hat += T / (DOB_TAU + T) * (tm - MOTOR.J * acc - s.tau_hat);   // load torque estimate (published)
     s.fault = digitalReadFast(PINS[k].endiag) == LOW;
@@ -177,7 +182,10 @@ void control_isr() {
     float target = timeout ? 0.0f : constrain(cmd[k], -W_LIMIT, W_LIMIT);
     float r_prev = s.ref_s;
     s.ref_s += constrain(target - s.ref_s, -SLEW * T, SLEW * T);
-    float a_ref = (s.ref_s - r_prev) / T;
+    // acceleration FF from the slew, low-passed over ~2 command periods (20 ms at 100 Hz commands): the command
+    // staircase makes the raw slew rate alternate between the limit and 0
+    s.a_ref += T / (A_REF_TAU + T) * ((s.ref_s - r_prev) / T - s.a_ref);
+    float a_ref = s.a_ref;
     float sgn = s.ref_s > 1e-3f ? 1.0f : (s.ref_s < -1e-3f ? -1.0f : 0.0f);
     // feed-forward [V]: back-EMF + R * (I0 + (rolling friction + J * accel) / (Ko eta))
     float tau_ff = sgn * TAU_ROLL_FF + MOTOR.J * a_ref;

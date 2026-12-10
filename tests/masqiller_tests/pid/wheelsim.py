@@ -163,7 +163,7 @@ class SpeedEstimator:
       MT_tick  q = loop period   (hardware counter read once per control tick)
       MT_fast  q = 100 us        (hardware counter polled by a 10 kHz timer, ~0.5 % CPU on a Teensy 4.1), window >= 8 ms
       MT_isr   q = 0             (pin-change ISR / input capture with a cycle-counter timestamp)
-    When no edge arrives the estimate decays as 1 count / age (and is 0 after max_age)."""
+    When no edge arrives the estimate decays as 1.25 counts / age (and is 0 after max_age)."""
     QUANT = {'MT_tick': None, 'MT_fast': 1e-4, 'MT_isr': 0.0}
 
     def __init__(self, mode, T, cpr, min_counts=4, min_span=None, max_age=0.25):
@@ -198,7 +198,7 @@ class SpeedEstimator:
             return 0.0
         w = (c_last - ref[1]) * self.kc / (t_last - ref[0])
         if w != 0.0 and age > 0:
-            bound = self.kc / age
+            bound = 1.25 * self.kc / age      # 1.25: the widest uneven Hall gap is ~1.11 counts
             if abs(w) > bound: w = math.copysign(bound, w)
         return w
 
@@ -383,7 +383,7 @@ def run(p, ctrl_kw, f_loop=200.0, est='MT_tick', est_kw=None, duration=5.0, ref=
     if w0:
         pl.w = w0; es.w = w0
         ctrl.I = 0.0
-    t = 0.0; ref_held = 0.0; next_cmd = 0.0; r_s = w0 or 0.0
+    t = 0.0; ref_held = 0.0; next_cmd = 0.0; r_s = w0 or 0.0; a_f = 0.0
     vmeas = ocv(0.0); imeas = 0.0
     L = dict(t=[], w=[], w_meas=[], ref=[], ref_s=[], duty=[], i=[], vb=[], tau_hat=[], tau_model=[], load=[])
     count = enc.count_at(pl.th * enc.k)
@@ -394,7 +394,10 @@ def run(p, ctrl_kw, f_loop=200.0, est='MT_tick', est_kw=None, duration=5.0, ref=
             ref_held = ref(t); next_cmd += 1.0 / cmd_rate
         r_prev = r_s
         r_s = slew(r_s, ref_held, slew_rate, T) if use_slew else ref_held
-        a_ref = (r_s - r_prev) / T
+        # acceleration FF from the slewed reference, low-passed over ~2 command periods (the 100 Hz command
+        # staircase makes the raw slew rate alternate between the limit and 0)
+        a_f += T / (2.0 / cmd_rate + T) * ((r_s - r_prev) / T - a_f)
+        a_ref = a_f
         wm = es.update(t, count, edges_view)
         vmeas += T / (0.02 + T) * (pl.vb - vmeas)
         if p['sense']:

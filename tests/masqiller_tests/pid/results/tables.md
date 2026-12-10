@@ -202,17 +202,17 @@ Worst case over the runs the MOTOR can do (steady capability at full duty with 1
 | motor | dob gain | up 0.15 dip % / rec [s] | up 0.3 dip % / rec [s] | down 0.15 dip % | 0.05 m/s p-p % |
 |---|---|---|---|---|---|
 | 330 | 0.0 | 100.0 / never | 100.0 / never | 11.9 | 0 |
-| 330 | 0.5 | 100.0 / never | 100.0 / never | 11.4 | 1 |
-| 330 | 0.8 | 100.0 / never | 100.0 / never | 17.2 | 2 |
+| 330 | 0.5 | 100.0 / never | 100.0 / never | 11.5 | 1 |
+| 330 | 0.8 | 100.0 / never | 100.0 / never | 12.0 | 2 |
 | 330_eta06 | 0.0 | 14.1 / 0.30 | 8.0 / never | 19.7 | 0 |
-| 330_eta06 | 0.5 | 9.3 / 0.21 | 7.6 / never | 15.9 | 2 |
-| 330_eta06 | 0.8 | 7.8 / 0.13 | 7.5 / never | 14.0 | 4 |
+| 330_eta06 | 0.5 | 9.3 / 0.22 | 7.6 / never | 18.0 | 2 |
+| 330_eta06 | 0.8 | 7.7 / 0.13 | 7.5 / never | 17.6 | 4 |
 | 107 | 0.0 | 6.1 / 0.17 | 40.3 / never | 5.0 | 0 |
-| 107 | 0.5 | 4.4 / 0.11 | 40.3 / never | 4.4 | 1 |
-| 107 | 0.8 | 4.1 / 0.07 | 40.3 / never | 3.6 | 2 |
+| 107 | 0.5 | 4.6 / 0.10 | 40.3 / never | 4.4 | 2 |
+| 107 | 0.8 | 3.9 / 0.07 | 40.3 / never | 4.1 | 2 |
 | 107_enc | 0.0 | 5.7 / 0.12 | 9.9 / never | 6.1 | 1 |
-| 107_enc | 0.5 | 4.3 / 0.06 | 9.9 / never | 4.7 | 2 |
-| 107_enc | 0.8 | 3.6 / 0.04 | 9.9 / never | 4.7 | 3 |
+| 107_enc | 0.5 | 4.3 / 0.06 | 9.9 / never | 4.9 | 2 |
+| 107_enc | 0.8 | 3.5 / 0.04 | 9.9 / never | 4.6 | 3 |
 
 ## Load-torque estimate on a 5 deg slope at 0.15 m/s (true = slope + rolling + motor friction)
 

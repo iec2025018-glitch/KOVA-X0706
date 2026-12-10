@@ -1,0 +1,12 @@
+# hold A: robot / sensor factors, flat 2 ms, uncapped (rtf 0)
+A_nosens   flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false
+A_sens     flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true
+A_cams     flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true LAUNCH_EXTRA=drop_sensors:=tof,lidar_2d,imu
+A_tof      flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true LAUNCH_EXTRA=drop_sensors:=d435i,camera_rear,lidar_2d,imu
+A_lidar    flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true LAUNCH_EXTRA=drop_sensors:=d435i,camera_rear,tof,imu
+A_imu      flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=true LAUNCH_EXTRA=drop_sensors:=d435i,camera_rear,tof,lidar_2d
+A_stages   flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=cascade:=stages
+A_nocasc   flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=cascade:=false
+A_motor    flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=motor_model:=true
+A_cm50     flat_s2.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false LAUNCH_EXTRA=controller_rate:=50
+A_cap      flat_s2cap.sdf masqiller_test -8 -6 0.12 0 rtf_prof.py SENSORS=false
