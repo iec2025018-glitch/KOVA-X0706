@@ -22,11 +22,16 @@ motor_model:
   # /joint_states effort = torque the joint applies to the wheel along its axis (JointTransmittedWrench):
   # + while accelerating forward, - while braking, so effort * velocity > 0 = motoring, < 0 = braking.
   effort_sign: 1.0
-  # Sum of the four wheel efforts / r is only ~0.5 x m a in this sim: 0.43-0.54 over 26 accel / decel windows at
+  # CORRECTED 11 Dec 2026: static loads ARE reported in full (5 deg board, robot held: mean wheel effort 0.128 N m
+  # = m g r sin(5 deg) / 4 exactly; results/motor_diag.txt). Only the inertial part is ~0.5 x. So the effort is used
+  # unscaled and only the inertial correction is scaled (inertial_effort_ratio). effort_scale 2.0 had doubled every
+  # slope / kerb load and made the motors stall on 5 deg.
+  # Original note: sum of the four wheel efforts / r is only ~0.5 x m a in this sim: 0.43-0.54 over 26 accel / decel windows at
   # +-15 rad/s^2 with m = 14.96 kg, but 0.37-0.41 with payload_kg:=6 (DART transmitted wrench under the velocity
   # servo). It is scaled back here. The vehicle inertia itself comes from the URDF mass, not from the effort, so
   # this only affects external loads (kerb, slope). Re-check after physics / URDF changes (a5/summarize.py).
-  effort_scale: 2.0
+  effort_scale: 1.0
+  inertial_effort_ratio: 0.5     # share of the vehicle's inertial torque that shows in the sim effort (a5 data 0.43-0.54)
   # common: every wheel uses the mean (request-direction) effort of all four as its load. The sim's rigid wheel
   #   velocity servos make the front and rear wheels fight (about +1.35 / -1.35 N m seen while accelerating and
   #   for ~1 s after it). That cancels in the sum, so the mean is the real traction load per wheel. Per-wheel

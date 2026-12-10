@@ -177,9 +177,23 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 - **RQ2 pilot started** (agent): escape strategies for a wheel stuck in the C8 pit and C5 ditch (reverse, push-pull, lift-only, lift + steer the other three wheels so they pull it out), with ideal and real motors.
 - **GitHub kept in sync:** `~/swerve_metrics/sync_github.sh "message"` copies the latest work to `~/KOVA-X0706`, refuses files over 95 MB or anything that looks like a secret, then commits and pushes. Run after every result.
 
+- **Checked before moving on: the motor-model "can't climb 5°" result was a bug, not physics.**
+  - The diagnostic (`motor_diag.py`) showed each wheel's measured torque on the 5° board averages 0.128 N·m, exactly m·g·r·sin5°/4. The motor model read it as 0.255 N·m because `effort_scale: 2.0` doubled every load. That factor is only right for the acceleration part.
+  - Fixed: effort unscaled, with `inertial_effort_ratio: 0.5` on the acceleration term only.
+  - The earlier motor slope results (200, 107 and 330 rpm) are invalid. The 330 rpm ladder is re-running with the fix, and the RQ2 agent was told to re-run its motor cases.
+- **EKF (B1) checked from the nav agent's results** (`masqiller_tests/nav/results/loc5.txt`):
+
+  | Test | Wheel odometry | EKF |
+  |---|---|---|
+  | Spin 2 turns, yaw error | 10.3° | 0.15° (gate < 1°: pass) |
+  | Drive-and-turn, position error | 7.3 cm | 0.5 cm (gate: halve 4.5 cm: pass) |
+
+  Caveat: this ran with sensor noise off (perfect gyro). It must be re-tested with `sensor_noise:=on` and the IMU filter.
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|
+| Motor model stalled on 5° | `effort_scale 2.0` (from an acceleration test) doubled static loads | Scale only the inertial term (0.5); re-running |
 | Local repo copy was in a temporary folder | Built there for the first upload | Moved to `~/KOVA-X0706` |
 
 ### Running / queued

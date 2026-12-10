@@ -135,7 +135,9 @@ class Motor:
         if eff_dir is None: eff_dir = s * self.eff_f
         self.eff_used = s * eff_dir
         # load = effort minus the vehicle's inertial share of the acceleration the servo just made
-        self.tau_L = s * eff_dir - self.Jveh * self.acc_f
+        # the sim effort carries only part (inertial_effort_ratio) of the vehicle's inertial torque, but static
+        # loads (slope, kerb at rest) in full: remove just the part that is really in the effort
+        self.tau_L = s * eff_dir - self.c.get('inertial_effort_ratio', 1.0) * self.Jveh * self.acc_f
         wc, tl, rq = s * self.w_c, s * self.tau_L, abs(req)
         fs = lambda w: math.tanh(w / 0.5)                    # friction (I0) direction, smooth through zero
         i_f = max(-self.ilim, min(self.ilim, (V - Ko * wc) / R))
