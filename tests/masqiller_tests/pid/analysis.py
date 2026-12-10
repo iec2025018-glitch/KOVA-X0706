@@ -6,7 +6,7 @@
   - VNH5019 current feedback: load-torque observer feed-forward (dob_gain) on slope / kerb; torque estimate
     from the current sense vs from the voltage model (what an L298N build could do)
   - driver comparison VNH5019 vs L298N: capability (torque-speed at 9.9 / 11.1 / 12.6 V) and loop results
-Run after tune.py:  python3 analysis.py
+Run after tune.py:  python3 analysis.py [--reuse-postbench]
 """
 import json
 import math
@@ -213,7 +213,7 @@ def plot_variant(v, dr='vnh5019'):
              ('5 deg down, step, 0.15 m/s', dict(v=T.W_MAX / 2, tau=-T.SLOPE)),
              ('5 deg up, entered over 0.4 m, 0.15 m/s', dict(v=T.W_MAX / 2, ramp_s=0.4 / 0.15, dur=5.0))]
     for ax, (title, a) in zip(axs, cases):
-        for c, (g, lab) in zip((COL[0], COL[1]), ((0.0, 'PI + FF'), (0.8, 'PI + FF + current FF (DOB 0.8)'))):
+        for c, (g, lab) in zip((COL[0], COL[1]), ((0.0, 'PI + FF'), (0.5, 'PI + FF + current-sense load FF (DOB 0.5)'))):
             if g > 0 and not p['sense']: continue
             r, L = T.sc_slope(p, kw(d, dob_gain=g), f, **a)
             ax.plot(L['t'], np.array(L['w']) / a['v'] * 100, color=c, lw=1.1, label=f'{lab}: dip {r["dip"]:.0f} %')
@@ -320,7 +320,11 @@ def main():
     aw, aw_tr = study_antiwindup(); out['antiwindup'] = aw; print('aw done', aw, flush=True)
     out['derivative'] = study_derivative(); print('derivative done', out['derivative'], flush=True)
     out['current_fb'] = study_current_fb(); print('current fb done', flush=True)
-    out['postbench'] = study_postbench(); print('postbench done', flush=True)
+    if '--reuse-postbench' in sys.argv and os.path.exists(f'{HERE}/results/studies.json'):
+        out['postbench'] = json.load(open(f'{HERE}/results/studies.json'))['postbench']
+    else:
+        out['postbench'] = study_postbench()
+    print('postbench done', flush=True)
     out['vcomp'] = study_vcomp(); print('vcomp done', flush=True)
     json.dump(out, open(f'{HERE}/results/studies.json', 'w'), indent=1)
     plot_ident(); plot_bode(); plot_robust(); plot_drivers(cap)

@@ -318,7 +318,7 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
     - The D435i depth matches the 30° geometry.
     - RTF was 0.23 with 3 other sims running, and the cameras rendered at only 6–10 Hz. Re-measure the timing on an idle machine.
 
-- **Slope ladder, VNH5019 vs L298N (12 V, 3S LiPo; 3 of 4 motors done).** Distance up the board in 6 s at 0.3 m/s; ≥ 0.70 m = success, "slow" = still climbing:
+- **Slope ladder, VNH5019 vs L298N (12 V, 3S LiPo; all 4 motors done).** Best: 107 rpm encoder version on VNH5019, climbing 15°. Distance up the board in 6 s at 0.3 m/s; ≥ 0.70 m = success, "slow" = still climbing:
 
   | Motor | Driver | 5° | 10° | 15° |
   |---|---|---|---|---|
@@ -328,6 +328,7 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   | 330 rpm, η 0.6 | VNH5019 | success (0.31 m/s) | 0.34 m, slow (0.05 m/s) | stall |
   | 107 rpm | L298N | 0.55 m* | 0.25 m* | stall |
   | 107 rpm | VNH5019 | 0.70 m at 0.27 m/s | 0.39 m, slow (0.09 m/s) | stall |
+  | 107 rpm encoder version (4.8 kg·cm) | VNH5019 | **success** | 0.61 m, slow (0.26 m/s) | 0.41 m, slow (0.19 m/s); stalls at 20° |
 
   *L298N runs used the old test without a "slow" outcome.
   - The VNH5019 gains about one 5° step. Battery current rises from about 2.8 A to 5.7 A because the 2 A cap is gone.
@@ -341,6 +342,11 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
     - 100 Hz USB link with latency and drops;
     - plus 107 rpm and L298N (no current sense) comparisons.
   - Gate: detection < 0.5 s, 0 false alarms.
+- **Planning (Stage C) partial:**
+  - Elevation map from D435i depth: 100 % of cells within 2 cm away from edges (RMSE 2 mm). The 60/75 mm steps read 60.8/75.8 mm and are flagged lethal 2.6 m ahead (ToFs see them < 0.4 m ahead).
+  - Shortcomings: 31 false lethal cells beside edges (window spreads the edge); sim depth has no noise yet.
+  - Built, not yet run in Nav2: C++ traversability costmap layer (step/slope/uphill/roughness, limits from the measured width and lift) and a dynamic footprint. The BT server timeout was 20 ms, raised to 300 ms.
+  - Slope, climb and ditch accuracy runs are queued.
 - **Slip/stuck first results** (330 rpm + VNH5019, ideal inputs): stuck in a 250 mm ditch flagged 0.15 s after the robot stopped; axle in ditch 0.11 s; wheel in pit 0.46 s after the first wheel command; drive into pit "hanging" 0.25 s after the wheel dropped. All under the 0.5 s gate. Degraded-input (real Teensy/encoder/current-sense) and L298N replays pending.
 - **Tests on the cropped world (user request, 01:37):** closed the user's GUI (its robot had lost 2 controllers to the memory squeeze) to run the queue: RTF with sensors, a new rock-collision drive test (3 rocks), full/flat comparisons, ODE vs Bullet sinking.
 - **Sensor and electronics mount study done (v2 is now the sim default; `sensor_mount:=v1` restores the old URDF byte for byte).** Geometry checked at every width, at lift 0 and 80 mm, and at all steering angles.

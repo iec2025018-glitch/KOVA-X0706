@@ -34,7 +34,9 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import gt, start, stop, wrap, yaw_of  # noqa: E402
+from common import LOGS, gt, start, stop, wrap, yaw_of  # noqa: E402
+import subprocess  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
 from loc_test import BOXES, POSTS  # noqa: E402
 
 HX, HY = 0.24, 0.36           # footprint half sizes (nav2_params.yaml)
@@ -113,7 +115,14 @@ def main():
     while n.count_subscribers('/cmd_vel') == 0 and time.time() < t_end:
         rclpy.spin_once(n, timeout_sec=0.1)
     loc = start(['ros2', 'launch', 'masqiller_navigation', 'localization.launch.py', 'sim:=true'], 'localization')
-    nav = start(['ros2', 'launch', 'masqiller_navigation', 'nav.launch.py', 'sim:=true'] + NAV_ARGS, 'nav')
+    extra = []
+    if MODE == 'rubicon':
+        rough = os.path.join(LOGS, f'rough_params_{TAG}.yaml')
+        subprocess.run([sys.executable, os.path.join(HERE, 'make_rough_params.py'), rough], check=True)
+        extra = ['slam:=false', f'params_file:={rough}']
+        tfp = start(['ros2', 'run', 'tf2_ros', 'static_transform_publisher', '--frame-id', 'map',
+                     '--child-frame-id', 'odom', '--ros-args', '-p', 'use_sim_time:=true'], 'maptf')
+    nav = start(['ros2', 'launch', 'masqiller_navigation', 'nav.launch.py', 'sim:=true'] + extra + NAV_ARGS, 'nav')
     try:
         t_end = time.time() + 300
         while (n.odom is None or not n.ac.server_is_ready()) and time.time() < t_end:
@@ -243,6 +252,8 @@ def main():
             pass
         stop(nav)
         stop(loc)
+        if MODE == 'rubicon':
+            stop(tfp)
     try:
         log = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logs', f'nav_{os.environ.get("TAG", "nav")}.log')).read()
         rep['log_counts'] = {k: log.count(k) for k in ('timed out', 'is_path_valid', 'Failed to create a plan',

@@ -207,7 +207,11 @@ def setup(context):
     share = get_package_share_directory(PKG)
     OUT.mkdir(parents=True, exist_ok=True)
     ctrl = OUT / 'controllers.yaml'
-    ctrl.write_text(yaml.safe_dump(controller_yaml(share), sort_keys=False))
+    cy0 = controller_yaml(share)
+    if arg('controller_rate'):
+        # RTF/test option: controller_manager (and so /joint_states, every controller) at another rate in sim time
+        cy0['controller_manager']['ros__parameters']['update_rate'] = int(arg('controller_rate'))
+    ctrl.write_text(yaml.safe_dump(cy0, sort_keys=False))
     bridge_src = [b for b in yaml.safe_load(open(os.path.join(share, 'config', 'gz_bridge.yaml')))
                   if b.get('ros_topic_name') != '/clock']
     bridge = OUT / 'bridge.yaml'
@@ -361,5 +365,7 @@ def generate_launch_description():
                               description='attitude from imu_complementary.py on /imu/data_filtered (leveler uses it): auto (on with sensor_noise) | true | false'),
         DeclareLaunchArgument('motor_model', default_value='false',
                               description='A5: true = wheel commands pass through the DC-motor + battery model (motor_model.py)'),
+        DeclareLaunchArgument('controller_rate', default_value='',
+                              description='controller_manager update rate in Hz (empty = ros2_controllers.yaml, 100)'),
         OpaqueFunction(function=setup),
     ])

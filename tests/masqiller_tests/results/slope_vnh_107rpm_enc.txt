@@ -2,3 +2,8 @@ world up after 10s
 controllers active: 6/6
 5 {'v_end_mps': 0.299, 'progress_m': 0.747, 'creep_mm': 0.0, 'max_pitch_deg': 6.2, 'outcome': 'success', 'mean_batt_a': 3.01}
 10 {'v_end_mps': 0.256, 'progress_m': 0.609, 'creep_mm': 0.0, 'max_pitch_deg': 12.2, 'outcome': 'slow', 'mean_batt_a': 3.7}
+15 {'v_end_mps': 0.192, 'progress_m': 0.412, 'creep_mm': 0.0, 'max_pitch_deg': 18.6, 'outcome': 'slow', 'mean_batt_a': 4.67}
+20 {'v_end_mps': 0.131, 'progress_m': 0.256, 'creep_mm': 0.0, 'max_pitch_deg': 24.1, 'outcome': 'stall', 'mean_batt_a': 5.61}
+25 {'v_end_mps': 0.118, 'progress_m': 0.221, 'creep_mm': 0.0, 'max_pitch_deg': 30.1, 'outcome': 'stall', 'mean_batt_a': 5.64}
+REPORT {"case": "vnh_107rpm_enc", "slopes": {"5": {"v_end_mps": 0.299, "progress_m": 0.747, "creep_mm": 0.0, "max_pitch_deg": 6.2, "outcome": "success", "mean_batt_a": 3.01}, "10": {"v_end_mps": 0.256, "progress_m": 0.609, "creep_mm": 0.0, "max_pitch_deg": 12.2, "outcome": "slow", "mean_batt_a": 3.7}, "15": {"v_end_mps": 0.192, "progress_m": 0.412, "creep_mm": 0.0, "max_pitch_deg": 18.6, "outcome": "slow", "mean_batt_a": 4.67}, "20": {"v_end_mps": 0.131, "progress_m": 0.256, "creep_mm": 0.0, "max_pitch_deg": 24.1, "outcome": "stall", "mean_batt_a": 5.61}, "25": {"v_end_mps": 0.118, "progress_m": 0.221, "creep_mm": 0.0, "max_pitch_deg": 30.1, "outcome": "stall", "mean_batt_a": 5.64}}}
+./harness_w.sh: line 24: 391687 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1

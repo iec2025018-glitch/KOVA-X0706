@@ -170,6 +170,16 @@ def scenario_metrics(name, rows, outs, live=False):
     if expect == 'SLIPPING':
         res['gt_max_speed'] = round(max([v for t, v in sp if t_drive <= t <= t_end] or [0]), 3)
     res['gt_event'] = None if gt_ev is None else round(gt_ev - t_drive, 3)
+    # robot stall per ground truth in any scenario (commanded, but < 0.02 m/s for >= 1 s)
+    active = [(t, v) for t, v in sp if t_drive + 0.3 <= t <= t_end - 2.0]
+    stall = None
+    for i, (t, v) in enumerate(active):
+        c = [d for tt, d in cmd if tt <= t][-1:] if cmd else []
+        if c and max(abs(x) for x in c[0]) * 0.04 > 0.03 and v < 0.02 and \
+                all(vv < 0.03 for tt, vv in active[i:] if tt <= t + 1.0) and any(tt >= t + 0.9 for tt, vv in active[i:]):
+            stall = t
+            break
+    res['gt_stall'] = None if stall is None else round(stall - t_drive, 3)
     # ---- detections
     first = {}
     for t, d in o:
@@ -191,7 +201,15 @@ def scenario_metrics(name, rows, outs, live=False):
     for i in range(4):
         if cur[i][0] != 'OK':
             eps.append((TP.CORNERS[i], cur[i][0], cur[i][1], o[-1][0] if o else t_end))
-    res['episodes'] = [(w, s, round(a - t_drive, 2), round(b - a, 2)) for w, s, a, b in eps]
+    # classify each alarm episode with the ground truth: 'stall' if the robot followed < 50 % of the commanded speed
+    # (wheel-corner speed incl. yaw) during it, i.e. it really was stopped / stalling; else 'false'
+    def cls(a, b):
+        g = [v for t, v in sp if a <= t <= b]
+        c = [sum(abs(x) for x in d) / 4 * 0.04 for t, d in cmd if a - 0.3 <= t <= b]
+        if not g or not c:
+            return 'false'
+        return 'stall' if sum(g) / len(g) < 0.5 * max(sum(c) / len(c), 0.02) else 'false'
+    res['episodes'] = [(w, s, round(a - t_drive, 2), round(b - a, 2), cls(a, b)) for w, s, a, b in eps]
     stuck_eps = []
     on = None
     for t, d in o:
@@ -202,14 +220,20 @@ def scenario_metrics(name, rows, outs, live=False):
             on = None
     if on is not None:
         stuck_eps.append((on, o[-1][0]))
+    if stall is not None:
+        al = [a for w, s_, a, b in eps if s_ in ('STUCK', 'BLOCKED', 'HANGING') and b >= stall - 0.5]
+        res['stall_latency'] = round(min(al) - stall, 3) if al else None
     if expect == 'none':
-        res['false_alarms'] = len(eps)
-        res['false_alarm_s'] = round(sum(b - a for _, _, a, b in eps), 2)
+        fe = [e for e, r in zip(eps, res['episodes']) if r[4] == 'false']
+        res['alarm_episodes'] = len(eps)
+        res['true_stall_episodes'] = len(eps) - len(fe)
+        res['false_alarms'] = len(fe)
+        res['false_alarm_s'] = round(sum(b - a for _, _, a, b in fe), 2)
         res['false_stuck_s'] = round(sum(b - a for a, b in stuck_eps), 2)
         res['drive_s'] = round(t_end - t_drive, 1)
     else:
         lim = (gt_ev if gt_ev is not None else t_end) - 0.3
-        fa = [(w, s, a, b) for w, s, a, b in eps if a < lim and s != expect and s != 'SLIPPING']
+        fa = [e for e, r in zip(eps, res['episodes']) if e[2] < lim and r[4] == 'false']
         res['false_alarms'] = len(fa)
         tgt = expect
         tdet = first.get(tgt)

@@ -26,6 +26,14 @@ LIFECYCLE = ['controller_server', 'planner_server', 'behavior_server', 'velocity
              'bt_navigator']
 
 
+
+def default_lidar():
+    """Same rule as the xacro: MASQILLER_LIDAR l2|2d, or auto (default) = 2d unless MASQILLER_SENSOR_MOUNT=v1."""
+    v = os.environ.get('MASQILLER_LIDAR', 'auto')
+    if v in ('l2', '2d'):
+        return v
+    return 'l2' if os.environ.get('MASQILLER_SENSOR_MOUNT', 'v2') == 'v1' else '2d'
+
 def setup(context):
     arg = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     share = get_package_share_directory(PKG)
@@ -87,7 +95,7 @@ def generate_launch_description():
                               description='elevation map from the D435i depth for the terrain_layer (terrain.launch.py)'),
         DeclareLaunchArgument('footprint', default_value='true',
                               description='dynamic footprint from the width joints (footprint_publisher.py)'),
-        DeclareLaunchArgument('lidar', default_value=os.environ.get('MASQILLER_LIDAR', 'l2'),
+        DeclareLaunchArgument('lidar', default_value=default_lidar(),
                               description='l2: /scan from the 3D cloud; 2d: RPLIDAR A1M8 publishes /scan itself'),
         OpaqueFunction(function=setup),
     ])

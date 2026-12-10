@@ -52,6 +52,7 @@ DEFAULTS = dict(
     still_v=0.03,             # m/s: contact point (and body) speed under this = not moving
     still_wz=0.06,            # rad/s
     cmd_min_v=0.03,           # m/s: |requested wheel speed * r| above this = the wheel is being driven
+    min_driven=3,             # STUCK / BLOCKED need at least this many driven modules
     # STUCK / BLOCKED
     stuck_slip=0.60,
     stuck_load=0.25,          # torque ratio (|tau| / tau_max) needed for STUCK when torque is known
@@ -89,6 +90,7 @@ DEFAULTS = dict(
                               # after (accelerometer integration under-reads the ramps in Gazebo: impulsive servo
                               # accelerations sampled at 100 Hz, lever-arm pitch terms)
     kmin_ref=True,            # ground reference = EKF twist x min over driven, gripping wheels of rim / predicted
+    kmin_apply=0.5,           # ... applied only when that ratio is under this (a wheel really stalling, not motor lag)
     recouple_gate=0.03,       # m/s
     recouple_hold=0.25,       # s
     decouple_max_s=30.0,
@@ -336,12 +338,13 @@ class Detector:
                 if abs(rq) > P['cmd_min_v'] and abs(el) > P['slip_v_eps'] and not s.droop[i] \
                         and abs(rq) >= abs(rim) - 0.02 and rq * el > 0:
                     ks.append(clamp(rim / el, 0.0, 1.0))
-            if ks:
+            if ks and min(ks) < P['kmin_apply']:
                 kmin = min(ks)
         vx, vy, src_v = ekf[0] * kmin, ekf[1] * kmin, 'ekf' if kmin > 0.999 else 'ekf*kmin'
         if s.obs.t is not None and not s.obs.coupled and math.hypot(*s.obs.v[:2]) < math.hypot(vx, vy):
             vx, vy, src_v = s.obs.v[0], s.obs.v[1], 'observer'
         body_v = math.hypot(vx, vy)
+        n_driven = sum(1 for c in cmd if abs(c) * r > P['cmd_min_v']) if cmd is not None else 4
         a_slip = 1.0 - math.exp(-dt / P['slip_tau']) if dt > 0 else 1.0
         a_load = 1.0 - math.exp(-dt / P['torque_tau']) if dt > 0 else 1.0
         wheels = []
@@ -381,9 +384,11 @@ class Detector:
             tof_long = None
             if tr is not None and te is not None:
                 tof_long = (tr == math.inf) or (math.isfinite(tr) and tr > te + P['tof_long'])
-            # commanded?
+            # commanded? (STUCK/BLOCKED only while >= min_driven modules are driven: the swerve driver holds a
+            # module's wheel while it still steers, e.g. at the start of a spin, and the others then strain)
             rq = cmd[i] * r if cmd is not None else None
             driven = abs(rq) > P['cmd_min_v'] if rq is not None else abs(rim) > P['cmd_min_v']
+            driven = driven and n_driven >= P['min_driven']
             # body still: the wheel-based EKF OR the IMU observer says stopped (a body moving while the wheels
             # stand still is a skid, which BLOCKED/STUCK do not need to cover)
             corner_v = math.hypot(cx, cy)

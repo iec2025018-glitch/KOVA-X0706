@@ -162,10 +162,13 @@ void control_isr() {
     WheelState &s = W[k];
     s.w = speed_mt(k, t_now) * PINS[k].dir;
     float acc = (s.w - s.w_prev) / T;
-    // current sense: CS ~ |duty * I| while driving -> |I| = CS / |duty|, sign of the drive
+    // current sense: CS ~ |duty * I| while driving -> |I| = CS / |duty|, sign of the drive. The CS mirrors the
+    // high-side MOSFET only: while the model says the motor brakes (current against the drive) use the model current
     float cs = analogRead(PINS[k].cs) * (3.3f / 4095.0f) / CS_V_PER_A;
     s.i_meas = (fabsf(s.duty) > 0.05f) ? copysignf(cs / fabsf(s.duty), s.duty) : 0.0f;
-    float tm = MOTOR.Ko * s.i_meas * ((s.i_meas * s.w >= 0) ? MOTOR.eta : 1.0f / MOTOR.eta);
+    float i_mod = (s.duty * fmaxf(vbat_f - MOTOR.Vd0, 0.0f) - MOTOR.Ko * s.w) / MOTOR.R;
+    float i_use = (i_mod * s.duty > 0) ? s.i_meas : i_mod;
+    float tm = MOTOR.Ko * i_use * ((i_use * s.w >= 0) ? MOTOR.eta : 1.0f / MOTOR.eta);
     s.tau_hat += T / (DOB_TAU + T) * (tm - MOTOR.J * acc - s.tau_hat);   // load torque estimate (published)
     s.fault = digitalReadFast(PINS[k].endiag) == LOW;
     if (latched_off || s.fault) { s.I = 0; s.duty = 0; s.ref_s = 0; set_output(k, 0); continue; }
@@ -179,7 +182,9 @@ void control_isr() {
     // feed-forward [V]: back-EMF + R * (I0 + (rolling friction + J * accel) / (Ko eta))
     float tau_ff = sgn * TAU_ROLL_FF + MOTOR.J * a_ref;
     float u = MOTOR.Ko * s.ref_s + MOTOR.R * (MOTOR.I0 * sgn + i_for_torque(tau_ff, s.ref_s));
-    if (DOB_GAIN > 0) u += DOB_GAIN * MOTOR.R * i_for_torque(s.tau_hat - sgn * TAU_ROLL_FF, s.ref_s != 0 ? s.ref_s : s.w);
+    // current-sense load feed-forward, only for loads that oppose the commanded motion (uphill, kerb); assisting
+    // loads (downhill) back-drive the motor, where the CS is blind and the 1/eta jump made it chatter in the sim
+    if (DOB_GAIN > 0 && sgn != 0) u += DOB_GAIN * MOTOR.R * sgn * fmaxf(sgn * s.tau_hat - TAU_ROLL_FF, 0.0f) / (MOTOR.Ko * MOTOR.eta);
     // PI gains: low-speed set below W_BLEND_LO, high-speed set above W_BLEND_HI (|ref|), linear blend between
     // (the integrator is in volts, so the blend is bumpless)
     float x = constrain((fabsf(s.ref_s) - W_BLEND_LO) / (W_BLEND_HI - W_BLEND_LO), 0.0f, 1.0f);

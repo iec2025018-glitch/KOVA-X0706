@@ -19,13 +19,21 @@ from nav2_common.launch import RewrittenYaml
 PKG = 'masqiller_navigation'
 
 
+
+def default_lidar():
+    """Same rule as the xacro: MASQILLER_LIDAR l2|2d, or auto (default) = 2d unless MASQILLER_SENSOR_MOUNT=v1."""
+    v = os.environ.get('MASQILLER_LIDAR', 'auto')
+    if v in ('l2', '2d'):
+        return v
+    return 'l2' if os.environ.get('MASQILLER_SENSOR_MOUNT', 'v2') == 'v1' else '2d'
+
 def generate_launch_description():
     share = get_package_share_directory(PKG)
     sim = LaunchConfiguration('sim')
     return LaunchDescription([
         DeclareLaunchArgument('sim', default_value='true', description='true: use_sim_time'),
         DeclareLaunchArgument('slam_params_file', default_value=os.path.join(share, 'config', 'slam_toolbox.yaml')),
-        DeclareLaunchArgument('lidar', default_value=os.environ.get('MASQILLER_LIDAR', 'l2'),
+        DeclareLaunchArgument('lidar', default_value=default_lidar(),
                               description='l2: SLAM on /scan_slam (3D cloud band); 2d: SLAM on the RPLIDAR /scan'),
         DeclareLaunchArgument('with_localization', default_value='false',
                               description='also start localization.launch.py (EKF + /scan + ToF)'),

@@ -20,6 +20,14 @@ from launch_ros.actions import LifecycleNode, Node
 PKG = 'masqiller_navigation'
 
 
+
+def default_lidar():
+    """Same rule as the xacro: MASQILLER_LIDAR l2|2d, or auto (default) = 2d unless MASQILLER_SENSOR_MOUNT=v1."""
+    v = os.environ.get('MASQILLER_LIDAR', 'auto')
+    if v in ('l2', '2d'):
+        return v
+    return 'l2' if os.environ.get('MASQILLER_SENSOR_MOUNT', 'v2') == 'v1' else '2d'
+
 def setup(context):
     arg = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     cfg = os.path.join(get_package_share_directory(PKG), 'config')
@@ -67,7 +75,7 @@ def generate_launch_description():
         DeclareLaunchArgument('scan_impl', default_value='python',
                               description='python (cloud_to_scan.py) | pointcloud_to_laserscan'),
         DeclareLaunchArgument('tof', default_value='true', description='ToF obstacle/cliff clouds'),
-        DeclareLaunchArgument('lidar', default_value=os.environ.get('MASQILLER_LIDAR', 'l2'),
+        DeclareLaunchArgument('lidar', default_value=default_lidar(),
                               description='l2: /scan + /scan_slam from /lidar/points; 2d: /scan comes from the RPLIDAR'),
         OpaqueFunction(function=setup),
     ])

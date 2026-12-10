@@ -259,7 +259,7 @@ class WheelPI:
         self.vcomp = vcomp; self.V_nom = V_nom; self.ff = ff; self.ff_accel = ff_accel; self.tau_roll = tau_roll_ff
         self.q = (1 << pwm_bits) - 1; self.brake_scale = brake_scale
         self.dob_gain = dob_gain; self.dob_tau = dob_tau; self.Kd = Kd; self.d_tau = d_tau
-        self.I = 0.0; self.u = 0.0; self.duty = 0.0; self.tau_hat = 0.0; self.w_prev = 0.0; self.dterm = 0.0
+        self.I = 0.0; self.u = 0.0; self.duty = 0.0; self.tau_hat = 0.0; self.w_prev = None; self.dterm = 0.0
         self.tau_model = 0.0
 
     def i_for_torque(self, tau, w):
@@ -276,18 +276,24 @@ class WheelPI:
             u_ff = m['Ko'] * w_ref + m['R'] * i_ff
         v_av = max((v_batt if self.vcomp else self.V_nom) - m['Vd0'], 1.0)
         # load-torque observer (current sensing): tau_load = tau_motor - J dw/dt, low-passed
+        if self.w_prev is None: self.w_prev = w_meas
         acc = (w_meas - self.w_prev) / T
-        if i_meas is not None:
-            tm = m['Ko'] * i_meas * (m['eta'] if i_meas * w_meas >= 0 else 1.0 / m['eta'])
-            a = T / (self.dob_tau + T)
-            self.tau_hat += a * (tm - m['J'] * acc - self.tau_hat)
-        # model-based torque estimate without a current sensor (duty, V_batt, speed): for comparison only
+        # model-based current (duty, V_batt, speed): what a driver without current sense can estimate
         i_mod = (self.duty * max(v_batt - m['Vd0'], 0.0) - m['Ko'] * w_meas) / m['R']
         tmod = m['Ko'] * i_mod * (m['eta'] if i_mod * w_meas >= 0 else 1.0 / m['eta'])
         self.tau_model += T / (self.dob_tau + T) * (tmod - m['J'] * acc - self.tau_model)
-        if self.dob_gain > 0 and i_meas is not None:
-            extra = self.tau_hat - s * self.tau_roll
-            u_ff += self.dob_gain * m['R'] * self.i_for_torque(extra, w_ref if w_ref else w_meas)
+        if i_meas is not None:
+            # load-torque observer from the current sense. The VNH5019 CS only sees the high-side (driving)
+            # current: while the model says the motor brakes (current against the drive), use the model current
+            i_use = i_meas if i_mod * self.duty > 0 else i_mod
+            tm = m['Ko'] * i_use * (m['eta'] if i_use * w_meas >= 0 else 1.0 / m['eta'])
+            a = T / (self.dob_tau + T)
+            self.tau_hat += a * (tm - m['J'] * acc - self.tau_hat)
+        if self.dob_gain > 0 and i_meas is not None and s != 0.0:
+            # only loads that OPPOSE the commanded motion (uphill, kerb, soft ground); assisting loads (downhill)
+            # put the motor in the back-driven branch where the CS is blind and the 1/eta jump made it chatter
+            extra = max(s * self.tau_hat - self.tau_roll, 0.0)
+            u_ff += self.dob_gain * m['R'] * s * extra / (m['Ko'] * m['eta'])
         e = w_ref - w_meas
         x = min(1.0, max(0.0, (abs(w_ref) - self.w_blend[0]) / (self.w_blend[1] - self.w_blend[0])))
         self.Kp = self.Kp_lo + x * (self.Kp_hi - self.Kp_lo); self.Ki = self.Ki_lo + x * (self.Ki_hi - self.Ki_lo)

@@ -14,7 +14,11 @@
 #define VCOMP 1           // 1: duty = u / (measured V_batt - drop); 0: u / (V_NOM - drop)
 static const float V_NOM = 11.1f;
 static const float TAU_ROLL_FF = 0.03f;   // N m per wheel, rolling-resistance feed-forward (flat floor)
-static const float DOB_GAIN = 0.0f;   // current-sensed load feed-forward: off (analysis.py: little gain, see RESULTS.md)
+#if DRIVER_VNH5019
+static const float DOB_GAIN = 0.5f;   // current-sense load-torque feed-forward (RESULTS.md: 5 deg dip 14 -> 9 %, robust over +-30 %)
+#else
+static const float DOB_GAIN = 0.0f;   // L298N: no current sense wired
+#endif
 static const float DOB_TAU = 0.02f;   // s, load-torque estimate filter (estimate is published for stuck/slip)
 struct MotorModel { float ratio, Ko, R, I0, eta, J, Vd0; };   // output-side Ko [V s/rad], R incl. driver [ohm]
 struct PiGains { float Kp, Ki; };   // Kp [V/(rad/s)], Ki [V/rad]; u [V] = FF + Kp e + I, duty = u / V_avail
