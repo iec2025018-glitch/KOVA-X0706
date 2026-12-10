@@ -44,6 +44,9 @@ motor_model:
   effort_filter_s: 0.3           # NUMERICAL smoothing of the fight-saturated effort sum, NOT a motor time constant:
                                 # real JGB37-520 open-loop tau ~0.156 s (sysid, 11 Dec), closed-loop tens of ms. Kept at 0.3
                                 # because lower values leak the 2.3 Hz staircase; do not read it as motor dynamics.
+  gravity_feedforward: false     # 11 Dec, opt-in until the live check: slope load (m/4 g r sin, from /imu/data) bypasses
+                                # effort_filter_s; only the residual is filtered. Off: the 0.3 s filter gives 9-15 cm of
+                                # free climb at each slope entry (fastsim). Steady state is identical either way.
   ratio_preserving_limit: true  # 11 Dec: unequal requests (arc/spin) are limited by one common fraction so swerve speed
                                 # ratios survive the limit (per-wheel clipping broke them -> servo fight -> stall on flat)
   effort_delay_steps: 2          # model steps the commanded acceleration is delayed before the inertial correction

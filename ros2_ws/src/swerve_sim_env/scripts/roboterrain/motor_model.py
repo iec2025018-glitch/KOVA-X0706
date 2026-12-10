@@ -48,7 +48,7 @@ import rclpy
 import yaml
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from sensor_msgs.msg import BatteryState, JointState
+from sensor_msgs.msg import BatteryState, Imu, JointState
 from std_msgs.msg import Float64MultiArray, String
 from rclpy.qos import QoSProfile, DurabilityPolicy
 
@@ -103,6 +103,7 @@ class Motor:
         self.T = c.get('ambient_c', 25.0)
         self.w_c = None; self.w_out = 0.0; self.acc = 0.0
         self.eff_f = 0.0; self.acc_f = 0.0; self.eff_used = 0.0
+        self.grav = 0.0        # gravity_feedforward: this wheel's slope torque (N m, + = wheel-forward needed), unfiltered
         self.acc_hist = deque([0.0] * max(int(c.get('effort_delay_steps', 2)), 1), maxlen=max(int(c.get('effort_delay_steps', 2)), 1))
         self.i = 0.0; self.tau_L = 0.0; self.tau_av = 0.0; self.w_line = 0.0; self.p_batt = 0.0; self.p_cu = 0.0
         self.limited = False
@@ -130,7 +131,7 @@ class Motor:
         """Low-pass the measured joint effort and (equally) the commanded acceleration it contains."""
         cl = self.c.get('effort_clip', 3.0); a = dt / (self.tf + dt)
         e = self.c.get('effort_sign', 1.0) * self.c.get('effort_scale', 1.0) * eff
-        self.eff_f += a * (max(-cl, min(cl, e)) - self.eff_f)
+        self.eff_f += a * (max(-cl, min(cl, e)) - self.grav - self.eff_f)   # grav 0 unless gravity_feedforward
         self.acc_f += a * (self.acc_hist[0] - self.acc_f)
 
     def direction(self, req):
@@ -146,7 +147,7 @@ class Motor:
         if self.w_c is None: self.w_c = self.w_out = w_meas
         # ---- direction frame: + = direction of the request
         s = self.direction(req)
-        if eff_dir is None: eff_dir = s * self.eff_f
+        if eff_dir is None: eff_dir = s * (self.eff_f + self.grav)
         self.eff_used = s * eff_dir
         # load = effort minus the vehicle's inertial share of the acceleration the servo just made
         # the sim effort carries only part (inertial_effort_ratio) of the vehicle's inertial torque, but static
@@ -271,6 +272,14 @@ class MotorModel(Node):
             self.create_subscription(String, fault_topic, self.on_fault, 10)
             self.get_logger().info(f'fault injection input on {fault_topic}')
         self.mass = c.get('vehicle_mass_kg', 14.96)
+        # gravity_feedforward (opt-in, 11 Dec): the 0.3 s effort filter delayed slope loads 0.3-0.5 s (fastsim:
+        # 0.011/0.051/0.093 sensed vs 0.051/0.117/0.128 N m true at 5 deg -> 9-15 cm of free climb). The slope part
+        # (m/4) g r (slope along each wheel's rolling direction, from the /imu/data attitude) is added unfiltered;
+        # only the residual (rolling resistance + servo fight) goes through the filter. No IMU for 0.5 s -> 0.
+        self.gff = bool(c.get('gravity_feedforward', False)); self.q = None; self.q_t = None
+        if self.gff:
+            self.create_subscription(Imu, c.get('gravity_imu_topic', '/imu/data'), self.on_imu, 20)
+            self.get_logger().info('gravity feedforward on (slope load unfiltered)')
         if c.get('vehicle_mass_from_urdf', True):    # includes the payload_kg box the spawn launch adds
             self.create_subscription(String, '/robot_description', self.on_urdf,
                                      QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -322,12 +331,35 @@ class MotorModel(Node):
                 m.p_batt = m.i * m.i * R / self.c.get('driver_efficiency', 0.95)
         return out
 
+    def on_imu(self, m):
+        o = m.orientation
+        if abs(o.x) + abs(o.y) + abs(o.z) + abs(o.w) > 0.5:
+            self.q = (o.x, o.y, o.z, o.w); self.q_t = self.get_clock().now().nanoseconds * 1e-9
+
+    def gravity_torques(self, now):
+        """per wheel: torque the wheel must give (wheel-forward +) to hold the chassis against gravity along its
+        rolling direction u = (cos d, sin d) in base_link, d = steer joint angle (sim steer offsets are 0)."""
+        if not self.gff or self.q is None or now - self.q_t > 0.5:
+            return [0.0] * 4
+        x, y, z, w = self.q
+        # world -z (gravity) expressed in base_link = third row of R^T scaled: R^T [0,0,-g]
+        gx = -9.81 * 2.0 * (x * z - w * y)
+        gy = -9.81 * 2.0 * (y * z + w * x)
+        r = self.m[0].c.get('wheel_radius', 0.04); mk = self.mass / 4.0
+        out = []
+        for j in self.ST:
+            d = self.js.get(j + "__pos", 0.0)
+            out.append(-mk * r * (gx * math.cos(d) + gy * math.sin(d)))
+        return out
+
     def on_js(self, m):
         n = len(m.name)
         vel = m.velocity if len(m.velocity) == n else [0.0] * n
         eff = m.effort if len(m.effort) == n else [0.0] * n
+        pos = m.position if len(m.position) == n else [0.0] * n
         for k, name in enumerate(m.name):
             self.js[name] = (vel[k], eff[k])
+            self.js[name + '__pos'] = pos[k]
 
     def g(self, name):
         v = self.js.get(name, (0.0, 0.0))
@@ -363,6 +395,8 @@ class MotorModel(Node):
         out = None
         if self.req is not None and all(w in self.js for w in self.W):
             if self.enabled:
+                if self.gff:
+                    for m, gt in zip(self.m, self.gravity_torques(now)): m.grav = gt
                 for m, w in zip(self.m, self.W): m.filt(dt, self.g(w)[1])
                 sg = [m.direction(r) for m, r in zip(self.m, self.req)]
                 if self.share == 'common':
@@ -370,9 +404,9 @@ class MotorModel(Node):
                     # seen in sim); the fight cancels in the sum, which is the real traction load
                     if self.faults:      # injected drive fault: the healthy motors share the load
                         ok = [k for k in range(4) if k not in self.faults] or [0]
-                        cm = sum(sg[k] * self.m[k].eff_f for k in ok) / len(ok)
+                        cm = sum(sg[k] * (self.m[k].eff_f + self.m[k].grav) for k in ok) / len(ok)
                     else:
-                        cm = sum(s * m.eff_f for s, m in zip(sg, self.m)) / 4.0
+                        cm = sum(s * (m.eff_f + m.grav) for s, m in zip(sg, self.m)) / 4.0
                     caps = [None] * 4
                     if c.get('ratio_preserving_limit', True) and not self.faults:
                         caps = self.ratio_caps(dt, V, cm)
@@ -422,7 +456,7 @@ class MotorModel(Node):
                   cmd=[round(v, 3) for v in (out or [0.0] * 4)],
                   w_meas=[round(self.g(w)[0], 3) for w in self.W],
                   i_motor=[round(m.i, 3) for m in self.m], temp_c=[round(m.T, 2) for m in self.m],
-                  tau_load=[round(m.tau_L, 4) for m in self.m], tau_avail=[round(m.tau_av, 4) for m in self.m],
+                  tau_load=[round(m.tau_L, 4) for m in self.m], grav=[round(m.grav, 4) for m in self.m], tau_avail=[round(m.tau_av, 4) for m in self.m],
                   w_max=[round(m.w_line, 3) for m in self.m], limited=[m.limited for m in self.m],
                   overtemp=[m.T > mx for m in self.m])
         self.pub_s.publish(String(data=json.dumps(st)))

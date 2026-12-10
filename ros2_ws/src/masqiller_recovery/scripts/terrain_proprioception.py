@@ -674,7 +674,8 @@ class Degrader:
                     cur.append(min(max(round(v / lsb) * lsb, 0.0), P['adc_vref'] / P['cs_v_per_a']))
             if s.rng.random() < P['link_drop']:
                 continue
-            pk = dict(w=list(s.w_enc), steer=list(js['steer']), spring=js['spring'], width=js['width'], current=cur)
+            pk = dict(w=list(s.w_enc), steer=list(js['steer']), spring=js['spring'], width=js['width'], current=cur,
+                      ts=s.t_pkt)
             s.queue.append((s.t_pkt + s.rng.uniform(*P['link_latency']), pk))
 
     def due(s, t):
@@ -704,12 +705,14 @@ class Core:
         s.ideal_w = None
         s.t_cmd_change = -1e9
         s.odom_t = None
+        s.w_hist = collections.deque(maxlen=64)     # (sample time, wheel speeds) as received, for time alignment
 
     def deliver(s, t):
         if s.deg is None:
             return
         for pk in s.deg.due(t):
             s.js = dict(t=t, w=pk['w'], steer=pk['steer'], spring=pk['spring'], effort=None, width=pk['width'])
+            s.w_hist.append((pk['ts'], pk['w']))
             if pk['current'] is not None:
                 s.current = (t, pk['current'])
 
@@ -737,6 +740,7 @@ class Core:
                     spring=sp if sp[0] is not None else None,
                     effort=[g(eff, c + '_wheel_joint') for c in CORNERS] if len(eff) == len(names) else None,
                     width=(g(pos, 'width_left_joint'), g(pos, 'width_right_joint')))
+        s.w_hist.append((t if stamp is None or not (t - 0.5 < stamp <= t + 1e-6) else stamp, s.js['w']))
         if s.js['width'][0] is not None and s.tof_exp == [None] * 4:
             wl = s.js['width'][0]
             wr = s.js['width'][1] if s.js['width'][1] is not None else wl
@@ -747,7 +751,8 @@ class Core:
         """wheel odometry heartbeat: without fresh /odom the EKF only dead-reckons its acceleration state."""
         s.odom_t = t
 
-    def on_ekf(s, t, vx, vy, wz):
+    def on_ekf(s, t, vx, vy, wz, stamp=None):
+        """t receipt time; stamp: the twist's time of validity (header stamp), if known."""
         s.deliver(t)
         if s.deg is not None and s.ideal_w is not None and s.js is not None:
             # the real EKF would see the degraded wheel speeds: add their least-squares difference
@@ -755,7 +760,7 @@ class Core:
             (dx, dy, _), _ = Detector.lsq_twist(s.js['w'], s.js['steer'], s.xy, r)
             (ix, iy, _), _ = Detector.lsq_twist(s.ideal_w, s.js['steer'], s.xy, r)
             vx, vy = vx + dx - ix, vy + dy - iy
-        s.ekf = (t, (vx, vy, wz))
+        s.ekf = (t, (vx, vy, wz), t if stamp is None or not (t - 0.5 < stamp <= t + 1e-6) else stamp)
 
     def on_imu(s, t, q, f, g):
         s.deliver(t)
@@ -809,7 +814,18 @@ class Core:
                     tof=tof if any(x is not None for x in tof) else None, tof_exp=s.tof_exp,
                     motor=s.motor[1] if fresh(s.motor, s.P['motor_timeout']) else None,
                     current=s.current[1] if fresh(s.current) else None, degraded=s.deg is not None,
+                    w_ekf=s.w_at(s.ekf[2]) if s.ekf is not None else None,
                     cmd_steady=t - s.t_cmd_change >= s.P['cmd_steady_s'])
+
+    def w_at(s, ts):
+        """wheel speeds as sampled at time ts (newest sample not after ts): what the EKF twist stamped ts was built
+        from. Comparing the EKF with these instead of the newest wheel speeds removes its latency from the slip."""
+        if not s.w_hist:
+            return None
+        for tw, w in reversed(s.w_hist):
+            if tw <= ts + 1e-6:
+                return w
+        return s.w_hist[0][1]
 
     def tick(s, t):
         inp = s.inputs(t)

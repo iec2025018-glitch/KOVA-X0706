@@ -917,3 +917,41 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - Only dirt trail is GO, up to 1.3°.
 - Traversability cost for planning: research/terramechanics/soil_traversability.yaml.
 - Consequence for planning/RL: soft-soil patches must be high-cost or lethal in the planner, and partial entry (1–2 wheels) is the only usable case.
+
+## 11 Dec ~03:55 — fastsim (lite RL simulator) final; CORRECTION on the effort filter; gravity feedforward fix (opt-in)
+**fastsim, final (offline done; Gazebo Rubicon comparison pending)**
+- Speed: 18× real time (RT) for 1 robot. One process with 1024 envs: 3187× RT (319k env-steps/s). 4 processes: about 1.1M env-steps/s.
+  - Compared with Gazebo (~0.45× RT): about 40× faster for one robot and about 7000× per process.
+  - Numbers swing about 2× with machine load.
+- Validation against Gazebo:
+  - A7 tip angles: mean error +0.52°, max 1.10° (gate 2°).
+  - A6 drawbar/slip thresholds match. Steady moves match within 0.02. Motor steady load 0.1279 vs 0.1275 N·m.
+  - Slope ladder agrees 39/40 in physical mode and 40/40 in Gazebo-compat mode (`load_filter_tau=0.3`).
+  - Crab drift at 30–60° is up to about 4° off: lite uses a friction circle where Gazebo uses per-direction compliance.
+- Not modelled in lite: chassis/rock collisions, wheel lift-off, suspension dynamics, step impacts, sinkage, sensors.
+- MJCF generator done; 6 XMLs pass `--check`. MuJoCo is not installed. User command, if wanted:
+  `sudo apt install python3.14-venv; python3 -m venv --system-site-packages ~/venvs/mujoco; ~/venvs/mujoco/bin/pip install "mujoco==3.17.0"`
+- Rubicon heightfield vs Gazebo is still open: run_rough.sh (PID 492963) is queued at the gate. A watcher runs `lite/rough_compare.py` automatically when the log lands.
+- Stage-G guidance is in fastsim/README.md: train in physical mode, then gate in compat mode, then in Gazebo.
+
+**CORRECTION to my 03:00 entry.**
+- I wrote that the 0.3 s effort filter does not affect slope results. That is wrong for slope *entries*.
+- fastsim measured that Gazebo's motor sees a new slope load 0.3–0.5 s late (sensed 0.011/0.051/0.093 vs true 0.051/0.117/0.128 N·m). That gives **9–15 cm of free climb at each slope entry**, so Gazebo is optimistic on slope-ladder distances.
+- Steady stall/hold verdicts and climb limits are unaffected.
+- It also explains the one ladder disagreement out of 40 (L298N 330rpm_eta06 at 5°: Gazebo 0.762 m vs lite 0.690 m, a knife-edge case).
+
+**Fix: `gravity_feedforward` in motor_model (opt-in until the live check)**
+- **Research / decision.** The filter is there to suppress the front/rear servo-fight oscillation, not the slope load. So:
+  - the slope part, (m/4)·g·r·(gravity along each wheel's rolling direction (cos δ, sin δ) from the `/imu/data` attitude), is added unfiltered;
+  - only the residual (measured effort − gravity, i.e. rolling resistance + fight) goes through the 0.3 s filter;
+  - if no IMU message arrives for 0.5 s, gravity = 0, the old behaviour.
+  - Verified that the IMU is mounted with rpy 0 and the sim steer offsets are 0.
+- **Offline check** (motor harness, 5° step with a ±0.3 N·m 2.3 Hz fight):
+  - Off: bit-identical to the old code. Flat ground: identical with it on.
+  - The load estimate reaches 90 % in 0.57 s → 0.01 s.
+  - Free climb in the first second at η 0.297: 0.25 → 0.12 m, about 13 cm, matching fastsim.
+  - η 0.6 on 5° (it climbs): steady speed, load and distance are identical.
+  - The fight oscillation does not leak through.
+- `/motor_model/state` now also publishes `grav=` for the live steady-load check.
+- **Live check queued:** `slope_gff.sh` (domain 93) runs the slope ladder with the fixed motor at η 0.297 and 0.6, writing results/slope_gff_vnh_*.txt. If it agrees with fastsim physical and the steady loads match, I'll make it the default and re-baseline.
+- Backup: results/motor_model.py.pre_gravff.
