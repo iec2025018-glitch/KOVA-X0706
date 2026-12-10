@@ -1,0 +1,31 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 200
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    steering_controller:
+      type: forward_command_controller/ForwardCommandController
+    drive_controller:
+      type: forward_command_controller/ForwardCommandController
+    scissor_controller:
+      type: forward_command_controller/ForwardCommandController
+
+steering_controller:
+  ros__parameters:
+    joints: [fl_steer_joint, fr_steer_joint, rl_steer_joint, rr_steer_joint]
+    interface_name: position
+
+drive_controller:
+  ros__parameters:
+    joints: [fl_wheel_joint, fr_wheel_joint, rl_wheel_joint, rr_wheel_joint]
+    interface_name: velocity
+
+scissor_controller:
+  ros__parameters:
+    joints: [fl_xslide_joint, fr_xslide_joint, rl_xslide_joint, rr_xslide_joint,
+             fl_yslide_joint, fr_yslide_joint, rl_yslide_joint, rr_yslide_joint]
+    interface_name: position
+
+gz_ros_control:
+  ros__parameters:
+    position_proportional_gain: 0.4

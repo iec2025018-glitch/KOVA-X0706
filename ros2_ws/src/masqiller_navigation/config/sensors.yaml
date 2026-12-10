@@ -1,0 +1,61 @@
+# Sensor pre-processing for navigation (same file for sim and real robot).
+
+# /lidar/points -> /scan (cloud_to_scan.py, or pointcloud_to_laserscan with the same parameters).
+# The Unitree L2 sits 0.48 m above base_footprint; its lowest ray (-6 deg) meets the floor 4.5 m away.
+# Height band 0.10..1.0 m above base_footprint. Measured in sim with 0.04: the -2.9 deg ring hits the floor
+# at 8.3-9.4 m with z > 0.04 (phantom ring), so 0.10. Consequence: the 60 mm kerb is not in /scan (the
+# ToF obstacle beams see it). The ring can still leak in if the body pitches > 0.6 deg; the costmaps only mark
+# obstacles within 5.5 / 7.5 m, so nav is unaffected.
+# Self-hits (sim, robot still): front ToF pods / lift carriages at 0.4 m, +-60 deg, and the rear-right body at
+# 0.2 m -> self_filter_box (this node only; with pointcloud_to_laserscan use range_min 0.45 instead).
+pointcloud_to_laserscan:
+  ros__parameters:
+    target_frame: base_footprint
+    transform_tolerance: 0.05
+    min_height: 0.10
+    max_height: 1.0
+    angle_min: -3.14159
+    angle_max: 3.14159
+    angle_increment: 0.0174533   # 1 deg, the L2 sim cloud has 360 samples per ring
+    scan_time: 0.1
+    range_min: 0.10
+    self_filter_box: [-0.27, 0.27, -0.39, 0.39]   # footprint 0.48 x 0.72 + 3 cm
+    range_max: 20.0
+    use_inf: true
+    inf_epsilon: 1.0
+
+# Corner ToF beams -> /tof/obstacle_points and /tof/cliff_points (tof_to_cloud.py)
+tof_to_cloud:
+  ros__parameters:
+    topic_prefix: /tof
+    target_frame: base_footprint
+    vertical_min_angle: -0.2356
+    vertical_max_angle: 0.2356
+    vertical_count: 5
+    vertical_flip: false
+    wheel_radius: 0.040
+    obstacle_min_height: 0.03
+    obstacle_max_height: 1.0
+    cliff_drop: 0.05
+    cliff_min_rays: 2
+    cliff_mark_height: 0.10
+    publish_rate: 30.0
+
+# Second instance for SLAM -> /scan_slam: only structure taller than 0.30 m. Low objects (the 250 mm platform)
+# are cut by the lowest L2 ring (-6 deg) at a distance-dependent depth, so their "top" returns slide with the
+# robot and bias scan matching (SLAM run 1/2 on the flat world: 0.8-1.5 m drift). Costmaps keep /scan.
+pointcloud_to_laserscan_slam:
+  ros__parameters:
+    target_frame: base_footprint
+    transform_tolerance: 0.05
+    min_height: 0.30
+    max_height: 1.5
+    angle_min: -3.14159
+    angle_max: 3.14159
+    angle_increment: 0.0174533
+    scan_time: 0.1
+    range_min: 0.10
+    self_filter_box: [-0.27, 0.27, -0.39, 0.39]
+    range_max: 20.0
+    use_inf: true
+    inf_epsilon: 1.0

@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.8)
+project(masqiller_description)
+
+find_package(ament_cmake REQUIRED)
+
+install(DIRECTORY urdf meshes launch config rviz worlds
+  DESTINATION share/${PROJECT_NAME})
+
+install(PROGRAMS scripts/swerve_driver.py scripts/swerve_odometry.py scripts/corner_leveler.py scripts/stability_guard.py
+  DESTINATION lib/${PROJECT_NAME})
+
+ament_package()

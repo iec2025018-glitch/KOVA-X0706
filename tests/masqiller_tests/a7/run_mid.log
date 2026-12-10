@@ -1,0 +1,16 @@
+PRED {"roll_right@0.0": 53.650283627101736, "pitch_fwd@0.0": 37.31427456016335, "pitch_back@0.0": 37.654339953061374, "pitch_fwd_steer0@0.0": 35.258288666184114, "roll_right@0.04": 51.09475070000715, "pitch_fwd@0.04": 34.54445319464024, "pitch_back@0.04": 34.88100587587805, "pitch_fwd_steer0@0.04": 32.51457809096213, "roll_right@0.08": 48.67485175177201, "pitch_fwd@0.08": 32.057148303636815, "pitch_back@0.08": 32.38785870945471, "pitch_fwd_steer0@0.08": 30.066904366031384}
+world up after 9s
+grep: /home/asus_kash/swerve_metrics/masqiller_tests/logs/spawn_a7_mid.log: No such file or directory
+../harness_w.sh: line 19: [: -ge: unary operator expected
+controllers active: 6/6
+start {"t": 18.742, "pose": {"x": -1e-05, "y": 0.0, "z": 1e-05, "roll": -0.0, "pitch": 0.00124, "yaw": -0.0, "t": 18.739}, "susp_mm": {"front_left": 0.17, "front_right": 0.16, "rear_left": -0.18, "rear_right": -0.18}, "lift_mm": {"front_left": -0.0, "front_right": -0.0, "rear_left": -0.0, "rear_right": -0.0}, "steer_deg": {"front_left": -0.0, "front_right": -0.0, "rear_left": -0.0, "rear_right": -0.0}, "width_mm": [-0.0, -0.0], "wheel_eff": {"front_left": 0.0, "front_right": 0.0, "rear_left": -0.0, "rear_right": -0.0}}
+CASE {"case": "roll_right", "h": 0.0, "width": 0.0, "pred": 53.650283627101736, "reason": "uphill_lifted_4mm", "tip_deg": 53.86, "slide_mm_at_tip": 4.0, "body_at_tip_deg": 3.034, "n": 872}
+CASE {"case": "roll_right", "h": 0.04, "width": 0.0, "pred": 51.09475070000715, "reason": "uphill_lifted_4mm", "tip_deg": 51.304, "slide_mm_at_tip": 2.5, "body_at_tip_deg": 3.217, "n": 856}
+CASE {"case": "roll_right", "h": 0.08, "width": 0.0, "pred": 48.67485175177201, "reason": "uphill_lifted_4mm", "tip_deg": 48.884, "slide_mm_at_tip": 4.9, "body_at_tip_deg": 3.394, "n": 845}
+CASE {"case": "pitch_fwd", "h": 0.0, "width": 0.0, "pred": 37.31427456016335, "reason": "uphill_lifted_4mm", "tip_deg": 36.986, "slide_mm_at_tip": 0.3, "body_at_tip_deg": 6.464, "n": 723}
+CASE {"case": "pitch_fwd", "h": 0.04, "width": 0.0, "pred": 34.54445319464024, "reason": "uphill_lifted_4mm", "tip_deg": 34.188, "slide_mm_at_tip": 4.6, "body_at_tip_deg": 6.468, "n": 702}
+CASE {"case": "pitch_fwd", "h": 0.08, "width": 0.0, "pred": 32.057148303636815, "reason": "uphill_lifted_4mm", "tip_deg": 31.681, "slide_mm_at_tip": 9.1, "body_at_tip_deg": 6.479, "n": 692}
+CASE {"case": "pitch_back", "h": 0.04, "width": 0.0, "pred": 34.88100587587805, "reason": "uphill_lifted_4mm", "tip_deg": 34.522, "slide_mm_at_tip": 4.6, "body_at_tip_deg": -6.451, "n": 714}
+CASE {"case": "pitch_fwd_steer0", "h": 0.04, "width": 0.0, "pred": 32.51457809096213, "reason": "moved_150mm", "tip_deg": null, "slide_mm_at_tip": null, "body_at_tip_deg": null, "n": 712}
+REPORT {"tips": [["roll_right", 0.0, 53.86, "uphill_lifted_4mm"], ["roll_right", 0.04, 51.304, "uphill_lifted_4mm"], ["roll_right", 0.08, 48.884, "uphill_lifted_4mm"], ["pitch_fwd", 0.0, 36.986, "uphill_lifted_4mm"], ["pitch_fwd", 0.04, 34.188, "uphill_lifted_4mm"], ["pitch_fwd", 0.08, 31.681, "uphill_lifted_4mm"], ["pitch_back", 0.04, 34.522, "uphill_lifted_4mm"], ["pitch_fwd_steer0", 0.04, null, "moved_150mm"]]}
+../harness_w.sh: line 24: 101441 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1

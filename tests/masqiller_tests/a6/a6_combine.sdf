@@ -1,0 +1,109 @@
+<?xml version="1.0"?>
+<!-- A6 contact check (no robot): gravity tilted along +y by atan(0.45) = 24.2 deg, so every pad is a slope.
+ box_a: box mu 0.5 on pad mu 0.8  -> min 0.5 holds, product 0.40 slides, mean 0.65 holds
+ box_b: box mu 0.4 on pad mu 0.8  -> min 0.4 slides, mean 0.6 holds, product 0.32 slides
+ box_c: box mu 0.8 on pad mu 0.4  -> min 0.4 slides (symmetry)
+ box_d: box mu 1.0 slip1=slip2=0.02 on pad mu 1.0 -> holds by friction; creeps if SDF slip compliance is applied
+ cart_plain: 4 free wheels mu 0.3 on pad mu 0.3, slope along the axles -> slides sideways
+ cart_ws:    same + WheelSlip plugin (no friction param) -> holds if WheelSlip overrides the contact mu to 1.0 -->
+<sdf version="1.9"><world name="a6_combine">
+  <physics name="1ms" type="ignored"><max_step_size>0.001</max_step_size><real_time_factor>0</real_time_factor></physics>
+  <gravity>0 4.02568 -8.94595</gravity>
+  <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+  <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+  <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+  <model name="pad_a"><static>true</static><pose>0 0 -0.05 0 0 0</pose><link name="l">
+    <collision name="c"><geometry><box><size>0.8 3 0.1</size></box></geometry>
+      <surface><friction><ode><mu>0.8</mu><mu2>0.8</mu2></ode></friction></surface></collision></link></model>
+  <model name="box_a"><pose>0 0 0.051 0 0 0</pose><link name="l"><inertial><mass>1</mass>
+    <inertia><ixx>0.00167</ixx><iyy>0.00167</iyy><izz>0.00167</izz></inertia></inertial>
+    <collision name="c"><geometry><box><size>0.1 0.1 0.1</size></box></geometry>
+      <surface><friction><ode><mu>0.5</mu><mu2>0.5</mu2></ode></friction></surface></collision></link></model>
+
+  <model name="pad_b"><static>true</static><pose>1 0 -0.05 0 0 0</pose><link name="l">
+    <collision name="c"><geometry><box><size>0.8 3 0.1</size></box></geometry>
+      <surface><friction><ode><mu>0.8</mu><mu2>0.8</mu2></ode></friction></surface></collision></link></model>
+  <model name="box_b"><pose>1 0 0.051 0 0 0</pose><link name="l"><inertial><mass>1</mass>
+    <inertia><ixx>0.00167</ixx><iyy>0.00167</iyy><izz>0.00167</izz></inertia></inertial>
+    <collision name="c"><geometry><box><size>0.1 0.1 0.1</size></box></geometry>
+      <surface><friction><ode><mu>0.4</mu><mu2>0.4</mu2></ode></friction></surface></collision></link></model>
+
+  <model name="pad_c"><static>true</static><pose>2 0 -0.05 0 0 0</pose><link name="l">
+    <collision name="c"><geometry><box><size>0.8 3 0.1</size></box></geometry>
+      <surface><friction><ode><mu>0.4</mu><mu2>0.4</mu2></ode></friction></surface></collision></link></model>
+  <model name="box_c"><pose>2 0 0.051 0 0 0</pose><link name="l"><inertial><mass>1</mass>
+    <inertia><ixx>0.00167</ixx><iyy>0.00167</iyy><izz>0.00167</izz></inertia></inertial>
+    <collision name="c"><geometry><box><size>0.1 0.1 0.1</size></box></geometry>
+      <surface><friction><ode><mu>0.8</mu><mu2>0.8</mu2></ode></friction></surface></collision></link></model>
+
+  <model name="pad_d"><static>true</static><pose>3 0 -0.05 0 0 0</pose><link name="l">
+    <collision name="c"><geometry><box><size>0.8 3 0.1</size></box></geometry>
+      <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision></link></model>
+  <model name="box_d"><pose>3 0 0.051 0 0 0</pose><link name="l"><inertial><mass>1</mass>
+    <inertia><ixx>0.00167</ixx><iyy>0.00167</iyy><izz>0.00167</izz></inertia></inertial>
+    <collision name="c"><geometry><box><size>0.1 0.1 0.1</size></box></geometry>
+      <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2><slip1>0.02</slip1><slip2>0.02</slip2></ode></friction></surface></collision></link></model>
+
+  <model name="pad_e"><static>true</static><pose>4 0 -0.05 0 0 0</pose><link name="l">
+    <collision name="c"><geometry><box><size>0.8 3 0.1</size></box></geometry>
+      <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2></ode></friction></surface></collision></link></model>
+  <model name="cart_plain"><pose>4 0 0.001 0 0 0</pose>
+    <link name="body"><pose>0 0 0.04 0 0 0</pose><inertial><mass>1.4</mass>
+      <inertia><ixx>0.002</ixx><iyy>0.005</iyy><izz>0.006</izz></inertia></inertial></link>
+    <link name="w0"><pose>0.1 0.08 0.04 1.5708 0 0</pose><inertial><mass>0.2</mass>
+      <inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.00016</izz></inertia></inertial>
+      <collision name="c"><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry>
+        <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2><fdir1>0 0 1</fdir1></ode></friction></surface></collision></link>
+    <joint name="j0" type="revolute"><parent>body</parent><child>w0</child><axis><xyz>0 0 1</xyz></axis></joint>
+    <link name="w1"><pose>0.1 -0.08 0.04 1.5708 0 0</pose><inertial><mass>0.2</mass>
+      <inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.00016</izz></inertia></inertial>
+      <collision name="c"><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry>
+        <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2><fdir1>0 0 1</fdir1></ode></friction></surface></collision></link>
+    <joint name="j1" type="revolute"><parent>body</parent><child>w1</child><axis><xyz>0 0 1</xyz></axis></joint>
+    <link name="w2"><pose>-0.1 0.08 0.04 1.5708 0 0</pose><inertial><mass>0.2</mass>
+      <inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.00016</izz></inertia></inertial>
+      <collision name="c"><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry>
+        <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2><fdir1>0 0 1</fdir1></ode></friction></surface></collision></link>
+    <joint name="j2" type="revolute"><parent>body</parent><child>w2</child><axis><xyz>0 0 1</xyz></axis></joint>
+    <link name="w3"><pose>-0.1 -0.08 0.04 1.5708 0 0</pose><inertial><mass>0.2</mass>
+      <inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.00016</izz></inertia></inertial>
+      <collision name="c"><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry>
+        <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2><fdir1>0 0 1</fdir1></ode></friction></surface></collision></link>
+    <joint name="j3" type="revolute"><parent>body</parent><child>w3</child><axis><xyz>0 0 1</xyz></axis></joint>
+  </model>
+
+  <model name="pad_f"><static>true</static><pose>5 0 -0.05 0 0 0</pose><link name="l">
+    <collision name="c"><geometry><box><size>0.8 3 0.1</size></box></geometry>
+      <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2></ode></friction></surface></collision></link></model>
+  <model name="cart_ws"><pose>5 0 0.001 0 0 0</pose>
+    <link name="body"><pose>0 0 0.04 0 0 0</pose><inertial><mass>1.4</mass>
+      <inertia><ixx>0.002</ixx><iyy>0.005</iyy><izz>0.006</izz></inertia></inertial></link>
+    <link name="w0"><pose>0.1 0.08 0.04 1.5708 0 0</pose><inertial><mass>0.2</mass>
+      <inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.00016</izz></inertia></inertial>
+      <collision name="c"><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry>
+        <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2><fdir1>0 0 1</fdir1></ode></friction></surface></collision></link>
+    <joint name="j0" type="revolute"><parent>body</parent><child>w0</child><axis><xyz>0 0 1</xyz></axis></joint>
+    <link name="w1"><pose>0.1 -0.08 0.04 1.5708 0 0</pose><inertial><mass>0.2</mass>
+      <inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.00016</izz></inertia></inertial>
+      <collision name="c"><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry>
+        <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2><fdir1>0 0 1</fdir1></ode></friction></surface></collision></link>
+    <joint name="j1" type="revolute"><parent>body</parent><child>w1</child><axis><xyz>0 0 1</xyz></axis></joint>
+    <link name="w2"><pose>-0.1 0.08 0.04 1.5708 0 0</pose><inertial><mass>0.2</mass>
+      <inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.00016</izz></inertia></inertial>
+      <collision name="c"><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry>
+        <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2><fdir1>0 0 1</fdir1></ode></friction></surface></collision></link>
+    <joint name="j2" type="revolute"><parent>body</parent><child>w2</child><axis><xyz>0 0 1</xyz></axis></joint>
+    <link name="w3"><pose>-0.1 -0.08 0.04 1.5708 0 0</pose><inertial><mass>0.2</mass>
+      <inertia><ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.00016</izz></inertia></inertial>
+      <collision name="c"><geometry><cylinder><radius>0.04</radius><length>0.03</length></cylinder></geometry>
+        <surface><friction><ode><mu>0.3</mu><mu2>0.3</mu2><fdir1>0 0 1</fdir1></ode></friction></surface></collision></link>
+    <joint name="j3" type="revolute"><parent>body</parent><child>w3</child><axis><xyz>0 0 1</xyz></axis></joint>
+    <plugin filename="gz-sim-wheel-slip-system" name="gz::sim::systems::WheelSlip">
+      <wheel link_name="w0"><slip_compliance_lateral>0.0</slip_compliance_lateral><slip_compliance_longitudinal>0</slip_compliance_longitudinal><wheel_normal_force>5.4</wheel_normal_force><wheel_radius>0.04</wheel_radius></wheel>
+      <wheel link_name="w1"><slip_compliance_lateral>0.0</slip_compliance_lateral><slip_compliance_longitudinal>0</slip_compliance_longitudinal><wheel_normal_force>5.4</wheel_normal_force><wheel_radius>0.04</wheel_radius></wheel>
+      <wheel link_name="w2"><slip_compliance_lateral>0.0</slip_compliance_lateral><slip_compliance_longitudinal>0</slip_compliance_longitudinal><wheel_normal_force>5.4</wheel_normal_force><wheel_radius>0.04</wheel_radius></wheel>
+      <wheel link_name="w3"><slip_compliance_lateral>0.0</slip_compliance_lateral><slip_compliance_longitudinal>0</slip_compliance_longitudinal><wheel_normal_force>5.4</wheel_normal_force><wheel_radius>0.04</wheel_radius></wheel>
+    </plugin>
+  </model>
+
+</world></sdf>

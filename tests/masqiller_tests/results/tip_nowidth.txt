@@ -1,0 +1,10 @@
+world up after 8s
+controllers active: 6/6
+start                                      roll    0.2  pitch   11.1  width -0.0,-0.0 mm  susp [-22.9, 9.5]  
+settle                                     roll    0.2  pitch   11.1  width -0.0,-0.0 mm  susp [-22.9, 9.5]  
+27 fwd                                     roll   11.1  pitch   11.1  width 0.0,-0.0 mm  susp [-24.5, 9.5]  
+28 crab                                    roll   12.0  pitch   13.5  width 0.0,0.0 mm  susp [-22.0, 9.6]  
+29 stop                                    roll    8.4  pitch    7.3  width 0.0,0.0 mm  susp [-12.2, 9.5]  
+end                                        roll    8.3  pitch    6.9  width -0.0,-0.0 mm  susp [-7.2, 8.9]  
+REPORT {"case": "nowidth", "tipped": false, "worst": "28 crab"}
+./harness_w.sh: line 24: 151282 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1

@@ -1,0 +1,42 @@
+# Per-world settings for scripts/roboterrain/rt_metrics_collector.py (Suite B).
+# Keys = worlds.yaml keys. Coordinates are WORLD frame (gz), metres.
+# goal_x_range/goal_y_range/goal_threshold/goal_timeout_sec/actor_topics for rt_inspection and
+# rt_island are the upstream values (rover_metrics/nav2_lidar_metrics_collector.py,
+# ENVIRONMENT_CONFIGS["inspect"] / ["island"]). Upstream has no metrics config for the maze and
+# Rubicon; their goal lists were picked here (maze: free cells >= 0.9 m from every box;
+# Rubicon: points within 10 m of the centre and >= 2 m from every rock/stump/tree collider origin;
+# approximate, the terrain between them is not checked).
+defaults:
+  goal_threshold: 0.3          # m (upstream)
+  goal_timeout_sec: 207.0      # s sim time (upstream)
+  flip_threshold_rad: 1.48     # |roll| or |pitch| (upstream)
+  collision_range_m: 0.2       # upstream metrics_node.py: min LaserScan range < 0.2 m = collision
+  rough_accel_mps2: 15.0       # upstream metrics_node.py: |IMU accel| > 15 m/s^2 = rough terrain
+  min_episode_s: 5.0           # upstream success-rate calculator: goals reached < 5 s after start are ignored
+  total_duration_min: 30.0     # upstream total_duration_min / total_minutes
+
+rt_maze:
+  goals: [[9.0, -9.0], [8.0, 9.0], [-9.0, -9.0], [-9.0, 9.0], [0.0, -9.0], [6.5, -1.0],
+          [-9.0, 1.5], [-2.0, 9.0], [3.0, 4.0], [-5.5, -4.5], [9.0, 3.5]]
+  actor_topics: {}
+
+rt_inspection:
+  goal_x_range: [-27.0, -14.0]
+  goal_y_range: [-25.0, -18.0]
+  actor_topics:
+    linear_actor: /linear_actor/pose
+    diag_actor: /diag_actor/pose
+    triangle_actor: /triangle_actor/pose
+
+rt_rubicon:
+  goals: [[-10.0, 10.0], [-9.0, -3.0], [10.0, 10.0], [9.0, -10.0], [2.5, 7.5], [-5.5, 4.0],
+          [8.5, 4.5], [-2.5, -0.5]]
+  actor_topics: {}
+
+rt_island:
+  goal_x_range: [-8.0, 8.0]
+  goal_y_range: [-8.0, 8.0]
+  actor_topics:
+    triangle_actor: /triangle_actor/pose
+    triangle2_actor: /triangle2_actor/pose
+    triangle3_actor: /triangle3_actor/pose

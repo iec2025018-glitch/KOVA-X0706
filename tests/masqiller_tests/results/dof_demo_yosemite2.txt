@@ -1,0 +1,62 @@
+masqiller DoF demo: 23 DoF on the real robot (24 in sim) + 19 coupled joints
+
+>>> 1  FORWARD
+
+>>> 2  BACKWARD
+
+>>> 3  CRAB LEFT (all 4 wheels steer +90 deg)
+
+>>> 4  CRAB RIGHT (all 4 wheels steer -90 deg)
+
+>>> 5  DIAGONAL front-left
+
+>>> 6  DIAGONAL front-right
+
+>>> 7  DIAGONAL back-left
+
+>>> 8  DIAGONAL back-right
+
+>>> 9  STEERING SWEEP: drive direction turns a full circle, body keeps facing the same way
+
+>>> 10 SPIN IN PLACE counter-clockwise (zero radius)
+
+>>> 11 SPIN IN PLACE clockwise
+
+>>> 12 ARC TURN (drive + turn)
+
+>>> 13 DRIVE + ROTATE at once (holonomic)
+
+>>> 14 WIDTH: EXPAND chassis to full (+108 mm per side; belt-cascade stages slide)
+
+>>> 15 WIDTH: COMPRESS chassis to minimum (-120 mm per side)
+
+>>> 16 WIDTH: back to home
+
+>>> 17 RIDE HEIGHT: all 4 lifts UP (80 mm, lead screws 12 mm/s)
+
+>>> 18 RIDE HEIGHT: all 4 lifts DOWN
+
+>>> 19 SINGLE CORNER LIFT FRONT LEFT up 50 mm (springs on the other corners take the load)
+
+>>> 20 SINGLE CORNER LIFT FRONT LEFT down
+
+>>> 21 SINGLE CORNER LIFT FRONT RIGHT up 50 mm (springs on the other corners take the load)
+
+>>> 22 SINGLE CORNER LIFT FRONT RIGHT down
+
+>>> 23 SINGLE CORNER LIFT REAR LEFT up 50 mm (springs on the other corners take the load)
+
+>>> 24 SINGLE CORNER LIFT REAR LEFT down
+
+>>> 25 SINGLE CORNER LIFT REAR RIGHT up 50 mm (springs on the other corners take the load)
+
+>>> 26 SINGLE CORNER LIFT REAR RIGHT down
+
+>>> 27 DRIVE FORWARD WHILE EXPANDING (wheels roll with the arms)
+
+>>> 28 CRAB WHILE COMPRESSING
+
+>>> 29 HOME: stop, home width
+
+DEMO DONE
+REPORT {"steer_rad": {"front_left": [-1.571, 1.571], "front_right": [-1.571, 1.571], "rear_left": [-1.571, 1.571], "rear_right": [-1.571, 1.571]}, "lift_m": {"front_left": [-0.0, 0.0], "front_right": [-0.0, 0.0], "rear_left": [-0.0, 0.0], "rear_right": [-0.0, 0.0]}, "suspension_m": {"front_left": [-0.003, 0.006], "front_right": [-0.003, 0.008], "rear_left": [-0.003, 0.008], "rear_right": [-0.002, 0.009]}, "width_m": {"left": [-0.12, 0.108], "right": [-0.12, 0.108]}, "cascade_stage3_m": [-0.09, 0.081], "arm_rad": [-0.156, 0.131]}

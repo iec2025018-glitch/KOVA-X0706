@@ -1,0 +1,6 @@
+world up after 8s
+controllers active: 6/6
+./harness_w.sh: line 20: 11663 Killed                     WORLD=$WN python3 "$@"
+./harness_w.sh: line 21: 10337 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1
+./harness_w.sh: line 21: 10499 Killed                     setsid ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN x:=$X y:=$Y z:=$Z yaw:=$YAW sensors:=${SENSORS:-true} ${LAUNCH_EXTRA:-} > $S/spawn_$TAG.log 2>&1
+./harness_w.sh: line 22: 10336 Killed                     setsid gz sim -r -s --headless-rendering $SDF > $S/world_$TAG.log 2>&1

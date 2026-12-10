@@ -1,0 +1,131 @@
+imu:
+  sdf_sensor: imu
+  rate_hz: 100
+  chip: measured
+  calibration:
+    tool: imu_allan.py
+    input: /home/asus_kash/swerve_metrics/masqiller_tests/a8/results/imu_a8_ds.csv
+    duration_s: 59.0
+    date: '2026-12-10'
+  gyro:
+    noise_density:
+      value: 0.0002442
+      unit: rad/s/sqrt(Hz)
+      source: allan fit (white term)
+      uncalibrated: false
+    bias_instability:
+      value: 3.915e-05
+      unit: rad/s
+      uncalibrated: false
+      source: 'GM fit: stationary sigma 4.21e-05 * 0.6174/0.664'
+    bias_correlation_time:
+      value: 0.5252
+      unit: s
+      source: GM fit
+      uncalibrated: false
+    turn_on_bias_sigma:
+      value: null
+      unit: rad/s
+      uncalibrated: datasheet
+      source: 'not measurable from one power-up: keep the datasheet value or use the spread of several power-ups'
+    measured_turn_on_bias:
+      value:
+      - -0.006943
+      - -0.00915
+      - 0.014
+      unit: rad/s
+      source: still mean x,y,z
+    classic_fit:
+      N: 0.0002442
+      N_at_T1: 0.0002541
+      B_floor: 0.0001701
+      T_floor: 5.03
+      K_rate_random_walk: 4.27e-05
+      unit_K: rad/s*sqrt(Hz)
+    per_axis:
+      wx:
+        N: 0.0002435
+        gm_sigma: 6.789e-05
+        gm_tau: 1.449
+        B_floor: 0.0001574
+        T_floor: 9.03
+        K: 5.025e-05
+      wy:
+        N: 0.0002455
+        gm_sigma: 0.0
+        gm_tau: 0.3162
+        B_floor: 0.0001395
+        T_floor: 5.03
+        K: 0.0
+      wz:
+        N: 0.0002434
+        gm_sigma: 2.662e-05
+        gm_tau: 0.3162
+        B_floor: 0.0002134
+        T_floor: 4.14
+        K: 7.785e-05
+    gz_preview:
+      stddev: 0.002442
+      dynamic_bias_stddev: 8.216e-05
+      dynamic_bias_correlation_time: 0.5252
+  accel:
+    noise_density:
+      value: 0.00145
+      unit: m/s^2/sqrt(Hz)
+      source: allan fit (white term)
+      uncalibrated: false
+    bias_instability:
+      value: 0.0
+      unit: m/s^2
+      uncalibrated: false
+      source: 'GM fit: stationary sigma 0 * 0.6174/0.664'
+    bias_correlation_time:
+      value: 0.3162
+      unit: s
+      source: GM fit
+      uncalibrated: false
+    turn_on_bias_sigma:
+      value: null
+      unit: m/s^2
+      uncalibrated: datasheet
+      source: 'not measurable from one power-up: keep the datasheet value or use the spread of several power-ups'
+    measured_turn_on_bias:
+      value:
+      - 0.229
+      - 0.07867
+      - 0.5005
+      unit: m/s^2
+      source: still mean x,y,z (gravity removed on z; level the sensor)
+    classic_fit:
+      N: 0.00145
+      N_at_T1: 0.001602
+      B_floor: 0.002164
+      T_floor: 1.56
+      K_rate_random_walk: 0.001464
+      unit_K: m/s^2*sqrt(Hz)
+    per_axis:
+      ax:
+        N: 0.001458
+        gm_sigma: 0.0
+        gm_tau: 0.3162
+        B_floor: 0.002162
+        T_floor: 1.56
+        K: 0.001423
+      ay:
+        N: 0.001459
+        gm_sigma: 0.0
+        gm_tau: 0.3162
+        B_floor: 0.001495
+        T_floor: 3.41
+        K: 0.0005837
+      az:
+        N: 0.001433
+        gm_sigma: 0.0
+        gm_tau: 0.3162
+        B_floor: 0.002835
+        T_floor: 0.87
+        K: 0.002385
+    gz_preview:
+      stddev: 0.0145
+      dynamic_bias_stddev: 0.0
+      dynamic_bias_correlation_time: 0.3162

@@ -1,0 +1,37 @@
+"""Phase 5: slam_toolbox online async on /scan -> map -> odom.
+
+  ros2 launch masqiller_navigation slam.launch.py sim:=true [localization:=true]
+
+Needs localization.launch.py (EKF odom -> base_footprint and /scan) running, or set with_localization:=true
+to start it here as well. Save a map with
+  ros2 run nav2_map_server map_saver_cli -f ~/swerve_metrics/maps/<name>
+"""
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+
+PKG = 'masqiller_navigation'
+
+
+def generate_launch_description():
+    share = get_package_share_directory(PKG)
+    sim = LaunchConfiguration('sim')
+    return LaunchDescription([
+        DeclareLaunchArgument('sim', default_value='true', description='true: use_sim_time'),
+        DeclareLaunchArgument('slam_params_file', default_value=os.path.join(share, 'config', 'slam_toolbox.yaml')),
+        DeclareLaunchArgument('with_localization', default_value='false',
+                              description='also start localization.launch.py (EKF + /scan + ToF)'),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'localization.launch.py')),
+            launch_arguments={'sim': sim}.items(), condition=IfCondition(LaunchConfiguration('with_localization'))),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(get_package_share_directory('slam_toolbox'), 'launch',
+                                                       'online_async_launch.py')),
+            launch_arguments={'use_sim_time': sim, 'slam_params_file': LaunchConfiguration('slam_params_file'),
+                              'autostart': 'true'}.items()),
+    ])

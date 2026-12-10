@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- Real-robot (and mock) model: the unmodified masqiller_description URDF with sim:=false (width_right_joint
+     mimics width_left_joint, no Gazebo block) plus the masqiller_hardware ros2_control block.
+     Args: mock (true = no boards, loopback), rigid_suspension, hw_yaml, shared_yaml. -->
+<robot name="masqiller" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="sim" default="false"/>
+  <xacro:arg name="rigid_suspension" default="false"/>
+  <xacro:arg name="mock" default="false"/>
+  <xacro:arg name="hw_yaml" default="$(find masqiller_bringup)/config/hardware.yaml"/>
+  <xacro:arg name="shared_yaml" default="$(find masqiller_bringup)/config/masqiller_shared.yaml"/>
+
+  <xacro:include filename="$(find masqiller_description)/urdf/masqiller.urdf.xacro"/>
+  <xacro:include filename="$(find masqiller_hardware)/urdf/masqiller_hardware.ros2_control.xacro"/>
+
+  <xacro:property name="shared" value="${xacro.load_yaml('$(arg shared_yaml)')['/**']['ros__parameters']}"/>
+  <xacro:masqiller_hardware_ros2_control hw_yaml="$(arg hw_yaml)" mock="$(arg mock)"
+      rigid_suspension="$(arg rigid_suspension)" cmd_timeout="${shared['cmd_timeout']}"/>
+</robot>

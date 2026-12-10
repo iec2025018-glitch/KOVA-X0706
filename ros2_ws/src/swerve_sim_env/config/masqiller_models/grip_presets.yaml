@@ -1,0 +1,99 @@
+# A6 wheel-ground grip presets for masqiller (launch arg  surface:=<preset>, applied by launch/masq_grip.py).
+#
+# Each preset is one wheel/surface PAIR (small rubber/TPU wheel, r 0.040 m, w 0.030 m, ~36.7 N per wheel):
+#   mu, mu2             Coulomb friction coefficient of the pair (mu2 = lateral; same value, the tyre is isotropic)
+#   slip_longitudinal   WheelSlip slip compliance c: steady slip ratio s = c * Fx/Fz (linear tyre, until Fx/Fz = mu)
+#   slip_lateral        same for the lateral direction: tan(slip angle) = c * Fy/Fz
+#   uncalibrated        'literature' until the field tests in ~/swerve_metrics/masqiller_tests/a6/FIELD_TESTS.md
+#                       replace the numbers (then write e.g. 'field 2027-01-15, pull+tilt, 3 runs')
+# How compliances were chosen: s_mu = c * mu is the slip at which traction saturates. Literature puts the peak of
+# the traction-slip curve at s ~ 0.08-0.15 for rubber on hard ground and at s ~ 0.3-0.6 for small wheels in
+# grass / loose granular soil, so c = s_mu / mu. Lateral: peak slip angle ~ 6-8 deg on hard ground (tan ~0.12),
+# 15-25 deg on soft ground; lateral c is set ~1.2x the longitudinal one.
+#
+# HOW THE SIM USES THEM (measured, see ~/swerve_metrics/masqiller_tests/a6/FIELD_TESTS.md section 0 and launch/masq_grip.py):
+#  * DART (gz-physics 9, DART 6.16) combines the two surfaces' mu with MIN(mu_wheel, mu_ground); slip compliances
+#    are ADDED. RoboTerrain worlds and the flat test world have ground mu 1.0 (no <friction> = 1.0), so without
+#    WheelSlip the effective mu = the wheel mu set here. Yosemite has its own per-zone mu (0.2 .. 0.95).
+#  * The gz-sim 10 WheelSlip system OVERRIDES the contact mu of every wheel contact with its own parameter
+#    friction_coefficient_primary/secondary (default 1.0; NOT readable from SDF, only from the parameter registry),
+#    and the ground mu is then ignored. masq_grip.py therefore pushes mu/mu2 into the registry after spawn
+#    (helper process, see masq_grip.py). With a slip preset, effective mu = preset mu on EVERY world.
+#  * Verified: s = c_long * Fx/Fz and tan(drift) = c_lat * Fy/Fz in the sim (masq_grip.py writes 2 x c_long into
+#    WheelSlip, measured gain LONG_GAIN); traction and slope limits = mu (tan theta = mu within 5 deg steps).
+#  * On Yosemite use surface:=default (TerrainZones + per-zone mu already model the ground), or <preset>,noslip.
+#
+# Sources (values read from tables / figures; small-wheel corrections are engineering judgement):
+#  [W]  J.Y. Wong, Theory of Ground Vehicles, Wiley (3rd ed. 2001 / 4th ed. 2008), table "average values of
+#       coefficient of road adhesion": asphalt & concrete dry peak 0.8-0.9 (sliding ~0.75), asphalt wet 0.5-0.6,
+#       concrete wet 0.8, earth road dry 0.68 / wet 0.55, gravel 0.6. Ch. 2 (Janosi-Hanamoto shear) for soils.
+#  [P]  Physics Fundamentals, Appendix (ecampusontario pressbooks): car tyre on dry grass 0.35, on asphalt 0.72.
+#  [A]  SAE 891106 (ATV tyres on clay, grass, sand: lateral force vs slip angle; warns that mu is load/slip dependent).
+#  [D]  L. Ding, H. Gao, Z. Deng, K. Yoshida, K. Nagatani, "Experimental study and analysis on driving wheels'
+#       performance for planetary exploration rovers moving in deformable soil", J. Terramechanics 48 (2011):
+#       DP/W of rover wheels in dry granular soil ~0.3-0.45 reached only at slip 0.3-0.6.
+#  [R]  Rashid-1 micro-rover wheel single-wheel tests, 24.5 N load in Toyoura sand / lunar simulant, Space Science
+#       Reviews (2025), doi 10.1007/s11214-025-01164-8 (load class of this robot; traction needs high slip in sand).
+#  [M]  Rubber on dry rock/concrete 0.6-0.85 (engineering friction tables); climbing-shoe rubber on granite ~1.0.
+#  TPU (Shore 85-95A) printed tyres grip ~10-20 % less than soft rubber on hard ground: values below sit at the
+#  low end of the rubber ranges. ALL non-default numbers are uncalibrated literature estimates.
+
+wheel_links: [front_left_wheel, front_right_wheel, rear_left_wheel, rear_right_wheel]
+wheel_radius: 0.040          # m (URDF)
+wheel_normal_force: 36.7     # N, 14.96 kg * 9.81 / 4 (static; WheelSlip uses a constant normal force)
+
+presets:
+  default:      # the model before A6: robot xacro mu 1.0, no slip model. Nothing is changed.
+    mu: 1.0
+    mu2: 1.0
+    slip_longitudinal: 0.0
+    slip_lateral: 0.0
+    uncalibrated: none (unchanged robot xacro)
+  asphalt:      # dry asphalt / concrete (also: indoor concrete floor). [W] 0.8-0.9 car tyres, TPU lower.
+    mu: 0.80
+    mu2: 0.80
+    slip_longitudinal: 0.12   # peak at s ~0.10
+    slip_lateral: 0.15
+    uncalibrated: literature
+  wet_concrete: # [W] wet asphalt 0.5-0.6, wet concrete 0.8 (car tyres with tread); smooth small wheel: 0.55
+    mu: 0.55
+    mu2: 0.55
+    slip_longitudinal: 0.18   # peak at s ~0.10
+    slip_lateral: 0.22
+    uncalibrated: literature
+  packed_dirt:  # dry earth road [W] 0.68; small wheel, some loose fines: 0.60
+    mu: 0.60
+    mu2: 0.60
+    slip_longitudinal: 0.33   # peak at s ~0.20
+    slip_lateral: 0.40
+    uncalibrated: literature
+  grass:        # dry mown grass on firm soil. [P] 0.35 car tyre; [A] ATV tyres on grass ~0.4-0.5
+    mu: 0.40
+    mu2: 0.40
+    slip_longitudinal: 0.60   # peak at s ~0.25
+    slip_lateral: 0.75
+    uncalibrated: literature
+  wet_grass:    # wet / dewy grass: lubricated leaves, ~half of dry [P][A]
+    mu: 0.22
+    mu2: 0.22
+    slip_longitudinal: 1.40   # peak at s ~0.30
+    slip_lateral: 1.70
+    uncalibrated: literature
+  gravel:       # loose gravel 5-20 mm. [W] 0.6 (car tyre); small wheel rides on/into stones: 0.50
+    mu: 0.50
+    mu2: 0.50
+    slip_longitudinal: 0.60   # peak at s ~0.30
+    slip_lateral: 0.70
+    uncalibrated: literature
+  sand:         # loose dry sand. [D][R] DP/W ~0.3-0.4 only at s 0.4-0.6 for small wheels
+    mu: 0.35
+    mu2: 0.35
+    slip_longitudinal: 1.40   # peak at s ~0.50
+    slip_lateral: 1.40
+    uncalibrated: literature
+  granite:      # dry, clean granite slab / boulder. [M] 0.8-1.0
+    mu: 0.85
+    mu2: 0.85
+    slip_longitudinal: 0.10   # peak at s ~0.08
+    slip_lateral: 0.12
+    uncalibrated: literature

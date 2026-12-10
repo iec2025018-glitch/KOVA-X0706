@@ -1,0 +1,14 @@
+PRED {"roll_right@0.0@-0.12": 31.707207797031533, "roll_right@0.04@-0.12": 29.019876240697695, "roll_right@0.08@-0.12": 26.640111509812765, "roll_right@0.0@0.0": 53.650283627101736, "roll_right@0.04@0.0": 51.09475070000715, "roll_right@0.08@0.0": 48.67485175177201, "roll_right@0.0": 62.97910823126908, "pitch_fwd@0.0": 37.31427456016335, "pitch_back@0.0": 37.654339953061374, "pitch_fwd_steer0@0.0": 35.258288666184114, "roll_right@0.04": 60.87739513764655, "pitch_fwd@0.04": 34.54445319464024, "pitch_back@0.04": 34.88100587587805, "pitch_fwd_steer0@0.04": 32.51457809096214, "roll_right@0.08": 58.84402872433788, "pitch_fwd@0.08": 32.057148303636815, "pitch_back@0.08": 32.38785870945471, "pitch_fwd_steer0@0.08": 30.06690436603139}
+waiting for memory
+waiting for memory
+waiting for memory
+waiting for memory
+world up after 8s
+controllers active: 5/6
+start {"t": 107.11, "pose": {"x": -1e-05, "y": 0.0, "z": 1e-05, "roll": -0.0, "pitch": 0.00124, "yaw": -0.0, "t": 107.101}, "susp_mm": {"front_left": 0.17, "front_right": 0.16, "rear_left": -0.18, "rear_right": -0.18}, "lift_mm": {"front_left": -0.0, "front_right": -0.0, "rear_left": -0.0, "rear_right": -0.0}, "steer_deg": {"front_left": -0.0, "front_right": -0.0, "rear_left": -0.0, "rear_right": -0.0}, "width_mm": [0.0, -0.0], "wheel_eff": {"front_left": 0.0, "front_right": 0.0, "rear_left": -0.0, "rear_right": -0.0}}
+LIP True True centre 0.0339 -0.3845 yaw 1.45 deg
+CASE {"case": "roll_right", "h": 0.0, "width": 0.108, "pred": 62.97910823126908, "reason": "uphill_lifted_4mm", "tip_deg": 63.172, "slide_mm_at_tip": 3.1, "body_at_tip_deg": 1.652, "n": 923}
+CASE {"case": "roll_right", "h": 0.04, "width": 0.108, "pred": 60.87739513764655, "reason": "uphill_lifted_4mm", "tip_deg": 61.074, "slide_mm_at_tip": 1.5, "body_at_tip_deg": 1.763, "n": 901}
+CASE {"case": "roll_right", "h": 0.08, "width": 0.108, "pred": 58.84402872433788, "reason": "uphill_lifted_4mm", "tip_deg": 59.033, "slide_mm_at_tip": 2.9, "body_at_tip_deg": 1.861, "n": 899}
+REPORT {"tips": [["roll_right", 0.0, 63.172, "uphill_lifted_4mm"], ["roll_right", 0.04, 61.074, "uphill_lifted_4mm"], ["roll_right", 0.08, 59.033, "uphill_lifted_4mm"]]}
+../harness_w.sh: line 24: 162268 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1

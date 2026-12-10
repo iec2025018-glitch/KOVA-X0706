@@ -1,0 +1,9 @@
+PRED {"roll_right@0.0": 53.427327617064684, "pitch_fwd@0.0": 36.900219269269144, "pitch_back@0.0": 37.247502361723534, "pitch_fwd_steer0@0.0": 34.89306628565115, "roll_right@0.04": 50.87129841127976, "pitch_fwd@0.04": 34.10397607304331, "pitch_back@0.04": 34.44233418722033, "pitch_fwd_steer0@0.04": 32.132801914370766, "roll_right@0.08": 48.453077777193485, "pitch_fwd@0.08": 31.601585486370233, "pitch_back@0.08": 31.93398688904383, "pitch_fwd_steer0@0.08": 29.670409152267993}
+world up after 9s
+controllers active: 6/6
+start {"t": 7.416, "pose": {"x": -1e-05, "y": 0.0, "z": 1e-05, "roll": -0.0, "pitch": 0.00124, "yaw": -0.0, "t": 7.372}, "susp_mm": {"front_left": 0.17, "front_right": 0.16, "rear_left": -0.18, "rear_right": -0.18}, "lift_mm": {"front_left": -0.0, "front_right": -0.0, "rear_left": -0.0, "rear_right": -0.0}, "steer_deg": {"front_left": -0.0, "front_right": -0.0, "rear_left": -0.0, "rear_right": -0.0}, "width_mm": [-0.0, -0.0], "wheel_eff": {"front_left": -0.001, "front_right": -0.001, "rear_left": 0.001, "rear_right": 0.001}}
+CASE {"case": "roll_right", "h": 0.04, "width": 0.0, "pred": 50.87129841127976, "reason": "uphill_unloaded", "tip_deg": 50.02, "slide_mm_at_tip": 6.1, "body_at_tip_deg": 3.078, "n": 764}
+CASE {"case": "pitch_fwd", "h": 0.04, "width": 0.0, "pred": 34.10397607304331, "reason": "uphill_unloaded", "tip_deg": 33.275, "slide_mm_at_tip": 4.4, "body_at_tip_deg": 6.205, "n": 664}
+REPORT {"tips": [["roll_right", 0.04, 50.02, "uphill_unloaded"], ["pitch_fwd", 0.04, 33.275, "uphill_unloaded"]]}
+../harness_w.sh: line 20: 91669 Segmentation fault         (core dumped) WORLD=$WN python3 "$@"
+../harness_w.sh: line 23: 90872 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1

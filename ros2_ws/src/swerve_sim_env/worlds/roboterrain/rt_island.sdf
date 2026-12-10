@@ -1,0 +1,483 @@
+<?xml version="1.0"?>
+<!--
+RoboTerrain "moon" (upstream roverrobotics_gazebo/worlds/island.sdf, Apache-2.0, Jack Vice): Gazebo Fuel
+models OpenRobotics/Null Island + OpenRobotics/Coast Water (CC-BY-4.0), copied locally into
+models/roboterrain/{null_island,coast_water} (meshes/textures only; the Fuel <include>s were expanded).
+Ported to Gazebo Sim 10 for swerve_sim_env Suite B. Scene and sun as upstream.
+Changes: DART/ode collision detector, step 0.002 s (upstream default 0.001 s), gz-sim systems; Coast Water
+shader via gz-sim ShaderParam (visual only, as upstream). The three triangle walkers were spawned at run time
+upstream (dynamic_obstacles/spawn_float.py --world_name moon); baked in here with the same processing:
+  triangle_actor: flat_triangle_traject.sdf (straight), 3 recorded -> 7 waypoints, loop 18.8 s, max path deviation 0.00 m
+  triangle2_actor: flat_triangle_traject_2nd.sdf (straight), 3 recorded -> 7 waypoints, loop 18.8 s, max path deviation 0.00 m
+  triangle3_actor: flat_triangle_traject_3rd.sdf (straight), 3 recorded -> 7 waypoints, loop 18.8 s, max path deviation 0.00 m
+-->
+<sdf version="1.11">
+  <world name="moon">
+    <physics name="dart_2ms" type="dart">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <dart>
+        <collision_detector>bullet</collision_detector>
+      </dart>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact"/>
+    <plugin filename="gz-sim-forcetorque-system" name="gz::sim::systems::ForceTorque"/>
+    <gravity>0 0 -9.80665</gravity>
+    <scene>
+      <ambient>1 1 1 1</ambient>
+      <background>0.8 0.8 0.8 1</background>
+      <shadows>true</shadows>
+      <grid>false</grid>
+      <sky/>
+    </scene>
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0.75 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.0 0.0 0.0 1</specular>
+      <intensity>5</intensity>
+      <attenuation>
+        <range>100</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+    <model name="null_island">
+      <pose>0 0 0 0 0 0</pose>
+      <static>true</static>
+      <link name="base_link">
+        <collision name="collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <uri>model://null_island/meshes/islandcollision.dae</uri>
+              <scale>1.0 1.0 1.0</scale>
+            </mesh>
+          </geometry>
+        </collision>
+        <collision name="Collider06">
+          <pose>-5.01767 34.0204 0.406 0.0 0.0 0.0</pose>
+          <geometry>
+            <box>
+              <size>4.0 30.0 0.812</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name="Collider05">
+          <pose>-24.3324 -35.4081 -0.453573 0.0 0.0 -0.785398</pose>
+          <geometry>
+            <box>
+              <size>5.0 5.0 2.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name="Collider04">
+          <pose>10.1337 -1.14462 -0.180153 0.0 0.0 -1.8326</pose>
+          <geometry>
+            <box>
+              <size>5.0 5.0 2.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name="Collider03">
+          <pose>-0.518452 21.4937 -0.180153 0.0 0.0 0.0</pose>
+          <geometry>
+            <box>
+              <size>5.0 5.0 2.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name="Collider02">
+          <pose>-23.1858 39.8327 -0.786334 0.0 0.0 -2.0944</pose>
+          <geometry>
+            <box>
+              <size>5.0 5.0 2.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <collision name="Collider01">
+          <pose>-9.7948 -8.31848 -0.374118 0.0 0.0 0.0</pose>
+          <geometry>
+            <box>
+              <size>5.0 5.0 2.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="Island">
+          <geometry>
+            <mesh>
+              <uri>model://null_island/meshes/island.dae</uri>
+              <submesh>
+                <name>Island</name>
+                <center>false</center>
+              </submesh>
+            </mesh>
+          </geometry>
+          <material>
+            <diffuse>1.0 1.0 1.0</diffuse>
+            <specular>0.01 0.01 0.01</specular>
+            <pbr>
+              <metal>
+                <albedo_map>model://null_island/materials/textures/Sand_Albedo.png</albedo_map>
+                <normal_map>model://null_island/materials/textures/Sand_Normal.png</normal_map>
+                <roughness_map>model://null_island/materials/textures/Sand_Roughness.png</roughness_map>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <visual name="DronePads">
+          <geometry>
+            <mesh>
+              <uri>model://null_island/meshes/island.dae</uri>
+              <submesh>
+                <name>DronePads</name>
+                <center>false</center>
+              </submesh>
+            </mesh>
+          </geometry>
+          <material>
+            <diffuse>1.0 1.0 1.0</diffuse>
+            <specular>0.02 0.02 0.02</specular>
+            <pbr>
+              <metal>
+                <albedo_map>model://null_island/materials/textures/DronePad_Albedo.png</albedo_map>
+                <normal_map>model://null_island/materials/textures/DronePad_Normal.png</normal_map>
+                <roughness_map>model://null_island/materials/textures/DronePad_Roughness.png</roughness_map>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <visual name="Runway">
+          <geometry>
+            <mesh>
+              <uri>model://null_island/meshes/island.dae</uri>
+              <submesh>
+                <name>Runway</name>
+                <center>false</center>
+              </submesh>
+            </mesh>
+          </geometry>
+          <material>
+            <diffuse>1.0 1.0 1.0</diffuse>
+            <specular>0.02 0.02 0.02</specular>
+            <pbr>
+              <metal>
+                <albedo_map>model://null_island/materials/textures/Runway_Albedo.jpg</albedo_map>
+                <normal_map>model://null_island/materials/textures/Runway_Normal.jpg</normal_map>
+                <roughness_map>model://null_island/materials/textures/Runway_Roughness.jpg</roughness_map>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="coast_water">
+      <pose>0 0 0 0 0 0</pose>
+      <static>true</static>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <mesh>
+              <uri>model://coast_water/meshes/waterlow.dae</uri>
+            </mesh>
+          </geometry>
+          <plugin filename="gz-sim-shader-param-system" name="gz::sim::systems::ShaderParam">
+            <shader language="glsl">
+              <vertex>model://coast_water/materials/programs/GerstnerWaves_vs_330.glsl</vertex>
+              <fragment>model://coast_water/materials/programs/GerstnerWaves_fs_330.glsl</fragment>
+            </shader>
+            <shader language="metal">
+              <vertex>model://coast_water/materials/programs/GerstnerWaves_vs.metal</vertex>
+              <fragment>model://coast_water/materials/programs/GerstnerWaves_fs.metal</fragment>
+            </shader>
+            <param>
+              <shader>vertex</shader>
+              <name>Nwaves</name>
+              <type>int</type>
+              <value>0</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>rescale</name>
+              <type>float</type>
+              <value>0.125</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>bumpScale</name>
+              <type>float_array</type>
+              <value>75 75</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>bumpSpeed</name>
+              <type>float_array</type>
+              <value>0.01 0.0</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>amplitude</name>
+              <type>float_array</type>
+              <value>0.42 0.28, 0.21</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>wavenumber</name>
+              <type>float_array</type>
+              <value>0.028 0.0896 0.0504</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>omega</name>
+              <type>float_array</type>
+              <value>0.5 1.7 1.0</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>dir0</name>
+              <type>float_array</type>
+              <value>-1.0 0.0</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>dir1</name>
+              <type>float_array</type>
+              <value>-0.7 0.7</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>dir2</name>
+              <type>float_array</type>
+              <value>0.7 0.7</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>steepness</name>
+              <type>float_array</type>
+              <value>1.0 1.5 0.8</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>tau</name>
+              <type>float</type>
+              <value>2.0</value>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>camera_position_object_space</name>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>worldviewproj_matrix</name>
+            </param>
+            <param>
+              <shader>vertex</shader>
+              <name>t</name>
+              <value>TIME</value>
+            </param>
+            <param>
+              <shader>fragment</shader>
+              <name>hdrMultiplier</name>
+              <type>float</type>
+              <value>0.4</value>
+            </param>
+            <param>
+              <shader>fragment</shader>
+              <name>fresnelPower</name>
+              <type>float</type>
+              <value>5.0</value>
+            </param>
+            <param>
+              <shader>fragment</shader>
+              <name>shallowColor</name>
+              <type>float_array</type>
+              <value>0.0 0.1 0.2 1.0</value>
+            </param>
+            <param>
+              <shader>fragment</shader>
+              <name>deepColor</name>
+              <type>float_array</type>
+              <value>0.0 0.05 0.02 1.0</value>
+            </param>
+            <param>
+              <shader>fragment</shader>
+              <name>cubeMap</name>
+              <type>texture_cube</type>
+              <value>model://coast_water/materials/textures/skybox_lowres.dds</value>
+              <!-- arg: texture coord set index -->
+              <arg>1</arg>
+            </param>
+            <param>
+              <shader>fragment</shader>
+              <name>bumpMap</name>
+              <type>texture</type>
+              <value>model://coast_water/materials/textures/wave_normals.dds</value>
+            </param>
+          </plugin>
+        </visual>
+      </link>
+    </model>
+    <actor name="triangle_actor">
+      <pose>0 0 0 0 0 0</pose>
+      <skin>
+        <filename>model://actor/meshes/walk.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walk">
+        <filename>model://actor/meshes/walk.dae</filename>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walk">
+          <waypoint>
+            <time>0.000</time>
+            <pose>-2.000 2.000 1.500 0 0 -2.7033</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.100</time>
+            <pose>-2.000 2.000 1.500 0 0 -2.7033</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.068</time>
+            <pose>-8.400 -1.000 1.500 0 0 -2.7033</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.168</time>
+            <pose>-8.400 -1.000 1.500 0 0 -0.8478</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.603</time>
+            <pose>-5.400 -4.400 1.500 0 0 -0.8478</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.703</time>
+            <pose>-5.400 -4.400 1.500 0 0 1.0825</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.850</time>
+            <pose>-2.000 2.000 1.500 0 0 1.0825</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+      <plugin filename="gz-sim-rt-actor-pose-publisher-system" name="gz::sim::systems::ActorPosePublisher">
+        <actor_name>triangle_actor</actor_name>
+        <topic>/triangle_actor/pose</topic>
+        <rate_hz>30</rate_hz>
+      </plugin>
+    </actor>
+    <actor name="triangle2_actor">
+      <pose>0 0 0 0 0 0</pose>
+      <skin>
+        <filename>model://actor/meshes/walk.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walk">
+        <filename>model://actor/meshes/walk.dae</filename>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walk">
+          <waypoint>
+            <time>0.000</time>
+            <pose>-3.000 2.000 1.500 0 0 -2.7033</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.100</time>
+            <pose>-3.000 2.000 1.500 0 0 -2.7033</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.068</time>
+            <pose>-9.400 -1.000 1.500 0 0 -2.7033</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.168</time>
+            <pose>-9.400 -1.000 1.500 0 0 -0.8478</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.603</time>
+            <pose>-6.400 -4.400 1.500 0 0 -0.8478</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.703</time>
+            <pose>-6.400 -4.400 1.500 0 0 1.0825</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.850</time>
+            <pose>-3.000 2.000 1.500 0 0 1.0825</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+      <plugin filename="gz-sim-rt-actor-pose-publisher-system" name="gz::sim::systems::ActorPosePublisher">
+        <actor_name>triangle2_actor</actor_name>
+        <topic>/triangle2_actor/pose</topic>
+        <rate_hz>30</rate_hz>
+      </plugin>
+    </actor>
+    <actor name="triangle3_actor">
+      <pose>0 0 0 0 0 0</pose>
+      <skin>
+        <filename>model://actor/meshes/walk.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walk">
+        <filename>model://actor/meshes/walk.dae</filename>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walk">
+          <waypoint>
+            <time>0.000</time>
+            <pose>-5.400 -4.400 1.500 0 0 2.2938</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.100</time>
+            <pose>-5.400 -4.400 1.500 0 0 2.2938</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.534</time>
+            <pose>-8.400 -1.000 1.500 0 0 2.2938</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.634</time>
+            <pose>-8.400 -1.000 1.500 0 0 0.4383</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.603</time>
+            <pose>-2.000 2.000 1.500 0 0 0.4383</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.703</time>
+            <pose>-2.000 2.000 1.500 0 0 -2.0591</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.850</time>
+            <pose>-5.400 -4.400 1.500 0 0 -2.0591</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+      <plugin filename="gz-sim-rt-actor-pose-publisher-system" name="gz::sim::systems::ActorPosePublisher">
+        <actor_name>triangle3_actor</actor_name>
+        <topic>/triangle3_actor/pose</topic>
+        <rate_hz>30</rate_hz>
+      </plugin>
+    </actor>
+  </world>
+</sdf>

@@ -1,0 +1,33 @@
+world up after 9s
+controllers active: 6/6
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/loc_test.py", line 223, in main
+    rep['scan_rest'] = scan_check(n, s0['gt'])
+                       ~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/loc_test.py", line 117, in scan_check
+    n.spin_for(0.1)
+    ~~~~~~~~~~^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/loc_test.py", line 78, in spin_for
+    s.cmd.publish(t)
+    ~~~~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/loc_test.py", line 272, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/loc_test.py", line 264, in main
+    n.spin_for(0.5)
+    ~~~~~~~~~~^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/loc_test.py", line 78, in spin_for
+    s.cmd.publish(t)
+    ~~~~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427

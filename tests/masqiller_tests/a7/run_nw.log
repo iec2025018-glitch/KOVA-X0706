@@ -1,0 +1,41 @@
+PRED {"roll_right@0.0": 31.707207797031533, "pitch_fwd@0.0": 37.31427456016335, "pitch_back@0.0": 37.654339953061374, "pitch_fwd_steer0@0.0": 35.25828866618412, "roll_right@0.04": 29.019876240697695, "pitch_fwd@0.04": 34.54445319464024, "pitch_back@0.04": 34.88100587587805, "pitch_fwd_steer0@0.04": 32.51457809096213, "roll_right@0.08": 26.640111509812765, "pitch_fwd@0.08": 32.057148303636815, "pitch_back@0.08": 32.38785870945471, "pitch_fwd_steer0@0.08": 30.066904366031384, "roll_right@0.0@0.0": 53.650283627101736, "roll_right@0.04@0.0": 51.09475070000715, "roll_right@0.08@0.0": 48.67485175177201, "roll_right@0.0@0.108": 62.97910823126908, "roll_right@0.04@0.108": 60.87739513764655, "roll_right@0.08@0.108": 58.84402872433788}
+waiting for memory
+waiting for memory
+waiting for memory
+waiting for memory
+waiting for memory
+world up after 8s
+controllers active: 6/6
+start {"t": 10.574, "pose": {"x": -1e-05, "y": 0.0, "z": 1e-05, "roll": -0.0, "pitch": 0.00124, "yaw": -0.0, "t": 10.565}, "susp_mm": {"front_left": 0.17, "front_right": 0.16, "rear_left": -0.18, "rear_right": -0.18}, "lift_mm": {"front_left": -0.0, "front_right": -0.0, "rear_left": -0.0, "rear_right": -0.0}, "steer_deg": {"front_left": -0.0, "front_right": -0.0, "rear_left": -0.0, "rear_right": -0.0}, "width_mm": [0.0, -0.0], "wheel_eff": {"front_left": 0.0, "front_right": 0.0, "rear_left": -0.0, "rear_right": -0.0}}
+CASE {"case": "roll_right", "h": 0.0, "width": -0.12, "pred": 31.707207797031533, "reason": "uphill_lifted_4mm", "tip_deg": 31.249, "slide_mm_at_tip": 0.1, "body_at_tip_deg": 7.671, "n": 675}
+CASE {"case": "roll_right", "h": 0.04, "width": -0.12, "pred": 29.019876240697695, "reason": "uphill_lifted_4mm", "tip_deg": 28.541, "slide_mm_at_tip": 5.4, "body_at_tip_deg": 7.708, "n": 666}
+CASE {"case": "roll_right", "h": 0.08, "width": -0.12, "pred": 26.640111509812765, "reason": "uphill_lifted_4mm", "tip_deg": 26.146, "slide_mm_at_tip": 10.8, "body_at_tip_deg": 7.731, "n": 650}
+CASE {"case": "roll_right", "h": 0.0, "width": 0.108, "pred": 62.97910823126908, "reason": "moved_150mm", "tip_deg": null, "slide_mm_at_tip": null, "body_at_tip_deg": null, "n": 540}
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/a7/tilt_test.py", line 190, in <module>
+    rep['runs'].append(sweep(case, h))
+                       ~~~~~^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/a7/tilt_test.py", line 156, in sweep
+    spin(0.04)
+    ~~~~^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/a7/tilt_test.py", line 73, in spin
+    rclpy.spin_once(n, timeout_sec=0.01)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 303, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 885, in _wait_for_ready_callbacks
+    wait_set.wait(timeout_nsec)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^
+KeyboardInterrupt
+../harness_w.sh: line 24: 126699 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1

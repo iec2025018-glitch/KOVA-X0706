@@ -1,0 +1,116 @@
+# A8 sensor-realism model for masqiller (read by launch/masq_sensor_noise.py, launch arg sensor_noise:=off|datasheet|x2).
+#
+# Every number below is a DATASHEET (or sensor-class) value, not a measurement of this robot's own sensors:
+# they all carry `uncalibrated: datasheet`. Replace them with the output of
+# ~/swerve_metrics/masqiller_tests/a8/imu_allan.py (IMU) and the fixed-target captures described in
+# ~/swerve_metrics/masqiller_tests/a8/CAPTURE_PROCEDURE.md (LiDAR / ToF / depth), then set `uncalibrated: false`.
+#
+# Units: SI (rad/s, m/s^2, m). Gazebo noise elements are per SAMPLE; conversions are done by masq_sensor_noise.py:
+#   white noise   stddev              = noise_density * sqrt(rate_hz)        (Kalibr / Allan convention)
+#   turn-on bias  bias_mean=0, bias_stddev = turn_on_bias_sigma            (gz draws N(mean, sd) once, random sign)
+#   bias drift    first-order Gauss-Markov with stationary sigma s and correlation time tau:
+#                 s = 0.664 * bias_instability / 0.6174   (GM Allan peak 0.6174 s at T = 1.89 tau == Allan floor 0.664 B)
+#                 dynamic_bias_stddev = s * sqrt(2 / tau)   (gz-sensors drives the GM with this random-walk intensity,
+#                                                            its stationary sd is dynamic_bias_stddev * sqrt(tau / 2))
+#                 dynamic_bias_correlation_time = tau
+# Levels scale every sigma (stddev, bias_stddev, dynamic_bias_stddev); means are not scaled.
+
+levels:
+  off: {scale: null, note: sensors left exactly as defined in masqiller_gazebo.xacro (only the L2 0.01 m noise)}
+  datasheet: {scale: 1.0}
+  x2: {scale: 2.0, note: stress test, every sigma doubled}
+
+imu:
+  sdf_sensor: imu                      # <sensor name="imu" type="imu"> on imu_link, 100 Hz, ROS topic /imu/data
+  rate_hz: 100
+  # mean (default): masq_sensor_noise draws the turn-on bias once per spawn (N(0, turn_on_bias_sigma) per axis) into
+  #   the constant <mean>; the Gauss-Markov drift then wanders around it.
+  # gz: use gz bias_stddev. Measured in sim (a8 run a8_ds): gz starts the drift process at that bias, so it DECAYS
+  #   with bias_correlation_time (accel 0.55 -> 0.47 m/s2 in 50 s, tau 300 s), which is not how a turn-on bias behaves.
+  turn_on_bias_mode: mean
+  seed: null                           # int for a reproducible draw; env MASQ_SENSOR_NOISE_SEED overrides
+  chip: BMI055 (assumed)
+  chip_note: >-
+    The robot package does not name the IMU chip: imu_link is a separate 20x20x5 mm board (CAD part IMU:1) under
+    base_link. The only IMU known to be on the robot is the D435i's Bosch BMI055, so its datasheet is used. The L2 also
+    has a built-in (unspecified) 6-axis IMU. Re-run imu_allan.py on the real board to replace these numbers.
+  sources:
+    - Bosch Sensortec BMI055 datasheet (BST-BMI055-DS000), table 'Electrical and physical characteristics'
+    - https://community.bosch-sensortec.com/t5/MEMS-sensors-forum/About-the-noise-of-BMI055/m-p/17085 (bias stability / random walk only under NDA)
+  gyro:
+    noise_density: {value: 2.443e-4, unit: rad/s/sqrt(Hz), datasheet: 0.014 deg/s/sqrt(Hz) typ, uncalibrated: datasheet}
+    turn_on_bias_sigma: {value: 1.745e-2, unit: rad/s, datasheet: zero-rate offset +-1 deg/s typ (taken as 1 sigma), uncalibrated: datasheet}
+    bias_instability: {value: 4.848e-5, unit: rad/s, datasheet: 'not public (NDA); 10 deg/h consumer-MEMS class value', uncalibrated: datasheet}
+    bias_correlation_time: {value: 500.0, unit: s, datasheet: 'not public; class value (Allan floor near 1000 s)', uncalibrated: datasheet}
+  accel:
+    noise_density: {value: 1.471e-3, unit: m/s^2/sqrt(Hz), datasheet: 150 ug/sqrt(Hz) typ, uncalibrated: datasheet}
+    turn_on_bias_sigma: {value: 0.6865, unit: m/s^2, datasheet: zero-g offset +-70 mg typ (taken as 1 sigma; factory-uncalibrated part), uncalibrated: datasheet}
+    bias_instability: {value: 9.807e-4, unit: m/s^2, datasheet: 'not public (NDA); 0.1 mg consumer-MEMS class value', uncalibrated: datasheet}
+    bias_correlation_time: {value: 300.0, unit: s, datasheet: 'not public; class value', uncalibrated: datasheet}
+  not_modelled: >-
+    gz IMU orientation is ground truth (no noise element exists for it); scale-factor error, axis misalignment, g-sensitivity,
+    temperature drift, quantisation and the BMI055 on-chip low-pass filter are not modelled.
+
+lidar_l2:
+  sdf_sensor: lidar_l2                 # gpu_lidar on lidar_link, ROS topic /lidar/points
+  model: Unitree 4D LiDAR L2
+  sources:
+    - https://www.unitree.com/L2 (range 0.05-30 m @90 %, accuracy <= 2.0 cm, distance resolution 4.5 mm, 64 kpts/s, 360x96 deg)
+    - Unitree 4D LiDAR L2 User Manual (https://oss-global-cdn.unitree.com/static/Unitree%204D%20LiDAR%20L2%20User%20Manual.pdf)
+  range_sigma: {value: 0.02, unit: m, datasheet: 'accuracy <= 2.0 cm, sigma level not stated: taken as 1 sigma (conservative)', uncalibrated: datasheet}
+  range_mean: {value: 0.0, unit: m, uncalibrated: datasheet}
+  note: >-
+    Unitree states accuracy drops at close range and with target reflectance; gz applies one range-independent sigma
+    and clamps to [min, max]. No reflectance/intensity dependence, no motion distortion of the 5.55 Hz non-repetitive scan.
+
+tof_vl53l1x:
+  sdf_sensors: ['tof_{fl,fr,bl,br}_obstacle', 'tof_{fl,fr,bl,br}_cliff']   # gpu_lidar 5x5 rays, ROS /tof/<corner>_<role>
+  model: ST VL53L1X
+  sources:
+    - ST DS12385 Rev 8, section 7 'Ranging performance' (tables 17-20), sec. 7.2 accuracy / repeatability definitions
+    - ST UM2510 (ULD driver): short mode max 1.3 m, long mode max 4 m, timing budget trades repeatability
+  datasheet_values:
+    short_mode: {max_range_m: 1.3, ranging_error_mm_dark: 20, ranging_error_mm_200kcps: 25}
+    long_mode: {max_range_m_dark_white: 3.6, max_range_m_50kcps: 1.66, max_range_m_200kcps: 0.73,
+                ranging_error_mm_dark: 20, ranging_error_mm_ambient: 25}
+    repeatability: 'sigma = 0.15 % ... 1 % of distance (timing budget / ambient dependent)'
+    min_range_m: 0.04
+  groups:
+    obstacle:
+      match: '^tof_(fl|fr|bl|br)_obstacle$'
+      mode: long
+      range_sigma: {value: 0.0125, unit: m, datasheet: 'ranging error +-25 mm (ambient) taken as 2 sigma', uncalibrated: datasheet}
+      range_mean: {value: 0.0, unit: m, uncalibrated: datasheet}
+    cliff:
+      match: '^tof_(fl|fr|bl|br)_cliff$'
+      mode: short
+      range_sigma: {value: 0.0125, unit: m, datasheet: 'ranging error +-25 mm (200 kcps ambient) taken as 2 sigma', uncalibrated: datasheet}
+      range_mean: {value: 0.0, unit: m, uncalibrated: datasheet}
+  range_dependence: >-
+    The ranging error is dominated by a distance-independent offset (+-20 mm); repeatability grows with distance
+    (0.15-1 % of d: 1.5-10 mm at 1 m, 6-40 mm at 4 m). gz applies a constant sigma: 12.5 mm is right near 1-1.5 m,
+    pessimistic for the cliff beams (~0.22 m) and optimistic beyond ~2.5 m in long mode.
+  not_modelled: >-
+    Sunlight max-range collapse (long mode 3.6 m -> 0.73 m at 200 kcps), the single-distance output over the 27 deg
+    cone (sim returns 25 independent rays), signal/sigma status flags, crosstalk from the cover glass.
+
+d435i:
+  sdf_sensor: d435i                    # rgbd_camera, ROS /camera/image_raw, /camera/depth/image_raw, /camera/points
+  model: Intel RealSense D435i
+  sources:
+    - "Intel RealSense D400 Series datasheet, Depth quality specification - RMS error <= 2 % at 2 m (80 % ROI),
+      Z-accuracy <= 2 %, temporal noise <= 1 %, fill rate >= 99 %"
+    - "Intel whitepaper 'Tuning depth cameras for best performance' - RMS_error = z^2 * subpixel / (f_px * baseline), subpixel ~0.08"
+  baseline_m: 0.050
+  subpixel: 0.08
+  depth_rms_spec: {value: 0.02, unit: fraction of z at 2 m, uncalibrated: datasheet}
+  # theoretical sigma(z) = k z^2, k = subpixel / (f_px * B); sim camera 640 px, hfov 87 deg -> f_px = 337.2 -> k = 0.00474 1/m
+  # (sigma = 4.7 mm @1 m, 19 mm @2 m (spec bound 40 mm), 76 mm @4 m)
+  depth_sigma_k: {value: 0.00474, unit: 1/m, uncalibrated: datasheet}
+  native_depth_noise: true             # true: constant gz depth sigma below; false: leave 0 and run a8/depth_noise.py
+  depth_sigma_native: {value: 0.0107, unit: m, datasheet: 'k z^2 at z_ref = 1.5 m', uncalibrated: datasheet}
+  note: >-
+    gz-sensors rgbd_camera reads <camera><noise> and attaches it to its depth camera: constant sigma in metres on the
+    depth image (measured in sim: 10.6 mm in every range bin 0.3-3 m). There is no separate RGB noise; the depth pass
+    leaks a tiny ~0.5/255 gray-level jitter into the RGB image. Range-dependent sigma (k z^2), edge flying pixels,
+    IR-pattern dropouts and holes need a8/depth_noise.py (not wired in).

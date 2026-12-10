@@ -1,0 +1,1922 @@
+<?xml version="1.0"?>
+<!--
+RoboTerrain "inspect" (upstream roverrobotics_gazebo/worlds/inspection_boxes_v4.world, the default of
+Leo_rover_lidar.launch.py; Apache-2.0, Jack Vice; site mesh from Clearpath cpr_inspection_gazebo, BSD-3).
+Ported to Gazebo Sim 10 for swerve_sim_env Suite B. Site mesh, 21 marker boxes, light, scene unchanged.
+Changes: classic <physics type=ode> (0.005 s) -> DART/ode collision detector, step 0.002 s; gz-sim systems;
+<state>/<gui> dropped. The walking actors were spawned at run time upstream
+(dynamic_obstacles/spawn.py, spawn_float.py; see dissertation_notes.md); they are baked in here with the same
+processing (z+1 m, 1 m/s, mirrored or straight return, 0.1 s corner turns), recorded paths thinned to
+0.5 m waypoint spacing. Each actor publishes its pose with the ported ActorPosePublisher:
+  linear_actor: inspect_linear.sdf (mirror), 1873 recorded -> 131 waypoints, loop 31.8 s, max path deviation 0.00 m
+  diag_actor: inspect_diag.sdf (mirror), 1451 recorded -> 115 waypoints, loop 27.7 s, max path deviation 0.00 m
+  triangle_actor: inspect_corner_triangle.sdf (straight), 1823 recorded -> 63 waypoints, loop 24.5 s, max path deviation 0.22 m
+-->
+<sdf version="1.11">
+  <world name="inspect">
+    <physics name="dart_2ms" type="dart">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <dart>
+        <collision_detector>bullet</collision_detector>
+      </dart>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact"/>
+    <plugin filename="gz-sim-forcetorque-system" name="gz::sim::systems::ForceTorque"/>
+    <light name="sun" type="directional">
+      <cast_shadows>0</cast_shadows>
+      <pose>0 0 10 0 -0 0</pose>
+      <diffuse>1 1 1 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 -0.5 -1</direction>
+    </light>
+    <scene>
+      <ambient>1 1 1 1</ambient>
+      <background>1 1 1 1</background>
+      <shadows>1</shadows>
+    </scene>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <latitude_deg>0</latitude_deg>
+      <longitude_deg>0</longitude_deg>
+      <elevation>0</elevation>
+      <heading_deg>0</heading_deg>
+    </spherical_coordinates>
+    <gravity>0 0 -9.8</gravity>
+    <model name="inspection_geom">
+      <link name="inspection_world_link">
+        <pose>0 0 0 0 -0 0</pose>
+        <inertial>
+          <pose>0 0 0 0 -0 0</pose>
+          <mass>1</mass>
+          <inertia>
+            <ixx>1</ixx>
+            <ixy>0</ixy>
+            <ixz>0</ixz>
+            <iyy>1</iyy>
+            <iyz>0</iyz>
+            <izz>1</izz>
+          </inertia>
+        </inertial>
+        <collision name="inspection_world_link_collision">
+          <pose>0 0 0 0 -0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>model://inspection/inspection_world.dae</uri>
+            </mesh>
+          </geometry>
+          <max_contacts>10</max_contacts>
+          <surface>
+            <contact>
+              <ode/>
+            </contact>
+            <bounce/>
+            <friction>
+              <torsional>
+                <ode/>
+              </torsional>
+              <ode/>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="inspection_world_link_visual">
+          <pose>0 0 0 0 -0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>model://inspection/inspection_world.dae</uri>
+            </mesh>
+          </geometry>
+        </visual>
+        <self_collide>0</self_collide>
+        <enable_wind>0</enable_wind>
+        <kinematic>0</kinematic>
+      </link>
+      <static>1</static>
+      <pose>0 0 0 0 -0 0</pose>
+    </model>
+    <model name="box1_black">
+      <static>true</static>
+      <pose>-21.1 -24.4 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box2_green">
+      <static>true</static>
+      <pose>-15.8 -23.9 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box3_blue">
+      <static>true</static>
+      <pose>-13.7 -21.7 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.3 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.3 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box4_blue">
+      <static>true</static>
+      <pose>-17.0 -20.9 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box6_yellow">
+      <static>true</static>
+      <pose>-22.9 -23.3 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box7_blue">
+      <static>true</static>
+      <pose>-22.4 -21.8 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box8_green">
+      <static>true</static>
+      <pose>-25.5 -25.6 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box10_black">
+      <static>true</static>
+      <pose>-21.0 -21.2 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box10_black6">
+      <static>true</static>
+      <pose>-22.0 -19.2 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box1_black2">
+      <static>true</static>
+      <pose>-21.1 -22.4 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box2_green2">
+      <static>true</static>
+      <pose>-15.8 -23.9 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box4_blue2">
+      <static>true</static>
+      <pose>-17.0 -21.9 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box4_blue3">
+      <static>true</static>
+      <pose>-18.0 -22.9 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box4_blue9">
+      <static>true</static>
+      <pose>-19.0 -23.9 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box4_blue5">
+      <static>true</static>
+      <pose>-20.0 -19.0 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box5_red3">
+      <static>true</static>
+      <pose>-17.6 -25.6 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box6_yellow2">
+      <static>true</static>
+      <pose>-22.9 -24.3 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box7_blue5">
+      <static>true</static>
+      <pose>-23.4 -21.8 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box7_blue7">
+      <static>true</static>
+      <pose>-24.4 -19.8 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box8_green2">
+      <static>true</static>
+      <pose>-25.5 -23.6 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.1 0.2 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="box9_black2">
+      <static>true</static>
+      <pose>-14.8 -24.8 4.3 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.3 0.1 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.3 0.1 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0 0 0 1</ambient>
+            <diffuse>0 0 0 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <actor name="linear_actor">
+      <pose>0 0 0 0 0 0</pose>
+      <skin>
+        <filename>model://actor/meshes/walk.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walk">
+        <filename>model://actor/meshes/walk.dae</filename>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walk">
+          <waypoint>
+            <time>0.000</time>
+            <pose>-18.001 -10.814 4.908 0 0 -1.6440</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.100</time>
+            <pose>-18.001 -10.814 4.908 0 0 -1.6440</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.505</time>
+            <pose>-18.037 -11.317 4.868 0 0 -1.6440</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.605</time>
+            <pose>-18.037 -11.317 4.868 0 0 -1.6284</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.008</time>
+            <pose>-18.066 -11.818 4.868 0 0 -1.6284</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.108</time>
+            <pose>-18.066 -11.818 4.868 0 0 -1.6245</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.510</time>
+            <pose>-18.093 -12.320 4.877 0 0 -1.6245</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.610</time>
+            <pose>-18.093 -12.320 4.877 0 0 -1.6255</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.018</time>
+            <pose>-18.121 -12.827 4.878 0 0 -1.6255</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.118</time>
+            <pose>-18.121 -12.827 4.878 0 0 -1.6339</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.518</time>
+            <pose>-18.153 -13.326 4.886 0 0 -1.6339</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.618</time>
+            <pose>-18.153 -13.326 4.886 0 0 -1.6258</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.027</time>
+            <pose>-18.181 -13.833 4.904 0 0 -1.6258</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.127</time>
+            <pose>-18.181 -13.833 4.904 0 0 -1.6247</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.537</time>
+            <pose>-18.208 -14.342 4.924 0 0 -1.6247</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.637</time>
+            <pose>-18.208 -14.342 4.924 0 0 -1.6222</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.044</time>
+            <pose>-18.234 -14.848 4.960 0 0 -1.6222</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.144</time>
+            <pose>-18.234 -14.848 4.960 0 0 -1.6161</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.545</time>
+            <pose>-18.257 -15.348 4.985 0 0 -1.6161</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.645</time>
+            <pose>-18.257 -15.348 4.985 0 0 -1.6240</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.050</time>
+            <pose>-18.284 -15.851 4.998 0 0 -1.6240</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.150</time>
+            <pose>-18.284 -15.851 4.998 0 0 -1.6240</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.552</time>
+            <pose>-18.310 -16.353 5.010 0 0 -1.6240</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.652</time>
+            <pose>-18.310 -16.353 5.010 0 0 -1.6196</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.053</time>
+            <pose>-18.335 -16.849 5.068 0 0 -1.6196</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.153</time>
+            <pose>-18.335 -16.849 5.068 0 0 -1.6215</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.553</time>
+            <pose>-18.360 -17.342 5.154 0 0 -1.6215</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.653</time>
+            <pose>-18.360 -17.342 5.154 0 0 -1.6210</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.054</time>
+            <pose>-18.384 -17.836 5.230 0 0 -1.6210</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.154</time>
+            <pose>-18.384 -17.836 5.230 0 0 -1.6210</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.556</time>
+            <pose>-18.409 -18.332 5.305 0 0 -1.6210</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.656</time>
+            <pose>-18.409 -18.332 5.305 0 0 -1.6207</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.060</time>
+            <pose>-18.434 -18.832 5.367 0 0 -1.6207</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.160</time>
+            <pose>-18.434 -18.832 5.367 0 0 -1.6163</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.561</time>
+            <pose>-18.457 -19.331 5.402 0 0 -1.6163</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.661</time>
+            <pose>-18.457 -19.331 5.402 0 0 -1.6170</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.069</time>
+            <pose>-18.480 -19.837 5.435 0 0 -1.6170</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.169</time>
+            <pose>-18.480 -19.837 5.435 0 0 -1.6170</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.577</time>
+            <pose>-18.504 -20.344 5.467 0 0 -1.6170</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.677</time>
+            <pose>-18.504 -20.344 5.467 0 0 -1.6183</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.087</time>
+            <pose>-18.528 -20.851 5.514 0 0 -1.6183</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.187</time>
+            <pose>-18.528 -20.851 5.514 0 0 -1.6178</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.593</time>
+            <pose>-18.551 -21.352 5.576 0 0 -1.6178</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.693</time>
+            <pose>-18.551 -21.352 5.576 0 0 -1.6377</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.099</time>
+            <pose>-18.585 -21.857 5.606 0 0 -1.6377</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.199</time>
+            <pose>-18.585 -21.857 5.606 0 0 -1.6315</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.605</time>
+            <pose>-18.616 -22.361 5.638 0 0 -1.6315</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.705</time>
+            <pose>-18.616 -22.361 5.638 0 0 -1.6383</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.113</time>
+            <pose>-18.650 -22.865 5.689 0 0 -1.6383</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.213</time>
+            <pose>-18.650 -22.865 5.689 0 0 -1.6622</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.613</time>
+            <pose>-18.695 -23.351 5.798 0 0 -1.6622</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.713</time>
+            <pose>-18.695 -23.351 5.798 0 0 -1.6642</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.118</time>
+            <pose>-18.740 -23.840 5.913 0 0 -1.6642</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.218</time>
+            <pose>-18.740 -23.840 5.913 0 0 -1.6642</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.624</time>
+            <pose>-18.786 -24.331 6.029 0 0 -1.6642</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.724</time>
+            <pose>-18.786 -24.331 6.029 0 0 -1.6659</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.128</time>
+            <pose>-18.833 -24.824 6.117 0 0 -1.6659</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.228</time>
+            <pose>-18.833 -24.824 6.117 0 0 -1.6685</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.632</time>
+            <pose>-18.882 -25.325 6.156 0 0 -1.6685</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.732</time>
+            <pose>-18.882 -25.325 6.156 0 0 -1.6627</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.136</time>
+            <pose>-18.929 -25.826 6.183 0 0 -1.6627</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.236</time>
+            <pose>-18.929 -25.826 6.183 0 0 -1.6616</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.644</time>
+            <pose>-18.975 -26.332 6.209 0 0 -1.6616</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.744</time>
+            <pose>-18.975 -26.332 6.209 0 0 -1.6620</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.920</time>
+            <pose>-19.000 -26.606 6.223 0 0 -1.6620</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.020</time>
+            <pose>-19.000 -26.606 6.223 0 0 -1.6620</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.920</time>
+            <pose>-19.000 -26.606 6.223 0 0 -1.6620</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.020</time>
+            <pose>-19.000 -26.606 6.223 0 0 1.4796</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.196</time>
+            <pose>-18.975 -26.332 6.209 0 0 1.4796</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.296</time>
+            <pose>-18.975 -26.332 6.209 0 0 1.4800</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.704</time>
+            <pose>-18.929 -25.826 6.183 0 0 1.4800</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.804</time>
+            <pose>-18.929 -25.826 6.183 0 0 1.4789</pose>
+          </waypoint>
+          <waypoint>
+            <time>17.208</time>
+            <pose>-18.882 -25.325 6.156 0 0 1.4789</pose>
+          </waypoint>
+          <waypoint>
+            <time>17.308</time>
+            <pose>-18.882 -25.325 6.156 0 0 1.4731</pose>
+          </waypoint>
+          <waypoint>
+            <time>17.713</time>
+            <pose>-18.833 -24.824 6.117 0 0 1.4731</pose>
+          </waypoint>
+          <waypoint>
+            <time>17.813</time>
+            <pose>-18.833 -24.824 6.117 0 0 1.4757</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.216</time>
+            <pose>-18.786 -24.331 6.029 0 0 1.4757</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.316</time>
+            <pose>-18.786 -24.331 6.029 0 0 1.4774</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.723</time>
+            <pose>-18.740 -23.840 5.913 0 0 1.4774</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.823</time>
+            <pose>-18.740 -23.840 5.913 0 0 1.4774</pose>
+          </waypoint>
+          <waypoint>
+            <time>19.227</time>
+            <pose>-18.695 -23.351 5.798 0 0 1.4774</pose>
+          </waypoint>
+          <waypoint>
+            <time>19.327</time>
+            <pose>-18.695 -23.351 5.798 0 0 1.4794</pose>
+          </waypoint>
+          <waypoint>
+            <time>19.727</time>
+            <pose>-18.650 -22.865 5.689 0 0 1.4794</pose>
+          </waypoint>
+          <waypoint>
+            <time>19.827</time>
+            <pose>-18.650 -22.865 5.689 0 0 1.5033</pose>
+          </waypoint>
+          <waypoint>
+            <time>20.235</time>
+            <pose>-18.616 -22.361 5.638 0 0 1.5033</pose>
+          </waypoint>
+          <waypoint>
+            <time>20.335</time>
+            <pose>-18.616 -22.361 5.638 0 0 1.5101</pose>
+          </waypoint>
+          <waypoint>
+            <time>20.741</time>
+            <pose>-18.585 -21.857 5.606 0 0 1.5101</pose>
+          </waypoint>
+          <waypoint>
+            <time>20.841</time>
+            <pose>-18.585 -21.857 5.606 0 0 1.5039</pose>
+          </waypoint>
+          <waypoint>
+            <time>21.248</time>
+            <pose>-18.551 -21.352 5.576 0 0 1.5039</pose>
+          </waypoint>
+          <waypoint>
+            <time>21.348</time>
+            <pose>-18.551 -21.352 5.576 0 0 1.5238</pose>
+          </waypoint>
+          <waypoint>
+            <time>21.754</time>
+            <pose>-18.528 -20.851 5.514 0 0 1.5238</pose>
+          </waypoint>
+          <waypoint>
+            <time>21.854</time>
+            <pose>-18.528 -20.851 5.514 0 0 1.5233</pose>
+          </waypoint>
+          <waypoint>
+            <time>22.263</time>
+            <pose>-18.504 -20.344 5.467 0 0 1.5233</pose>
+          </waypoint>
+          <waypoint>
+            <time>22.363</time>
+            <pose>-18.504 -20.344 5.467 0 0 1.5246</pose>
+          </waypoint>
+          <waypoint>
+            <time>22.771</time>
+            <pose>-18.480 -19.837 5.435 0 0 1.5246</pose>
+          </waypoint>
+          <waypoint>
+            <time>22.871</time>
+            <pose>-18.480 -19.837 5.435 0 0 1.5246</pose>
+          </waypoint>
+          <waypoint>
+            <time>23.280</time>
+            <pose>-18.457 -19.331 5.402 0 0 1.5246</pose>
+          </waypoint>
+          <waypoint>
+            <time>23.380</time>
+            <pose>-18.457 -19.331 5.402 0 0 1.5253</pose>
+          </waypoint>
+          <waypoint>
+            <time>23.780</time>
+            <pose>-18.434 -18.832 5.367 0 0 1.5253</pose>
+          </waypoint>
+          <waypoint>
+            <time>23.880</time>
+            <pose>-18.434 -18.832 5.367 0 0 1.5209</pose>
+          </waypoint>
+          <waypoint>
+            <time>24.284</time>
+            <pose>-18.409 -18.332 5.305 0 0 1.5209</pose>
+          </waypoint>
+          <waypoint>
+            <time>24.384</time>
+            <pose>-18.409 -18.332 5.305 0 0 1.5206</pose>
+          </waypoint>
+          <waypoint>
+            <time>24.787</time>
+            <pose>-18.384 -17.836 5.230 0 0 1.5206</pose>
+          </waypoint>
+          <waypoint>
+            <time>24.887</time>
+            <pose>-18.384 -17.836 5.230 0 0 1.5206</pose>
+          </waypoint>
+          <waypoint>
+            <time>25.287</time>
+            <pose>-18.360 -17.342 5.154 0 0 1.5206</pose>
+          </waypoint>
+          <waypoint>
+            <time>25.387</time>
+            <pose>-18.360 -17.342 5.154 0 0 1.5201</pose>
+          </waypoint>
+          <waypoint>
+            <time>25.788</time>
+            <pose>-18.335 -16.849 5.068 0 0 1.5201</pose>
+          </waypoint>
+          <waypoint>
+            <time>25.888</time>
+            <pose>-18.335 -16.849 5.068 0 0 1.5220</pose>
+          </waypoint>
+          <waypoint>
+            <time>26.288</time>
+            <pose>-18.310 -16.353 5.010 0 0 1.5220</pose>
+          </waypoint>
+          <waypoint>
+            <time>26.388</time>
+            <pose>-18.310 -16.353 5.010 0 0 1.5176</pose>
+          </waypoint>
+          <waypoint>
+            <time>26.791</time>
+            <pose>-18.284 -15.851 4.998 0 0 1.5176</pose>
+          </waypoint>
+          <waypoint>
+            <time>26.891</time>
+            <pose>-18.284 -15.851 4.998 0 0 1.5176</pose>
+          </waypoint>
+          <waypoint>
+            <time>27.295</time>
+            <pose>-18.257 -15.348 4.985 0 0 1.5176</pose>
+          </waypoint>
+          <waypoint>
+            <time>27.395</time>
+            <pose>-18.257 -15.348 4.985 0 0 1.5255</pose>
+          </waypoint>
+          <waypoint>
+            <time>27.796</time>
+            <pose>-18.234 -14.848 4.960 0 0 1.5255</pose>
+          </waypoint>
+          <waypoint>
+            <time>27.896</time>
+            <pose>-18.234 -14.848 4.960 0 0 1.5194</pose>
+          </waypoint>
+          <waypoint>
+            <time>28.304</time>
+            <pose>-18.208 -14.342 4.924 0 0 1.5194</pose>
+          </waypoint>
+          <waypoint>
+            <time>28.404</time>
+            <pose>-18.208 -14.342 4.924 0 0 1.5169</pose>
+          </waypoint>
+          <waypoint>
+            <time>28.814</time>
+            <pose>-18.181 -13.833 4.904 0 0 1.5169</pose>
+          </waypoint>
+          <waypoint>
+            <time>28.914</time>
+            <pose>-18.181 -13.833 4.904 0 0 1.5158</pose>
+          </waypoint>
+          <waypoint>
+            <time>29.322</time>
+            <pose>-18.153 -13.326 4.886 0 0 1.5158</pose>
+          </waypoint>
+          <waypoint>
+            <time>29.422</time>
+            <pose>-18.153 -13.326 4.886 0 0 1.5077</pose>
+          </waypoint>
+          <waypoint>
+            <time>29.822</time>
+            <pose>-18.121 -12.827 4.878 0 0 1.5077</pose>
+          </waypoint>
+          <waypoint>
+            <time>29.922</time>
+            <pose>-18.121 -12.827 4.878 0 0 1.5161</pose>
+          </waypoint>
+          <waypoint>
+            <time>30.330</time>
+            <pose>-18.093 -12.320 4.877 0 0 1.5161</pose>
+          </waypoint>
+          <waypoint>
+            <time>30.430</time>
+            <pose>-18.093 -12.320 4.877 0 0 1.5171</pose>
+          </waypoint>
+          <waypoint>
+            <time>30.833</time>
+            <pose>-18.066 -11.818 4.868 0 0 1.5171</pose>
+          </waypoint>
+          <waypoint>
+            <time>30.933</time>
+            <pose>-18.066 -11.818 4.868 0 0 1.5132</pose>
+          </waypoint>
+          <waypoint>
+            <time>31.335</time>
+            <pose>-18.037 -11.317 4.868 0 0 1.5132</pose>
+          </waypoint>
+          <waypoint>
+            <time>31.435</time>
+            <pose>-18.037 -11.317 4.868 0 0 1.4976</pose>
+          </waypoint>
+          <waypoint>
+            <time>31.840</time>
+            <pose>-18.001 -10.814 4.908 0 0 1.4976</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+      <plugin filename="gz-sim-rt-actor-pose-publisher-system" name="gz::sim::systems::ActorPosePublisher">
+        <actor_name>linear_actor</actor_name>
+        <topic>/linear_actor/pose</topic>
+        <rate_hz>30</rate_hz>
+      </plugin>
+    </actor>
+    <actor name="diag_actor">
+      <pose>0 0 0 0 0 0</pose>
+      <skin>
+        <filename>model://actor/meshes/walk.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walk">
+        <filename>model://actor/meshes/walk.dae</filename>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walk">
+          <waypoint>
+            <time>0.000</time>
+            <pose>-13.532 -23.403 5.875 0 0 2.7853</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.100</time>
+            <pose>-13.532 -23.403 5.875 0 0 2.7853</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.509</time>
+            <pose>-14.008 -23.225 5.893 0 0 2.7853</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.609</time>
+            <pose>-14.008 -23.225 5.893 0 0 2.7853</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.016</time>
+            <pose>-14.483 -23.048 5.911 0 0 2.7853</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.116</time>
+            <pose>-14.483 -23.048 5.911 0 0 2.7856</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.524</time>
+            <pose>-14.959 -22.872 5.927 0 0 2.7856</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.624</time>
+            <pose>-14.959 -22.872 5.927 0 0 2.7876</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.028</time>
+            <pose>-15.432 -22.697 5.922 0 0 2.7876</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.128</time>
+            <pose>-15.432 -22.697 5.922 0 0 2.7917</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.529</time>
+            <pose>-15.902 -22.525 5.892 0 0 2.7917</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.629</time>
+            <pose>-15.902 -22.525 5.892 0 0 2.7902</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.034</time>
+            <pose>-16.375 -22.352 5.860 0 0 2.7902</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.134</time>
+            <pose>-16.375 -22.352 5.860 0 0 2.7902</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.534</time>
+            <pose>-16.843 -22.180 5.829 0 0 2.7902</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.634</time>
+            <pose>-16.843 -22.180 5.829 0 0 2.7903</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.039</time>
+            <pose>-17.316 -22.007 5.783 0 0 2.7903</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.139</time>
+            <pose>-17.316 -22.007 5.783 0 0 2.7961</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.544</time>
+            <pose>-17.787 -21.837 5.724 0 0 2.7961</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.644</time>
+            <pose>-17.787 -21.837 5.724 0 0 2.7876</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.045</time>
+            <pose>-18.252 -21.666 5.647 0 0 2.7876</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.145</time>
+            <pose>-18.252 -21.666 5.647 0 0 2.7908</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.550</time>
+            <pose>-18.718 -21.495 5.557 0 0 2.7908</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.650</time>
+            <pose>-18.718 -21.495 5.557 0 0 2.7961</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.050</time>
+            <pose>-19.183 -21.327 5.480 0 0 2.7961</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.150</time>
+            <pose>-19.183 -21.327 5.480 0 0 2.7926</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.550</time>
+            <pose>-19.649 -21.158 5.418 0 0 2.7926</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.650</time>
+            <pose>-19.649 -21.158 5.418 0 0 2.7927</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.050</time>
+            <pose>-20.116 -20.988 5.355 0 0 2.7927</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.150</time>
+            <pose>-20.116 -20.988 5.355 0 0 2.7861</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.552</time>
+            <pose>-20.583 -20.815 5.303 0 0 2.7861</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.652</time>
+            <pose>-20.583 -20.815 5.303 0 0 2.8059</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.056</time>
+            <pose>-21.060 -20.648 5.294 0 0 2.8059</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.156</time>
+            <pose>-21.060 -20.648 5.294 0 0 2.8002</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.563</time>
+            <pose>-21.536 -20.479 5.336 0 0 2.8002</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.663</time>
+            <pose>-21.536 -20.479 5.336 0 0 2.8007</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.070</time>
+            <pose>-22.011 -20.311 5.390 0 0 2.8007</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.170</time>
+            <pose>-22.011 -20.311 5.390 0 0 2.8007</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.575</time>
+            <pose>-22.484 -20.143 5.444 0 0 2.8007</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.675</time>
+            <pose>-22.484 -20.143 5.444 0 0 2.8014</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.082</time>
+            <pose>-22.959 -19.975 5.503 0 0 2.8014</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.182</time>
+            <pose>-22.959 -19.975 5.503 0 0 2.7979</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.590</time>
+            <pose>-23.433 -19.805 5.571 0 0 2.7979</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.690</time>
+            <pose>-23.433 -19.805 5.571 0 0 2.7767</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.093</time>
+            <pose>-23.895 -19.629 5.662 0 0 2.7767</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.193</time>
+            <pose>-23.895 -19.629 5.662 0 0 2.7943</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.602</time>
+            <pose>-24.361 -19.460 5.779 0 0 2.7943</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.702</time>
+            <pose>-24.361 -19.460 5.779 0 0 2.7917</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.104</time>
+            <pose>-24.819 -19.293 5.895 0 0 2.7917</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.204</time>
+            <pose>-24.819 -19.293 5.895 0 0 2.7865</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.607</time>
+            <pose>-25.286 -19.120 5.969 0 0 2.7865</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.707</time>
+            <pose>-25.286 -19.120 5.969 0 0 2.7840</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.113</time>
+            <pose>-25.758 -18.943 6.020 0 0 2.7840</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.213</time>
+            <pose>-25.758 -18.943 6.020 0 0 2.7877</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.617</time>
+            <pose>-26.229 -18.769 6.065 0 0 2.7877</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.717</time>
+            <pose>-26.229 -18.769 6.065 0 0 2.7829</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.837</time>
+            <pose>-26.434 -18.693 6.083 0 0 2.7829</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.937</time>
+            <pose>-26.434 -18.693 6.083 0 0 2.7829</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.837</time>
+            <pose>-26.434 -18.693 6.083 0 0 2.7829</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.937</time>
+            <pose>-26.434 -18.693 6.083 0 0 -0.3587</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.056</time>
+            <pose>-26.229 -18.769 6.065 0 0 -0.3587</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.156</time>
+            <pose>-26.229 -18.769 6.065 0 0 -0.3538</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.560</time>
+            <pose>-25.758 -18.943 6.020 0 0 -0.3538</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.660</time>
+            <pose>-25.758 -18.943 6.020 0 0 -0.3576</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.067</time>
+            <pose>-25.286 -19.120 5.969 0 0 -0.3576</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.167</time>
+            <pose>-25.286 -19.120 5.969 0 0 -0.3551</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.570</time>
+            <pose>-24.819 -19.293 5.895 0 0 -0.3551</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.670</time>
+            <pose>-24.819 -19.293 5.895 0 0 -0.3499</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.071</time>
+            <pose>-24.361 -19.460 5.779 0 0 -0.3499</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.171</time>
+            <pose>-24.361 -19.460 5.779 0 0 -0.3473</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.581</time>
+            <pose>-23.895 -19.629 5.662 0 0 -0.3473</pose>
+          </waypoint>
+          <waypoint>
+            <time>16.681</time>
+            <pose>-23.895 -19.629 5.662 0 0 -0.3649</pose>
+          </waypoint>
+          <waypoint>
+            <time>17.084</time>
+            <pose>-23.433 -19.805 5.571 0 0 -0.3649</pose>
+          </waypoint>
+          <waypoint>
+            <time>17.184</time>
+            <pose>-23.433 -19.805 5.571 0 0 -0.3437</pose>
+          </waypoint>
+          <waypoint>
+            <time>17.591</time>
+            <pose>-22.959 -19.975 5.503 0 0 -0.3437</pose>
+          </waypoint>
+          <waypoint>
+            <time>17.691</time>
+            <pose>-22.959 -19.975 5.503 0 0 -0.3402</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.098</time>
+            <pose>-22.484 -20.143 5.444 0 0 -0.3402</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.198</time>
+            <pose>-22.484 -20.143 5.444 0 0 -0.3409</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.603</time>
+            <pose>-22.011 -20.311 5.390 0 0 -0.3409</pose>
+          </waypoint>
+          <waypoint>
+            <time>18.703</time>
+            <pose>-22.011 -20.311 5.390 0 0 -0.3409</pose>
+          </waypoint>
+          <waypoint>
+            <time>19.111</time>
+            <pose>-21.536 -20.479 5.336 0 0 -0.3409</pose>
+          </waypoint>
+          <waypoint>
+            <time>19.211</time>
+            <pose>-21.536 -20.479 5.336 0 0 -0.3414</pose>
+          </waypoint>
+          <waypoint>
+            <time>19.618</time>
+            <pose>-21.060 -20.648 5.294 0 0 -0.3414</pose>
+          </waypoint>
+          <waypoint>
+            <time>19.718</time>
+            <pose>-21.060 -20.648 5.294 0 0 -0.3356</pose>
+          </waypoint>
+          <waypoint>
+            <time>20.122</time>
+            <pose>-20.583 -20.815 5.303 0 0 -0.3356</pose>
+          </waypoint>
+          <waypoint>
+            <time>20.222</time>
+            <pose>-20.583 -20.815 5.303 0 0 -0.3555</pose>
+          </waypoint>
+          <waypoint>
+            <time>20.624</time>
+            <pose>-20.116 -20.988 5.355 0 0 -0.3555</pose>
+          </waypoint>
+          <waypoint>
+            <time>20.724</time>
+            <pose>-20.116 -20.988 5.355 0 0 -0.3489</pose>
+          </waypoint>
+          <waypoint>
+            <time>21.124</time>
+            <pose>-19.649 -21.158 5.418 0 0 -0.3489</pose>
+          </waypoint>
+          <waypoint>
+            <time>21.224</time>
+            <pose>-19.649 -21.158 5.418 0 0 -0.3490</pose>
+          </waypoint>
+          <waypoint>
+            <time>21.624</time>
+            <pose>-19.183 -21.327 5.480 0 0 -0.3490</pose>
+          </waypoint>
+          <waypoint>
+            <time>21.724</time>
+            <pose>-19.183 -21.327 5.480 0 0 -0.3455</pose>
+          </waypoint>
+          <waypoint>
+            <time>22.124</time>
+            <pose>-18.718 -21.495 5.557 0 0 -0.3455</pose>
+          </waypoint>
+          <waypoint>
+            <time>22.224</time>
+            <pose>-18.718 -21.495 5.557 0 0 -0.3508</pose>
+          </waypoint>
+          <waypoint>
+            <time>22.629</time>
+            <pose>-18.252 -21.666 5.647 0 0 -0.3508</pose>
+          </waypoint>
+          <waypoint>
+            <time>22.729</time>
+            <pose>-18.252 -21.666 5.647 0 0 -0.3540</pose>
+          </waypoint>
+          <waypoint>
+            <time>23.130</time>
+            <pose>-17.787 -21.837 5.724 0 0 -0.3540</pose>
+          </waypoint>
+          <waypoint>
+            <time>23.230</time>
+            <pose>-17.787 -21.837 5.724 0 0 -0.3455</pose>
+          </waypoint>
+          <waypoint>
+            <time>23.635</time>
+            <pose>-17.316 -22.007 5.783 0 0 -0.3455</pose>
+          </waypoint>
+          <waypoint>
+            <time>23.735</time>
+            <pose>-17.316 -22.007 5.783 0 0 -0.3513</pose>
+          </waypoint>
+          <waypoint>
+            <time>24.140</time>
+            <pose>-16.843 -22.180 5.829 0 0 -0.3513</pose>
+          </waypoint>
+          <waypoint>
+            <time>24.240</time>
+            <pose>-16.843 -22.180 5.829 0 0 -0.3514</pose>
+          </waypoint>
+          <waypoint>
+            <time>24.640</time>
+            <pose>-16.375 -22.352 5.860 0 0 -0.3514</pose>
+          </waypoint>
+          <waypoint>
+            <time>24.740</time>
+            <pose>-16.375 -22.352 5.860 0 0 -0.3514</pose>
+          </waypoint>
+          <waypoint>
+            <time>25.145</time>
+            <pose>-15.902 -22.525 5.892 0 0 -0.3514</pose>
+          </waypoint>
+          <waypoint>
+            <time>25.245</time>
+            <pose>-15.902 -22.525 5.892 0 0 -0.3499</pose>
+          </waypoint>
+          <waypoint>
+            <time>25.645</time>
+            <pose>-15.432 -22.697 5.922 0 0 -0.3499</pose>
+          </waypoint>
+          <waypoint>
+            <time>25.745</time>
+            <pose>-15.432 -22.697 5.922 0 0 -0.3540</pose>
+          </waypoint>
+          <waypoint>
+            <time>26.150</time>
+            <pose>-14.959 -22.872 5.927 0 0 -0.3540</pose>
+          </waypoint>
+          <waypoint>
+            <time>26.250</time>
+            <pose>-14.959 -22.872 5.927 0 0 -0.3560</pose>
+          </waypoint>
+          <waypoint>
+            <time>26.657</time>
+            <pose>-14.483 -23.048 5.911 0 0 -0.3560</pose>
+          </waypoint>
+          <waypoint>
+            <time>26.757</time>
+            <pose>-14.483 -23.048 5.911 0 0 -0.3563</pose>
+          </waypoint>
+          <waypoint>
+            <time>27.165</time>
+            <pose>-14.008 -23.225 5.893 0 0 -0.3563</pose>
+          </waypoint>
+          <waypoint>
+            <time>27.265</time>
+            <pose>-14.008 -23.225 5.893 0 0 -0.3563</pose>
+          </waypoint>
+          <waypoint>
+            <time>27.674</time>
+            <pose>-13.532 -23.403 5.875 0 0 -0.3563</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+      <plugin filename="gz-sim-rt-actor-pose-publisher-system" name="gz::sim::systems::ActorPosePublisher">
+        <actor_name>diag_actor</actor_name>
+        <topic>/diag_actor/pose</topic>
+        <rate_hz>30</rate_hz>
+      </plugin>
+    </actor>
+    <actor name="triangle_actor">
+      <pose>0 0 0 0 0 0</pose>
+      <skin>
+        <filename>model://actor/meshes/walk.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walk">
+        <filename>model://actor/meshes/walk.dae</filename>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="walk">
+          <waypoint>
+            <time>0.000</time>
+            <pose>-25.576 -23.915 6.063 0 0 1.7340</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.100</time>
+            <pose>-25.576 -23.915 6.063 0 0 1.7340</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.510</time>
+            <pose>-25.657 -23.423 5.954 0 0 1.7340</pose>
+          </waypoint>
+          <waypoint>
+            <time>0.610</time>
+            <pose>-25.657 -23.423 5.954 0 0 1.7337</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.019</time>
+            <pose>-25.738 -22.933 5.845 0 0 1.7337</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.119</time>
+            <pose>-25.738 -22.933 5.845 0 0 1.6827</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.522</time>
+            <pose>-25.794 -22.433 5.835 0 0 1.6827</pose>
+          </waypoint>
+          <waypoint>
+            <time>1.622</time>
+            <pose>-25.794 -22.433 5.835 0 0 1.6579</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.030</time>
+            <pose>-25.838 -21.929 5.884 0 0 1.6579</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.130</time>
+            <pose>-25.838 -21.929 5.884 0 0 1.6806</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.538</time>
+            <pose>-25.893 -21.424 5.870 0 0 1.6806</pose>
+          </waypoint>
+          <waypoint>
+            <time>2.638</time>
+            <pose>-25.893 -21.424 5.870 0 0 1.6813</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.046</time>
+            <pose>-25.949 -20.920 5.850 0 0 1.6813</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.146</time>
+            <pose>-25.949 -20.920 5.850 0 0 1.6675</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.550</time>
+            <pose>-25.998 -20.420 5.891 0 0 1.6675</pose>
+          </waypoint>
+          <waypoint>
+            <time>3.650</time>
+            <pose>-25.998 -20.420 5.891 0 0 1.6651</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.055</time>
+            <pose>-26.045 -19.921 5.952 0 0 1.6651</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.155</time>
+            <pose>-26.045 -19.921 5.952 0 0 -0.3458</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.565</time>
+            <pose>-25.569 -20.092 5.887 0 0 -0.3458</pose>
+          </waypoint>
+          <waypoint>
+            <time>4.665</time>
+            <pose>-25.569 -20.092 5.887 0 0 -0.4663</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.074</time>
+            <pose>-25.119 -20.319 5.815 0 0 -0.4663</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.174</time>
+            <pose>-25.119 -20.319 5.815 0 0 -0.4637</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.583</time>
+            <pose>-24.670 -20.543 5.732 0 0 -0.4637</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.683</time>
+            <pose>-24.670 -20.543 5.732 0 0 -0.4619</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.091</time>
+            <pose>-24.221 -20.767 5.647 0 0 -0.4619</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.191</time>
+            <pose>-24.221 -20.767 5.647 0 0 -0.4626</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.600</time>
+            <pose>-23.771 -20.991 5.572 0 0 -0.4626</pose>
+          </waypoint>
+          <waypoint>
+            <time>6.700</time>
+            <pose>-23.771 -20.991 5.572 0 0 -0.4621</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.109</time>
+            <pose>-23.320 -21.216 5.502 0 0 -0.4621</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.209</time>
+            <pose>-23.320 -21.216 5.502 0 0 -0.4618</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.617</time>
+            <pose>-22.867 -21.441 5.465 0 0 -0.4618</pose>
+          </waypoint>
+          <waypoint>
+            <time>7.717</time>
+            <pose>-22.867 -21.441 5.465 0 0 -0.4612</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.125</time>
+            <pose>-22.412 -21.667 5.460 0 0 -0.4612</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.225</time>
+            <pose>-22.412 -21.667 5.460 0 0 -0.4616</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.630</time>
+            <pose>-21.959 -21.893 5.466 0 0 -0.4616</pose>
+          </waypoint>
+          <waypoint>
+            <time>8.730</time>
+            <pose>-21.959 -21.893 5.466 0 0 -0.4604</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.138</time>
+            <pose>-21.504 -22.118 5.462 0 0 -0.4604</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.238</time>
+            <pose>-21.504 -22.118 5.462 0 0 -0.4603</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.646</time>
+            <pose>-21.049 -22.344 5.450 0 0 -0.4603</pose>
+          </waypoint>
+          <waypoint>
+            <time>9.746</time>
+            <pose>-21.049 -22.344 5.450 0 0 -0.4501</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.153</time>
+            <pose>-20.593 -22.564 5.476 0 0 -0.4501</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.253</time>
+            <pose>-20.593 -22.564 5.476 0 0 -0.4443</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.658</time>
+            <pose>-20.141 -22.779 5.536 0 0 -0.4443</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.758</time>
+            <pose>-20.141 -22.779 5.536 0 0 -0.4440</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.162</time>
+            <pose>-19.688 -22.995 5.596 0 0 -0.4440</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.262</time>
+            <pose>-19.688 -22.995 5.596 0 0 -0.4363</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.671</time>
+            <pose>-19.233 -23.207 5.680 0 0 -0.4363</pose>
+          </waypoint>
+          <waypoint>
+            <time>11.771</time>
+            <pose>-19.233 -23.207 5.680 0 0 -0.4242</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.177</time>
+            <pose>-18.785 -23.409 5.798 0 0 -0.4242</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.277</time>
+            <pose>-18.785 -23.409 5.798 0 0 -0.4200</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.683</time>
+            <pose>-18.338 -23.609 5.925 0 0 -0.4200</pose>
+          </waypoint>
+          <waypoint>
+            <time>12.783</time>
+            <pose>-18.338 -23.609 5.925 0 0 -0.4259</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.186</time>
+            <pose>-17.890 -23.812 6.029 0 0 -0.4259</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.286</time>
+            <pose>-17.890 -23.812 6.029 0 0 -0.4427</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.694</time>
+            <pose>-17.433 -24.029 6.069 0 0 -0.4427</pose>
+          </waypoint>
+          <waypoint>
+            <time>13.794</time>
+            <pose>-17.433 -24.029 6.069 0 0 -0.4458</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.202</time>
+            <pose>-16.975 -24.248 6.096 0 0 -0.4458</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.302</time>
+            <pose>-16.975 -24.248 6.096 0 0 -0.4503</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.710</time>
+            <pose>-16.517 -24.469 6.101 0 0 -0.4503</pose>
+          </waypoint>
+          <waypoint>
+            <time>14.810</time>
+            <pose>-16.517 -24.469 6.101 0 0 -0.4504</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.088</time>
+            <pose>-16.177 -24.634 6.105 0 0 -0.4504</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.188</time>
+            <pose>-16.177 -24.634 6.105 0 0 3.0653</pose>
+          </waypoint>
+          <waypoint>
+            <time>24.514</time>
+            <pose>-25.576 -23.915 6.063 0 0 3.0653</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+      <plugin filename="gz-sim-rt-actor-pose-publisher-system" name="gz::sim::systems::ActorPosePublisher">
+        <actor_name>triangle_actor</actor_name>
+        <topic>/triangle_actor/pose</topic>
+        <rate_hz>30</rate_hz>
+      </plugin>
+    </actor>
+  </world>
+</sdf>

@@ -1,0 +1,19 @@
+Gazebo Fuel assets used by Suite B (roboterrain), licensed CC-BY-4.0
+(https://creativecommons.org/licenses/by/4.0/):
+
+  models/roboterrain/rubicon      "Rubicon"      by OpenRobotics (Gazebo Fuel)
+  models/roboterrain/null_island  "Null Island"  by OpenRobotics (Gazebo Fuel)
+  models/roboterrain/coast_water  "Coast Water"  by OpenRobotics (Gazebo Fuel)
+  models/roboterrain/actor        "actor" (walk.dae) by Mingfei (Gazebo Fuel)
+
+Modifications: only meshes, textures and shaders were copied (no Fuel model.config/model.sdf);
+the model SDF was expanded inline into the worlds with model://roboterrain/... paths; some large
+textures were downscaled; two unused Rubicon roughness textures were left out; two comments in the
+Coast Water shaders were edited (ign-rendering -> gz-rendering).
+
+Other licences in this folder:
+  LICENSE-RoboTerrain-Apache-2.0.txt   RoboTerrain (Jack Vice): world files, actor trajectories,
+                                       actor_pos_publisher, metrics code this port is based on
+  LICENSE-clearpath-BSD-3-Clause.txt,
+  LICENSE-cpr_gazebo-upstream.txt      inspection site mesh/textures (Clearpath cpr_inspection_gazebo,
+                                       shipped inside RoboTerrain's roverrobotics_gazebo/meshes)

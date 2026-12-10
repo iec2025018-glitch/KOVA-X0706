@@ -1,0 +1,255 @@
+<?xml version="1.0"?>
+<!-- PLACEHOLDER 4WIS/4WID swerve rig with scissor chassis and spring-damper
+     suspension. Replace with the CAD model later; keep the joint names. -->
+<robot name="swerve_rig" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- geometry (must match config/world.yaml robot block) -->
+  <xacro:property name="wheel_r" value="0.075"/>
+  <xacro:property name="wheel_w" value="0.05"/>
+  <xacro:property name="x_min" value="0.15"/>   <!-- half wheelbase, contracted -->
+  <xacro:property name="x_max" value="0.25"/>
+  <xacro:property name="y_min" value="0.175"/>  <!-- half track, contracted -->
+  <xacro:property name="y_max" value="0.285"/>
+  <xacro:property name="clearance" value="0.085"/>
+  <xacro:property name="body_h" value="0.08"/>
+  <xacro:property name="base_z" value="${clearance + body_h/2 - wheel_r}"/>  <!-- base above wheel axle -->
+  <!-- suspension -->
+  <xacro:property name="travel" value="0.045"/>
+  <xacro:property name="k" value="2000.0"/>
+  <xacro:property name="c" value="90.0"/>
+  <xacro:property name="body_mass" value="9.0"/>
+  <xacro:property name="slider_mass" value="0.30"/>
+  <xacro:property name="preload" value="${(body_mass + 0.25 + 4*2*slider_mass) * 9.80665 / 4 / k}"/>
+
+  <material name="dark"><color rgba="0.12 0.13 0.15 1"/></material>
+  <material name="orange"><color rgba="0.95 0.45 0.05 1"/></material>
+  <material name="alu"><color rgba="0.65 0.67 0.7 1"/></material>
+  <material name="blue"><color rgba="0.1 0.35 0.8 1"/></material>
+
+  <xacro:macro name="inertial_box" params="m x y z">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(y*y+z*z)/12}" iyy="${m*(x*x+z*z)/12}" izz="${m*(x*x+y*y)/12}" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </xacro:macro>
+
+  <link name="base_link">
+    <xacro:inertial_box m="${body_mass}" x="0.30" y="0.22" z="${body_h}"/>
+    <visual><geometry><box size="0.30 0.22 ${body_h}"/></geometry><material name="orange"/></visual>
+    <visual><origin xyz="0.145 0 0.02"/><geometry><box size="0.015 0.18 0.03"/></geometry><material name="dark"/></visual>
+    <collision><geometry><box size="0.30 0.22 ${body_h}"/></geometry></collision>
+  </link>
+  <gazebo reference="base_link">
+    <mu1>0.5</mu1><mu2>0.5</mu2>
+    <sensor name="belly_contact" type="contact">
+      <always_on>true</always_on><update_rate>100</update_rate>
+      <contact><collision>base_link_collision</collision><topic>/contact/body</topic></contact>
+    </sensor>
+  </gazebo>
+
+  <xacro:macro name="corner" params="p sx sy">
+    <link name="${p}_xslide">
+      <xacro:inertial_box m="${slider_mass}" x="0.08" y="0.03" z="0.03"/>
+      <visual><origin xyz="${-sx*0.05} 0 0.01"/><geometry><box size="0.12 0.025 0.02"/></geometry><material name="alu"/></visual>
+    </link>
+    <joint name="${p}_xslide_joint" type="prismatic">
+      <parent link="base_link"/><child link="${p}_xslide"/>
+      <origin xyz="${sx*x_min} ${sy*y_min} 0"/><axis xyz="${sx} 0 0"/>
+      <limit lower="0" upper="${x_max-x_min}" effort="250" velocity="0.12"/>
+      <dynamics damping="5.0"/>
+    </joint>
+
+    <link name="${p}_yslide">
+      <xacro:inertial_box m="${slider_mass}" x="0.04" y="0.08" z="0.03"/>
+      <visual><origin xyz="0 ${-sy*0.06} 0.035"/><geometry><box size="0.025 0.13 0.02"/></geometry><material name="alu"/></visual>
+      <visual><origin xyz="0 0 0.035"/><geometry><cylinder radius="0.018" length="0.07"/></geometry><material name="blue"/></visual>
+    </link>
+    <joint name="${p}_yslide_joint" type="prismatic">
+      <parent link="${p}_xslide"/><child link="${p}_yslide"/>
+      <origin xyz="0 0 0"/><axis xyz="0 ${sy} 0"/>
+      <limit lower="0" upper="${y_max-y_min}" effort="250" velocity="0.12"/>
+      <dynamics damping="5.0"/>
+    </joint>
+
+    <!-- coaxial spring-damper: positive position = compression -->
+    <link name="${p}_strut">
+      <xacro:inertial_box m="0.35" x="0.05" y="0.05" z="0.06"/>
+      <visual><origin xyz="0 0 ${-base_z + 0.095}"/><geometry><cylinder radius="0.028" length="0.025"/></geometry><material name="dark"/></visual>
+    </link>
+    <joint name="${p}_suspension_joint" type="prismatic">
+      <parent link="${p}_yslide"/><child link="${p}_strut"/>
+      <origin xyz="0 0 ${-base_z}"/><axis xyz="0 0 1"/>
+      <limit lower="${-travel/2}" upper="${travel/2}" effort="2000" velocity="2.0"/>
+      <dynamics damping="${c}"/>
+    </joint>
+    <gazebo reference="${p}_suspension_joint">
+      <springStiffness>${k}</springStiffness>
+      <springReference>${-preload}</springReference>
+      <provideFeedback>true</provideFeedback>
+      <sensor name="${p}_force" type="force_torque">
+        <always_on>true</always_on><update_rate>100</update_rate>
+        <topic>/force/${p}</topic>
+        <force_torque><frame>child</frame><measure_direction>child_to_parent</measure_direction></force_torque>
+      </sensor>
+    </gazebo>
+
+    <link name="${p}_steer">
+      <xacro:inertial_box m="0.30" x="0.05" y="0.07" z="0.06"/>
+      <visual><origin xyz="0 0 ${wheel_r + 0.012}"/><geometry><box size="0.05 ${wheel_w + 0.02} 0.012"/></geometry><material name="dark"/></visual>
+    </link>
+    <joint name="${p}_steer_joint" type="revolute">
+      <parent link="${p}_strut"/><child link="${p}_steer"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-pi}" upper="${pi}" effort="12" velocity="7.0"/>
+      <dynamics damping="0.05"/>
+    </joint>
+
+    <link name="${p}_wheel">
+      <inertial><mass value="0.55"/>
+        <inertia ixx="0.0009" iyy="0.0016" izz="0.0009" ixy="0" ixz="0" iyz="0"/></inertial>
+      <visual><origin rpy="${pi/2} 0 0"/><geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry><material name="dark"/></visual>
+      <visual><geometry><box size="${1.5*wheel_r} ${wheel_w + 0.004} 0.014"/></geometry><material name="alu"/></visual>
+      <!-- Two shapes on purpose. A full-width rigid cylinder touches the ground only at
+           its two edges, which biased spin-in-place by 10 %. The narrow tread carries
+           the ground contact; the slightly smaller hub keeps the true width for walls. -->
+      <collision><origin rpy="${pi/2} 0 0"/><geometry><cylinder radius="${wheel_r}" length="0.008"/></geometry></collision>
+      <collision><origin rpy="${pi/2} 0 0"/><geometry><cylinder radius="${wheel_r - 0.008}" length="${wheel_w}"/></geometry></collision>
+    </link>
+    <joint name="${p}_wheel_joint" type="continuous">
+      <parent link="${p}_steer"/><child link="${p}_wheel"/>
+      <axis xyz="0 1 0"/>
+      <limit effort="7" velocity="30"/>
+      <dynamics damping="0.01"/>
+    </joint>
+    <!-- tyre mu >= every surface mu, so the surface value decides (DART takes the minimum) -->
+    <gazebo reference="${p}_wheel">
+      <mu1>1.2</mu1><mu2>1.2</mu2>
+      <sensor name="${p}_contact" type="contact">
+        <always_on>true</always_on><update_rate>100</update_rate>
+        <contact><collision>${p}_wheel_collision</collision><collision>${p}_wheel_collision_1</collision>
+          <topic>/contact/${p}</topic></contact>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:corner p="fl" sx="1" sy="1"/>
+  <xacro:corner p="fr" sx="1" sy="-1"/>
+  <xacro:corner p="rl" sx="-1" sy="1"/>
+  <xacro:corner p="rr" sx="-1" sy="-1"/>
+
+  <!-- sensors -->
+  <xacro:macro name="mount" params="name xyz size mass colour">
+    <link name="${name}">
+      <xacro:inertial_box m="${mass}" x="0.05" y="0.05" z="0.04"/>
+      <visual><geometry><box size="${size}"/></geometry><material name="${colour}"/></visual>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="base_link"/><child link="${name}"/><origin xyz="${xyz}"/>
+    </joint>
+    <gazebo reference="${name}_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
+  </xacro:macro>
+
+  <xacro:mount name="imu_link" xyz="0 0 0" size="0.03 0.03 0.015" mass="0.03" colour="blue"/>
+  <xacro:mount name="lidar_link" xyz="0 0 0.13" size="0.06 0.06 0.05" mass="0.15" colour="dark"/>
+  <xacro:mount name="camera_link" xyz="0.155 0 0.07" size="0.02 0.08 0.025" mass="0.07" colour="dark"/>
+
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <always_on>true</always_on><update_rate>100</update_rate><topic>/imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><stddev>0.002</stddev></noise></x>
+          <y><noise type="gaussian"><stddev>0.002</stddev></noise></y>
+          <z><noise type="gaussian"><stddev>0.002</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><stddev>0.03</stddev></noise></x>
+          <y><noise type="gaussian"><stddev>0.03</stddev></noise></y>
+          <z><noise type="gaussian"><stddev>0.03</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="lidar_link">
+    <sensor name="scan" type="gpu_lidar">
+      <always_on>true</always_on><update_rate>10</update_rate><topic>/scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <lidar>
+        <scan><horizontal><samples>720</samples><min_angle>${-pi}</min_angle><max_angle>${pi}</max_angle></horizontal></scan>
+        <range><min>0.25</min><max>20.0</max></range>
+        <noise><type>gaussian</type><stddev>0.01</stddev></noise>
+      </lidar>
+    </sensor>
+    <sensor name="points" type="gpu_lidar">
+      <always_on>true</always_on><update_rate>10</update_rate><topic>/lidar3d</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal><samples>720</samples><min_angle>${-pi}</min_angle><max_angle>${pi}</max_angle></horizontal>
+          <vertical><samples>24</samples><min_angle>-0.42</min_angle><max_angle>0.26</max_angle></vertical>
+        </scan>
+        <range><min>0.3</min><max>20.0</max></range>
+        <noise><type>gaussian</type><stddev>0.01</stddev></noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="camera_link">
+    <sensor name="camera" type="camera">
+      <always_on>true</always_on><update_rate>15</update_rate><topic>/camera/image_raw</topic>
+      <gz_frame_id>camera_optical_frame</gz_frame_id>
+      <camera>
+        <camera_info_topic>/camera/camera_info</camera_info_topic>
+        <optical_frame_id>camera_optical_frame</optical_frame_id>
+        <horizontal_fov>1.22</horizontal_fov>
+        <image><width>640</width><height>480</height></image>
+        <clip><near>0.05</near><far>60</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/><child link="camera_optical_frame"/>
+    <origin rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+
+  <!-- ros2_control -->
+  <ros2_control name="gz_system" type="system">
+    <hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>
+    <xacro:macro name="rc" params="name cmd">
+      <joint name="${name}">
+        <command_interface name="${cmd}"/>
+        <state_interface name="position"/><state_interface name="velocity"/>
+      </joint>
+    </xacro:macro>
+    <xacro:rc name="fl_steer_joint" cmd="position"/><xacro:rc name="fr_steer_joint" cmd="position"/>
+    <xacro:rc name="rl_steer_joint" cmd="position"/><xacro:rc name="rr_steer_joint" cmd="position"/>
+    <xacro:rc name="fl_wheel_joint" cmd="velocity"/><xacro:rc name="fr_wheel_joint" cmd="velocity"/>
+    <xacro:rc name="rl_wheel_joint" cmd="velocity"/><xacro:rc name="rr_wheel_joint" cmd="velocity"/>
+    <xacro:rc name="fl_xslide_joint" cmd="position"/><xacro:rc name="fr_xslide_joint" cmd="position"/>
+    <xacro:rc name="rl_xslide_joint" cmd="position"/><xacro:rc name="rr_xslide_joint" cmd="position"/>
+    <xacro:rc name="fl_yslide_joint" cmd="position"/><xacro:rc name="fr_yslide_joint" cmd="position"/>
+    <xacro:rc name="rl_yslide_joint" cmd="position"/><xacro:rc name="rr_yslide_joint" cmd="position"/>
+    <!-- passive suspension: state only -->
+    <joint name="fl_suspension_joint"><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="fr_suspension_joint"><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="rl_suspension_joint"><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="rr_suspension_joint"><state_interface name="position"/><state_interface name="velocity"/></joint>
+  </ros2_control>
+
+  <xacro:arg name="controllers" default=""/>
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(arg controllers)</parameters>
+    </plugin>
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>world</odom_frame>
+      <robot_base_frame>base_link</robot_base_frame>
+      <odom_topic>/ground_truth/odom</odom_topic>
+      <tf_topic>/ground_truth/tf</tf_topic>
+      <dimensions>3</dimensions>
+      <odom_publish_frequency>50</odom_publish_frequency>
+    </plugin>
+  </gazebo>
+</robot>

@@ -1,0 +1,59 @@
+# ros_gz_bridge topics (Gazebo -> ROS unless noted)
+- ros_topic_name: /clock
+  gz_topic_name: /clock
+  ros_type_name: rosgraph_msgs/msg/Clock
+  gz_type_name: gz.msgs.Clock
+  direction: GZ_TO_ROS
+
+# Unitree L2 style 3D lidar
+- ros_topic_name: /lidar/points
+  gz_topic_name: /lidar/points
+  ros_type_name: sensor_msgs/msg/PointCloud2
+  gz_type_name: gz.msgs.PointCloudPacked
+  direction: GZ_TO_ROS
+
+# RealSense D435i style camera: colour (69 deg HFOV, sensor d435i_color) and depth (87 deg, rgbd sensor d435i)
+- ros_topic_name: /camera/image_raw
+  gz_topic_name: /camera/image
+  ros_type_name: sensor_msgs/msg/Image
+  gz_type_name: gz.msgs.Image
+  direction: GZ_TO_ROS
+- ros_topic_name: /camera/camera_info
+  gz_topic_name: /camera/camera_info
+  ros_type_name: sensor_msgs/msg/CameraInfo
+  gz_type_name: gz.msgs.CameraInfo
+  direction: GZ_TO_ROS
+- ros_topic_name: /camera/depth/image_raw
+  gz_topic_name: /camera/rgbd/depth_image
+  ros_type_name: sensor_msgs/msg/Image
+  gz_type_name: gz.msgs.Image
+  direction: GZ_TO_ROS
+# depth intrinsics (87 deg); /camera/camera_info is the colour camera's
+- ros_topic_name: /camera/depth/camera_info
+  gz_topic_name: /camera/rgbd/camera_info
+  ros_type_name: sensor_msgs/msg/CameraInfo
+  gz_type_name: gz.msgs.CameraInfo
+  direction: GZ_TO_ROS
+- ros_topic_name: /camera/points
+  gz_topic_name: /camera/rgbd/points
+  ros_type_name: sensor_msgs/msg/PointCloud2
+  gz_type_name: gz.msgs.PointCloudPacked
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /imu/data
+  gz_topic_name: /imu
+  ros_type_name: sensor_msgs/msg/Imu
+  gz_type_name: gz.msgs.IMU
+  direction: GZ_TO_ROS
+
+# VL53L1X corner sensors (5x5 rays over 27 deg each). ros_gz_bridge keeps only the middle row of the grid;
+# swerve_sim_env spawn_masqiller.launch.py (tof_output:=cone_min, default) bridges <topic>/points instead and
+# tof_cone_min.py publishes these LaserScans with the cone minimum, as the real sensor board does.
+- {ros_topic_name: /tof/fl_obstacle, gz_topic_name: /tof/fl_obstacle, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/fl_cliff, gz_topic_name: /tof/fl_cliff, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/fr_obstacle, gz_topic_name: /tof/fr_obstacle, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/fr_cliff, gz_topic_name: /tof/fr_cliff, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/bl_obstacle, gz_topic_name: /tof/bl_obstacle, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/bl_cliff, gz_topic_name: /tof/bl_cliff, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/br_obstacle, gz_topic_name: /tof/br_obstacle, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/br_cliff, gz_topic_name: /tof/br_cliff, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}

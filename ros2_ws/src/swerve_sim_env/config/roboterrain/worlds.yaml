@@ -1,0 +1,38 @@
+# Suite B: RoboTerrain worlds (see README_roboterrain.md). Read by the shared sim.launch.py.
+# Paths are relative to the package share directory. Needs <share>/models/roboterrain on
+# GZ_SIM_RESOURCE_PATH (assets are model://{rubicon,null_island,coast_water,inspection,actor}/...)
+# and <install>/lib on GZ_SIM_SYSTEM_PLUGIN_PATH
+# (gz-sim-rt-actor-pose-publisher-system, used by rt_inspection and rt_island).
+# Spawn poses: flat, clear, with >= 4 m of free lane straight ahead (yaw); z = ground + ~0.25 m.
+rt_maze:
+  sdf: worlds/roboterrain/rt_maze.sdf
+  world_name: maze
+  spawn: {x: -2.0, y: 0.0, z: 0.25, yaw: 1.5708}
+  bridge: config/roboterrain/bridge.yaml
+  description: "RoboTerrain maze: 20 x 20 m walled arena with 36 box obstacles on a flat floor"
+  extra_nodes:
+    - {executable: rt_metrics_collector.py, when: metrics, parameters: {world: rt_maze}}
+rt_inspection:
+  sdf: worlds/roboterrain/rt_inspection.sdf
+  world_name: inspect
+  spawn: {x: -19.5, y: -22.1, z: 4.75, yaw: 0.785}
+  bridge: config/roboterrain/bridge.yaml
+  description: "RoboTerrain inspection site (Clearpath mesh, marker poles) with 3 walking actors"
+  extra_nodes:
+    - {executable: rt_metrics_collector.py, when: metrics, parameters: {world: rt_inspection}}
+rt_rubicon:
+  sdf: worlds/roboterrain/rt_rubicon.sdf
+  world_name: challenge
+  spawn: {x: -6.5, y: -2.5, z: 4.1, yaw: 1.5708}
+  bridge: config/roboterrain/bridge.yaml
+  description: "RoboTerrain Rubicon: rocky pine-forest clearing on a 37.5 m heightmap (Fuel Rubicon)"
+  extra_nodes:
+    - {executable: rt_metrics_collector.py, when: metrics, parameters: {world: rt_rubicon}}
+rt_island:
+  sdf: worlds/roboterrain/rt_island.sdf
+  world_name: moon
+  spawn: {x: -6.2, y: -1.52, z: 0.8, yaw: 0.0}
+  bridge: config/roboterrain/bridge.yaml
+  description: "RoboTerrain island ('moon'): Fuel Null Island + Coast Water with 3 walking actors"
+  extra_nodes:
+    - {executable: rt_metrics_collector.py, when: metrics, parameters: {world: rt_island}}

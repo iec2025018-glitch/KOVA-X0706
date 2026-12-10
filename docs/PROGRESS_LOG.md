@@ -1,0 +1,168 @@
+# Masqiller progress log
+
+A plain running log: what is done, what went wrong, and what was fixed. Newest entries at the top of each day.
+Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src/swerve_sim_env/docs/ROADMAP.md` (gates).
+
+## Where things stand
+
+| Item | State |
+|---|---|
+| A1 model = CAD, A2 every DoF, A3 numerics | Pass |
+| Ride-height lifts | Fixed and verified (0 → 80 mm in 6.7 s) |
+| Auto-levelling at rest | Works (11° slope: pitch 11.2° → 1.2°) |
+| Levelling while driving slowly | **Done**: on by default inside the leveller (≤ 0.15 m/s); roll/pitch during drives about halved vs the old hold; never tipped in 11 runs |
+| A4 sim speed | Fail (0.41–0.65); clean benchmark queued |
+| A8 sensor noise | Done in sim (`sensor_noise:=datasheet`, measured noise within 1–3 % of config); needs real captures to calibrate |
+| IMU attitude filter | `imu_complementary.py` wired in: `imu_filter:=auto` (on whenever `sensor_noise` is on), the leveller then uses `/imu/data_filtered`. Sim test queued |
+| A5 motor + battery model | **Done** (`motor_model:=true`, `motor_variant:=`); **datasheet motors look too weak for 11° slopes**: slope-ladder test queued |
+| A6 ground grip | **Done**: 9 surface presets (`surface:=grass` etc., literature values), slip model verified; use `surface:=default` on Yosemite |
+| A1 CoG table + A7 tilt test | **Done**: sim tip angles within 0.6° of the model with springs (18/18) |
+| Stability guard (Stage D1) | **Works**: the replay that flipped now ends parked upright at 31° (guard stopped it, refused the swing and narrowing); normal driving unchanged (96–99 %). Back-out recovery added. `stability_guard:=true` (off by default for now) |
+| A10 validation courses | Done; world installed |
+| Wheel sinking on Rubicon | **Fixed**: the 4 RoboTerrain worlds now use the Bullet contact checker (max 4 mm vs 39 mm). Driving re-check queued. Yosemite (mesh ground, ODE) still to check |
+| Rubicon tip-over in the DoF demo | **Fixed with the stability guard** (reproduced flip → no flip) |
+| Nav stack (workflow phases 3–6) | Running in sim (agent) |
+| Hardware layer (phase 7) | **Done, mock-tested**: `masqiller_hardware` plugin + `masqiller_bringup` (`sim:=true/false`, `mock:=true`), 13/13 self-tests pass |
+| Sensor mount audit (lidar, IMU, camera, ToF) | Done; IMU exact (0.0 mm); **5 lidar/ToF mounting problems need your decision** |
+| Literature and novelty check | Done (`research/LIT_CHECK.md`); plan PDF and roadmap updated |
+| Research PDFs | Plan at draft 2 (literature check folded in); status report draft 1 |
+| GitHub upload (KOVA-X0706) | Two login codes expired unapproved. Waiting for you to run `gh auth login` yourself |
+
+## Waiting on you
+
+- GitHub: in your terminal run `gh auth login --web -h github.com -p https` (approve the code it shows in Firefox), then `gh auth setup-git`, then tell me. Two codes I issued expired.
+- **Most important now: which JGB37 motor (rpm / gear ratio) and supply voltage?** With the 200 rpm 1:30 datasheet numbers each wheel gives only 0.18 N·m at stall, enough to hold about 7° of slope (about 14° if the gearbox is more efficient than the datasheet implies). The sim so far assumed 1.5 N·m. A slower/higher-ratio variant (e.g. 107 rpm 1:56, 66 rpm 1:90) trades top speed for climbing.
+- Which IMU chip is on the robot? (Noise model assumes a BMI055; the real driver slot assumes a BNO055.)
+- Sensor mounting decisions (from the audit, details in `masqiller_bringup/docs/SENSOR_MOUNTS.md`):
+  1. The camera cradle blocks the L2 lidar straight ahead (±18° wide). Raise the L2 by ≥ 62 mm or move the camera.
+  2. The L2 cannot see the ground closer than 4.5 m (its lowest beam is 37 cm high at 1 m). Tilt or invert it before Nav2?
+  3. The forward ToF sensors (15° down, 27° cone) will see the floor at ~0.44 m as a fake obstacle. Set them level with an 8×8 region of interest?
+  4. The cliff sensors look 18 cm outside the wheel track, so a hole only under a wheel is missed.
+- Packages for the real robot: `sudo apt install ros-lyrical-realsense2-camera ros-lyrical-bno055 ros-lyrical-pointcloud-to-laserscan ros-lyrical-imu-filter-madgwick ros-lyrical-plotjuggler-ros`
+- Real-robot measurements M1–M13 (template in `SENSOR_MOUNTS.md` §7), the JGB37 encoder counts, and the width-belt scale.
+- `sudo apt install ros-lyrical-pointcloud-to-laserscan` (for /scan).
+- The JGB37 motor variant (voltage, gear ratio, rpm).
+- Optional, for large Yosemite files on GitHub: `sudo apt install git-lfs && git lfs install`.
+
+---
+
+## 10 Dec 2026
+
+### Done
+- **A6 ground grip done** (agent). Presets default, asphalt, wet_concrete, packed_dirt, grass, wet_grass, gravel, sand, granite (literature μ and slip, uncalibrated). In sim the robot slides at tan(slope) ≈ μ for every preset, and slip follows the model exactly. Example limits (climb/hold): asphalt 35°, grass 20°, sand 15°.
+  - Gazebo quirk found and worked around: the WheelSlip plugin overrides wheel friction with 1.0; a helper pushes the preset μ in after spawn. Side effect: on Yosemite a preset replaces the per-zone friction, so use `surface:=default` (or `<preset>,noslip`) there.
+  - Friction between two surfaces in this Gazebo is the minimum of the two (tested).
+- **Bug found by the grip agent in my old wind test:** it pushed on `base_link`, which Gazebo merges into `base_footprint`, so no wind force was ever applied. The "wind has no effect" results in REPORT.md §3 are invalid. Fixed the script; re-test queued.
+- **Slope ladder, idealised wheels (old sim behaviour):** climbs and holds 5, 10, 15, 20 and 25° (0.75 m up each board). Motor-model cases running now.
+- **A5 motor + battery model done** (agent). DC motor torque–speed line, current limit, winding heating, 3S battery sag, 13 JGB37 variants (default 200 rpm 1:30). Findings:
+  - **Torque gap:** datasheet stall torque is 0.18 N·m per wheel; the old sim allowed 1.5 N·m (8× more). On a slope each wheel needs about 1.47 × sin(slope) N·m, so these motors hold only about 7° at stall (about 14° with a realistic 0.6 gearbox efficiency instead of the datasheet's implied 0.3). The robot's usual 11° Rubicon test spot may be beyond them. Testing on the C1 slope ladder (5–25°) with: ideal servos, 200 rpm datasheet, 200 rpm with η 0.6, 107 rpm.
+  - The 60 mm kerb cannot be climbed by rolling (taller than the 40 mm wheel radius), with or without the motor model. That needs the lifts (a stepping manoeuvre), which is new Stage D work.
+  - Speed step 0 → 15 rad/s now takes about 1.1 s (was 0.03 s, unphysical). 60 s of driving uses 1.4 % of the battery; 0.6 m/s top speed is reachable.
+  - Sim quirk found: wheel servo efforts read about half the real torque and the front/rear wheels fight each other; the model corrects for both.
+- **Stability guard tested.** The exact Bullet replay that flipped: with the guard the robot stopped at 31° nose-down (margin ~4°), refused the crab swing and the narrowing, and stayed upright. Normal Rubicon driving: 96–99 % tracking, same as without. Added: in the stop state it may back straight out the way it came, slowly (unit-tested).
+- New launch option `motor_variant:=` to pick the JGB37 variant.
+- **A1 + A7 done** (agent). CoG 174.9 / 191.7 / 208.5 mm above ground at lift 0 / 40 / 80 mm; width does not move it. Tip angles with springs:
+
+  | | roll, lift 0 / 40 / 80 mm | pitch (any width) |
+  |---|---|---|
+  | narrow | 28.4 / 25.8 / 23.5° | 35.3 / 32.5 / 30.1° |
+  | mid | 51.6 / 49.0 / 46.6° | same |
+  | wide | 61.7 / 59.5 / 57.4° | same |
+
+  Sim tilt test within 0.6° of this model in all 18 cases (it fails the plain rigid formula by up to 3° on narrow/pitch because the springs let the body lean 6–7° first).
+  Safe limits (10° margin): fore/aft 24 / 22 / 20°; side slope narrow 18 / 16 / 13°, mid/wide ~30° (grip-limited). Widen first, then lower. Park across the slope, not up or down it above ~25° (the wheel servos let it roll away at ~32°).
+- **Correction to my earlier estimate:** I guessed the CoG at 15 cm and a 43° pitch limit; the real numbers are 17.5 cm and 35°. The robot flipped at 41° because it was already past its limit.
+- **Stability guard built** (`masqiller_description/scripts/stability_guard.py`, `stability_guard:=true`). Live tip margin from the IMU, width and lift, per edge, using the A1/A7 numbers (matches A7 within 0.8°). Below 15° of margin: slower, no narrowing, no big direction changes (the wheel swing that triggered the flip), no spins. Below 5°: stop (widening still allowed). At the flip moment the margin was −5.8°, so it would have acted long before. Tests queued: the full demo replay that flipped on Bullet, and the normal driving check.
+- Slope limits sent to the navigation agent for its traversability layer.
+- **Bullet + IMU filter verified on Rubicon.** Driving tracking: forward 96 %, reverse 99 %, crab 100 %, diagonal 98 %, spin 99 %, sprint 73 % (speed cap), max tilt 9.5° (ODE before: 14°). Leveller on the noisy IMU through the new filter: pitch 10.7° → 3.0° at rest (one lift at its 80 mm limit), and back to −2.7° / 1.3° roll 10 s after a drive. Speed 0.25 with four agent sims running: clean ODE vs Bullet comparison queued after the main benchmark (`rtf3.sh`).
+- **Tip-over reproduced and explained** (Bullet, full 29-step replay). Step 27 drove the robot onto a 41° nose-down spot; in step 28 the steering swung to 90°, a rear wheel lifted (spring 9.5 → −18.8 mm in 0.3 s), pitch went 41° → 47° → 63° and it flipped end over end. With a 281 mm wheelbase and the CoG about 15 cm up, the forward/back tip angle is roughly 43°, so this is correct physics, not a sim bug. ODE never reached that spot because the sinking wheels changed the path.
+  - Lesson: the robot is **pitch-limited by its short wheelbase**; width does not help that direction.
+  - Fix plan (Stage D1): a live tip-margin monitor using the A7 CoG table; the driver slows and refuses steering swings and narrowing when the margin is low; Nav2 gets a maximum slope (~25–30°, to confirm with A7).
+- **Slow-drive levelling done** (agent). The old "hold while driving" was worse than no leveller: the posture set for the start spot tilted the robot to 31° pitch once it drove onto different ground (leveller off: 15°). New behaviour levels gently up to 0.15 m/s, freezes on sprints, width changes, spins and fast tilt; it halves roll/pitch while driving and never tipped in 11 runs. Details in REPORT.md §11b.
+- **Bullet contact checker switched on** for rt_rubicon, rt_inspection, rt_maze, rt_island (ODE copies kept in the scratchpad).
+- **IMU filter wired in** (`imu_filter:=auto|true|false`); package rebuilt.
+- **Tip-over investigation.** Replayed dof_demo steps 27–28 four ways on ODE (steps alone; width changed while stopped; no width change; full 29-step demo) and once on Bullet: **no tip in any case**. The visible-run tip depended on where earlier moves left the robot on the rock. What the 20 Hz logs do show:
+  - peak tilt 31.7° pitch during the steering sweep (step 9), 22° roll while narrowing to −120 mm (step 15), 16° in spins;
+  - the springs sit on the 9.5 mm bump stop in almost every step (no suspension left on rock).
+
+  Conclusion: tipping is a margin problem, not one bad command. Fix planned: a live force-angle stability monitor (roadmap Stage D1) that limits speed and blocks narrowing when the margin is low. It needs the A7 CoG-vs-configuration table (agent running). The spring preload change (−8 mm, already tested) also helps.
+- **Hardware layer done** (agent): `~/ros2_ws/src/masqiller_hardware` (ros2_control plugin with homing, E-stop, watchdogs, diagnostics, serial protocol with CRC, mock boards) and `~/ros2_ws/src/masqiller_bringup` (one launch for sim and real). Built without warnings; mock test: all 5 controllers active, homing, 36 joints at 100 Hz, 13/13 checks. Firmware sketches are outlines only (untested).
+- **IMU installed and checked:** `imu_link` sits exactly on the IMU board (0.0 mm, 0.0°); Gazebo sensor on that frame at 100 Hz, bridged to `/imu/data`; the real-robot driver slot publishes the same topic and frame, so the EKF config is identical in sim and on the robot. The D435i's own IMU is off, so there is only one `/imu/data`.
+- **Sensor audit problems** (lidar blocked ahead, 4.5 m lidar ground blind zone, ToF floor false-obstacle, cliff sensors outside the wheel track, cliff stop needs to bypass the speed ramp above 0.41 m/s) → listed under "Waiting on you". Sim-side follow-ups for me: D435i colour field of view (real 69°, sim 87°), and make the sim ToF report the nearest return in its cone like the real single-zone sensor (now it hides the floor problem).
+- **Wheel sinking: cause found and fixed in a test world.** Same Rubicon drive (rest, forward, crab, spin, back) three ways:
+
+  | Setup | Worst | Mean |
+  |---|---|---|
+  | Cylinder wheels, ODE contact checker (current) | 39.2 mm | 14.8 mm |
+  | Sphere wheels, ODE | 39.6 mm | 10.1 mm |
+  | **Cylinder wheels, Bullet contact checker** | **4.2 mm** | **0.6 mm** |
+
+  The problem is the ODE contact checker on the heightmap, not the wheel shape. Fix: `collision_detector` bullet in rt_rubicon, rt_inspection, rt_maze and rt_island (after the leveller agent finishes, so its comparison is not disturbed), then re-check driving and speed.
+- **Measurement checked before trusting it:** 81 "plumb-bob" probes (10 mm spheres on vertical sliders) dropped onto Rubicon. My height lookup matches the physics surface: median +1.5 mm, 90 % within −4…+8 mm. The y-flipped version is off by 150 mm, so the orientation is right.
+- **A8 sensor noise done** (agent). IMU, L2, ToF and D435i noise from datasheets; measured in sim within 1–3 % of the config; `off` is unchanged. Tools for real calibration (Allan variance, capture procedure) in `masqiller_tests/a8/`.
+- **New IMU attitude filter** `imu_complementary.py`. Reason: Gazebo's IMU orientation stays perfect even with noise on, so the leveller and EKF would see an attitude the real robot never has. Offline test with the A8 noise and bias: 0.03° error after a still start-up, 0.09° after 2 min if it boots while moving.
+- **Tip-over, first case:** steps 27–28 alone from the spawn point did not tip (peak pitch 18.4° while driving and widening, peak roll 12.4° while crabbing and narrowing).
+- **Literature check done** (`research/LIT_CHECK.md`). All 23 references exist; 6 corrected (Kleinow 2022 is a recorded talk, not a paper; Moreland has 6 authors; Smac, Kern and Bjelonic are now published; Rudin has a PMLR citation). Research plan PDF is now draft 2, and the roadmap's research questions are rewritten.
+- **Novelty finding (important):** RQ2 as first worded ("lift the stuck corner, drive the others") is already published (NASA RP15/Mini Rover 2020, MARCEL 2023, JPL ERNEST 2026, VIPER). What is still new: steering the 3 free wheels so their pull points out of the trap, inching sideways with the width, geometric traps on rigid ground, and ToF trap detection. RQ2 renamed "traction-vector extraction". RQ1 is moderate (MAMMOTH 2020, a 2026 T-Mech paper on track width); RQ3 is crowded.
+- **Venue:** ICRA 2027 has closed; aim RQ2 at IROS 2027 / RA-L (deadline 1 Mar 2027).
+- **Research PDFs** in `~/swerve_metrics/research/`: `Masqiller_Research_Plan.pdf` (5 pages) and `Masqiller_Sim_Status_Report.pdf` (3 pages). Rebuild with `python3 make_pdfs.py`.
+- **Roadmap gate table updated** with today's results (A2, A4, A5, A6, A7, A8, A10).
+- **swerve_sim_env rebuilt**; the A10 validation-course world is now installed.
+- **Yosemite viewer closed** to free memory (the GUI alone held 6.2 GB). Free memory went from 1.9 GB to 7.5 GB. Reopen with `~/swerve_metrics/launchers/yosemite_gui.sh`.
+- **Ride-height lifts fixed** (see problems below). Demo: whole chassis up and down 80 mm; nose up −15.4°, nose down +13.9°, roll ±7° from the lifts alone.
+- **Auto-levelling re-tested** with working lifts on Rubicon's 11° slope: pitch 11.2° → 1.2°, spring spread 32.4 → 9.7 mm.
+- **Full DoF demo on Rubicon**: all 29 steps ran; one tip-over (steps 27–28), reset by the watchdog.
+- **A10 validation courses** C0–C9 + C9R written and built as a world.
+- **Sensor mounting**: asked the hardware agent to install the IMU to the same standard as the lidar and D435i (CAD position check, Gazebo sensor, real driver slot).
+
+**Later results (10 Dec):**
+- **Slope ladder with the motor model** (5–25° boards; "success" means it reached the top within the time limit):
+
+  | Motor | 5° | 10° | 15° | 20° | 25° |
+  |---|---|---|---|---|---|
+  | Ideal servo (no torque limit) | ✔ | ✔ | ✔ | stalled* | ✔ |
+  | JGB37 200 rpm, vendor torque (0.18 N·m) | stalled | stalled | ✘ | ✘ | ✘ |
+  | JGB37 200 rpm, realistic gearbox (0.39 N·m) | almost (0.63/0.75 m) | stalled | stalled | ✘ | ✘ |
+  | JGB37 107 rpm, encoder (0.47 N·m) | almost (0.58 m) | stalled | stalled | stalled | ✘ |
+
+  \*The 20° ideal run succeeded the first time; a wheel caught at the board edge on the re-run (flaky, not a torque limit).
+  Parked robots never rolled back (creep 0 mm) because the model's gearbox does not back-drive.
+  **Verdict:** with any JGB37-520 we have data for, the robot cannot climb even 5–10° in the sim. Measured climbing is below my hand estimate (7°/14°), so part of the torque is lost to wheels fighting each other and to rolling resistance. This is the biggest hardware risk found so far: a bench test of the real motor (`a5/fit_motor.py`) or a higher-torque motor is needed.
+- **Wind re-test (force now really applied):** 83 N sideways (30 m/s wind) at rest: 0 mm drift, no measurable roll. Driving at 0.3 m/s with 37 N (20 m/s): no drift or heading change. Valid, and consistent with hand checks (grip limit about 140 N, tip needs about 2× the force). The sim tyres have no sideways give, so real drift will be slightly higher.
+- **Speed benchmark (A4):** Rubicon runs at the same speed on Bullet as on ODE (0.37 vs 0.35× real time), so the sinking fix costs nothing. A 2 ms step with simple width stages gives 1.04× real time at rest and 0.51× while driving.
+
+### Problems and fixes
+| Problem | Cause | Fix |
+|---|---|---|
+| Lifts never raised the chassis; they crept down at −12 mm/s | DART applies the position limit, then the velocity limit, then the servo; under the body's weight the joint latched onto its limits | 10 mm travel margin, unreachable velocity limit, 150 N friction (self-locking screw), and a `lift_actuator.py` node that applies the real 12 mm/s |
+| Test harness waited 300 s and gave up with `cascade:=false` | It always expected 6 controllers | Expects 5 when the cascade is off |
+| Yosemite GUI kept dying | Out of memory with 5 sims running, then a 5 GB cap that was too small | 6.5 GB cap; now closed to free memory |
+| All 3 wheel-sinking runs crashed | My test script passed an integer into a velocity message (`PyFloat_Check` assertion) | Cast to float; runs re-queued, test 1 running |
+| Could not build the PDFs with reportlab | No pip on this machine; installing via a downloaded installer was blocked | Built the PDFs with matplotlib, which is already installed (small files: 60 KB and 46 KB) |
+| PDF layout: stray space before punctuation after bold text; charts overlapping headings; diagram arrows crossing boxes | Layout bugs in my PDF builder | Fixed and re-checked every page as an image |
+| GitHub upload could not start | The `gh` command-line tool was not logged in (being logged in to Firefox does not count). The pasted token was deliberately not used. | Started `gh auth login` with a one-time code for you to approve in Firefox; a watcher sets up git as soon as you approve |
+| `colcon build` failed (`No module named ament_package`) | ROS environment not sourced in that shell | Sourced `/opt/ros/lyrical/setup.bash`; build passed |
+| Research plan cited a talk as a paper and used out-of-date citations | Written from memory before the literature check | Corrected from arXiv/Crossref; † marks removed |
+| A reference title I wrote for arXiv 2610.13838 was not from the source | My mistake while editing | Replaced by the arXiv id plus a description |
+| A heading in the plan PDF sat alone at the bottom of a page | Page-break rule too loose | Headings now move to the next page with their content |
+| Wheels 30–40 mm inside the rock after driving | ODE contact checker misses heightmap contacts | Bullet checker, now the default in all 4 RoboTerrain worlds |
+| Old leveller made driving worse (31° pitch) | It froze a posture tuned for the start spot | Slow-drive levelling with guards (agent) |
+| Leveller "hold" still moved lifts ~1 mm; one corner at 80 mm froze all three loops | Roll not rescaled for width; no anti-windup | Fixed by the agent |
+| My first probe run reported nonsense (−3.9 m) | Parsed the inertial-offset line, and the pose is relative to the model | Read the link pose line and add the model height |
+| Complementary filter read 1° too high | Uncorrected gyro bias (0.018 rad/s × 1 s time constant) | Start-up bias average plus online bias tracking |
+| GitHub login code expired | Not approved within 15 min | New code issued |
+| Wind test applied no force | Targeted `base_link`, which no longer exists after URDF→SDF merging | Target `base_footprint`; re-test queued; old wind results marked invalid |
+| Slope test "creep" included the ramp-down after driving | Hold measured from the instant the command stopped | Measured from 1 s into the hold; idealised case re-run queued |
+| Guard blocked even backing out of danger | Stop state zeroed every command | Slow straight reverse along the last travel direction allowed |
+| Hardware: wheels never re-armed after an idle watchdog; URDF limits vanished with the limiter off | Bugs in the new plugin | Fixed by the agent and covered by the self-test |
+| `position_controllers` / `velocity_controllers` not packaged for ROS Lyrical | Upstream packaging | Same names/topics loaded as ForwardCommandController (as the sim does); switch back with `keep_controller_types:=true` later |
+| DoF demo log could not explain the tip-over | It only recorded joint ranges | New `tip_repro.py` logs tilt, width, springs and steering at 20 Hz; 4 cases queued (`tip_runs.sh`) |
+| Wind re-test still showed exactly zero effect | Suspected the force was still not applied | Checked: a test box moves under the same command, and `base_footprint` exists after conversion; the force is applied and the grip simply holds. Result accepted |
+| Motor-model robot climbs worse than the hand estimate | Wheel fight + rolling resistance not in the estimate (suspected) | Logged as an open item for the A5 bench calibration |
+
+### Running / queued
+- Finished: wheel sinking, tip-over, slow-drive levelling, speed benchmark, slope ladder, wind re-test; agents A5–A8, hardware, literature.
+- Still running: the nav-stack agent (Phases 3–6).
+
+### After everything finishes
+Review every result against the roadmap pass criteria (gate by gate), list what is missing or should not be there, fix it, re-run, and update REPORT.md, ROADMAP.md and both PDFs.

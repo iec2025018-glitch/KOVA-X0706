@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""C1 slope ladder on the validation_courses world, every angle in one sim (robot teleported to each start).
+Profile per angle (C1_std): settle 4 s, vx 0.3 for 6 s (1 m run-up, ~0.8 m up), hold 5 s, vx -0.3 for 6 s.
+Measures progress up the board (x - 1.0 along the slope, from gz model pose), outcome, creep in the hold,
+max pitch, mean battery current if /battery_state exists. Env SLOPES (default 5,10,15,20,25)."""
+import json, math, os, re, subprocess, time
+import rclpy
+from rclpy.node import Node
+from rclpy.parameter import Parameter
+from geometry_msgs.msg import Twist
+from sensor_msgs.msg import BatteryState
+W = 'validation_courses'
+Y = {5: 2.5, 10: 5.0, 15: 7.5, 20: 10.0, 25: 12.5}
+rclpy.init(); n = Node('slope_test', parameter_overrides=[Parameter('use_sim_time', value=True)])
+pub = n.create_publisher(Twist, '/cmd_vel', 10)
+bat = {'i': []}
+n.create_subscription(BatteryState, '/battery_state', lambda m: bat['i'].append(m.current), 10)
+now = lambda: n.get_clock().now().nanoseconds * 1e-9
+end = time.time() + 120
+while (n.count_subscribers('/cmd_vel') == 0 or now() < 1) and time.time() < end: rclpy.spin_once(n, timeout_sec=0.1)
+def pose():
+    out = subprocess.run(['gz', 'model', '-m', 'masqiller', '-p'], capture_output=True, text=True).stdout
+    rows = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
+    return rows[-2] + rows[-1] if len(rows) >= 2 else None
+def hold(s, vx, log=None):
+    t = Twist(); t.linear.x = float(vx); t0 = now(); last = -1
+    while now() - t0 < s:
+        pub.publish(t); rclpy.spin_once(n, timeout_sec=0.02)
+        if log is not None and now() - last > 0.5:
+            last = now(); p = pose()
+            if p: log.append(p)
+rep = {}
+for a in [int(v) for v in os.environ.get('SLOPES', '5,10,15,20,25').split(',')]:
+    q = f'name: "masqiller", position: {{x: 0.0, y: {Y[a]}, z: 0.15}}, orientation: {{w: 1.0}}'
+    subprocess.run(['gz', 'service', '-s', f'/world/{W}/set_pose', '--reqtype', 'gz.msgs.Pose', '--reptype', 'gz.msgs.Boolean',
+                    '--timeout', '3000', '--req', q], capture_output=True)
+    hold(4.0, 0.0); bat['i'].clear()
+    up = []; hold(6.0, 0.3, up)
+    p1 = pose(); hold_log = []; hold(5.0, 0.0, hold_log); p2 = pose()
+    cur = [abs(c) for c in bat['i']]
+    hold(6.0, -0.3); hold(2.0, 0.0)
+    ca = math.cos(math.radians(a))
+    prog = max(0.0, (p1[0] - 1.0) / ca) if p1 else None          # distance up the incline at the hold (robot centre)
+    ph = hold_log[2] if len(hold_log) > 2 else p1                  # ~1 s into the hold: after the 0.6 m/s^2 ramp-down
+    creep = (math.hypot(p2[0] - ph[0], p2[2] - ph[2]) * 1e3) if ph and p2 else None
+    slid_back = p1 and p2 and p2[0] < p1[0] - 0.02
+    rep[a] = dict(progress_m=round(prog, 3) if prog is not None else None, creep_mm=round(creep, 1) if creep is not None else None,
+                  max_pitch_deg=round(max(abs(math.degrees(p[4])) for p in up), 1) if up else None,
+                  outcome='success' if prog and prog >= 0.70 else ('slide' if slid_back else 'stall'),
+                  mean_batt_a=round(sum(cur) / len(cur), 2) if cur else None)
+    print(a, rep[a], flush=True)
+print('REPORT ' + json.dumps(dict(case=os.environ.get('CASE', ''), slopes=rep)))

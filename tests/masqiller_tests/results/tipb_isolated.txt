@@ -1,0 +1,10 @@
+world up after 8s
+controllers active: 6/6
+start                                      roll    2.0  pitch   14.0  width -0.0,-0.0 mm  susp [-22.8, 9.5]  
+settle                                     roll    2.0  pitch   14.0  width -0.0,-0.0 mm  susp [-22.8, 9.5]  
+27 fwd+expand                              roll    8.8  pitch   15.6  width 39.0,37.8 mm  susp [-23.2, 9.5]  
+28 crab+compress                           roll    8.8  pitch    5.8  width -119.9,-120.0 mm  susp [-19.9, 9.6]  
+29 home                                    roll    6.4  pitch    3.8  width -97.5,-97.6 mm  susp [-7.4, 9.0]  
+end                                        roll    4.6  pitch    2.8  width -0.0,-0.0 mm  susp [-1.6, 6.3]  
+REPORT {"case": "isolated", "tipped": false, "worst": "27 fwd+expand"}
+./harness_w.sh: line 25: 163870 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1

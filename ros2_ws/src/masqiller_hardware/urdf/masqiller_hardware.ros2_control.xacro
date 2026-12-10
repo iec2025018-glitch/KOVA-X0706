@@ -1,0 +1,122 @@
+<?xml version="1.0"?>
+<!-- ros2_control block for the REAL masqiller rover (or its mock).
+     Joints and interfaces mirror the gz_ros2_control block in masqiller_description/urdf/masqiller_gazebo.xacro
+     (checked by masqiller_bringup/tools/check_interfaces.py). The wheel, steer and lift joints also export an
+     effort state (motor current x effort_scale; 0 until the A5 bench fit gives the constant), as the sim does
+     through spawn_masqiller.launch.py.
+
+     hw_yaml: the hardware parameter file (masqiller_bringup/config/hardware.yaml): ports, scales, limits, homing.
+     The width belt is ONE motor: width_left_joint and width_right_joint name the same board/axis, the plugin
+     commands their mean and reports the one measurement on both. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="masqiller_hardware_ros2_control"
+               params="hw_yaml mock:=false rigid_suspension:=false cmd_timeout:=0.5 name:=MasqillerReal">
+    <xacro:property name="hw" value="${xacro.load_yaml(hw_yaml)}"/>
+    <xacro:property name="J" value="${hw['joints']}"/>
+
+    <!-- one actuated joint: command interface + position/velocity(/effort) states + plugin parameters -->
+    <xacro:macro name="mq_joint_body" params="cfg idx cmd">
+      <command_interface name="${cmd}"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <xacro:if value="${cfg.get('effort_state', True)}"><state_interface name="effort"/></xacro:if>
+      <!-- position axes: the plugin enforces soft limits + actuator-speed slew itself; the resource manager's
+           saturation limiter would only duplicate that and log an ERROR on every normal step command -->
+      <xacro:unless value="${cfg.get('rm_limits', True)}"><limits enable="false"/></xacro:unless>
+      <param name="board">${cfg['board']}</param>
+      <param name="axis">${cfg['axes'][idx]}</param>
+      <param name="scale">${cfg['scale'] * cfg['signs'][idx]}</param>
+      <param name="offset">${cfg.get('offset', 0.0)}</param>
+      <xacro:if value="${'axis_name' in cfg}"><param name="axis_name">${cfg['axis_name']}</param></xacro:if>
+      <xacro:if value="${'mech_min' in cfg}"><param name="mech_min">${cfg['mech_min']}</param></xacro:if>
+      <xacro:if value="${'mech_max' in cfg}"><param name="mech_max">${cfg['mech_max']}</param></xacro:if>
+      <xacro:if value="${'limit_margin' in cfg}"><param name="limit_margin">${cfg['limit_margin']}</param></xacro:if>
+      <param name="max_velocity">${cfg['max_velocity']}</param>
+      <param name="max_acceleration">${cfg['max_acceleration']}</param>
+      <param name="effort_scale">${cfg.get('effort_scale', 0.0)}</param>
+      <param name="homing">${cfg.get('homing', 'none')}</param>
+      <xacro:if value="${cfg.get('homing_group', '') != ''}"><param name="homing_group">${cfg['homing_group']}</param></xacro:if>
+      <param name="mock_tau">${cfg.get('mock_tau', 0.05)}</param>
+      <param name="mock_initial">${cfg.get('mock_initial', [0, 0, 0, 0])[idx]}</param>
+    </xacro:macro>
+    <xacro:macro name="mq_joint" params="joint cfg idx cmd not_mimic:=false">
+      <xacro:if value="${not_mimic}">
+        <joint name="${joint}" mimic="false"><xacro:mq_joint_body cfg="${cfg}" idx="${idx}" cmd="${cmd}"/></joint>
+      </xacro:if>
+      <xacro:unless value="${not_mimic}">
+        <joint name="${joint}"><xacro:mq_joint_body cfg="${cfg}" idx="${idx}" cmd="${cmd}"/></joint>
+      </xacro:unless>
+    </xacro:macro>
+    <xacro:macro name="mq_state_joint" params="joint vel:=true">
+      <joint name="${joint}">
+        <state_interface name="position"/>
+        <xacro:if value="${vel}"><state_interface name="velocity"/></xacro:if>
+      </joint>
+    </xacro:macro>
+
+    <ros2_control name="${name}" type="system">
+      <hardware>
+        <plugin>masqiller_hardware/MasqillerSystem</plugin>
+        <param name="mock">${mock}</param>
+        <param name="ports">${hw['ports']}</param>
+        <param name="baud">${hw['baud']}</param>
+        <param name="cmd_timeout">${cmd_timeout}</param>
+        <param name="watchdog_topic">${hw['watchdog_topic']}</param>
+        <param name="estop_topic">${hw['estop_topic']}</param>
+        <param name="mcu_watchdog_ms">${hw['mcu_watchdog_ms']}</param>
+        <param name="link_timeout">${hw['link_timeout']}</param>
+        <param name="link_error_timeout">${hw['link_error_timeout']}</param>
+        <param name="home_on_activate">${hw['home_on_activate']}</param>
+        <param name="homing_order">${hw['homing_order']}</param>
+        <param name="homing_timeout">${hw['homing_timeout']}</param>
+        <param name="rearm_threshold">${hw['rearm_threshold']}</param>
+      </hardware>
+
+      <!-- width: one belt motor, two joints on the same board/axis. width_right_joint is a <mimic> joint in the
+           sim:=false URDF (robot_state_publisher mirrors it); mimic="false" makes ros2_control accept its command
+           interface, exactly like the sim:=true model where both are commanded. -->
+      <xacro:mq_joint joint="width_left_joint" cfg="${J['width']}" idx="0" cmd="position"/>
+      <xacro:mq_joint joint="width_right_joint" cfg="${J['width']}" idx="1" cmd="position" not_mimic="true"/>
+      <xacro:property name="corners" value="${['front_left', 'front_right', 'rear_left', 'rear_right']}"/>
+      <xacro:macro name="mq_corner" params="i">
+        <xacro:mq_joint joint="${corners[i]}_lift_joint" cfg="${J['lift']}" idx="${i}" cmd="position"/>
+        <xacro:mq_joint joint="${corners[i]}_steer_joint" cfg="${J['steer']}" idx="${i}" cmd="position"/>
+        <xacro:mq_joint joint="${corners[i]}_wheel_joint" cfg="${J['wheel']}" idx="${i}" cmd="velocity"/>
+      </xacro:macro>
+      <xacro:mq_corner i="0"/>
+      <xacro:mq_corner i="1"/>
+      <xacro:mq_corner i="2"/>
+      <xacro:mq_corner i="3"/>
+
+      <!-- springs: no sensor on the real robot yet -> reported 0 (= static ride position, see the description
+           README); the 4-bar arm joints follow them as URDF mimic joints -->
+      <xacro:unless value="${rigid_suspension}">
+        <xacro:mq_state_joint joint="front_left_suspension_joint"/>
+        <xacro:mq_state_joint joint="front_right_suspension_joint"/>
+        <xacro:mq_state_joint joint="rear_left_suspension_joint"/>
+        <xacro:mq_state_joint joint="rear_right_suspension_joint"/>
+      </xacro:unless>
+      <!-- belt-cascade stages: URDF mimic joints of width_left_joint (k/4 of the arm travel) -->
+      <xacro:mq_state_joint joint="left_width_stage1_joint" vel="false"/>
+      <xacro:mq_state_joint joint="left_width_stage2_joint" vel="false"/>
+      <xacro:mq_state_joint joint="left_width_stage3_joint" vel="false"/>
+      <xacro:mq_state_joint joint="left_width_stage5_joint" vel="false"/>
+      <xacro:mq_state_joint joint="left_width_stage6_joint" vel="false"/>
+      <xacro:mq_state_joint joint="right_width_stage1_joint" vel="false"/>
+      <xacro:mq_state_joint joint="right_width_stage2_joint" vel="false"/>
+      <xacro:mq_state_joint joint="right_width_stage3_joint" vel="false"/>
+      <xacro:mq_state_joint joint="right_width_stage5_joint" vel="false"/>
+      <xacro:mq_state_joint joint="right_width_stage6_joint" vel="false"/>
+      <xacro:unless value="${rigid_suspension}">
+        <xacro:mq_state_joint joint="front_left_upper_arm_joint" vel="false"/>
+        <xacro:mq_state_joint joint="front_left_lower_arm_joint" vel="false"/>
+        <xacro:mq_state_joint joint="front_right_upper_arm_joint" vel="false"/>
+        <xacro:mq_state_joint joint="front_right_lower_arm_joint" vel="false"/>
+        <xacro:mq_state_joint joint="rear_left_upper_arm_joint" vel="false"/>
+        <xacro:mq_state_joint joint="rear_left_lower_arm_joint" vel="false"/>
+        <xacro:mq_state_joint joint="rear_right_upper_arm_joint" vel="false"/>
+        <xacro:mq_state_joint joint="rear_right_lower_arm_joint" vel="false"/>
+      </xacro:unless>
+    </ros2_control>
+  </xacro:macro>
+</robot>

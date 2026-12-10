@@ -1,0 +1,20 @@
+# Unitree 4D LiDAR L2 (unitree_lidar_ros2 from unilidar_sdk2). Parameter names follow the driver's
+# launch/launch.py; check them against your clone (`ros2 param list /unitree_lidar_ros2_node`).
+unitree_lidar_ros2_node:
+  ros__parameters:
+    initialize_type: 2              # 1 = serial (USB, /dev/ttyACM0 @ 4000000), 2 = UDP (Ethernet)
+    work_mode: 0                    # factory default (normal, 3D); see the L2 manual for the bit meanings
+    use_system_timestamp: true      # stamps in the host clock (same clock as every other sensor)
+    range_min: 0.05                 # m, as the sim (<range><min>0.05)
+    range_max: 30.0                 # m, as the sim
+    cloud_scan_num: 18              # scans packed per cloud (~10 Hz clouds, close to the sim's 10 Hz)
+    serial_port: /dev/ttyACM0
+    baudrate: 4000000
+    lidar_port: 6101
+    lidar_ip: 192.168.1.62          # L2 factory IP
+    local_port: 6201
+    local_ip: 192.168.1.2           # give the robot computer's Ethernet port this static address
+    cloud_frame: lidar_link         # URDF frame (sim: gz_frame_id lidar_link)
+    cloud_topic: /lidar/points      # sim topic
+    imu_frame: lidar_imu            # the L2's internal IMU: real-only extra topic; frame NOT in the URDF yet
+    imu_topic: /lidar/imu

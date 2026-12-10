@@ -1,0 +1,20 @@
+# Shared robot parameters: the ONE place for geometry and timing used by more than one node.
+#   * swerve_driver.py, swerve_odometry.py, corner_leveler.py get this file as a ROS parameter file (real robot);
+#   * urdf/masqiller_real.urdf.xacro reads cmd_timeout from it for the hardware plugin's wheel watchdog.
+# In simulation (sim:=true) swerve_sim_env/spawn_masqiller.launch.py starts those nodes with their built-in
+# defaults, which are these same values (tools/check_shared_params.py verifies that they still agree).
+# Values come from masqiller_description (README, URDF, scripts). Change the robot -> change them here.
+/**:
+  ros__parameters:
+    use_sim_time: false
+    wheel_radius: 0.040          # m, 80 x 30 mm wheel
+    half_wheelbase: 0.1403       # m, steering axes at x = +/-0.1403
+    half_track_home: 0.238       # m, steering axes at y = +/-0.238 at width offset 0 (476 mm track)
+    cmd_timeout: 0.5             # s, /cmd_vel timeout in the driver AND wheel-command watchdog in the hardware plugin
+    max_wheel_speed: 15.0        # rad/s (0.6 m/s); JGB37-520 1:30 no-load is ~20.9 rad/s at 12 V
+    max_steer_rate: 2.7          # rad/s, 10 % under the 3 rad/s steering limit
+    width_rate: 0.05             # m/s, width belt speed
+    max_accel: 0.6               # m/s^2
+    max_alpha: 2.0               # rad/s^2
+    odom_frame: odom
+    base_frame: base_footprint
