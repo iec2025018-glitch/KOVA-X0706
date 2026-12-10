@@ -20,6 +20,7 @@ r'''# ---------------- mount-study options (~/swerve_metrics/masqiller_tests/mou
 #   60 deg down, 4x4 ROI (15 deg).
 # lidar:=l2 (default) Unitree L2 3D lidar | 2d: generic 360 deg 2D lidar (RPLIDAR A1M8-class placeholder) on a
 #   spacer at the L2 spot, scan plane 8 mm above the camera cradle top, sensor_msgs/LaserScan on /scan, laser_link.
+#   Model: SLAMTEC RPLIDAR A1M8 (datasheet values, uncalibrated).
 # imu_config:=single (default) one IMU on imu_link -> /imu/data | triple: three BMI088 (imu_{a,b,c}_link,
 #   /imu/{a,b,c}/data, 200 Hz, datasheet noise) rotated against each other; the single gz IMU is left out.
 V2_OBS_PITCH = math.radians(-4.0)
@@ -58,16 +59,18 @@ rep("""w('  <xacro:property name="sim" value="$(arg sim)"/>')""",
 r"""w('  <!-- Mount-study options (MOUNT_STUDY.md). Defaults = the CAD robot. Launches that do not pass these args can set the')
 w('       environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG.')
 w('       sensor_mount: v1 | v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI)')
-w('       lidar: l2 (Unitree L2 3D, /lidar/points) | 2d (generic 360 deg 2D lidar, /scan, laser_link)')
+w('       lidar: l2 (Unitree L2 3D, /lidar/points) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link)')
 w('       imu_config: single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link, /imu/{a,b,c}/data) -->')
 w('  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v1)"/>')
 w('  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR l2)"/>')
 w('  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG single)"/>')
-w('  <!-- 2D lidar parameters: RPLIDAR A1M8-class PLACEHOLDER until the model is named (360 deg, 0.15-12 m, 1 deg, ~1 % noise).')
+w('  <!-- 2D lidar: SLAMTEC RPLIDAR A1M8, datasheet values (uncalibrated): 360 deg, 0.15-12 m, 8000 samples/s, 5.5 Hz typ')
+w('       (1-10 Hz) -> ~1450 samples per turn (0.25 deg); accuracy ~1 % of range <= 3 m, 2 % 3-5 m, 2.5 % beyond;')
+w('       resolution < 0.5 mm. gz applies one constant sigma: 0.02 m (= 1 % at 2 m; range-proportional noise needs a relay).')
 w('       lidar2d_plane_z = scan plane in base_link (0.415: 535 mm above ground at lift 0, 8 mm over the camera cradle top);')
-w('       lidar2d_plane_above_mount = scan plane above the lidar mounting face (spacer length follows from it). -->')
-for an, av in (('lidar2d_samples', '360'), ('lidar2d_rate', '10'), ('lidar2d_range_min', '0.15'), ('lidar2d_range_max', '12.0'),
-               ('lidar2d_noise', '0.02'), ('lidar2d_x', '-0.06'), ('lidar2d_plane_z', '0.415'), ('lidar2d_plane_above_mount', '0.04')):
+w('       lidar2d_plane_above_mount = scan plane above the mounting base (A1M8 approx. 35 mm; spacer length follows). -->')
+for an, av in (('lidar2d_samples', '1450'), ('lidar2d_rate', '5.5'), ('lidar2d_range_min', '0.15'), ('lidar2d_range_max', '12.0'),
+               ('lidar2d_noise', '0.02'), ('lidar2d_x', '-0.06'), ('lidar2d_plane_z', '0.415'), ('lidar2d_plane_above_mount', '0.035')):
     w('  <xacro:arg name="%s" default="%s"/>' % (an, av))
 w('  <xacro:property name="mount_v2" value="${\'$(arg sensor_mount)\' == \'v2\'}"/>')
 w('  <xacro:property name="lidar_2d" value="${\'$(arg lidar)\' == \'2d\'}"/>')
@@ -90,12 +93,12 @@ r"""        if o == 'Lidar_L2:1':
         w('      <material name="%s"/>' % col)
         w('    </visual>')
         if o == 'Lidar_L2:1':
-            # generic 2D lidar: 70 x 55 mm housing (A1M8-class placeholder) on a spacer from the top deck
+            # RPLIDAR A1M8 housing 96.8 x 70.3 x 55 mm (box, centred on the scan axis: approx.) on a spacer from the top deck
             w('    </xacro:unless>')
             w('    <xacro:if value="${lidar_2d}">')
             w('    <visual name="lidar2d_body">')
             w('      <origin xyz="$(arg lidar2d_x) 0 ${$(arg lidar2d_plane_z) - $(arg lidar2d_plane_above_mount) + 0.0275}" rpy="0 0 0"/>')
-            w('      <geometry><cylinder radius="0.035" length="0.055"/></geometry>')
+            w('      <geometry><box size="0.0968 0.0703 0.055"/></geometry>')
             w('      <material name="sensor"/>')
             w('    </visual>')
             w('    <visual name="lidar2d_spacer">')
@@ -145,13 +148,13 @@ a('    </sensor>')
 a('  </gazebo>')
 a('  </xacro:unless>')
 a('  <xacro:if value="${lidar_2d}">')
-a('  <!-- generic 360 deg 2D lidar (A1M8-class placeholder): one scan plane, LaserScan on gz scan -> ROS /scan, frame laser_link -->')
+a('  <!-- RPLIDAR A1M8 (datasheet, uncalibrated): one scan plane, LaserScan on gz scan -> ROS /scan, frame laser_link -->')
 a('  <gazebo reference="laser_link">')
 a('    <sensor name="lidar_2d" type="gpu_lidar">')
 a('      <gz_frame_id>laser_link</gz_frame_id><topic>scan</topic><update_rate>$(arg lidar2d_rate)</update_rate><always_on>true</always_on><visualize>false</visualize>')
 a('      <lidar><scan><horizontal><samples>$(arg lidar2d_samples)</samples><resolution>1</resolution><min_angle>-3.14159</min_angle>'
   '<max_angle>${3.14159 - 2 * 3.14159 / $(arg lidar2d_samples)}</max_angle></horizontal></scan>')
-a('        <range><min>$(arg lidar2d_range_min)</min><max>$(arg lidar2d_range_max)</max><resolution>0.001</resolution></range>')
+a('        <range><min>$(arg lidar2d_range_min)</min><max>$(arg lidar2d_range_max)</max><resolution>0.0005</resolution></range>')
 a('        <noise><type>gaussian</type><mean>0</mean><stddev>$(arg lidar2d_noise)</stddev></noise></lidar>')
 a('    </sensor>')
 a('  </gazebo>')

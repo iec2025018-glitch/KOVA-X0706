@@ -8,22 +8,24 @@
   <!-- Mount-study options (MOUNT_STUDY.md). Defaults = the CAD robot. Launches that do not pass these args can set the
        environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG.
        sensor_mount: v1 | v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI)
-       lidar: l2 (Unitree L2 3D, /lidar/points) | 2d (generic 360 deg 2D lidar, /scan, laser_link)
+       lidar: l2 (Unitree L2 3D, /lidar/points) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link)
        imu_config: single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link, /imu/{a,b,c}/data) -->
   <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v1)"/>
   <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR l2)"/>
   <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG single)"/>
-  <!-- 2D lidar parameters: RPLIDAR A1M8-class PLACEHOLDER until the model is named (360 deg, 0.15-12 m, 1 deg, ~1 % noise).
+  <!-- 2D lidar: SLAMTEC RPLIDAR A1M8, datasheet values (uncalibrated): 360 deg, 0.15-12 m, 8000 samples/s, 5.5 Hz typ
+       (1-10 Hz) -> ~1450 samples per turn (0.25 deg); accuracy ~1 % of range <= 3 m, 2 % 3-5 m, 2.5 % beyond;
+       resolution < 0.5 mm. gz applies one constant sigma: 0.02 m (= 1 % at 2 m; range-proportional noise needs a relay).
        lidar2d_plane_z = scan plane in base_link (0.415: 535 mm above ground at lift 0, 8 mm over the camera cradle top);
-       lidar2d_plane_above_mount = scan plane above the lidar mounting face (spacer length follows from it). -->
-  <xacro:arg name="lidar2d_samples" default="360"/>
-  <xacro:arg name="lidar2d_rate" default="10"/>
+       lidar2d_plane_above_mount = scan plane above the mounting base (A1M8 approx. 35 mm; spacer length follows). -->
+  <xacro:arg name="lidar2d_samples" default="1450"/>
+  <xacro:arg name="lidar2d_rate" default="5.5"/>
   <xacro:arg name="lidar2d_range_min" default="0.15"/>
   <xacro:arg name="lidar2d_range_max" default="12.0"/>
   <xacro:arg name="lidar2d_noise" default="0.02"/>
   <xacro:arg name="lidar2d_x" default="-0.06"/>
   <xacro:arg name="lidar2d_plane_z" default="0.415"/>
-  <xacro:arg name="lidar2d_plane_above_mount" default="0.04"/>
+  <xacro:arg name="lidar2d_plane_above_mount" default="0.035"/>
   <xacro:property name="mount_v2" value="${'$(arg sensor_mount)' == 'v2'}"/>
   <xacro:property name="lidar_2d" value="${'$(arg lidar)' == '2d'}"/>
   <xacro:property name="imu_triple" value="${'$(arg imu_config)' == 'triple'}"/>
@@ -59,7 +61,7 @@
     <xacro:if value="${lidar_2d}">
     <visual name="lidar2d_body">
       <origin xyz="$(arg lidar2d_x) 0 ${$(arg lidar2d_plane_z) - $(arg lidar2d_plane_above_mount) + 0.0275}" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.035" length="0.055"/></geometry>
+      <geometry><box size="0.0968 0.0703 0.055"/></geometry>
       <material name="sensor"/>
     </visual>
     <visual name="lidar2d_spacer">

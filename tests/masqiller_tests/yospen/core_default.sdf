@@ -91,9 +91,9 @@
   <!-- Per-wheel soft-soil forces (rolling resistance, mud drag, sponge damping) from the
        1 m surface-class raster; publishes the surface under each wheel on /terrain/surface. -->
   <plugin filename="swerve-terrain-zones-system" name="swerve_sim_env::TerrainZones">
-    <model_name>swerve_rig</model_name>
+    <model_name>masqiller</model_name>
     <link_suffix>_wheel</link_suffix>
-    <wheel_radius>0.075</wheel_radius>
+    <wheel_radius>0.040</wheel_radius>
     <contact_band>0.04</contact_band>
     <class_map>model://yosemite_terrain/zones/classes.u8</class_map>
     <ground_z>model://yosemite_terrain/zones/ground_z.f32</ground_z>
@@ -116,7 +116,7 @@
     <surface id="7" name="riverbed" crr="0.3" c_visc="40.0" c_vert="80.0" sink="0.02" mu="0.3"/>
     <!-- ===== yosemite_effects (scripts/yosemite_real/addon_effects.py): terramechanics,
          moisture, dust, mud/water, puddles, vegetation drag, wind-blown dust ===== -->
-    <wheel_width>0.05</wheel_width>
+    <wheel_width>0.030</wheel_width>
     <steer_link_suffix>_steer</steer_link_suffix>
     <chassis_link>base_link</chassis_link>
     <wheels_topic>/terrain/wheels</wheels_topic>

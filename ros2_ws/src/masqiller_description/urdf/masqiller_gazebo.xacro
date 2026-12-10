@@ -196,12 +196,12 @@
   </gazebo>
   </xacro:unless>
   <xacro:if value="${lidar_2d}">
-  <!-- generic 360 deg 2D lidar (A1M8-class placeholder): one scan plane, LaserScan on gz scan -> ROS /scan, frame laser_link -->
+  <!-- RPLIDAR A1M8 (datasheet, uncalibrated): one scan plane, LaserScan on gz scan -> ROS /scan, frame laser_link -->
   <gazebo reference="laser_link">
     <sensor name="lidar_2d" type="gpu_lidar">
       <gz_frame_id>laser_link</gz_frame_id><topic>scan</topic><update_rate>$(arg lidar2d_rate)</update_rate><always_on>true</always_on><visualize>false</visualize>
       <lidar><scan><horizontal><samples>$(arg lidar2d_samples)</samples><resolution>1</resolution><min_angle>-3.14159</min_angle><max_angle>${3.14159 - 2 * 3.14159 / $(arg lidar2d_samples)}</max_angle></horizontal></scan>
-        <range><min>$(arg lidar2d_range_min)</min><max>$(arg lidar2d_range_max)</max><resolution>0.001</resolution></range>
+        <range><min>$(arg lidar2d_range_min)</min><max>$(arg lidar2d_range_max)</max><resolution>0.0005</resolution></range>
         <noise><type>gaussian</type><mean>0</mean><stddev>$(arg lidar2d_noise)</stddev></noise></lidar>
     </sensor>
   </gazebo>

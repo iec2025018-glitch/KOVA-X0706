@@ -235,6 +235,17 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   Next: wire it into the launch once the three sim IMUs exist.
 - **Yosemite crop requested:** keep only the detailed core (the yosemite_terrain box: meadow, forest, river), drop the backdrop and horizon, and aim for RTF ≥ 0.9. Given to the Yosemite agent as a new world `world:=yosemite_core` (the full world stays).
 
+- **Motor result after the fix (330 rpm, the real drive motor).** It now agrees with the hand calculation; the steepest holdable slope is asin(4·τ_stall / (m·g·r)).
+
+  | Case | Stall torque | Steepest hold (calculated) | Sim slope ladder |
+  |---|---|---|---|
+  | Vendor torque | 0.108 N·m | 4.2° | 5° stall (0.40 m), above that stall |
+  | Realistic gearbox (η 0.6) | 0.218 N·m | 8.5° | 5° success, 10° stall (0.31 m) |
+
+  With the fix, the diagnostic run on the 5° board read the true wheel load and climbed the whole board.
+  **Conclusion:** the 330 rpm gearing trades torque for speed the robot never uses: Nav2 is capped at 0.3 m/s, about 7.5 rad/s, while this motor spins at 34.6 rad/s with no load.
+  **Recommendation:** the 1:56 (107 rpm) JGB37-520 gives 0.29–0.47 N·m and 11–19° hold, still 0.45 m/s top speed. Or run the 330 rpm motor on 24 V if the driver allows. A bench test of one motor (stall torque) decides which.
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|
