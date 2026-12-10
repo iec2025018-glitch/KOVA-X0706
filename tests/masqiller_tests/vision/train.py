@@ -31,10 +31,10 @@ def balance(y, cap, rng):
     return np.concatenate(idx)
 
 
-def train_rtrees(X, y, ntrees=100, depth=18):
+def train_rtrees(X, y, ntrees=100, depth=18, min_count=4):
     m = cv2.ml.RTrees_create()
     m.setMaxDepth(depth)
-    m.setMinSampleCount(4)
+    m.setMinSampleCount(min_count)
     m.setActiveVarCount(0)
     m.setCalculateVarImportance(True)
     m.setTermCriteria((cv2.TERM_CRITERIA_MAX_ITER, ntrees, 0))
@@ -100,6 +100,10 @@ def main():
     ap.add_argument('--cap', type=int, default=6000)
     ap.add_argument('--save', action='store_true')
     ap.add_argument('--svm', action='store_true')
+    ap.add_argument('--trees', type=int, default=100)
+    ap.add_argument('--depth', type=int, default=18)
+    ap.add_argument('--min-count', type=int, default=4)
+    ap.add_argument('--tag', default='')
     a = ap.parse_args()
     d = dict(np.load(HERE / 'dataset' / f'features_s{a.scale:g}.npz'))
     X, y, te, ag = d['X'], d['y'].astype(int), d['split'].astype(bool), d['aug']
@@ -111,7 +115,7 @@ def main():
     for feat, cols in [('rgb', slice(0, nrgb)), ('rgbd', slice(0, X.shape[1]))]:
         Xtr, ytr = X[tr_idx][:, cols], y[tr_idx]
         t0 = time.time()
-        rt = train_rtrees(Xtr, ytr)
+        rt = train_rtrees(Xtr, ytr, a.trees, a.depth, a.min_count)
         t_tr = time.time() - t0
         t0 = time.perf_counter()
         P = rtrees_proba(rt, Xte[:, cols])
@@ -152,12 +156,12 @@ def main():
         for c in range(NC):
             print(f'  {NAMES[c]:12s} {r["precision"][c]:.2f} / {r["recall"][c]:.2f} / {r["support"][c]}')
     json.dump(dict(scale=a.scale, names=NAMES, mu=MU.tolist(), results=results),
-              open(HERE / 'dataset' / f'eval_s{a.scale:g}.json', 'w'), indent=1)
+              open(HERE / 'dataset' / f'eval_s{a.scale:g}{a.tag}.json', 'w'), indent=1)
     if a.save:
         out = PKG / 'models'
-        best_rgb.save(str(out / 'terrain_rtrees_rgb.yml'))
-        best_rgbd.save(str(out / 'terrain_rtrees_rgbd.yml'))
-        meta = dict(scale=a.scale, patch_full_px=32, n_rgb=nrgb, n_depth=X.shape[1] - nrgb, names=NAMES,
+        best_rgb.save(str(out / 'terrain_rtrees_rgb.yml.gz'))
+        best_rgbd.save(str(out / 'terrain_rtrees_rgbd.yml.gz'))
+        meta = dict(scale=a.scale, rtrees=dict(trees=a.trees, depth=a.depth, min_count=a.min_count), patch_full_px=32, n_rgb=nrgb, n_depth=X.shape[1] - nrgb, names=NAMES,
                     feature_names=list(d['feature_names']), trained_on='Yosemite sim (yosemite_core), D435i colour',
                     eval={k: dict(accuracy=v['accuracy'], macro_f1=v['macro_f1']) for k, v in results.items()})
         json.dump(meta, open(out / 'terrain_model.json', 'w'), indent=1)

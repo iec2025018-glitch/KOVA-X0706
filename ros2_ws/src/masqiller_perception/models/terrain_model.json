@@ -1,0 +1,79 @@
+{
+ "scale": 0.5,
+ "patch_full_px": 32,
+ "n_rgb": 39,
+ "n_depth": 3,
+ "names": [
+  "dry_meadow",
+  "wet_marsh",
+  "granite",
+  "sand_bank",
+  "forest_duff",
+  "dirt_trail",
+  "asphalt",
+  "riverbed"
+ ],
+ "feature_names": [
+  "L_mean",
+  "a_mean",
+  "b_mean",
+  "L_std",
+  "a_std",
+  "b_std",
+  "r_chroma",
+  "g_chroma",
+  "exg",
+  "s_mean",
+  "s_std",
+  "hue0",
+  "hue1",
+  "hue2",
+  "hue3",
+  "hue4",
+  "hue5",
+  "hue6",
+  "hue7",
+  "hue8",
+  "grad_mean",
+  "grad_std",
+  "grad_rel",
+  "coherence",
+  "orient_c",
+  "orient_s",
+  "lap",
+  "dog",
+  "lbp0",
+  "lbp1",
+  "lbp2",
+  "lbp3",
+  "lbp4",
+  "lbp5",
+  "lbp6",
+  "lbp7",
+  "lbp8",
+  "lbp9",
+  "log_range",
+  "rough_rms",
+  "rough_rel",
+  "tilt"
+ ],
+ "trained_on": "Yosemite sim (yosemite_core), D435i colour",
+ "eval": {
+  "rtrees_rgb": {
+   "accuracy": 0.8782130981639439,
+   "macro_f1": 0.8558766116651322
+  },
+  "svm_rgb": {
+   "accuracy": 0.8579441954604597,
+   "macro_f1": 0.8322286426797989
+  },
+  "rtrees_rgbd": {
+   "accuracy": 0.8830996096573659,
+   "macro_f1": 0.8628771383512286
+  },
+  "svm_rgbd": {
+   "accuracy": 0.8631198496458002,
+   "macro_f1": 0.838882084811311
+  }
+ }
+}

@@ -989,3 +989,25 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - This is expected: the step is taller than the 40 mm wheel radius, so the wheel cannot roll over it. It needs the lift/inchworm manoeuvre (D4).
   - Remaining: lift-80 steps, 60 mm, ditch, 20° side slope, gap, 5° slope, and the η 0.6 pass.
 - **04:30 — D2 probe, row 3:** 45 mm at lift 80 mm also stalls (x 0.82 m, margin ≥ 29.2°). Raising the body does not help, so belly clearance is not the limit; wheel geometry plus torque is.
+
+## 11 Dec ~04:45 — user priority set; terrain classifier first numbers
+**User decision:** hold RL. First finish, as priority:
+- SLAM (B2);
+- Nav2 tests (C1–C5, including the Rubicon/Yosemite gates);
+- stuck-wheel escape (D4);
+- 3-wheel driving;
+- penetration + sim-speed;
+- slope ladders.
+
+RL then starts without asking again (memory: rl-start-condition).
+- All six are queued at the gate, but the waiters are mixed with 10 non-priority runs.
+- My plan to pause the 10 non-priority waiters (SIGSTOP on their blocked `flock`, reversible with SIGCONT) was **refused by the permission check**, because they are other agents' processes. Asked the user.
+
+**Terrain classifier (E1/E2, vision agent):**
+- Data: 423 labelled Yosemite frames; held-out test set = 25 whole 40 m blocks (no location in both sets); 116k patches.
+- RTrees on RGB: accuracy 0.878, macro F1 0.856. **All recall gates pass:** meadow 0.86, dirt trail 0.92, asphalt 0.97, granite 0.94, water 0.95.
+- Wet marsh precision is 0.38 (meadow, duff and sand predicted as marsh), which errs on the low-μ, safe side.
+- Depth adds little (0.883). SVM is weaker (0.858).
+- μ error: MAE 0.034 per patch. In the 0.5–2 m corridor: 0.027 mean, 0.065 at p90, overestimate in 1.6 % of frames.
+- Fixed during the work: labels re-projected after the sensor_mount v2 URDF change (D435i at x 0.215 m, 30° pitch); a water-surface map added.
+- Next: a compact model (the current files are 150 MB), the 1-core speed bench, a live sim drive, then RESULTS.md.

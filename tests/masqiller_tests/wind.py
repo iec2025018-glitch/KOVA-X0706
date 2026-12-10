@@ -7,8 +7,19 @@ from rclpy.parameter import Parameter
 from geometry_msgs.msg import Twist
 W = os.environ['WORLD']
 def gt():
-    out = subprocess.run(['gz', 'model', '-m', 'masqiller', '-p'], capture_output=True, text=True, timeout=20).stdout
-    nums = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
+    # retry: under load (RTF ~0.2, 3 sims) `gz model -p` sometimes returns no pose (its service request times out);
+    # regress quick run 11 Dec 03:40 died here with IndexError
+    for _ in range(6):
+        try:
+            out = subprocess.run(['gz', 'model', '-m', 'masqiller', '-p'], capture_output=True, text=True, timeout=20).stdout
+        except subprocess.TimeoutExpired:
+            out = ''
+        nums = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
+        if len(nums) >= 2:
+            break
+        time.sleep(0.5)
+    else:
+        raise RuntimeError('gz model -p returned no pose 6 times')
     (x, y, z), (r, p, yw) = nums[-2], nums[-1]
     return dict(x=x, y=y, z=z, roll=r, pitch=p, yaw=yw)
 def wind(F):

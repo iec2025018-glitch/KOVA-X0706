@@ -27,10 +27,17 @@ def classify(a, up, p1, p2, hold_log, cur=()):
                 mean_batt_a=round(sum(cur) / len(cur), 2) if cur else None)
 
 
-def pose():
-    out = subprocess.run(['gz', 'model', '-m', 'masqiller', '-p'], capture_output=True, text=True).stdout
-    rows = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
-    return rows[-2] + rows[-1] if len(rows) >= 2 else None
+def pose(tries=4):
+    # retry: under load `gz model -p` sometimes returns no pose (service request timeout); p1 / p2 must not be None
+    for _ in range(tries):
+        try:
+            out = subprocess.run(['gz', 'model', '-m', 'masqiller', '-p'], capture_output=True, text=True, timeout=20).stdout
+        except subprocess.TimeoutExpired:
+            out = ''
+        rows = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
+        if len(rows) >= 2:
+            return rows[-2] + rows[-1]
+    return None
 
 
 def main():
