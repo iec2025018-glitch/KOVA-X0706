@@ -106,7 +106,7 @@ def band_variants(name, soil):
     """pressure-sinkage uncertainty band. 'bekker' = as published; for the calibrated loose sand also the
     small-wheel (Meirion-Griffith & Spenko) forms fitted to the same data (validation.json); for the other soils
     the MG&S diameter exponent m of that fit is applied as a size correction k * (D / D_ref)^m, D_ref = 0.2 m."""
-    v = {'bekker': soil}
+    v = {'bekker': soil} if soil.form == 'bekker' else {soil.form + ' (used)': soil}
     path = os.path.join(HERE, 'validation.json')
     if not os.path.exists(path):
         return v
@@ -115,8 +115,8 @@ def band_variants(name, soil):
     import validate_model as vm
     fits = val.get('fits', {})
     if name == 'loose_sand':
-        for form in ('reece', 'mgs2011', 'mgs2013'):
-            if form in fits:
+        for form in ('bekker', 'reece', 'mgs2011', 'mgs2013'):
+            if form in fits and form != soil.form:
                 v[form] = replace(vm.make_soil(form, *fits[form]['joint']['params']), n1=soil.n1, mp_alpha=soil.mp_alpha)
     elif 'mgs2011' in fits:
         m = fits['mgs2011']['joint']['params'][4]
@@ -136,10 +136,10 @@ def main():
     for name, soil in soils.items():
         vs = band_variants(name, soil)
         res['soils'][name] = {}
-        tz = terrainzones_closed_form(replace(soil, n1=0.0)) if soil.form == 'bekker' else None
+        tz = terrainzones_closed_form(replace(soil, n1=0.0, form='bekker'))
         for vname, so in vs.items():
             a = assess(so)
-            if vname == 'bekker' and tz:
+            if vname == 'bekker' and tz is not None:
                 a['terrainzones_closed_form'] = {k: round(x, 3) for k, x in tz.items()}
             res['soils'][name][vname] = a
             print(f"| {name} | {vname} | {a['z_rest_mm']} | {a['z_s02_mm']}{' (buried)' if a['buried'] else ''} | "
@@ -147,6 +147,13 @@ def main():
                   f"({a['motor_mode']}) | {'GO' if a['go_all_wheels'] else 'no-go'} | {a['max_slope_deg']} | "
                   f"{'go' if a['go_one_wheel'] else 'STUCK'} | {'go' if a['go_two_wheels_one_side'] else 'STUCK'} | "
                   + (f"{tz['z_mm']:.1f}, {tz['DP_over_W']:+.3f}" if (vname == 'bekker' and tz) else '') + ' |', flush=True)
+        al = list(res['soils'][name].values())
+        res['soils'][name]['summary'] = dict(
+            used_variant=next(iter(vs)), cost=al[0]['cost'], go_all_wheels_any_variant=any(x['go_all_wheels'] for x in al),
+            go_all_wheels_every_variant=all(x['go_all_wheels'] for x in al),
+            R_s0_over_W_band=[min(x['R_s0_over_W'] for x in al), max(x['R_s0_over_W'] for x in al)],
+            z_rest_mm_band=[min(x['z_rest_mm'] for x in al), max(x['z_rest_mm'] for x in al)],
+            T_s0_Nm_band=[min(x['T_s0_Nm'] for x in al), max(x['T_s0_Nm'] for x in al)])
     with open(os.path.join(HERE, 'soil_traversability.yaml'), 'w') as f:
         f.write('# masqiller soil traversability (traversability.py): motor-limited, W 37.7 N/wheel, T_avail 0.108 N m.\n'
                 '# cost: 254 = lethal (no-go with all wheels in the soil), else 252 x (torque needed / available).\n')

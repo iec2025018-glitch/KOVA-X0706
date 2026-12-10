@@ -608,3 +608,27 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - regress sim_vc.py had the same pattern and is fixed.
 - **Slope and wind baselines:** marked PROVISIONAL until the slope_keepalive re-run lands.
 - **Offline tier:** passes in 53 s. The live quick run is waiting at sim_gate (about 22 waiters).
+
+### 11 Dec ~03:00: Slip detection results (330 rpm + VNH5019) + attitude leak found
+- **Hard-stop slides are now detected.** All-wheel skids were invisible before, because the wheel-based reference stopped with the locked wheels; a new skid reference uses IMU deceleration.
+
+| Case | Ideal | Degraded |
+|---|---|---|
+| μ 0.05 flat hard stop | 0.21 s | 0.21 s |
+| μ 0.05 spin in place | 0.18 s | 0.20 s |
+| 3° μ 0.06 downhill | 0.21 s | 0.21-0.23 s |
+| Ditch spin (STUCK) | 0.15-0.16 s | 0.17-0.18 s |
+
+- **Re-run with fixed odometry:**
+  - ditch_axle_in: 0.13 / 0.15 s
+  - step_60: 0.18 / 0.20 s
+  - step_75: 0.24 / 0.22 s
+  - pit_drive_in now has ground truth: HANGING detected 0.35 s after the drop.
+- **Missed:** skids at the end of ordinary ramp stops (0.24-0.33 s), and a 1.9 s downhill slide after a ramp stop.
+- **False alarms:** 0 in normal driving. Three borderline slip alarms, listed in the agent report.
+- **Agent's finding:** with the default variant (η 0.297, 2.7 N per wheel), the robot stalls before it slips whenever μ > 0.07, cannot climb 5° even at μ 1, and stalls in a 0.2 m/s + 0.3 rad/s arc on flat ground.
+- **Questioned before accepting:**
+  1. The "gz IMU under-reads ramp deceleration" (0.15 vs 0.6 m/s²) is to be checked against ground-truth acceleration. Either the stop is softer than commanded, or a sim filter attenuates accel, which would affect the guard, leveller and attitude filters.
+  2. A flat-arc stall should not happen with correct swerve kinematics. Requested per-wheel steer error and load to rule out wheels fighting.
+  3. The η 0.297 default comes from the vendor stall label; a 1:18.8 spur gearbox is typically η 0.6-0.8. Findings are to be reported as a band (2.7-5.4 N per wheel) until the user's bench stall test settles it. The motor stays as the user specified.
+- **Attitude leak (localisation agent):** Gazebo's /imu/data orientation is ground truth. elevation_mapper, reconfig_policy, mission_bt, terrain_proprioception, feel_logger and the dashboard read it directly; only the leveller and guard use the estimated /imu/data_filtered. Task assigned: one `attitude_source:=gt|filtered|fused` switch that remaps all consumers, plus an estimator comparison on slopes.

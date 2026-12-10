@@ -87,7 +87,7 @@ def dp_curve(soil, key, Wn=W_S10):
 
 
 def base_soil():
-    return replace(tm.SOILS['loose_sand'], n1=0.0, mp_alpha=0.0, c=0.0, name='toyoura_cal')
+    return replace(tm.SOILS['loose_sand'], n1=0.0, mp_alpha=0.0, c=0.0, name='toyoura_cal', form='bekker')
 
 
 def pred_slip_fast(soil, key):

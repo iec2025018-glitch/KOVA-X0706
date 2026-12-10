@@ -4,7 +4,10 @@ Each scenario: teleport, settle, drive the segments (sim time), stop; samples th
 Reports per scenario: final x/y/z and yaw, progress along x, max z rise, max |pitch|, and the rate of
 /joint_states, /odom, /wheel_controller/commands per sim-s (do the async nodes keep up when RTF is uncapped?).
 Run inside harness_rtf.sh (WORLD=validation_courses). Env SCEN (comma list), CASE."""
-import json, math, os, re, subprocess, threading, time
+import json, math, os, re, subprocess, time
+import sys
+sys.path.insert(0, os.path.expanduser('~/swerve_metrics/masqiller_tests'))
+from cmd_keepalive import CmdKeepAlive  # noqa: E402  /cmd_vel from a 50 Hz wall thread (pose reads block ~0.5 s)
 import rclpy
 from rclpy.node import Node
 from rclpy.parameter import Parameter
@@ -24,6 +27,7 @@ SCEN = {   # (x, y, z, yaw), settle s, segments [(dur, vx, vy, wz)]   (from slip
 rclpy.init()
 n = Node('step_test', parameter_overrides=[Parameter('use_sim_time', value=True)])
 pub = n.create_publisher(Twist, '/cmd_vel', 10)
+ka = CmdKeepAlive(pub)
 cnt = {'/joint_states': 0, '/odom': 0, '/wheel_controller/commands': 0}
 def cb(k):
     def f(_m):
@@ -45,10 +49,10 @@ def pose():
 
 
 def hold(s, vx=0.0, vy=0.0, wz=0.0, log=None):
-    t = Twist(); t.linear.x, t.linear.y, t.angular.z = float(vx), float(vy), float(wz)
+    ka.set(vx, vy, wz)          # the keep-alive thread publishes; pose() below may block ~0.5 s wall
     t0 = now(); last = -1.0
     while now() - t0 < s:
-        pub.publish(t); rclpy.spin_once(n, timeout_sec=0.01)
+        rclpy.spin_once(n, timeout_sec=0.01)
         if log is not None and now() - last >= 0.25:
             last = now(); p = pose()
             if p:

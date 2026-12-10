@@ -36,9 +36,12 @@ from plan_locations import LabelMap
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE / 'dataset' / 'frames'
-# base_footprint (model frame) -> camera_link: base_footprint_joint 0.12 + camera_link_joint (URDF)
-CAM_T = np.array([0.102474, 0.0, 0.12 + 0.386315])
-CAM_PITCH = 0.261799
+# base_footprint (model frame) -> camera_link. sensor_mount v2 (URDF default since 11 Dec 01:57): x 0.214974,
+# z 0.12 + 0.386315, pitch 30 deg (v1 was x 0.102474, pitch 15 deg). Checked against the running sim's TF
+# (base_footprint -> camera_optical_frame) and a ground-plane fit of the depth. Override: VISION_CAM="x z pitch".
+_c = [float(v) for v in os.environ.get('VISION_CAM', '0.214974 0.506315 0.523599').split()]
+CAM_T = np.array([_c[0], 0.0, _c[1]])
+CAM_PITCH = _c[2]
 ROBOT = 'masqiller'
 
 
@@ -147,7 +150,7 @@ def terrain_rpy(L, x, y, yaw):
     return roll, pitch
 
 
-def make_labels(L, rgb_shape, depth, K, Kd, Rw, pw):
+def make_labels(L, rgb_shape, depth, K, Kd, Rw, pw, cam_t=None, cam_pitch=None):
     """Per-colour-pixel label, height above ground and range from the depth image + camera pose."""
     h, w = rgb_shape[:2]
     fx, fy, cx, cy = K
@@ -158,8 +161,10 @@ def make_labels(L, rgb_shape, depth, K, Kd, Rw, pw):
     D = cv2.remap(depth, ud, vd, cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=float('nan'))
     # camera_link: x forward, y left, z up
     P = np.stack([D, -(u - cx) / fx * D, -(v - cy) / fy * D], -1)
-    Rc = Rw @ rot_rpy(0, CAM_PITCH, 0)
-    pc = pw + Rw @ CAM_T
+    cam_t = CAM_T if cam_t is None else np.asarray(cam_t)
+    cam_pitch = CAM_PITCH if cam_pitch is None else cam_pitch
+    Rc = Rw @ rot_rpy(0, cam_pitch, 0)
+    pc = pw + Rw @ cam_t
     Wp = P.reshape(-1, 3) @ Rc.T + pc
     X, Y, Z = Wp[:, 0], Wp[:, 1], Wp[:, 2]
     good = np.isfinite(D.ravel()) & (D.ravel() > 0.2) & (D.ravel() < 9.5)
@@ -245,7 +250,7 @@ def main():
                     sun_intensity=round(inten, 3), sun_rgb=[round(c, 3) for c in rgb], K=K, K_depth=Kd,
                     t_image=ti, t_pose=tp, R_world_base=Rw.round(6).tolist(), p_world_base=pw.round(4).tolist(),
                     set_pose_ok=bool(ok), teleport_err_m=float(np.hypot(pw[0] - x, pw[1] - y)),
-                    median_height_above_ground=med_hag, labelled_fraction=float(m.mean()), class_pixels=cnt,
+                    cam_t=CAM_T.tolist(), cam_pitch=CAM_PITCH, median_height_above_ground=med_hag, labelled_fraction=float(m.mean()), class_pixels=cnt,
                     world=world)
         json.dump(meta, open(OUT / f'{fid}.json', 'w'), indent=1)
         done += 1

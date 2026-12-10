@@ -348,7 +348,8 @@ def _step_tau(t, y, t0):
     _, d, tau, cc = best
     f = lambda x, p: p[0] + p[1] * np.where(x - d > 0, 1 - np.exp(-(x - d) / max(p[2], 1e-5)), 0.0)
     r = lmfit(f, [cc[0], cc[1], tau], t[post] - t0, y[post])
-    return dict(tau=float(r['p'][2]), se=float(r['se'][2]), dead=d, t90=d + 2.303 * float(r['p'][2]), a=a0, b=float(r['p'][1]))
+    # type-B 1 %: CS/encoder filtering and the slack-string snap make the step not perfectly first-order
+    return dict(tau=float(r['p'][2]), se=float(math.hypot(r['se'][2], 0.01 * r['p'][2])), dead=d, t90=d + 2.303 * float(r['p'][2]), a=a0, b=float(r['p'][1]))
 
 
 def fit_bench(T, ratio_nominal=18.8, v_nom=12.0, wheel_J=1.45e-4, verbose=True):

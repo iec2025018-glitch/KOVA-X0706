@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 
+import cv2
 import numpy as np
 import rclpy
 from geometry_msgs.msg import Twist
@@ -84,6 +85,41 @@ class Probe(Node):
         t = self.t_img_rear.get(self.key(m))
         if t:
             self.lat_rear.append(time.monotonic() - t)
+
+
+def collect_rear(g, L, n=60):
+    """Teleport to test-split poses turned by 180 deg so the REAR camera faces the target; save rear image + pose."""
+    from gz.msgs.camera_info_pb2 import CameraInfo
+    from gz.msgs.image_pb2 import Image as GzImage
+    from capture import img_np, stamp
+    out = HERE / 'dataset' / 'rear'
+    out.mkdir(parents=True, exist_ok=True)
+    box = {}
+    g.node.subscribe(GzImage, '/camera_rear/image', lambda m: box.__setitem__('img', m))
+    g.node.subscribe(CameraInfo, '/camera_rear/camera_info', lambda m: box.__setitem__('ci', m))
+    locs = [l for l in json.load(open(HERE / 'locations.json'))['locations'] if l['split'] == 'test'][:n]
+    k = 0
+    for l in locs:
+        yaw = l['yaw'] + math.pi
+        r, p = terrain_rpy(L, l['x'], l['y'], yaw)
+        g.set_pose(l['x'], l['y'], float(L.ground(l['x'], l['y'])) + 0.03, rot_rpy(r, p, yaw))
+        tt = g.now()
+        ts = time.time()
+        while g.now() < tt + 1.5 and time.time() - ts < 40:
+            time.sleep(0.05)
+        while time.time() - ts < 60 and not ('img' in box and stamp(box['img'].header) >= tt + 1.2):
+            time.sleep(0.05)
+        if 'img' not in box or 'ci' not in box:
+            continue
+        im = box['img']
+        tp, Rw, pw = g.pose_at(stamp(im.header))
+        kk = list(box['ci'].intrinsics.k)
+        cv2.imwrite(str(out / f"{l['id']:04d}_rgb.jpg"), cv2.cvtColor(img_np(im), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95])
+        json.dump(dict(l, K=[kk[0], kk[4], kk[2], kk[5]], R_world_base=Rw.tolist(), p_world_base=pw.tolist(), t_image=stamp(im.header)),
+                  open(out / f"{l['id']:04d}.json", 'w'), indent=1)
+        k += 1
+    print(f'rear frames saved: {k}', flush=True)
+    return k
 
 
 def main():
@@ -167,6 +203,7 @@ def main():
             os.killpg(p_.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
+    rear_frames = collect_rear(g, L) if rear else 0
     lat = np.array(pr.lat) * 1000
     lg = [l for l in log if not math.isnan(l['mu_pred'])]
     e = np.array([l['mu_pred'] - l['mu_true'] for l in lg])
@@ -177,7 +214,7 @@ def main():
                cam_rate_hz=None, mu_mae=float(np.abs(e).mean()) if len(e) else None,
                mu_over_0p1=float(np.mean(e > 0.1)) if len(e) else None, samples=len(e),
                classes_crossed=sorted({l['cls_under'] for l in log}),
-               rear=dict(out_msgs=pr.n_cls_rear, latency_ms_mean=float(np.mean(pr.lat_rear) * 1000) if pr.lat_rear else None) if rear else None,
+               rear=dict(out_msgs=pr.n_cls_rear, frames_saved=rear_frames, latency_ms_mean=float(np.mean(pr.lat_rear) * 1000) if pr.lat_rear else None) if rear else None,
                log=log)
     json.dump(res, open(HERE / 'live_test.json', 'w'), indent=1)
     print(json.dumps({k: v for k, v in res.items() if k != 'log'}, indent=1))

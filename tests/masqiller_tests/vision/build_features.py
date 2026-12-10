@@ -19,8 +19,9 @@ from masqiller_perception import features as F  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 FR = HERE / 'dataset' / 'frames'
-CAM_T = np.array([0.102474, 0.0, 0.506315])
-CAM_PITCH = 0.261799
+# default camera (sensor_mount v2); each frame's json carries the extrinsics it was labelled with
+CAM_T = np.array([0.214974, 0.0, 0.506315])
+CAM_PITCH = 0.523599
 R_BC = F.rot_y(CAM_PITCH) @ F.optical_to_link()
 FULL_P = 32
 MAX_RANGE = 8.0
@@ -34,7 +35,7 @@ def photometric(rgb, rng):
     return np.clip(x * 255, 0, 255).astype(np.uint8)
 
 
-def frame_patches(rgb, lab, depth, K, scale, use_depth=True):
+def frame_patches(rgb, lab, depth, K, scale, use_depth=True, R_BC=R_BC, CAM_T=CAM_T):
     P = int(round(FULL_P * scale))
     r0 = F.first_ground_row(rgb.shape, FULL_P, K, R_BC, CAM_T, MAX_RANGE)
     if scale != 1.0:
@@ -82,9 +83,12 @@ def main():
         dmm = cv2.imread(str(FR / f'{fid}_depth.png'), cv2.IMREAD_UNCHANGED).astype(np.float32)
         depth = np.where(dmm > 0, dmm / 1000.0, np.nan).astype(np.float32)
         K = tuple(m['K'])
+        assert m.get('relabelled'), f'{fid}: run relabel.py first'
+        cam_t = np.array(m['cam_t'])
+        R_bc = F.rot_y(m['cam_pitch']) @ F.optical_to_link()
         variants = [(rgb, 0)] + ([(photometric(rgb, rs), k + 1) for k in range(a.aug)] if m['split'] == 'train' else [])
         for img, ag in variants:
-            X, y, rng, xy, rows, r0 = frame_patches(img, lab, depth, K, a.scale)
+            X, y, rng, xy, rows, r0 = frame_patches(img, lab, depth, K, a.scale, R_BC=R_bc, CAM_T=cam_t)
             keep = (y < 255) & np.isfinite(rng)
             n = int(keep.sum())
             out['X'].append(X[keep]); out['y'].append(y[keep]); out['range'].append(rng[keep]); out['xy'].append(xy[keep])
