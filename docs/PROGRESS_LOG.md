@@ -689,3 +689,12 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   2. no spins while leaning (or ≤ 0.19 rad/s);
   3. a_y = v·wz ≤ 0.36 m/s² on slopes, from odometry, not from the faulty IMU accel.
 - **Defaults** remain bit-identical; the load_balance profile uses orientation tilt because of the IMU accel bug.
+
+### 11 Dec ~03:40: Arc fix verified live; the IMU bug is aliasing, not attenuation
+- **Arc, 0.2 m/s + 0.3 rad/s, new motor_model, live (v330L):**
+  - GT speed 0.195 m/s, yaw rate 0.294 rad/s;
+  - inner/outer ratio 0.493 (ideal);
+  - tau_load 0.015 vs tau_avail 0.09, limited only 5 % of the time;
+  - lateral slip ≤ 0.0016 m/s. **Stall gone.**
+- **Spin:** fine in steady state. About 1 s of limiting at spin start while the modules steer to ±30.5°: the servos saturate at ±1.5 N m and fight, and the mean load exceeds what is available. Known issue; a candidate fix (load from the opposing wheels only) is noted.
+- **IMU:** wheel commands step every 20 ms, making 1-step accel impulses. The gz IMU samples instantaneous accel phase-locked to them, reading 0.38× or 6.7× GT depending on phase (BMI088 chain 2.8×). A real BMI088 low-pass filters this. Fix for the sensor agent: anti-aliased Δv/Δt over each sample period plus the BMI088 filter. Meanwhile the slip agent is hardening its IMU impact gate.
