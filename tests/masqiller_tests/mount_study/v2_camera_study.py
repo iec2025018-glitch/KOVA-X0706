@@ -40,8 +40,11 @@ def parts_v2(w, lift, steer=0.0):
 
 
 # ---------------------------------------------------------------- lidar plane over the moved cradle
+REAR_ONLY = os.environ.get('REAR_ONLY') == '1'      # rerun only the rear-camera section (IMX219-160 choice, 11 Dec)
+if REAR_ONLY:
+    res = json.load(open(os.path.join(OUT, 'v2_camera.json')))
 hmin, lim = -1, None
-for w in WIDTHS:
+for w in (() if REAR_ONLY else WIDTHS):
     for lift in LIFTS:
         T, ps = parts_v2(w, lift)
         Bi = np.linalg.inv(T['base_link'])
@@ -52,10 +55,11 @@ for w in WIDTHS:
             i = need.argmax()
             if need[i] > hmin:
                 hmin, lim = float(need[i]), (n, float(p[i, 2]), float(r[i]))
-print(f'v2 camera: 2D lidar plane at x -0.06 must be >= base z {hmin*1000:.0f} mm ({(hmin+0.12)*1000:.0f} / {(hmin+0.2)*1000:.0f} mm above'
+if not REAR_ONLY:
+  print(f'v2 camera: 2D lidar plane at x -0.06 must be >= base z {hmin*1000:.0f} mm ({(hmin+0.12)*1000:.0f} / {(hmin+0.2)*1000:.0f} mm above'
       f' ground); limiting {lim[0]} top {lim[1]*1000:.0f} mm at r {lim[2]*1000:.0f} mm')
-res['plane_min_v2_base_mm'] = hmin * 1000
-res['plane_limit'] = lim
+  res['plane_min_v2_base_mm'] = hmin * 1000
+  res['plane_limit'] = lim
 
 
 def ground_view(T, ps, cam_xyz, yaw, pitch, hf, vf, lift, w, exclude=('VISION',), rear=False, xs=np.arange(0.0, 2.51, 0.01)):
@@ -109,9 +113,10 @@ def ground_view(T, ps, cam_xyz, yaw, pitch, hf, vf, lift, w, exclude=('VISION',)
                 parts=[(n, round(v, 2)) for n, v in in_view], cam_height=float(origin[2] + lift))
 
 
-print('\n== D435i v2 (front edge, 30 deg) ground view, all widths ==')
-res['d435i_v2'] = {}
-for w in WIDTHS:
+if not REAR_ONLY:
+    print('\n== D435i v2 (front edge, 30 deg) ground view, all widths ==')
+    res['d435i_v2'] = {}
+for w in (() if REAR_ONLY else WIDTHS):
     for lift in LIFTS:
         T, ps = parts_v2(w, lift)
         for cn, (hf, vf) in (('depth', (87, 58)), ('colour', (69, 42))):
@@ -120,14 +125,22 @@ for w in WIDTHS:
             print(f'  {cn:6s} w {w:+.3f} lift {lift:.2f}: centre from {r["centre_from"]}, full track from {r["full_track_from"]} m;'
                   f' 0.3-2 m seen {r["pct_0p3_2"]:.0f} %; robot in image {r["robot_in_image_pct"]:.1f} % {r["parts"]}')
 
-print('\n== rear camera (Pi Camera Module 3 Wide) ground view behind the rear face (x -0.20) ==')
-res['rear'] = {}
+print('\n== rear camera ground view behind the rear face (x -0.20) ==')
+res.setdefault('rear', {})
 FOVS = {'16:9 640x360 (102x67)': (102.0, 67.0), '4:3 640x480 (83x67)': (82.9, 67.0)}
-for zc in (0.300, 0.250):
+PITCHES = (20, 30, 40)
+ZS = (0.300, 0.250)
+if REAR_ONLY:
+    # IMX219 160 deg (diagonal) lens on Jetson CSI: equidistant-like, ~128 x 96 deg (H x V) at 4:3. The sim camera is a pinhole
+    # matched on the vertical: 640x480, HFOV 112 deg -> VFOV 96 deg (the image corners reach less far sideways than the lens).
+    FOVS = {'IMX219-160 pinhole 640x480 (112x96)': (112.0, 96.0), 'IMX219-160 lens (128x96)': (128.0, 96.0)}
+    PITCHES = (15, 20, 25, 30)
+    ZS = (0.300,)
+for zc in ZS:
     for w in WIDTHS:
         for lift in LIFTS:
             T, ps = st.parts(w, lift)
-            for pitch in (20, 30, 40):
+            for pitch in PITCHES:
                 for fn, (hf, vf) in FOVS.items():
                     r = ground_view(T, ps, np.array([-0.210, 0.0, zc]), math.pi, pitch, hf, vf, lift, w, exclude=(), rear=True)
                     key = f'z{zc:.3f}|p{pitch}|{fn}|w{w:+.3f}|lift{lift:.2f}'

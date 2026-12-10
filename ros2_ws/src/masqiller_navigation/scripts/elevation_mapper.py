@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""Robot-centred rolling elevation map from the front D435i depth image (roadmap B4).
+
+Input
+  /camera/depth/image_raw (+ camera_info)   depth image (32FC1 m or 16UC1 mm), frame camera_optical_frame
+  /imu/data (attitude_topic)                roll / pitch only (the EKF runs in 2D mode, so TF has no tilt)
+  /odometry/filtered                        body twist, integrated with roll/pitch for the base height z
+  TF odom -> base_footprint (EKF, planar), base_footprint -> camera_optical_frame (static)
+
+Map (frame odom, rows = y, cols = x, square, rolls with the robot)
+  height     variance-weighted (1D Kalman) fusion of the highest point per cell and frame; a new reading
+             outside the gate (> gate_sigma sigma and > gate_min_m) replaces the cell (moved / newly seen object)
+  variance   sigma = depth_sigma0 + depth_k * d^2 (+ attitude error * d), grows with time (process noise)
+  slope_deg  from the median central-difference gradient in a slope_window x slope_window window (robust to
+             steps: a kerb is a step, not a slope)
+  step_m     max - min of the 3 x 3 neighbourhood (10 cm) minus the rise the median gradient explains
+  rough_m    std of the height minus its 5 x 5 box mean (ramps cancel)
+  grad_x/y   median gradient (dz/dx, dz/dy) for direction-dependent (uphill) costs
+
+Output
+  /elevation_map/cells   sensor_msgs/PointCloud2, one point per known cell: x y z(height) variance slope_deg
+                         step_m rough_m grad_x grad_y (frame odom); consumed by masqiller_terrain_layer
+  /elevation_map/height  nav_msgs/OccupancyGrid, height for RViz (0..100 = height_vis_min..max)
+  /elevation_map/stats   std_msgs/String (JSON): timing, cells, base z
+"""
+import json
+import math
+import time
+import warnings
+
+import numpy as np
+import rclpy
+from nav_msgs.msg import OccupancyGrid, Odometry
+from rclpy.duration import Duration
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from rclpy.time import Time
+from sensor_msgs.msg import CameraInfo, Image, Imu, PointCloud2, PointField
+from std_msgs.msg import String
+import tf2_ros
+
+FIELDS = ('x', 'y', 'z', 'variance', 'slope_deg', 'step_m', 'rough_m', 'grad_x', 'grad_y')
+
+
+def quat_to_R(x, y, z, w):
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def rpy_to_R(r, p, y):
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    return np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+                     [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+                     [-sp, cp * sr, cp * cr]])
+
+
+def windows(a, k, fill=np.nan):
+    """k x k sliding windows of a 2D array (same shape output, NaN padded): shape (H, W, k*k)."""
+    p = k // 2
+    ap = np.pad(a, p, mode='constant', constant_values=fill)
+    w = np.lib.stride_tricks.sliding_window_view(ap, (k, k))
+    return w.reshape(a.shape[0], a.shape[1], k * k)
+
+
+def win_nanmedian(w):
+    """median over the last axis ignoring NaN (sort-based, ~7x faster than np.nanmedian)."""
+    s = np.sort(w, axis=2)
+    c = np.isfinite(w).sum(2)
+    lo = np.maximum((c - 1) // 2, 0)[..., None]
+    hi = np.maximum(c // 2, 0)[..., None]
+    m = 0.5 * (np.take_along_axis(s, lo, 2)[..., 0] + np.take_along_axis(s, hi, 2)[..., 0])
+    m[c == 0] = np.nan
+    return m
+
+
+def box_nanmean(a, k):
+    """NaN-aware k x k box mean via integral images."""
+    p = k // 2
+    v = np.isfinite(a)
+    s = np.pad(np.where(v, a, 0.0), p)
+    c = np.pad(v.astype(np.float64), p)
+    S = np.pad(s.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    C = np.pad(c.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    H, W = a.shape
+    ss = S[k:k + H, k:k + W] - S[:H, k:k + W] - S[k:k + H, :W] + S[:H, :W]
+    cc = C[k:k + H, k:k + W] - C[:H, k:k + W] - C[k:k + H, :W] + C[:H, :W]
+    with np.errstate(invalid='ignore', divide='ignore'):
+        return np.where(cc > 0, ss / np.maximum(cc, 1), np.nan), cc
+
+
+class ElevationMapper(Node):
+    def __init__(self):
+        super().__init__('elevation_mapper')
+        P = lambda n, v: self.declare_parameter(n, v).value  # noqa: E731
+        self.map_frame = P('map_frame', 'odom')
+        self.base_frame = P('base_frame', 'base_footprint')
+        self.size = P('size_m', 8.0)
+        self.res = P('resolution', 0.05)
+        self.recenter = P('recenter_distance', 0.5)
+        self.max_rate = P('max_update_rate', 6.0)        # depth frames fused per second (max)
+        self.pub_rate = P('publish_rate', 4.0)
+        self.stride = P('pixel_stride', 4)
+        self.min_range = P('min_range', 0.25)
+        self.max_range = P('max_range', 4.0)
+        self.sigma0 = P('depth_sigma0', 0.003)
+        self.depth_k = P('depth_k', 0.004)               # D435-like: sigma ~ k d^2 (1.6 cm at 2 m)
+        self.att_sigma = math.radians(P('attitude_sigma_deg', 0.15))
+        self.q_time = P('process_noise', 2.0e-6)          # variance growth, m^2/s
+        self.gate_sigma = P('gate_sigma', 3.0)
+        self.gate_min = P('gate_min_m', 0.03)
+        self.min_z = P('min_height_rel', -1.0)            # points outside this band (rel. to base) are dropped
+        self.max_z = P('max_height_rel', 0.6)
+        self.self_box = P('self_filter_box', [-0.30, 0.30, -0.50, 0.50])   # base frame x0 x1 y0 y1
+        self.slope_win = P('slope_window', 7)
+        self.rough_win = P('rough_window', 5)
+        self.use_att = P('use_attitude', True)
+        self.integrate_z = P('integrate_z', True)
+        self.vis_min, self.vis_max = P('height_vis_min', -0.3), P('height_vis_max', 0.5)
+        depth_topic = P('depth_topic', '/camera/depth/image_raw')
+        info_topic = P('info_topic', '/camera/depth/camera_info')
+        att_topic = P('attitude_topic', '/imu/data')
+        odom_topic = P('odom_topic', '/odometry/filtered')
+
+        self.N = int(round(self.size / self.res))
+        self.h = np.full((self.N, self.N), np.nan)
+        self.v = np.full((self.N, self.N), np.nan)
+        self.ox = self.oy = None             # map lower-left corner (odom)
+        self.rays = None
+        self.rp = (0.0, 0.0)
+        self.z = 0.0
+        self.last_odom_t = None
+        self.last_fuse = 0.0
+        self.last_t = None
+        self.T_bc = None
+        self.stats = dict(frames=0, fuse_ms=0.0, layers_ms=0.0, points=0, tf_fail=0)
+        self.tfb = tf2_ros.Buffer(cache_time=Duration(seconds=10))
+        self.tfl = tf2_ros.TransformListener(self.tfb, self)
+        self.create_subscription(CameraInfo, info_topic, self.on_info, qos_profile_sensor_data)
+        self.create_subscription(Image, depth_topic, self.on_depth, qos_profile_sensor_data)
+        self.create_subscription(Imu, att_topic, self.on_imu, qos_profile_sensor_data)
+        self.create_subscription(Odometry, odom_topic, self.on_odom, 20)
+        self.pub_cells = self.create_publisher(PointCloud2, '/elevation_map/cells', 2)
+        self.pub_grid = self.create_publisher(OccupancyGrid, '/elevation_map/height', 2)
+        self.pub_stats = self.create_publisher(String, '/elevation_map/stats', 2)
+        self.create_timer(1.0 / self.pub_rate, self.publish)
+        self.get_logger().info(f'elevation map {self.N}x{self.N} @ {self.res} m in {self.map_frame}, depth {depth_topic}')
+
+    # ------------------------------------------------------------------ inputs
+    def on_info(self, m):
+        if self.rays is not None and self.rays[0] == (m.width, m.height):
+            return
+        fx, fy, cx, cy = m.k[0], m.k[4], m.k[2], m.k[5]
+        u = np.arange(self.stride // 2, m.width, self.stride)
+        v = np.arange(self.stride // 2, m.height, self.stride)
+        uu, vv = np.meshgrid(u, v)
+        r = np.stack([(uu - cx) / fx, (vv - cy) / fy, np.ones_like(uu, dtype=float)], -1).reshape(-1, 3)
+        self.rays = ((m.width, m.height), u, v, r)
+        self.get_logger().info(f'depth intrinsics {m.width}x{m.height} fx {fx:.1f}: {len(r)} rays per frame')
+
+    def on_imu(self, m):
+        q = m.orientation
+        if q.x == 0 and q.y == 0 and q.z == 0 and q.w == 0:
+            return
+        self.rp = (math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)),
+                   math.asin(max(-1.0, min(1.0, 2 * (q.w * q.y - q.z * q.x)))))
+
+    def on_odom(self, m):
+        t = Time.from_msg(m.header.stamp).nanoseconds * 1e-9
+        if self.last_odom_t is not None and self.integrate_z:
+            dt = min(max(t - self.last_odom_t, 0.0), 0.2)
+            r, p = self.rp
+            vx, vy = m.twist.twist.linear.x, m.twist.twist.linear.y
+            self.z += (-math.sin(p) * vx + math.cos(p) * math.sin(r) * vy) * dt
+        self.last_odom_t = t
+
+    # ------------------------------------------------------------------ fusion
+    def roll_to(self, x, y):
+        half = self.size / 2
+        if self.ox is None:
+            self.ox, self.oy = round((x - half) / self.res) * self.res, round((y - half) / self.res) * self.res
+            return
+        dx, dy = x - (self.ox + half), y - (self.oy + half)
+        if math.hypot(dx, dy) < self.recenter:
+            return
+        sx, sy = int(round(dx / self.res)), int(round(dy / self.res))
+        for a in (self.h, self.v):
+            a[:] = np.roll(a, (-sy, -sx), axis=(0, 1))
+            if sy > 0:
+                a[-sy:, :] = np.nan
+            elif sy < 0:
+                a[:-sy, :] = np.nan
+            if sx > 0:
+                a[:, -sx:] = np.nan
+            elif sx < 0:
+                a[:, :-sx] = np.nan
+        self.ox += sx * self.res
+        self.oy += sy * self.res
+
+    def on_depth(self, m):
+        now = time.monotonic()
+        if self.rays is None or now - self.last_fuse < 1.0 / self.max_rate:
+            return
+        self.last_fuse = now
+        t0 = time.perf_counter()
+        (W, H), us, vs, rays = self.rays
+        if (m.width, m.height) != (W, H):
+            return
+        if m.encoding == '32FC1':
+            img = np.frombuffer(m.data, dtype=np.float32).reshape(H, m.step // 4)[:, :W]
+            d = img[np.ix_(vs, us)].reshape(-1).astype(np.float64)
+        elif m.encoding in ('16UC1', 'mono16'):
+            img = np.frombuffer(m.data, dtype=np.uint16).reshape(H, m.step // 2)[:, :W]
+            d = img[np.ix_(vs, us)].reshape(-1).astype(np.float64) * 1e-3
+        else:
+            self.get_logger().warn(f'unsupported depth encoding {m.encoding}', throttle_duration_sec=10.0)
+            return
+        ok = np.isfinite(d) & (d > self.min_range) & (d < self.max_range)
+        if not ok.any():
+            return
+        d = d[ok]
+        pc = rays[ok] * d[:, None]           # optical frame
+        stamp = Time.from_msg(m.header.stamp)
+        try:
+            if self.T_bc is None:
+                tr = self.tfb.lookup_transform(self.base_frame, m.header.frame_id, Time()).transform
+                self.T_bc = (quat_to_R(tr.rotation.x, tr.rotation.y, tr.rotation.z, tr.rotation.w),
+                             np.array([tr.translation.x, tr.translation.y, tr.translation.z]))
+            try:
+                tb = self.tfb.lookup_transform(self.map_frame, self.base_frame, stamp,
+                                               timeout=Duration(seconds=0.05)).transform
+            except tf2_ros.ExtrapolationException:
+                tb = self.tfb.lookup_transform(self.map_frame, self.base_frame, Time()).transform
+        except Exception as e:  # noqa: BLE001
+            self.stats['tf_fail'] += 1
+            self.get_logger().warn(f'tf: {e}', throttle_duration_sec=5.0)
+            return
+        Rbc, tbc = self.T_bc
+        pb = pc @ Rbc.T + tbc                # base frame (body)
+        x0, x1, y0, y1 = self.self_box
+        keep = ~((pb[:, 0] > x0) & (pb[:, 0] < x1) & (pb[:, 1] > y0) & (pb[:, 1] < y1))
+        q = tb.rotation
+        yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+        r, p = self.rp if self.use_att else (0.0, 0.0)
+        Rw = rpy_to_R(r, p, yaw)
+        tw = np.array([tb.translation.x, tb.translation.y, self.z + tb.translation.z])
+        pw = pb[keep] @ Rw.T + tw
+        d = d[keep]
+        zrel = pw[:, 2] - tw[2]
+        band = (zrel > self.min_z) & (zrel < self.max_z)
+        pw, d = pw[band], d[band]
+        self.roll_to(tw[0], tw[1])
+        ix = np.floor((pw[:, 0] - self.ox) / self.res).astype(np.int64)
+        iy = np.floor((pw[:, 1] - self.oy) / self.res).astype(np.int64)
+        inb = (ix >= 0) & (ix < self.N) & (iy >= 0) & (iy < self.N)
+        ix, iy, z, d = ix[inb], iy[inb], pw[inb, 2], d[inb]
+        var = (self.sigma0 + self.depth_k * d * d) ** 2 + (self.att_sigma * d) ** 2
+        flat = iy * self.N + ix
+        zmax = np.full(self.N * self.N, -np.inf)
+        np.maximum.at(zmax, flat, z)
+        vmin = np.full(self.N * self.N, np.inf)
+        np.minimum.at(vmin, flat, var)
+        cells = np.nonzero(np.isfinite(zmax))[0]
+        zm, vm = zmax[cells], vmin[cells]
+        # time-based process noise on the whole map
+        tnow = stamp.nanoseconds * 1e-9
+        if self.last_t is not None:
+            self.v += self.q_time * max(0.0, tnow - self.last_t)
+        self.last_t = tnow
+        hf, vf = self.h.reshape(-1), self.v.reshape(-1)
+        h0, v0 = hf[cells], vf[cells]
+        new = ~np.isfinite(h0)
+        gate = np.maximum(self.gate_sigma * np.sqrt(np.where(new, 0, v0) + vm), self.gate_min)
+        reset = new | (np.abs(zm - h0) > gate)
+        kal = ~reset
+        hn = np.where(reset, zm, (vm * h0 + v0 * zm) / (v0 + vm))
+        vn = np.where(reset, vm, v0 * vm / (v0 + vm))
+        hf[cells], vf[cells] = hn, vn
+        self.stats['frames'] += 1
+        self.stats['points'] = int(len(z))
+        self.stats['cells_updated'] = int(len(cells))
+        self.stats['cells_reset'] = int(reset.sum() - new.sum())
+        self.stats['cells_kalman'] = int(kal.sum())
+        self.stats['fuse_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
+
+    # ------------------------------------------------------------------ layers + output
+    def layers(self, h):
+        r = self.res
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)
+            gx = np.full_like(h, np.nan)
+            gy = np.full_like(h, np.nan)
+            gx[:, 1:-1] = (h[:, 2:] - h[:, :-2]) / (2 * r)
+            gy[1:-1, :] = (h[2:, :] - h[:-2, :]) / (2 * r)
+            k = self.slope_win
+            gxm = win_nanmedian(windows(gx, k))
+            gym = win_nanmedian(windows(gy, k))
+            g = np.hypot(gxm, gym)
+            slope = np.degrees(np.arctan(g))
+            w3 = windows(h, 3)
+            n3 = np.sum(np.isfinite(w3), axis=2)
+            mm = np.nanmax(w3, axis=2) - np.nanmin(w3, axis=2)
+            expl = 2 * r * (np.abs(np.nan_to_num(gxm)) + np.abs(np.nan_to_num(gym)))
+            step = np.where(n3 >= 2, np.maximum(mm - expl, 0.0), np.nan)
+            mean, cnt = box_nanmean(h, self.rough_win)
+            det = h - mean
+            m2, _ = box_nanmean(det * det, self.rough_win)
+            rough = np.sqrt(m2)
+        return gxm, gym, slope, step, rough
+
+    def publish(self):
+        if self.ox is None:
+            return
+        t0 = time.perf_counter()
+        known = np.isfinite(self.h)
+        rows, cols = np.nonzero(known.any(1))[0], np.nonzero(known.any(0))[0]
+        if len(rows) == 0:
+            return
+        pad = self.slope_win
+        r0, r1 = max(rows[0] - pad, 0), min(rows[-1] + pad + 1, self.N)
+        c0, c1 = max(cols[0] - pad, 0), min(cols[-1] + pad + 1, self.N)
+        full = [np.full_like(self.h, np.nan) for _ in range(5)]
+        for f, a in zip(full, self.layers(self.h[r0:r1, c0:c1])):
+            f[r0:r1, c0:c1] = a
+        gxm, gym, slope, step, rough = full
+        iy, ix = np.nonzero(known)
+        n = len(iy)
+        stamp = self.get_clock().now().to_msg()
+        arr = np.zeros((n, len(FIELDS)), dtype=np.float32)
+        arr[:, 0] = self.ox + (ix + 0.5) * self.res
+        arr[:, 1] = self.oy + (iy + 0.5) * self.res
+        arr[:, 2] = self.h[known]
+        arr[:, 3] = self.v[known]
+        for c, a in ((4, slope), (5, step), (6, rough), (7, gxm), (8, gym)):
+            arr[:, c] = a[known]
+        msg = PointCloud2()
+        msg.header.frame_id, msg.header.stamp = self.map_frame, stamp
+        msg.height, msg.width = 1, n
+        msg.fields = [PointField(name=f, offset=4 * i, datatype=PointField.FLOAT32, count=1) for i, f in enumerate(FIELDS)]
+        msg.is_bigendian, msg.point_step, msg.row_step, msg.is_dense = False, 4 * len(FIELDS), 4 * len(FIELDS) * n, False
+        msg.data = arr.tobytes()
+        self.pub_cells.publish(msg)
+        self.stats['layers_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
+        self.stats['cells_known'] = int(n)
+        self.stats['base_z'] = round(self.z, 4)
+        self.stats['roll_pitch_deg'] = [round(math.degrees(a), 2) for a in self.rp]
+        if self.pub_grid.get_subscription_count():
+            g = OccupancyGrid()
+            g.header = msg.header
+            g.info.resolution = float(self.res)
+            g.info.width = g.info.height = self.N
+            g.info.origin.position.x, g.info.origin.position.y = float(self.ox), float(self.oy)
+            g.info.origin.orientation.w = 1.0
+            v = np.clip((self.h - self.vis_min) / (self.vis_max - self.vis_min) * 100, 0, 100)
+            g.data = np.where(known, v, -1).astype(np.int8).reshape(-1).tolist()
+            self.pub_grid.publish(g)
+        self.pub_stats.publish(String(data=json.dumps(self.stats)))
+
+
+def main():
+    rclpy.init()
+    n = ElevationMapper()
+    try:
+        rclpy.spin(n)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        n.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

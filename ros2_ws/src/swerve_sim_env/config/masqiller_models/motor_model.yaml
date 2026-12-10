@@ -78,7 +78,7 @@ motor_model:
   max_winding_c: 120.0               # class-E insulation; only flagged in /motor_model/state
 
   # --- other battery loads (all uncalibrated: placeholder) ---
-  electronics_w: 12.0           # SBC + MCU + sensors, constant power
+  electronics_w: 22.0            # Jetson Orin Nano ~15 W typ (7-25 W) + D435i ~3.5 W + RPLIDAR A1 ~2.5 W + Teensy/IMUs/ToF ~1 W (user compute choice 11 Dec 2026; uncalibrated: datasheet)
   servo_supply_v: 6.0           # steering hobby servos through a BEC
   servo_bec_efficiency: 0.85
   servo_idle_a: 0.010           # per servo

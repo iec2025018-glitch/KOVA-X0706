@@ -274,6 +274,18 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 
 - **PID tuning started (offline pre-tune, agent).** Wheel-speed PI with back-EMF feed-forward and anti-windup, for the ESP32 + L298N + LiPo + JGB37 (330 rpm vs 107 rpm). Tested in a 1 kHz simulator built on the motor model: encoder quantisation, PWM, battery sag, slope and kerb loads, ±30 % plant uncertainty. Output: gains, margins, plots and ESP32 reference code (`masqiller_tests/pid/`). The steppers (steering, lifts) run open loop, so they need no PID. Final gains come after the motor bench test.
 
+- **Compute chosen by us (the user left it open, asking for the best research results):**
+  - **Jetson Orin Nano Super 8 GB** as the main computer: its GPU runs deep terrain segmentation and GPU elevation mapping, and it runs straight off the 3S LiPo.
+  - **Teensy 4.1** for real time: 4 hardware quadrature decoders (one per wheel), 1 kHz loops, micro-ROS.
+
+  Recommended, not yet decided by the user: replace the L298N with a MOSFET driver that has current sensing (VNH5019 class). It avoids the ~2.5 V drop and gives a motor-torque estimate for stuck detection. The PID agent is comparing the two.
+
+  Electronics load in the model raised to 22 W. The mount and PID agents were updated.
+- **Started:**
+  - stuck/slip detection (B5/D3, agent, gate: < 0.5 s to flag a stuck wheel);
+  - the RQ5 open-source paper draft (JOSS + a ROSCon proposal, agent);
+  - the report / roadmap / PDF update (agent).
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|

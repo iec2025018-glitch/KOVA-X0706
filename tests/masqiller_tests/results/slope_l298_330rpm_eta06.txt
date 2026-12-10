@@ -1,3 +1,9 @@
 world up after 7s
 controllers active: 6/6
 5 {'progress_m': 0.762, 'creep_mm': 0.0, 'max_pitch_deg': 6.4, 'outcome': 'success', 'mean_batt_a': 2.83}
+10 {'progress_m': 0.275, 'creep_mm': 0.0, 'max_pitch_deg': 12.4, 'outcome': 'stall', 'mean_batt_a': 3.82}
+15 {'progress_m': 0.197, 'creep_mm': 0.0, 'max_pitch_deg': 18.2, 'outcome': 'stall', 'mean_batt_a': 3.87}
+20 {'progress_m': 0.065, 'creep_mm': 0.0, 'max_pitch_deg': 17.3, 'outcome': 'stall', 'mean_batt_a': 3.92}
+25 {'progress_m': 0.0, 'creep_mm': 0.0, 'max_pitch_deg': 15.4, 'outcome': 'stall', 'mean_batt_a': 3.75}
+REPORT {"case": "l298_330rpm_eta06", "slopes": {"5": {"progress_m": 0.762, "creep_mm": 0.0, "max_pitch_deg": 6.4, "outcome": "success", "mean_batt_a": 2.83}, "10": {"progress_m": 0.275, "creep_mm": 0.0, "max_pitch_deg": 12.4, "outcome": "stall", "mean_batt_a": 3.82}, "15": {"progress_m": 0.197, "creep_mm": 0.0, "max_pitch_deg": 18.2, "outcome": "stall", "mean_batt_a": 3.87}, "20": {"progress_m": 0.065, "creep_mm": 0.0, "max_pitch_deg": 17.3, "outcome": "stall", "mean_batt_a": 3.92}, "25": {"progress_m": 0.0, "creep_mm": 0.0, "max_pitch_deg": 15.4, "outcome": "stall", "mean_batt_a": 3.75}}}
+./harness_w.sh: line 25: 307194 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1

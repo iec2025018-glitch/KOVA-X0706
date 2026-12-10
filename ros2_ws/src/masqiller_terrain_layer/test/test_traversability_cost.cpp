@@ -1,0 +1,29 @@
+#include <gtest/gtest.h>
+#include <cmath>
+#include "masqiller_terrain_layer/traversability_cost.hpp"
+
+using masqiller_terrain_layer::CellTerrain;
+using masqiller_terrain_layer::TraversabilityModel;
+static const float NaN = std::nanf("");
+
+TEST(Cost, StepLethal) {
+  TraversabilityModel m;
+  EXPECT_EQ(m.cost({0.0f, 0.06f, 0.0f, NaN}, 22.0), 254);
+  EXPECT_EQ(m.cost({0.0f, 0.01f, 0.0f, NaN}, 22.0), 0);
+  EXPECT_GT(m.cost({0.0f, 0.04f, 0.0f, NaN}, 22.0), 100);
+}
+TEST(Cost, SlopeLimitFollowsWidth) {
+  TraversabilityModel m;
+  EXPECT_NEAR(m.slopeLimit(-0.12, 0.0), 18.0, 1e-9);   // narrow: side slope limits
+  EXPECT_NEAR(m.slopeLimit(-0.12, 0.08), 13.0, 1e-9);
+  EXPECT_NEAR(m.slopeLimit(0.0, 0.0), 24.0, 1e-9);     // mid: fore/aft limits
+  EXPECT_NEAR(m.slopeLimit(0.108, 0.08), 20.0, 1e-9);
+  EXPECT_EQ(m.cost({17.0f, 0.0f, 0.0f, NaN}, m.slopeLimit(-0.12, 0.0)), 254);
+  EXPECT_LT(m.cost({17.0f, 0.0f, 0.0f, NaN}, m.slopeLimit(0.0, 0.0)), 254);
+}
+TEST(Cost, Uphill) {
+  TraversabilityModel m;
+  EXPECT_EQ(m.cost({6.0f, 0.0f, 0.0f, -6.0f}, 24.0), m.cost({6.0f, 0.0f, 0.0f, NaN}, 24.0));
+  EXPECT_GT(m.cost({6.0f, 0.0f, 0.0f, 6.0f}, 24.0), m.cost({6.0f, 0.0f, 0.0f, -6.0f}, 24.0));
+  EXPECT_LT(m.cost({9.0f, 0.0f, 0.0f, 9.0f}, 24.0), 253);
+}
