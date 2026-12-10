@@ -215,7 +215,6 @@ class SafetyCore:
             self.estop_source = ''
         msg = ('cleared: ' + ', '.join(cleared) if cleared else 'nothing cleared') + \
               ('; still latched: ' + '; '.join(f'{k} ({v})' for k, v in keep.items()) if keep else '')
-        self.events.append((LEVEL_WARN if keep else LEVEL_OK, 'reset ' + msg))
         return not keep, msg
 
     # ---------------------------------------------------------------- step

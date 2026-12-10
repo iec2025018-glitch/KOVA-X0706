@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""reconfig_policy: target track width and ride height for masqiller (roadmap D2; anticipation E3).
+
+Decision logic: reconfig_core.py (features from the elevation map + live state -> width, height, speed limit).
+
+Inputs
+  /elevation_map/cells        sensor_msgs/PointCloud2 (elevation_mapper.py, frame odom): terrain ahead
+  TF odom -> base_footprint   robot pose (map frame of the cells)
+  /joint_states               measured width (width_left/right_joint) and lifts; steering angles
+  /steering_controller/commands  steering targets (width changes are held while a module swings)
+  imu_topic (/imu/data)       roll / pitch (proprioceptive side slope)
+  /stability/margin_deg, /stability/state   live tip margin (stability_guard.py)
+  /terrain/wheel_states       per-wheel OK / SLIPPING / STUCK / HANGING / BLOCKED (terrain_proprioception.py)
+  /perception/mu_ahead        std_msgs/Float32 friction ahead (masqiller_perception; NaN / stale = mu_default)
+  /perception/terrain_ahead   vision_msgs/Classification (optional: a no-go class ahead is flagged)
+  travel_topic (/cmd_vel)     direction of travel (the last non-zero command, latched while stopped)
+  /reconfig/command           std_msgs/String JSON from the behaviour tree: {"mode": "auto" | "hold" | "set",
+                              "width": m, "height": m, "heading": rad (odom, optional travel direction hint)}
+Outputs
+  /track_width_offset         std_msgs/Float64 (through stability_guard.py when it runs: no narrowing at low margin)
+  /ride_height                std_msgs/Float64: the base of corner_leveler.py (it adds the lean / load-balance
+                              corrections on top; per-corner overrides go through lift_arbiter.py)
+  /reconfig/speed_limit       std_msgs/Float64 m/s (the BT caps its velocity commands with it)
+  /reconfig/ready             std_msgs/Bool: measured configuration = target
+  /reconfig/status            std_msgs/String JSON: target, flags, reasons, active requirements, features summary
+Parameters: reconfig_core.DEFAULTS (mode anticipatory | reactive | fixed, ...), plus imu_topic, travel_topic,
+  rate (Hz), tip_from_urdf (bool), mu_timeout_s.
+"""
+import json
+import math
+import os
+import sys
+
+import numpy as np
+import rclpy
+from geometry_msgs.msg import Twist
+from rclpy.duration import Duration
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.time import Time
+from sensor_msgs.msg import Imu, JointState, PointCloud2
+from std_msgs.msg import Bool, Float32, Float64, Float64MultiArray, String
+import tf2_ros
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import reconfig_core as rc  # noqa: E402
+
+LIFTS = ('front_left_lift_joint', 'front_right_lift_joint', 'rear_left_lift_joint', 'rear_right_lift_joint')
+STEERS = ('front_left_steer_joint', 'front_right_steer_joint', 'rear_left_steer_joint', 'rear_right_steer_joint')
+FIELDS = ('x', 'y', 'z', 'variance', 'slope_deg', 'step_m', 'rough_m', 'grad_x', 'grad_y')
+
+
+def cloud_to_cells(m):
+    names = [f.name for f in m.fields]
+    if not all(f in names for f in ('x', 'y', 'z', 'step_m', 'rough_m', 'grad_x', 'grad_y')):
+        return None
+    n = m.width * m.height
+    if n == 0:
+        return None
+    arr = np.frombuffer(bytes(m.data), dtype=np.float32).reshape(n, m.point_step // 4)
+    off = {f.name: f.offset // 4 for f in m.fields}
+    return {k: arr[:, off[k]].astype(np.float64) for k in FIELDS if k in off}
+
+
+class ReconfigPolicy(Node):
+    def __init__(self):
+        super().__init__('reconfig_policy')
+        P = {}
+        for k, v in rc.DEFAULTS.items():
+            P[k] = self.declare_parameter(k, v).value
+        self.pol = rc.Policy(P)
+        self.P = self.pol.P
+        self.rate = self.declare_parameter('rate', 5.0).value
+        imu_topic = self.declare_parameter('imu_topic', '/imu/data').value
+        travel_topic = self.declare_parameter('travel_topic', '/cmd_vel').value
+        self.mu_timeout = self.declare_parameter('mu_timeout_s', 1.0).value
+        self.map_timeout = self.declare_parameter('map_timeout_s', 2.0).value
+        self.steer_gate = self.declare_parameter('swing_gate_rad', 0.3).value
+        self.frame_map = self.declare_parameter('map_frame', 'odom').value
+        self.frame_base = self.declare_parameter('base_frame', 'base_footprint').value
+        self.no_go = set(self.declare_parameter('no_go_classes', ['riverbed']).value)
+        self.cells = None; self.t_cells = None
+        self.js = {}; self.steer_cmd = None
+        self.rp = None; self.margin = None; self.guard_state = None
+        self.ws = None; self.mu = None; self.t_mu = None; self.ahead = None
+        self.heading_body = None              # last travel direction in the body frame
+        self.heading_hint = None              # odom-frame heading from the BT
+        self.v = 0.0
+        self.cmd = {}
+        self.target = None                    # (w, h) last published
+        self.tf = tf2_ros.Buffer(cache_time=Duration(seconds=5))
+        self.tfl = tf2_ros.TransformListener(self.tf, self)
+        self.tip_ready = False
+        self.create_subscription(PointCloud2, '/elevation_map/cells', self.on_cells, 2)
+        self.create_subscription(JointState, '/joint_states', self.on_js, 20)
+        self.create_subscription(Float64MultiArray, '/steering_controller/commands', self.on_steer, 10)
+        self.create_subscription(Imu, imu_topic, self.on_imu, 20)
+        self.create_subscription(Float64, '/stability/margin_deg', lambda m: setattr(self, 'margin', m.data), 10)
+        self.create_subscription(String, '/stability/state', lambda m: setattr(self, 'guard_state', m.data), 10)
+        self.create_subscription(String, '/terrain/wheel_states', self.on_ws, 10)
+        self.create_subscription(Float32, '/perception/mu_ahead', self.on_mu, 5)
+        try:
+            from vision_msgs.msg import Classification
+            self.create_subscription(Classification, '/perception/terrain_ahead', self.on_ahead, 5)
+        except ImportError:
+            pass
+        self.create_subscription(Twist, travel_topic, self.on_travel, 10)
+        self.create_subscription(String, '/reconfig/command', self.on_command, 10)
+        qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        if self.declare_parameter('tip_from_urdf', True).value:
+            self.create_subscription(String, '/robot_description', self.on_description, qos)
+        self.pub_w = self.create_publisher(Float64, '/track_width_offset', 10)
+        self.pub_h = self.create_publisher(Float64, '/ride_height', 10)
+        self.pub_v = self.create_publisher(Float64, '/reconfig/speed_limit', 10)
+        self.pub_r = self.create_publisher(Bool, '/reconfig/ready', 10)
+        self.pub_s = self.create_publisher(String, '/reconfig/status', 10)
+        self.create_timer(1.0 / self.rate, self.tick)
+        self.get_logger().info(f"reconfig_policy mode {self.P['mode']}, lookahead "
+                               f"{self.P['lookahead'] if self.P['mode'] == 'anticipatory' else self.P['reactive_reach']} m")
+
+    # ---------------------------------------------------------------- inputs
+    def on_description(self, m):
+        if self.tip_ready:
+            return
+        try:
+            sys.path.insert(0, self._desc_scripts())
+            import tip_model
+            mdl = tip_model.TipModel(m.data)
+            widths = [-0.12, -0.09, -0.06, -0.03, 0.0, 0.027, 0.054, 0.081, 0.108]
+            lifts = [0.0, 0.02, 0.04, 0.06, 0.08]
+            self.pol.tip = rc.TipTable(mdl.table(widths, lifts), widths, lifts)
+            self.tip_ready = True
+            t = self.pol.tip
+            self.get_logger().info('tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: '
+                                   f'{t.side_tip(-0.12, 0):.1f} / {t.side_tip(0, 0):.1f} / {t.side_tip(0.108, 0):.1f} deg')
+        except Exception as e:  # noqa: BLE001
+            self.get_logger().warning(f'tip limits from the URDF failed ({e}); analytic A7 fallback in use')
+            self.tip_ready = True
+
+    @staticmethod
+    def _desc_scripts():
+        try:
+            from ament_index_python.packages import get_package_prefix
+            return os.path.join(get_package_prefix('masqiller_description'), 'lib', 'masqiller_description')
+        except Exception:  # noqa: BLE001
+            return os.path.expanduser('~/ros2_ws/src/masqiller_description/scripts')
+
+    def on_cells(self, m):
+        c = cloud_to_cells(m)
+        if c is not None:
+            self.cells = c
+            self.t_cells = self.get_clock().now()
+
+    def on_js(self, m):
+        for i, n in enumerate(m.name):
+            self.js[n] = m.position[i]
+
+    def on_steer(self, m):
+        if len(m.data) == 4:
+            self.steer_cmd = list(m.data)
+
+    def on_imu(self, m):
+        q = m.orientation
+        self.rp = (math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)),
+                   math.asin(max(-1.0, min(1.0, 2 * (q.w * q.y - q.z * q.x)))))
+
+    def on_ws(self, m):
+        try:
+            self.ws = json.loads(m.data)
+        except ValueError:
+            pass
+
+    def on_mu(self, m):
+        if math.isfinite(m.data):
+            self.mu, self.t_mu = float(m.data), self.get_clock().now()
+
+    def on_ahead(self, m):
+        try:
+            best = max(m.results, key=lambda r: r.score)
+            self.ahead = (best.class_id, float(best.score))
+        except ValueError:
+            self.ahead = None
+
+    def on_travel(self, m):
+        sp = math.hypot(m.linear.x, m.linear.y)
+        self.v = sp
+        if sp > 0.02:
+            self.heading_body = math.atan2(m.linear.y, m.linear.x)
+
+    def on_command(self, m):
+        try:
+            self.cmd = json.loads(m.data)
+        except ValueError:
+            return
+        if 'heading' in self.cmd and self.cmd['heading'] is not None:
+            self.heading_hint = float(self.cmd['heading'])
+
+    # ---------------------------------------------------------------- helpers
+    def pose(self):
+        try:
+            t = self.tf.lookup_transform(self.frame_map, self.frame_base, Time())
+        except (tf2_ros.LookupException, tf2_ros.ConnectivityException, tf2_ros.ExtrapolationException):
+            return None
+        q = t.transform.rotation
+        yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+        return (t.transform.translation.x, t.transform.translation.y, yaw)
+
+    def measured(self):
+        wl, wr = self.js.get('width_left_joint'), self.js.get('width_right_joint', self.js.get('width_left_joint'))
+        w = None if wl is None else 0.5 * (wl + wr)
+        ls = [self.js[k] for k in LIFTS if k in self.js]
+        h = min(ls) if ls else None              # the leveler only raises corners above the base: min = base
+        return w, h
+
+    def swinging(self):
+        if self.steer_cmd is None or not all(k in self.js for k in STEERS):
+            return False
+        return max(abs(c - self.js[k]) for c, k in zip(self.steer_cmd, STEERS)) > self.steer_gate
+
+    def worst_edge(self):
+        if self.rp is None:
+            return None
+        r, p = self.rp
+        # tilt toward each edge relative to that edge's tip limit (roll > 0: left side up -> tips to the right, '-y')
+        w, h = self.measured()
+        w, h = w or 0.0, h or 0.0
+        t = self.pol.tip
+        m_side = t.side_tip(w, h) - abs(math.degrees(r))
+        m_fore = t.fore_tip(w, h) - abs(math.degrees(p))
+        if m_side <= m_fore:
+            return '-y' if r > 0 else '+y'
+        return '+x' if p > 0 else '-x'
+
+    # ---------------------------------------------------------------- decision
+    def tick(self):
+        now = self.get_clock().now()
+        w_m, h_m = self.measured()
+        if w_m is None or h_m is None:
+            return
+        bins, summary = None, {}
+        pose = self.pose()
+        fresh = self.cells is not None and (now - self.t_cells).nanoseconds * 1e-9 < self.map_timeout
+        if self.P['mode'] != 'fixed' and fresh and pose is not None:
+            if self.heading_hint is not None and self.cmd.get('heading') is not None:
+                heading = self.heading_hint
+            elif self.heading_body is not None:
+                heading = pose[2] + self.heading_body
+            else:
+                heading = pose[2]
+            P = dict(self.P)
+            P['half_track_home'] = self.P['half_track_home']
+            bins, _ = rc.features(self.cells, pose, heading, P)
+            summary = self.summarize(bins)
+        mu = self.mu if (self.t_mu is not None and (now - self.t_mu).nanoseconds * 1e-9 < self.mu_timeout) else None
+        states = (self.ws or {}).get('states') or []
+        st = dict(w=w_m, h=h_m, v=self.v, margin=self.margin, worst_edge=self.worst_edge(),
+                  roll_deg=math.degrees(self.rp[0]) if self.rp else None,
+                  pitch_deg=math.degrees(self.rp[1]) if self.rp else None, mu=mu,
+                  slip_count=sum(1 for s in states if s == 'SLIPPING'),
+                  stuck=any(s in ('STUCK', 'HANGING', 'BLOCKED') for s in states), cmd=self.cmd)
+        if self.target is not None:
+            st['w_target'], st['h_target'] = self.target
+        out = self.pol.decide(bins, st)
+        flags = set(out['flags'])
+        if not fresh and self.P['mode'] != 'fixed':
+            flags.add('no_map')
+        if self.ahead and self.ahead[0] in self.no_go and self.ahead[1] > 0.5:
+            flags.add('no_go_ahead')
+        w, h = out['width'], out['height']
+        # hysteresis, and no width change while a steering module swings (the width feed-forward of the driver
+        # assumes the modules point where they are told)
+        if self.target is not None:
+            w0, h0 = self.target
+            if abs(w - w0) < self.P['hysteresis_w']:
+                w = w0
+            if abs(h - h0) < self.P['hysteresis_h']:
+                h = h0
+            if w != w0 and self.swinging():
+                w = w0
+                flags.add('width_hold_swing')
+        self.target = (w, h)
+        self.pub_w.publish(Float64(data=float(w)))
+        self.pub_h.publish(Float64(data=float(h)))
+        self.pub_v.publish(Float64(data=float(out['speed_limit'])))
+        ready = abs(w_m - w) < self.P['hysteresis_w'] + 0.002 and abs(h_m - h) < self.P['hysteresis_h'] + 0.002
+        self.pub_r.publish(Bool(data=bool(ready)))
+        status = dict(t=round(now.nanoseconds * 1e-9, 2), mode=self.P['mode'], width=w, height=h,
+                      measured=[round(w_m, 4), round(h_m, 4)], speed_limit=out['speed_limit'], ready=ready,
+                      t_remaining=out['t_remaining'], flags=sorted(flags), reasons=out['reasons'], caps=out['caps'],
+                      margin=None if self.margin is None else round(self.margin, 1), mu=mu, features=summary,
+                      active=out['active'][:6])
+        self.pub_s.publish(String(data=json.dumps(status)))
+
+    @staticmethod
+    def summarize(bins):
+        """compact view of the bins for logging: maxima over 0-1 m and 1-2.5 m ahead."""
+        out = {}
+        for name, lo, hi in (('near', -0.35, 1.0), ('far', 1.0, 3.0)):
+            sel = [b for b in bins if lo <= b['u'] < hi and b.get('n', 0) > 0]
+            if not sel:
+                continue
+            f = lambda k: [b[k] for b in sel if k in b and isinstance(b[k], float) and math.isfinite(b[k])]  # noqa: E731
+            out[name] = dict(
+                side=round(max(f('side_deg'), key=abs), 1) if f('side_deg') else None,
+                grade=round(max(f('grade_deg'), key=abs), 1) if f('grade_deg') else None,
+                step=round(max(f('step_m'), key=abs), 3) if f('step_m') else None,
+                rough=round(max(f('rough_m')), 3) if f('rough_m') else None,
+                gap=round(min(f('gap_m')), 3) if f('gap_m') else None,
+                hole=round(max([b.get('hole_m', 0.0) for b in sel]), 2))
+        return out
+
+
+def main():
+    rclpy.init()
+    n = ReconfigPolicy()
+    try:
+        rclpy.spin(n)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()

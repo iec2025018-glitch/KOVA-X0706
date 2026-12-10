@@ -1,0 +1,53 @@
+world: soil_test
+note: soil zones of soil_test.sdf; box = [xmin, xmax, ymin, ymax] (m, world); sink
+  = collision depth (m)
+soils:
+  compact_sand:
+    base: firm_sand
+    phi_deg: 38.0
+    K: 0.004
+    n1: 0.0
+    source: 'VERIFICATION soil (not literature): firm_sand with phi 38 deg, K 4 mm,
+      n1 0; chosen so that masqiller has DP > 0 and the coupling can be checked over
+      a full DP-slip curve'
+zones:
+- name: bed_firm
+  soil: firm_sand
+  box:
+  - 0.0
+  - 8.0
+  - -1.0
+  - 1.0
+  sink: 0.00219
+- name: bed_compact
+  soil: compact_sand
+  box:
+  - 0.0
+  - 8.0
+  - -5.0
+  - -3.0
+  sink: 0.00219
+- name: bed_loose
+  soil: loose_sand
+  box:
+  - 0.0
+  - 8.0
+  - 3.0
+  - 5.0
+  sink: 0.02948
+- name: bed_clay
+  soil: clay
+  box:
+  - 0.0
+  - 8.0
+  - 7.0
+  - 9.0
+  sink: 0.00253
+- name: strip_loose
+  soil: loose_sand
+  box:
+  - -3.95
+  - -1.0
+  - 0.16
+  - 0.32
+  sink: 0.02948

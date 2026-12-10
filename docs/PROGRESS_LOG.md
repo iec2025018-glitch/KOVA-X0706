@@ -523,3 +523,19 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - **Gaps I sent back:**
   1. Turning (sideways) acceleration is missing from the static tip numbers.
   2. Lift speed limits how fast levelling can follow a slope change, so the margin may dip when entering a side slope. If it does, the agent recommends a slope-entry speed limit.
+
+### 11 Dec ~02:35: Stage F final Teensy 4.1 pin map (42/42)
+- **Pins:**
+  - encoders: 0/1, 2/3, 7/8, 30/31
+  - VNH PWM: 4, 5, 6, 9 (20 kHz); current sense: A0-A3; EN/DIAG: 36/37 (one per board)
+  - stepper EN: 10; BMI088 SPI: 11-13
+  - AS5600 I2C: 18/19 + mux reset 23; INA226 I2C: 24/25
+  - VBAT: 20; E-stop sense: 21
+  - STEP: 22, 26-29, 32-35
+  - 74HC595 chain: 38-41 (/OE on 41 with a pull-up)
+- **Agent correction to my review:** TMC2209 EN is active-low, so stepper EN gets a pull-UP; motor INA/INB/PWM get pull-downs. Accepted.
+- **I2C:** about 41 % bus use, so the lifts stay at 250 Hz.
+- **Follow-ups I sent:**
+  1. The stepper driver (TMC2209) is an assumption the user must confirm; EN polarity becomes a compile-time option.
+  2. SD-socket pins 42-47 are kept as spare and debug pins.
+  3. The E-stop must cut motor power in hardware (relay on VNH VIN and stepper VMOT, normally-closed contact). Pin 21 only senses it. Same requirement sent to the safety-layer agent.
