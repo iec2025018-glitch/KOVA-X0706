@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Electronics space reservation (MOUNT_STUDY.md 8): candidate boxes (base_link) for the 3S LiPo, Pi 5 + fan, ESP32,
+"""Electronics space reservation (MOUNT_STUDY.md 8): candidate boxes (base_link) for the 3S LiPo, Jetson Orin Nano devkit, Teensy 4.1,
 2 x L298N, the three BMI088 boards and the rear camera are checked against every CAD visual mesh at all widths, lift 0 / 80
 and steer 0 / 90 deg (exact triangle-box separating-axis test, 3 mm clearance). Reports the distances from each L298N to each
 IMU, the masses' CoG shift and the new IMU lever arms. Sim-only reservation: no CAD change."""
@@ -18,20 +18,23 @@ CLEAR = 0.003
 # name: (centre xyz base_link, size xyz, mass kg)
 BOXES = {
     'lipo_3s':   ((0.000, 0.000, -0.030), (0.155, 0.050, 0.040), 0.30),     # up to 5000 mAh (~155 x 48 x 38); 190-400 g
-    'pi5_fan':   ((-0.130, 0.000, 0.020), (0.100, 0.070, 0.030), 0.070),
-    'esp32':     ((-0.060, 0.000, 0.012), (0.055, 0.028, 0.012), 0.010),
+    'jetson':    ((-0.140, 0.000, 0.020), (0.103, 0.0905, 0.035), 0.175),  # Orin Nano Super devkit incl. heatsink + fan
+    'teensy41':  ((-0.050, 0.000, 0.012), (0.061, 0.018, 0.012), 0.005),   # long axis along x, next to the IMU plate
     'l298n_l':   ((0.150, 0.110, 0.020), (0.043, 0.043, 0.027), 0.030),
     'l298n_r':   ((0.150, -0.110, 0.020), (0.043, 0.043, 0.027), 0.030),
     'imu_a':     ((0.000, 0.000, 0.030), (0.025, 0.020, 0.005), 0.0),
     'imu_b':     ((0.000, 0.030, 0.030), (0.020, 0.025, 0.005), 0.0),
     'imu_c':     ((0.000, -0.030, 0.030), (0.005, 0.025, 0.020), 0.0),
-    'cam_rear':  ((-0.212, 0.000, 0.300), (0.012, 0.025, 0.024), 0.004),
+    'cam_rear':  ((-0.212, 0.000, 0.300), (0.012, 0.025, 0.025), 0.004),
 }
 ALT = {   # alternatives tried when a box is blocked
-    'pi5_fan': [((-0.130, 0.000, 0.040), None), ((-0.130, 0.000, 0.200), None), ((-0.130, 0.000, 0.270), None)],
-    'esp32': [((-0.060, 0.000, 0.040), None), ((-0.070, 0.000, 0.200), None)],
-    'l298n_l': [((0.150, 0.110, 0.040), None), ((0.150, 0.110, 0.200), None), ((0.160, 0.140, 0.250), None)],
-    'l298n_r': [((0.150, -0.110, 0.040), None), ((0.150, -0.110, 0.200), None), ((0.160, -0.140, 0.250), None)],
+    'jetson': [((-0.140, 0.000, 0.040), None), ((-0.140, 0.000, 0.100), None), ((-0.140, 0.000, 0.200), None),
+               ((-0.140, 0.000, 0.280), None), ((0.150, 0.000, 0.020), None), ((0.150, 0.000, 0.200), None)],
+    'teensy41': [((-0.050, 0.000, 0.040), None), ((0.000, 0.000, 0.012), None), ((-0.060, 0.060, 0.012), None)],
+    'l298n_l': [((0.150, 0.110, 0.040), None), ((0.150, 0.110, 0.200), None), ((0.160, 0.140, 0.250), None),
+                ((0.150, 0.150, 0.020), None), ((-0.150, 0.150, 0.020), None)],
+    'l298n_r': [((0.150, -0.110, 0.040), None), ((0.150, -0.110, 0.200), None), ((0.160, -0.140, 0.250), None),
+                ((0.150, -0.150, 0.020), None), ((-0.150, -0.150, 0.020), None)],
     'imu_a': [((0.000, 0.000, 0.200), None)], 'imu_b': [((0.000, 0.030, 0.200), None)], 'imu_c': [((0.000, -0.030, 0.200), None)],
     'lipo_3s': [((0.000, 0.000, -0.025), (0.105, 0.035, 0.025))],
 }

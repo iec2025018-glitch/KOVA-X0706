@@ -25,8 +25,8 @@ r'''# ---------------- mount-study options (~/swerve_metrics/masqiller_tests/mou
 # imu_config:=auto (triple with v2, single with v1) | single: one IMU on imu_link -> /imu/data | triple: three BMI088
 #   (imu_{a,b,c}_link, /imu/{a,b,c}/data, 200 Hz, datasheet noise) PLUS the legacy imu_link -> /imu/data |
 #   triple_only: the three BMI088 without the legacy IMU (for when the fusion node publishes /imu/data).
-# camera_rear:=auto (true with v2) | true | false: rear Pi Camera Module 3 Wide, /camera_rear/image_raw.
-# electronics:=false (default) | true: reserved masses for the LiPo, Pi 5, ESP32 and 2 x L298N as fixed boxes.
+# camera_rear:=auto (true with v2) | true | false: rear IMX219 160 deg CSI camera, /camera_rear/image_raw.
+# electronics:=false (default) | true: reserved masses for the LiPo, Jetson Orin Nano devkit, Teensy 4.1 and 2 x L298N.
 V2_OBS_PITCH = math.radians(-4.0)
 V2_CLIFF_PITCH = math.radians(60.0)
 TOF_HALF = {'v1': (0.2356, 0.2356), 'v2': (0.1745, 0.1309)}     # (obstacle, cliff) half FoV, rad
@@ -65,9 +65,9 @@ CAM1_XYZ = [x for (n, _, x, _) in SENSOR_FRAMES if n == 'camera_link'][0]
 CAM2_XYZ = CAM1_XYZ + np.array([0.1125, 0.0, 0.0]); CAM2_PITCH = math.radians(30.0)
 CAM_M = _tf_pitch(CAM2_XYZ, CAM2_PITCH) @ np.linalg.inv(_tf_pitch(CAM1_XYZ, CAM_PITCH))
 V2_FRAMES['camera_link'] = (CAM2_XYZ, np.array([0.0, CAM2_PITCH, 0.0]))
-# rear camera (Raspberry Pi Camera Module 3 Wide, sim only): rear face centre, 300 mm above base_link (420 / 500 mm above
-# ground at lift 0 / 80), looking backwards, pitched 30 deg down.
-REAR_CAM = ((-0.212, 0.0, 0.300), (0.0, math.radians(30.0), math.pi))
+# rear camera (IMX219 with a 160 deg diagonal lens on the Jetson CSI port, sim only): rear face centre, 300 mm above
+# base_link (420 / 500 mm above ground at lift 0 / 80), looking backwards, pitched 20 deg down.
+REAR_CAM = ((-0.212, 0.0, 0.300), (0.0, math.radians(20.0), math.pi))
 # electronics:=true reserved masses (MOUNT_STUDY.md 8): name -> (xyz base_link, box size, mass or None = battery_mass arg, material)
 ELEC = {'lipo': ((0.0, 0.0, -0.030), (0.155, 0.050, 0.040), None, 'rubber'),
         'pi5': ((-0.130, 0.0, 0.020), (0.100, 0.070, 0.030), 0.070, 'printed'),
@@ -89,17 +89,18 @@ w('                     deck front edge, 30 deg down) | v1 (the CAD mount: ident
 w('       lidar: auto (2d with v2, l2 with v1) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link) | l2 (Unitree L2 3D, /lidar/points)')
 w('       imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,')
 w('                   /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)')
-w('       camera_rear: auto (true with v2) | true | false: rear camera (Pi Camera Module 3 Wide), /camera_rear/image_raw')
-w('       electronics: false | true: LiPo (battery_mass kg), Pi 5, ESP32, 2 x L298N as fixed boxes (MOUNT_STUDY.md 8) -->')
+w('       camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw')
+w('       electronics: false | true: 3S LiPo (battery_mass kg), Jetson Orin Nano devkit, Teensy 4.1, 2 x L298N as fixed boxes')
+w('                    with mass (MOUNT_STUDY.md 8) -->')
 w('  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>')
 w('  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>')
 w('  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>')
 w('  <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>')
 w('  <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>')
 w('  <xacro:arg name="battery_mass" default="0.30"/>')
-w('  <!-- rear camera: Pi Camera Module 3 Wide (IMX708, 102 x 67 deg at the native 16:9). 640 x 360 keeps the full 102 deg;')
-w('       640 x 480 crops the sensor to 4:3 (83 deg, set camera_rear_hfov 1.447). -->')
-for an, av in (('camera_rear_width', '640'), ('camera_rear_height', '360'), ('camera_rear_hfov', '1.7802'), ('camera_rear_rate', '15')):
+w('  <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with')
+w('       HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->')
+for an, av in (('camera_rear_width', '640'), ('camera_rear_height', '480'), ('camera_rear_hfov', '1.9548'), ('camera_rear_rate', '15')):
     w('  <xacro:arg name="%s" default="%s"/>' % (an, av))
 w('  <!-- 2D lidar: SLAMTEC RPLIDAR A1M8, datasheet values (uncalibrated): 360 deg, 0.15-12 m, 8000 samples/s, 5.5 Hz typ')
 w('       (1-10 Hz) -> ~1450 samples per turn (0.25 deg); accuracy ~1 % of range <= 3 m, 2 % 3-5 m, 2.5 % beyond;')
@@ -194,7 +195,7 @@ rep("""w('  <joint name="camera_optical_joint" type="fixed"><parent link="camera
 r"""w('  <joint name="camera_optical_joint" type="fixed"><parent link="camera_link"/><child link="camera_optical_frame"/><origin xyz="0 0 0" rpy="%s"/></joint>' % vec((-math.pi / 2, 0, -math.pi / 2)))
 w('  <xacro:if value="${cam_rear}">')
 w('  <link name="camera_rear_link">')
-w('    <visual><origin xyz="0.006 0 0" rpy="0 0 0"/><geometry><box size="0.012 0.025 0.024"/></geometry><material name="sensor"/></visual>')
+w('    <visual><origin xyz="-0.006 0 0" rpy="0 0 0"/><geometry><box size="0.012 0.025 0.025"/></geometry><material name="sensor"/></visual>')
 w('  </link>')
 w('  <joint name="camera_rear_link_joint" type="fixed"><parent link="base_link"/><child link="camera_rear_link"/><origin xyz="%s" rpy="%s"/></joint>' % (vec(REAR_CAM[0]), vec(REAR_CAM[1])))
 w('  <link name="camera_rear_optical_frame"/>')
@@ -241,7 +242,7 @@ rep("""a('  <gazebo reference="imu_link">')
 a('    <sensor name="imu" type="imu"><gz_frame_id>imu_link</gz_frame_id><topic>imu</topic><update_rate>100</update_rate><always_on>true</always_on></sensor>')
 a('  </gazebo>')""",
 r"""a('  <xacro:if value="${cam_rear}">')
-a('  <!-- rear camera, Raspberry Pi Camera Module 3 Wide (sim only; pinhole, no lens distortion): gz camera_rear/image +')
+a('  <!-- rear camera, IMX219 160 deg CSI module (sim only; pinhole, no lens distortion): gz camera_rear/image +')
 a('       camera_rear/camera_info -> ROS /camera_rear/image_raw, /camera_rear/camera_info; header frame camera_rear_optical_frame -->')
 a('  <gazebo reference="camera_rear_link">')
 a('    <sensor name="camera_rear" type="camera">')

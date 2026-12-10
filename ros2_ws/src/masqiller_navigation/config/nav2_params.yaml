@@ -1,7 +1,10 @@
 # Nav2 for the masqiller swerve rover (workflow phase 6 / roadmap C1, C4). Holonomic: MPPI Omni + Smac 2D.
 # Frames: map (slam_toolbox) -> odom (EKF) -> base_footprint. Twist (unstamped) on /cmd_vel to swerve_driver.
-# Footprint: home track width (width offset 0). The corner lift carriages / ToF pods reach x +-0.21..0.23,
-# y +-0.35, so the rectangle is 0.48 x 0.72 m. A dynamic footprint (roadmap C3) replaces it later.
+# Footprint: the static value is the home track width (width offset 0): the corner lift carriages / ToF pods reach
+# x +-0.21..0.23, y +-0.35, so the rectangle is 0.48 x 0.72 m. footprint_publisher.py (nav.launch.py footprint:=true)
+# replaces it from the measured width joints on /local_costmap/footprint and /global_costmap/footprint (roadmap C3).
+# Terrain (roadmap B4/C2): elevation_mapper.py (D435i depth -> /elevation_map/cells) feeds terrain_layer
+# (masqiller_terrain_layer::TraversabilityLayer) in both costmaps; it sees kerbs/steps/slopes 0.5-4 m ahead.
 # Sim vs real: only use_sim_time (nav.launch.py sim:=true|false).
 
 bt_navigator:
@@ -11,7 +14,9 @@ bt_navigator:
     odom_topic: /odometry/filtered
     bt_loop_duration: 10
     filter_duration: 0.3
-    default_server_timeout: 20
+    # BT service/action call timeout (ms). The default 20 ms made ValidatePath -> planner_server/is_path_valid time
+    # out on the loaded laptop ("Node timed out while executing service call to is_path_valid", nav runs 1-4).
+    default_server_timeout: 300
     wait_for_service_timeout: 1000
     navigators: ["navigate_to_pose", "navigate_through_poses"]
     navigate_to_pose:
@@ -148,7 +153,7 @@ local_costmap:
       resolution: 0.05
       footprint: "[[0.24, 0.36], [0.24, -0.36], [-0.24, -0.36], [-0.24, 0.36]]"
       footprint_padding: 0.02
-      plugins: ["obstacle_layer", "tof_layer", "cliff_layer", "inflation_layer"]
+      plugins: ["obstacle_layer", "tof_layer", "cliff_layer", "terrain_layer", "inflation_layer"]
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: true
@@ -191,6 +196,33 @@ local_costmap:
           clearing: false
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
+      terrain_layer:                    # D435i elevation map -> step / slope / uphill / roughness cost (C2)
+        plugin: "masqiller_terrain_layer::TraversabilityLayer"
+        enabled: true
+        cells_topic: /elevation_map/cells
+        joint_states_topic: /joint_states
+        step_free_m: 0.02
+        step_lethal_m: 0.05             # climbable step < 50 mm (60 mm is the design target, not yet shown in C3)
+        slope_free_deg: 5.0
+        slope_margin_deg: 2.0           # lethal at (stability limit - 2 deg)
+        # A1/A7 tilt test: fore/aft 24/22/20 deg at lift 0/0.04/0.08 m; side slope narrow 18 (lift 0) / 13 (lift max),
+        # mid/wide ~30. The layer uses min(fore/aft, side) for the measured width/lift (any heading possible).
+        foreaft_lift_m: [0.0, 0.04, 0.08]
+        foreaft_limit_deg: [24.0, 22.0, 20.0]
+        side_width_offset_m: [-0.12, 0.0, 0.108]
+        side_limit_deg_lift0: [18.0, 30.0, 30.0]
+        side_limit_deg_liftmax: [13.0, 30.0, 30.0]
+        lift_max_m: 0.08
+        # real JGB37 drive motors hold only ~4-8 deg of climb: grade along robot->cell direction, cost (not lethal)
+        uphill_free_deg: 4.0
+        uphill_full_deg: 8.0
+        uphill_cost: 180.0
+        uphill_lethal: false
+        rough_free_m: 0.01
+        rough_full_m: 0.04
+        rough_cost: 120.0
+        max_cost: 200.0
+        footprint_clearing_enabled: true
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 4.0
@@ -213,7 +245,7 @@ global_costmap:
       track_unknown_space: true
       footprint: "[[0.24, 0.36], [0.24, -0.36], [-0.24, -0.36], [-0.24, 0.36]]"
       footprint_padding: 0.02
-      plugins: ["static_layer", "obstacle_layer", "tof_layer", "cliff_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "tof_layer", "cliff_layer", "terrain_layer", "inflation_layer"]
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: true
@@ -259,6 +291,33 @@ global_costmap:
           clearing: false
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
+      terrain_layer:                    # D435i elevation map -> step / slope / uphill / roughness cost (C2)
+        plugin: "masqiller_terrain_layer::TraversabilityLayer"
+        enabled: true
+        cells_topic: /elevation_map/cells
+        joint_states_topic: /joint_states
+        step_free_m: 0.02
+        step_lethal_m: 0.05             # climbable step < 50 mm (60 mm is the design target, not yet shown in C3)
+        slope_free_deg: 5.0
+        slope_margin_deg: 2.0           # lethal at (stability limit - 2 deg)
+        # A1/A7 tilt test: fore/aft 24/22/20 deg at lift 0/0.04/0.08 m; side slope narrow 18 (lift 0) / 13 (lift max),
+        # mid/wide ~30. The layer uses min(fore/aft, side) for the measured width/lift (any heading possible).
+        foreaft_lift_m: [0.0, 0.04, 0.08]
+        foreaft_limit_deg: [24.0, 22.0, 20.0]
+        side_width_offset_m: [-0.12, 0.0, 0.108]
+        side_limit_deg_lift0: [18.0, 30.0, 30.0]
+        side_limit_deg_liftmax: [13.0, 30.0, 30.0]
+        lift_max_m: 0.08
+        # real JGB37 drive motors hold only ~4-8 deg of climb: grade along robot->cell direction, cost (not lethal)
+        uphill_free_deg: 4.0
+        uphill_full_deg: 8.0
+        uphill_cost: 180.0
+        uphill_lethal: false
+        rough_free_m: 0.01
+        rough_full_m: 0.04
+        rough_cost: 120.0
+        max_cost: 200.0
+        footprint_clearing_enabled: true
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 4.0
@@ -375,7 +434,7 @@ collision_monitor:
       max_height: 1.0
       enabled: true
 
-# Not yet configured (roadmap C2, traversability layer): limits measured in the A1/A7 tilt test for that layer.
+# Traversability layer (roadmap C2, terrain_layer above) uses the limits measured in the A1/A7 tilt test:
 #   Max slope fore/aft (weak axis, 281 mm wheelbase, width does not help): 24 / 22 / 20 deg at lift 0 / 0.04 / 0.08;
 #   lethal >= 25 deg fore/aft (flipped end-over-end at ~41 deg nose-down on Rubicon).
 #   Side slope: narrow track 18 / 16 / 13 deg; mid/wide ~30 deg (<= 20 deg on loose ground).

@@ -7,6 +7,7 @@ Needs swerve_odometry with publish_tf false (spawn arg odom_tf:=false), robot_st
   imu_orientation:=true     also fuse yaw from /imu/data_filtered (default: wheel twist + gyro rate only)
   scan_impl:=pointcloud_to_laserscan   use the official package once installed (same parameters)
   tof:=false                no ToF clouds
+  lidar:=2d                 RPLIDAR A1M8 publishes /scan itself: no cloud_to_scan (SLAM then uses /scan)
 """
 import os
 
@@ -38,7 +39,7 @@ def setup(context):
                            remappings=[('odometry/filtered', '/odometry/filtered')]),
              Node(package=PKG, executable='lifecycle_activate.py', name='ekf_activate', output='screen',
                   parameters=[{'node_names': ['ekf_filter_node']}])]
-    if arg('scan') == 'true':
+    if arg('scan') == 'true' and arg('lidar') != '2d':
         impl = arg('scan_impl')
         pkg, exe = (PKG, 'cloud_to_scan.py') if impl == 'python' else ('pointcloud_to_laserscan',
                                                                         'pointcloud_to_laserscan_node')
@@ -66,5 +67,7 @@ def generate_launch_description():
         DeclareLaunchArgument('scan_impl', default_value='python',
                               description='python (cloud_to_scan.py) | pointcloud_to_laserscan'),
         DeclareLaunchArgument('tof', default_value='true', description='ToF obstacle/cliff clouds'),
+        DeclareLaunchArgument('lidar', default_value=os.environ.get('MASQILLER_LIDAR', 'l2'),
+                              description='l2: /scan + /scan_slam from /lidar/points; 2d: /scan comes from the RPLIDAR'),
         OpaqueFunction(function=setup),
     ])

@@ -31,7 +31,7 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 ## Waiting on you
 
 - GitHub: done. Ask iec2025005-hue to accept the invitation (email or github.com/notifications).
-- Motors: answered (JGB37-520 12 V 330 rpm; NEMA 17 PR42HS40-1504-D; driver L298N; battery 3S LiPo; compute Raspberry Pi + ESP32). Still useful: the LiPo capacity (mAh), and if possible a quick bench test of one drive motor (stall current and torque) with `tests/masqiller_tests/a5/fit_motor.py`.
+- Motors: answered (JGB37-520 12 V 330 rpm; NEMA 17 PR42HS40-1504-D; driver Pololu Dual VNH5019 ×2 (replacing the L298N, 11 Dec); battery 3S LiPo; compute Jetson Orin Nano Super + Teensy 4.1). Still useful: the LiPo capacity (mAh), and if possible a quick bench test of one drive motor (stall current and torque) with `tests/masqiller_tests/a5/fit_motor.py`.
 - IMU: answered (11 Dec): **3 × BMI088**, cross-checked. Still needed: how they connect (SPI/I2C to which board).
 - 2D lidar: answered (11 Dec): **RPLIDAR A1M8** (360°, 0.15–12 m, 8000 samples/s, 5.5 Hz, USB serial at 115200 baud). Driver: no apt package for ROS Lyrical was found here, so build Slamtec `sllidar_ros2` from source in ~/ros2_ws/src when the lidar is connected.
 - Sensor mounting decisions (from the audit, details in `masqiller_bringup/docs/SENSOR_MOUNTS.md`):
@@ -285,6 +285,13 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   - stuck/slip detection (B5/D3, agent, gate: < 0.5 s to flag a stuck wheel);
   - the RQ5 open-source paper draft (JOSS + a ROSCon proposal, agent);
   - the report / roadmap / PDF update (agent).
+
+- **Motor drivers replaced (user approved): 2 × Pololu Dual VNH5019.**
+  - MOSFET bridge with about 0.05 Ω loss instead of the L298N's ~2.5 V drop.
+  - 12 A continuous per channel, and a current-sense output (0.14 V/A) for a per-wheel torque estimate.
+  - The VNH2SP30 "Monster Moto" module is an equivalent if the Pololu board is hard to buy.
+
+  The motor model now has driver presets (`driver: l298n | vnh5019`). It switches to vnh5019 automatically once the running L298N slope ladder finishes, and the same 4 motors then re-run (before/after comparison). The PID, mount and slip agents were updated: the VNH5019 is the primary plant, and current is a first-class input for stuck detection.
 
 ### Problems and fixes
 | Problem | Cause | Fix |

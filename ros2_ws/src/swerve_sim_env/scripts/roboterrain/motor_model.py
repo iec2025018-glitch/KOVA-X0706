@@ -230,6 +230,10 @@ class MotorModel(Node):
                                 'motor_model.yaml')
         cfg = yaml.safe_load(open(path))
         self.c = c = cfg['motor_model']; self.var = var_over or c['variant']
+        # driver preset (drivers: in the yaml) overrides driver_drop_v / driver_resistance_ohm / current_limit_a
+        self.driver = c.get('driver', '')
+        if self.driver:
+            c.update(cfg.get('drivers', {})[self.driver])
         variant = cfg['variants'][self.var]
         self.enabled = bool(c.get('enabled', True)); self.share = c.get('load_sharing', 'common')
         self.dt_nom = 1.0 / float(c.get('rate_hz', 100.0))
@@ -330,7 +334,7 @@ class MotorModel(Node):
         bs.cell_temperature = [float('nan')] * b.ns; bs.location = 'masqiller (sim A5 model)'; bs.serial_number = 'sim'
         self.pub_b.publish(bs)
         mx = self.c.get('max_winding_c', 120.0)
-        st = dict(t=round(now, 3), variant=self.var, enabled=self.enabled,
+        st = dict(t=round(now, 3), variant=self.var, driver=self.driver, enabled=self.enabled,
                   v_batt=round(b.v, 3), i_batt=round(b.i, 3), soc=round(b.soc, 5), ah_used=round(b.ah_used, 5),
                   bms_cut=b.cut, mass_kg=round(self.mass, 3), loads_a={k: round(v, 3) for k, v in self.loads.items()},
                   req=[round(v, 3) for v in (self.req or [0.0] * 4)],

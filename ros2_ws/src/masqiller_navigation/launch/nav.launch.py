@@ -3,6 +3,8 @@
   ros2 launch masqiller_navigation nav.launch.py sim:=true                  # + SLAM map (slam.launch.py)
   ros2 launch masqiller_navigation nav.launch.py sim:=true slam:=false      # map -> odom from elsewhere
   ros2 launch masqiller_navigation nav.launch.py sim:=true localization:=true   # also EKF + /scan + ToF
+  terrain:=true (default)   elevation_mapper.py (D435i) + footprint_publisher.py (terrain.launch.py)
+  lidar:=l2|2d              l2: /scan from /lidar/points (cloud_to_scan); 2d: RPLIDAR /scan used directly
 
 Command chain: controller_server -> cmd_vel_nav -> velocity_smoother -> cmd_vel_smoothed -> collision_monitor
 -> /cmd_vel (geometry_msgs/Twist) -> swerve_driver. Not started (not needed now): route, docking,
@@ -57,11 +59,19 @@ def setup(context):
     if arg('localization') == 'true':
         out.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'localization.launch.py')),
-            launch_arguments={'sim': arg('sim')}.items()))
+            launch_arguments={'sim': arg('sim'), 'lidar': arg('lidar')}.items()))
     if arg('slam') == 'true':
         out.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'slam.launch.py')),
-            launch_arguments={'sim': arg('sim')}.items()))
+            launch_arguments={'sim': arg('sim'), 'lidar': arg('lidar')}.items()))
+    if arg('terrain') == 'true':
+        out.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'terrain.launch.py')),
+            launch_arguments={'sim': arg('sim'), 'footprint': arg('footprint')}.items()))
+    elif arg('footprint') == 'true':
+        out.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'terrain.launch.py')),
+            launch_arguments={'sim': arg('sim'), 'elevation': 'false'}.items()))
     return out
 
 
@@ -73,6 +83,12 @@ def generate_launch_description():
         DeclareLaunchArgument('slam', default_value='true', description='run slam_toolbox (map -> odom) as well'),
         DeclareLaunchArgument('localization', default_value='false',
                               description='also start localization.launch.py (EKF + /scan + ToF)'),
+        DeclareLaunchArgument('terrain', default_value='true',
+                              description='elevation map from the D435i depth for the terrain_layer (terrain.launch.py)'),
+        DeclareLaunchArgument('footprint', default_value='true',
+                              description='dynamic footprint from the width joints (footprint_publisher.py)'),
+        DeclareLaunchArgument('lidar', default_value=os.environ.get('MASQILLER_LIDAR', 'l2'),
+                              description='l2: /scan from the 3D cloud; 2d: RPLIDAR A1M8 publishes /scan itself'),
         OpaqueFunction(function=setup),
     ])
 

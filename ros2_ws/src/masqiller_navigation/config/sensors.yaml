@@ -59,3 +59,50 @@ pointcloud_to_laserscan_slam:
     range_max: 20.0
     use_inf: true
     inf_epsilon: 1.0
+
+# D435i depth -> rolling elevation map (elevation_mapper.py, roadmap B4) -> /elevation_map/cells for terrain_layer.
+# Camera: base_link x 0.10, z 0.386 (0.51 m above ground), pitched 15 deg down, depth 87 x 71 deg, 0.2-10 m:
+# ground visible from ~0.5 m ahead of the base centre. Height reference: odom (EKF, 2D) + base z integrated from
+# the body twist and IMU roll/pitch (the 2D EKF has neither). In sim /imu/data orientation is ground truth; on the
+# robot (or sim sensor_noise) use attitude_topic /imu/data_filtered.
+elevation_mapper:
+  ros__parameters:
+    map_frame: odom
+    base_frame: base_footprint
+    depth_topic: /camera/depth/image_raw
+    info_topic: /camera/depth/camera_info
+    attitude_topic: /imu/data
+    odom_topic: /odometry/filtered
+    size_m: 8.0
+    resolution: 0.05
+    recenter_distance: 0.5
+    max_update_rate: 6.0
+    publish_rate: 4.0
+    pixel_stride: 4               # 160 x 120 rays per frame
+    min_range: 0.25
+    max_range: 4.0
+    depth_sigma0: 0.003
+    depth_k: 0.004                # D435-like sigma = k d^2 (1.6 cm at 2 m); the sim depth is noise-free
+    attitude_sigma_deg: 0.15
+    process_noise: 2.0e-6
+    gate_sigma: 3.0
+    gate_min_m: 0.03
+    min_height_rel: -1.0
+    max_height_rel: 0.6           # overhangs above 0.6 m (relative to the base) are not ground
+    self_filter_box: [-0.30, 0.30, -0.50, 0.50]
+    slope_window: 7
+    rough_window: 5
+    use_attitude: true
+    integrate_z: true
+
+# Dynamic footprint from the width joints (footprint_publisher.py, roadmap C3)
+footprint_publisher:
+  ros__parameters:
+    half_length: 0.24
+    half_width_home: 0.36
+    min_half_width: 0.20
+    left_joint: width_left_joint
+    right_joint: width_right_joint
+    republish_delta: 0.005
+    republish_period: 2.0
+    footprint_topics: [/local_costmap/footprint, /global_costmap/footprint]

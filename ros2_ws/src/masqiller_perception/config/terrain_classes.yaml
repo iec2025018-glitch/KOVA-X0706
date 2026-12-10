@@ -1,0 +1,16 @@
+# Yosemite surface classes (swerve_sim_env config/yosemite_real/surfaces.yaml ids) -> A6 grip presets
+# (swerve_sim_env config/masqiller_models/grip_presets.yaml). The node reads mu from the preset file at start-up
+# (parameter grip_presets_file); mu_preset below is only the fallback copy. mu_sim is the Yosemite world's own
+# contact mu (surfaces.yaml), for closed-loop sim experiments (parameter mu_source: sim).
+classes:
+  - {id: 0, name: dry_meadow,  preset: grass,       mu_preset: 0.40, mu_sim: 0.60, colour: [196, 178, 110]}
+  - {id: 1, name: wet_marsh,   preset: wet_grass,   mu_preset: 0.22, mu_sim: 0.20, colour: [60, 140, 95]}
+  - {id: 2, name: granite,     preset: granite,     mu_preset: 0.85, mu_sim: 0.95, colour: [150, 150, 155]}
+  - {id: 3, name: sand_bank,   preset: sand,        mu_preset: 0.35, mu_sim: 0.45, colour: [225, 205, 160]}
+  # wet forest duff (needles/leaves over moist soil): no preset of its own; grass (organic layer on firm soil) is
+  # the closest. The sim world uses 0.35.
+  - {id: 4, name: forest_duff, preset: grass,       mu_preset: 0.40, mu_sim: 0.35, colour: [95, 70, 45]}
+  - {id: 5, name: dirt_trail,  preset: packed_dirt, mu_preset: 0.60, mu_sim: 0.55, colour: [170, 120, 80]}
+  - {id: 6, name: asphalt,     preset: asphalt,     mu_preset: 0.80, mu_sim: 0.85, colour: [60, 60, 65]}
+  # river / water: no grip preset models water; lowest preset mu, and the node flags it (no_go) in the grid
+  - {id: 7, name: riverbed,    preset: wet_grass,   mu_preset: 0.22, mu_sim: 0.30, colour: [40, 90, 200], no_go: true}

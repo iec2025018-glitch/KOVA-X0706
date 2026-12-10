@@ -53,6 +53,7 @@ private:
   double uphill_min_dist_{0.3};
   double transform_tolerance_{0.3};
   bool footprint_clearing_{true};
+  bool rolling_window_{false};
   TraversabilityModel model_;
 
   std::mutex mutex_;

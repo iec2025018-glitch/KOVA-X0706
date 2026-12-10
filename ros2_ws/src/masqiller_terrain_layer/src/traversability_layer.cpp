@@ -1,6 +1,7 @@
 #include "masqiller_terrain_layer/traversability_layer.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <cmath>
 #include <sstream>
 #include <stdexcept>

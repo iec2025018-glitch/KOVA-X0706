@@ -65,6 +65,7 @@ motor_model:
   # VCEsat(H)+VCEsat(L) ~2.55 V typ at 1 A, ~3.2 V at 2 A  ->  drop = 1.9 V + 0.65 ohm * I  (uncalibrated: datasheet)
   driver_resistance_ohm: 0.65
   driver_drop_v: 1.9
+  driver: l298n                 # preset from `drivers:` below (overrides the three values above/below)
   driver_efficiency: 0.95       # battery-side power = motor electrical power / this
   current_limit_a: 2.0          # L298N 2 A continuous per channel (datasheet); > JGB37 stall 1.2 A, so inactive at 12 V
   regen: false                  # true: braking power flows back into the battery (most cheap drivers: some, small)
@@ -151,3 +152,17 @@ variants:
   jgb37_520_12v_12rpm:  {v_nom: 12.0, ratio: 506.0, no_load_rpm: 12, no_load_current_a: 0.08, stall_torque_kgcm: 30.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
   jgb37_520_12v_7rpm:   {v_nom: 12.0, ratio: 810.0, no_load_rpm: 7, no_load_current_a: 0.08, stall_torque_kgcm: 48.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
   # paste the `bench_fit` block printed by a5/fit_motor.py here and set `variant: bench_fit`
+
+# --------------------------------------------------------------------------------------------------------------
+# Motor driver presets (select with motor_model.driver). All uncalibrated: datasheet.
+drivers:
+  l298n:      # bipolar H-bridge: VCEsat(H)+VCEsat(L) ~2.55 V typ at 1 A, ~3.2 V at 2 A; 2 A/channel; no current sense
+    driver_drop_v: 1.9
+    driver_resistance_ohm: 0.65
+    current_limit_a: 2.0
+  vnh5019:    # Pololu Dual VNH5019 (chosen 11 Dec 2026): MOSFET bridge, RDS(on) 18 mOhm/leg typ at 25 degC (2 legs in the
+              # path, x1.4 hot) -> ~0.05 Ohm; 12 A continuous, 30 A peak; 5.5-24 V; current sense 0.14 V/A; PWM <= 20 kHz.
+              # The VNH2SP30 "Monster Moto" module is electrically equivalent (19 mOhm/leg, 14 A).
+    driver_drop_v: 0.0
+    driver_resistance_ohm: 0.05
+    current_limit_a: 12.0
