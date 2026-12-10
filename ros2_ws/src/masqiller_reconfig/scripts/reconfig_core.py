@@ -38,7 +38,7 @@ DEFAULTS = dict(
     default_width=0.0, default_height=0.0,
     half_wheelbase=0.1403, half_track_home=0.238, half_body_home=0.353, half_length=0.24,
     belly_clearance=0.066,            # m at lift 0 (battery tray)
-    clearance=0.020,                  # m wanted under belly / bumper
+    clearance=0.035,                  # m wanted under belly / bumper (static + spring bounce + pitch)
     gap_clearance=0.017,              # m per side in a passage (C6 envelope)
     w_rate=0.05, h_rate=0.012,        # m/s width offset and lift actuator speeds
     settle_s=1.0,

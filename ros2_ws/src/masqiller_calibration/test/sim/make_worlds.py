@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Generate the calibration validation worlds (masqiller_calibration/worlds/):
 
-  calib_imu_jig.sdf     a 120 mm cube carrying the 3 BMI088 units exactly as the IMU plate (same chip noise / turn-on
+  calib_room.sdf contains (outside the 8 x 8 m room, x = 20 m, out of lidar range):
+  imu_jig               a 120 mm cube carrying the 3 BMI088 units exactly as the IMU plate (same chip noise / turn-on
                         offsets as masqiller_gazebo.xacro, unit B rotated as in the truth file); moved through the 6
                         positions with set_pose (no rendering: IMU system only)
-  calib_camera_jig.sdf  a pinhole camera (D435i colour: 640x480, HFOV 69 deg) and an equidistant fisheye
+  cam_pin / cam_fish    a pinhole camera (D435i colour: 640x480, HFOV 69 deg) and an equidistant fisheye
                         (IMX219 160 deg diagonal: 640x480, HFOV 128 deg, wideanglecamera) + a 9x6 checkerboard (50 mm)
-  calib_room.sdf        8 x 8 m walled room for the robot, checkerboards in front of / behind the spawn pose
+  and the room: 8 x 8 m walled room for the robot, checkerboards in front of / behind the spawn pose
                         (robot left side against the +y wall)
 
 The checkerboard model frame IS the OpenCV object frame: origin at inner corner (0, 0), x along the 8 inner corners,
@@ -99,7 +100,13 @@ def imu_blocks():
     return out
 
 
-def imu_jig(truth):
+JIG_X = 20.0                                         # jigs outside the room, beyond the lidar range from the room
+IMU_JIG_XY = (JIG_X, -10.0)
+CAM_PIN = (JIG_X, 0.0, 1.0)
+CAM_FISH = (JIG_X, 10.0, 1.0)
+
+
+def imu_jig_model(truth):
     blocks = imu_blocks()
     joints = truth.get('joints', {})
     nominal = {'a': ([0, 0, 0.03], [0, 0, 0]), 'b': ([0, 0.03, 0.03], [0, 0, 1.57079633]),
@@ -113,29 +120,29 @@ def imu_jig(truth):
         sens.append(f'<sensor name="imu_{u}" type="imu"><pose>{v(pos)} {v(rpy)}</pose><topic>jig/imu/{u}</topic>'
                     f'<update_rate>200</update_rate><always_on>true</always_on>{blocks[u]}</sensor>')
     m = 1.0; s = 0.12; I = m * s * s / 6
-    model = (f'    <model name="imu_jig"><pose>0 0 {s / 2 + 0.001} 0 0 0</pose><link name="link">\n'
+    model = (f'    <model name="imu_jig"><pose>{IMU_JIG_XY[0]} {IMU_JIG_XY[1]} {s / 2 + 0.001} 0 0 0</pose><link name="link">\n'
              f'      <inertial><mass>{m}</mass><inertia><ixx>{I}</ixx><iyy>{I}</iyy><izz>{I}</izz></inertia></inertial>\n'
              f'      <collision name="c"><geometry><box><size>{s} {s} {s}</size></box></geometry>'
              '<surface><friction><ode><mu>1.5</mu><mu2>1.5</mu2></ode></friction></surface></collision>\n'
              f'      <visual name="v"><geometry><box><size>{s} {s} {s}</size></box></geometry></visual>\n'
              '      ' + '\n      '.join(sens) + '\n      </link></model>\n')
-    return HEADER.format(name='imu_jig', plugins=IMU_PLUGIN) + model + FOOTER
+    return model
 
 
-def camera_jig():
-    pin = ('    <model name="cam_pin"><static>true</static><pose>0 0 1.0 0 0 0</pose><link name="link">'
+def camera_jig_models():
+    pin = (f'    <model name="cam_pin"><static>true</static><pose>{v(CAM_PIN)} 0 0 0</pose><link name="link">'
            '<sensor name="cam_pin" type="camera"><topic>jig/cam_pin/image</topic><update_rate>5</update_rate><always_on>true</always_on>'
            '<camera><camera_info_topic>jig/cam_pin/camera_info</camera_info_topic><horizontal_fov>1.2043</horizontal_fov>'
            '<image><width>640</width><height>480</height><format>R8G8B8</format></image><clip><near>0.05</near><far>20</far></clip>'
            '<noise><type>gaussian</type><mean>0</mean><stddev>0.007</stddev></noise></camera></sensor></link></model>\n')
-    fish = ('    <model name="cam_fish"><static>true</static><pose>0 10 1.0 0 0 0</pose><link name="link">'
+    fish = (f'    <model name="cam_fish"><static>true</static><pose>{v(CAM_FISH)} 0 0 0</pose><link name="link">'
             '<sensor name="cam_fish" type="wideanglecamera"><topic>jig/cam_fish/image</topic><update_rate>5</update_rate><always_on>true</always_on>'
             '<camera><horizontal_fov>2.2340</horizontal_fov>'
             '<image><width>640</width><height>480</height><format>R8G8B8</format></image><clip><near>0.05</near><far>20</far></clip>'
             '<lens><type>equidistant</type><scale_to_hfov>true</scale_to_hfov><cutoff_angle>1.5708</cutoff_angle>'
             '<env_texture_size>1024</env_texture_size></lens></camera></sensor></link></model>\n')
-    o, r = board_pose_facing([1.0, 0, 1.0], [0, 0, 1.0])
-    return HEADER.format(name='camera_jig', plugins=SENSORS_PLUGIN) + pin + fish + board_model('board', o, r) + FOOTER
+    o, r = board_pose_facing(np.array(CAM_PIN) + [1.0, 0, 0], CAM_PIN)
+    return pin + fish + board_model('board', o, r)
 
 
 ROOM_HALF = 4.0
@@ -146,7 +153,7 @@ REAR_BOARD_CENTER = (SPAWN[0] - 0.95, SPAWN[1] - 0.05, 0.22)
 REAR_LOOK = (SPAWN[0] - 0.212, SPAWN[1], 0.42)
 
 
-def room():
+def room(truth):
     walls = []
     H, T = 1.0, 0.1
     for name, xyz, size in (('wall_px', (ROOM_HALF + T / 2, 0, H / 2), (T, 2 * ROOM_HALF + 2 * T, H)),
@@ -160,19 +167,19 @@ def room():
     fo, fr = board_pose_facing(FRONT_BOARD_CENTER, FRONT_LOOK)
     ro, rr = board_pose_facing(REAR_BOARD_CENTER, REAR_LOOK)
     s = HEADER.format(name='calib_room', plugins=SENSORS_PLUGIN + '\n' + IMU_PLUGIN) + ''.join(walls)
-    s += board_model('board_front', fo, fr) + board_model('board_rear', ro, rr) + FOOTER
+    s += board_model('board_front', fo, fr) + board_model('board_rear', ro, rr)
+    s += imu_jig_model(truth) + camera_jig_models() + FOOTER
     return s, dict(front=dict(xyz=fo.tolist(), rpy=fr.tolist()), rear=dict(xyz=ro.tolist(), rpy=rr.tolist()), spawn=SPAWN)
 
 
 def main():
     truth = yaml.safe_load(open(sys.argv[1])) if len(sys.argv) > 1 else {}
     os.makedirs(WORLDS, exist_ok=True)
-    open(os.path.join(WORLDS, 'calib_imu_jig.sdf'), 'w').write(imu_jig(truth))
-    open(os.path.join(WORLDS, 'calib_camera_jig.sdf'), 'w').write(camera_jig())
-    s, poses = room()
+    s, poses = room(truth)
     open(os.path.join(WORLDS, 'calib_room.sdf'), 'w').write(s)
     with open(os.path.join(WORLDS, 'calib_room_targets.yaml'), 'w') as f:
-        yaml.safe_dump(dict(boards=poses, square=SQ, inner_corners=[NX, NY], room_half=ROOM_HALF), f, sort_keys=False)
+        yaml.safe_dump(dict(boards=poses, square=SQ, inner_corners=[NX, NY], room_half=ROOM_HALF, imu_jig_xy=list(IMU_JIG_XY),
+                            cam_pin=list(CAM_PIN), cam_fish=list(CAM_FISH)), f, sort_keys=False)
     print(yaml.safe_dump(poses, sort_keys=False))
 
 

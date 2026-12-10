@@ -107,32 +107,40 @@ def main():
 
         det = {}
 
+        def robot_world():
+            """EKF pose -> world (no gz call here: a blocking `gz model -p` inside the /cmd_vel loop trips the
+            driver's 0.5 s cmd timeout)."""
+            o = n.odom.pose.pose.position
+            return o2w(o.x, o.y)
+
         def on_cells(m):
             a = cloud_np(m)
             wx, wy = o2w(a[:, 0], a[:, 1])
             near = (np.abs(wx - EDGE_X) < 0.1) & (a[:, 5] >= STEP_LETHAL)
-            h, who = ground.height(wx[near], wy[near], return_name=True)
-            for name in set(who) - {''}:
-                if name not in det and np.sum(who == name) >= 3:
-                    g = gt()
-                    det[name] = dict(t=round(n.now(), 2), robot_x=round(g['x'], 3),
-                                     front_to_edge_m=round(EDGE_X - (g['x'] + 0.24), 3))
-            # an edge with no object top on the near side (step seen from the floor): attribute by the far side
-            far_h, far_who = ground.height(wx[near] + 0.08, wy[near], return_name=True)
-            for name in set(far_who) - {''} - set(det):
-                if np.sum(far_who == name) >= 3:
-                    g = gt()
-                    det[name] = dict(t=round(n.now(), 2), robot_x=round(g['x'], 3),
-                                     front_to_edge_m=round(EDGE_X - (g['x'] + 0.24), 3))
+            if not near.any():
+                return
+            _, who = ground.height(wx[near], wy[near], return_name=True)
+            _, far_who = ground.height(wx[near] + 0.08, wy[near], return_name=True)
+            for names in (who, far_who):
+                for name in set(names) - {''} - set(det):
+                    if np.sum(names == name) >= 3:
+                        rx, _ = robot_world()
+                        det[name] = dict(t=round(n.now(), 2), robot_x_ekf=round(rx, 3),
+                                         front_to_edge_m=round(EDGE_X - (rx + 0.24), 3))
         n.on_cells_cb = on_cells
         n.spin_for(3.0)
-        perf = []
+        perf, zlog = [], []
         for vx, vy, sec in DRIVE:
             t0 = n.now()
             while n.now() - t0 < sec:
                 n.spin_for(0.5, (vx, vy))
                 if n.stats:
                     perf.append((n.stats.get('fuse_ms', 0), n.stats.get('layers_ms', 0)))
+                    rx, ry = robot_world()
+                    # GT base z ~ ground surface under the base centre (base_footprint lies on the ground)
+                    zg = float(ground.height(np.array([rx]), np.array([ry]))[0]) - g0['z']
+                    zlog.append((round(n.now(), 2), round(rx, 3), n.stats.get('base_z'), round(zg, 4),
+                                 n.stats.get('z_source')))
         n.spin_for(2.0, (0.0, 0.0))
         n.spin_for(2.0)
         n.on_cells_cb = None
@@ -142,6 +150,11 @@ def main():
         ex, ey = o2w(o.x, o.y)
         rep['odom_end_err_m'] = round(math.hypot(ex - g1['x'], ey - g1['y']), 3)
         rep['mapper_stats'] = n.stats
+        ze = np.array([z - g for _, _, z, g, _ in zlog if z is not None])
+        rep['base_z_err'] = dict(n=len(ze), max_abs=round(float(np.abs(ze).max()), 4) if len(ze) else None,
+                                 final=round(float(ze[-1]), 4) if len(ze) else None,
+                                 z_source_map_frac=round(sum(1 for r in zlog if r[4] == 'map') / max(len(zlog), 1), 2),
+                                 series=zlog[::4])
         if perf:
             p = np.array(perf)
             rep['mapper_ms'] = dict(fuse_mean=round(float(p[:, 0].mean()), 1), fuse_max=round(float(p[:, 0].max()), 1),

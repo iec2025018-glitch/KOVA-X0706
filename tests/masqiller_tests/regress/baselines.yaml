@@ -38,6 +38,14 @@ checks:
     - offline
     source: 'imu_fusion.py --selftest (PROGRESS_LOG 11 Dec: fusion node passes self-test)'
     pinned: true
+  offline.lint.cmd_vel_starvation:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    pinned: true
+    source: 'pitfall 11 Dec (coordinator): gz model -p / gz service (~0.5 s wall at load 14) inside the /cmd_vel loop starve swerve_driver cmd_timeout 0.5 s (yos_rock_test
+      0.54 m in 10 s; slope_test dropout per pose read). Fix: cmd_keepalive.CmdKeepAlive'
   offline.lint.get_logger_warn:
     baseline: 0
     mode: max

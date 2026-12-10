@@ -29,7 +29,8 @@ def set_pose(world, model, xyz, rpy):
 def main():
     world, model = sys.argv[1:3]
     if sys.argv[3] == '--face':
-        ok = set_pose(world, model, (0, 0, 0.0615), FACES[sys.argv[4]])
+        xy = [float(v) for v in sys.argv[5:7]] if len(sys.argv) > 6 else [0.0, 0.0]
+        ok = set_pose(world, model, (xy[0], xy[1], 0.0615), FACES[sys.argv[4]])
     else:
         x, y, z, r, p, yw = map(float, sys.argv[3:9]); ok = set_pose(world, model, (x, y, z), (r, p, yw))
     print('set_pose', 'ok' if ok else 'FAILED'); sys.exit(0 if ok else 1)

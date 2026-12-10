@@ -4,7 +4,9 @@
 Input
   /camera/depth/image_raw (+ camera_info)   depth image (32FC1 m or 16UC1 mm), frame camera_optical_frame
   /imu/data (attitude_topic)                roll / pitch only (the EKF runs in 2D mode, so TF has no tilt)
-  /odometry/filtered                        body twist, integrated with roll/pitch for the base height z
+  /odometry/filtered                        body twist, integrated for the base height z along the mapped ground
+                                            grade under the robot (>= 25 of 49 gradient cells, no step within
+                                            0.3 m), else along the IMU body pitch
   TF odom -> base_footprint (EKF, planar), base_footprint -> camera_optical_frame (static)
 
 Map (frame odom, rows = y, cols = x, square, rolls with the robot)
@@ -127,6 +129,10 @@ class ElevationMapper(Node):
         self.rough_win = P('rough_window', 5)
         self.use_att = P('use_attitude', True)
         self.integrate_z = P('integrate_z', True)
+        # base z from the mapped grade only with enough support and no step within the radius (else IMU pitch)
+        self.zgrad_min_support = P('zgrad_min_support', 25)
+        self.zgrad_max_step = P('zgrad_max_step', 0.02)
+        self.zgrad_step_radius = P('zgrad_step_radius', 0.30)
         self.vis_min, self.vis_max = P('height_vis_min', -0.3), P('height_vis_max', 0.5)
         depth_topic = P('depth_topic', '/camera/depth/image_raw')
         info_topic = P('info_topic', '/camera/depth/camera_info')
@@ -201,12 +207,18 @@ class ElevationMapper(Node):
         """median map gradient (dz/dx, dz/dy) at (x, y) from the last layer computation, or None."""
         if self.grad is None:
             return None
-        gx, gy, ox, oy = self.grad
+        gx, gy, sup, step, ox, oy = self.grad
         ix, iy = int((x - ox) / self.res), int((y - oy) / self.res)
-        if not (0 <= ix < gx.shape[1] and 0 <= iy < gx.shape[0]):
+        k = int(round(self.zgrad_step_radius / self.res))
+        if not (k <= ix < gx.shape[1] - k and k <= iy < gx.shape[0] - k):
             return None
         a, b = gx[iy, ix], gy[iy, ix]
-        return (float(a), float(b)) if np.isfinite(a) and np.isfinite(b) else None
+        if not (np.isfinite(a) and np.isfinite(b)) or sup[iy, ix] < self.zgrad_min_support:
+            return None                      # unknown / sparse ground under the robot: IMU fallback
+        st = step[iy - k:iy + k + 1, ix - k:ix + k + 1]
+        if np.nanmax(np.nan_to_num(st, nan=0.0)) >= self.zgrad_max_step:
+            return None                      # a step near the wheels: the median grade misses it, IMU fallback
+        return float(a), float(b)
 
     # ------------------------------------------------------------------ fusion
     def roll_to(self, x, y):
@@ -327,7 +339,9 @@ class ElevationMapper(Node):
             gx[:, 1:-1] = (h[:, 2:] - h[:, :-2]) / (2 * r)
             gy[1:-1, :] = (h[2:, :] - h[:-2, :]) / (2 * r)
             k = self.slope_win
-            gxm = win_nanmedian(windows(gx, k))
+            wgx = windows(gx, k)
+            support = np.isfinite(wgx).sum(2)
+            gxm = win_nanmedian(wgx)
             gym = win_nanmedian(windows(gy, k))
             g = np.hypot(gxm, gym)
             slope = np.degrees(np.arctan(g))
@@ -349,7 +363,7 @@ class ElevationMapper(Node):
             det = h - mean
             m2, _ = box_nanmean(det * det, self.rough_win)
             rough = np.sqrt(m2)
-        return gxm, gym, slope, step, rough
+        return gxm, gym, slope, step, rough, support.astype(float)
 
     def publish(self):
         if self.ox is None:
@@ -362,11 +376,11 @@ class ElevationMapper(Node):
         pad = self.slope_win
         r0, r1 = max(rows[0] - pad, 0), min(rows[-1] + pad + 1, self.N)
         c0, c1 = max(cols[0] - pad, 0), min(cols[-1] + pad + 1, self.N)
-        full = [np.full_like(self.h, np.nan) for _ in range(5)]
+        full = [np.full_like(self.h, np.nan) for _ in range(6)]
         for f, a in zip(full, self.layers(self.h[r0:r1, c0:c1])):
             f[r0:r1, c0:c1] = a
-        gxm, gym, slope, step, rough = full
-        self.grad = (gxm, gym, self.ox, self.oy)
+        gxm, gym, slope, step, rough, support = full
+        self.grad = (gxm, gym, support, step, self.ox, self.oy)
         iy, ix = np.nonzero(known)
         n = len(iy)
         stamp = self.get_clock().now().to_msg()

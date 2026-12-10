@@ -119,6 +119,7 @@ void Firmware::build_axes()
       const bool saved = rec_.pos_valid & (1u << 4);
       a.ctl.set_counter_units(saved ? rec_.width_m : 0.0);
       a.may_move = !saved;
+      width_unref_ = !saved;
     }
     a.cpu = a.ctl.config().counts_per_unit;
     a.target = static_cast<double>(a.ctl.counter()) / a.cpu;
@@ -157,10 +158,10 @@ void Firmware::isr_control()
   const uint32_t dus = t0 - last_ctl_us_;
   last_ctl_us_ = t0;
   const float dt = clampf(dus * 1e-6f, 1e-4f, 0.05f);
-  static uint32_t ms = 0, ms_frac = 0;   // own ms clock (micros()/1000 would jump at the 71.6 min wrap)
-  ms_frac += dus;
-  ms += ms_frac / 1000;
-  ms_frac %= 1000;
+  ms_frac_ += dus;                       // own ms clock (micros()/1000 would jump at the 71.6 min wrap)
+  ms_ += ms_frac_ / 1000;
+  ms_frac_ %= 1000;
+  const uint32_t ms = ms_;
 
   // ---- battery ADC (independent of I2C)
   const float vb = hal_.vbat_pin_volts() * VBAT_DIVIDER;
@@ -394,7 +395,7 @@ void Firmware::update_fsm(uint32_t now_ms)
     if (a.ctl.velocity() != 0.0 || sg_.pending(i) != 0) {moving = true;}
     if (i < 8 && a.has_enc && !(rec_.zero_valid & (1u << i))) {sys |= proto::SF_UNCALIBRATED;}
   }
-  if (!(rec_.pos_valid & 0x10) && fsm_ == proto::BOOT) {sys |= proto::SF_NO_SAVED_POS;}
+  if (width_unref_) {sys |= proto::SF_NO_SAVED_POS;}
   for (int k = 0; k < N_WHEEL; ++k) {
     if (wheel_[k].duty != 0.0f || fabsf(wheel_[k].w) > 0.2f) {moving = true;}
   }
@@ -402,7 +403,7 @@ void Firmware::update_fsm(uint32_t now_ms)
   if (!ina_.ok() || ina_fail_ > 10) {sys |= proto::SF_INA226;}
   if (overruns_) {sys |= proto::SF_OVERRUN;}
   if (polarity_latched_) {sys |= proto::SF_POLARITY;}
-  faults_ = o.faults | sys | (faults_ & proto::SF_NO_SAVED_POS);
+  faults_ = o.faults | sys;
 
   uint8_t s;
   if (!booted_) {s = proto::BOOT;}
@@ -557,9 +558,11 @@ void Firmware::handle_frame()
     case HOME: {
         uint16_t mask = 0;
         if (!decode_home(p, len, mask)) {ack(HOME, ACK_BAD_LENGTH); break;}
-        Crit c(hal_);
-        for (int i = 0; i < 8; ++i) {
-          if (mask & (1u << (AX_STEER0 + i))) {ax_[i].home_req = true;}
+        {
+          Crit c(hal_);
+          for (int i = 0; i < 8; ++i) {
+            if (mask & (1u << (AX_STEER0 + i))) {ax_[i].home_req = true;}
+          }
         }
         ack(HOME, ACK_OK);
         break;
@@ -571,6 +574,7 @@ void Firmware::handle_frame()
         if (!decode_config(p, len, wd, ac, m)) {ack(CONFIG, ACK_BAD_LENGTH); break;}
         uint32_t hb = wd > 0 && wd < HEARTBEAT_MS ? wd : HEARTBEAT_MS;   // the host can only tighten it
         if (hb < 20) {hb = 20;}
+        {
         Crit c(hal_);
         core_.set_heartbeat_timeout(hb);
         for (uint8_t i = 0; i < m; ++i) {
@@ -580,6 +584,7 @@ void Firmware::handle_frame()
             w.pi.set_slew(clampf(ac[i].max_acc * RAD_PER_COUNT, 1.0f, WHEEL_MAX_ACC));
           }
           // stepper speed / acceleration limits are the masq_steer_enc presets (= hardware.yaml)
+        }
         }
         ack(CONFIG, ACK_OK);
         break;
@@ -723,7 +728,6 @@ void Firmware::persist_tick(uint32_t now)
   bool robot_still = true;
   for (int k = 0; k < N_WHEEL; ++k) {if (wheel_[k].duty != 0.0f || fabsf(wheel_[k].w) > 0.2f) {robot_still = false;}}
   for (int i = 0; i < N_STEPPER; ++i) {if (ax_[i].ctl.velocity() != 0.0 || sg_.pending(i) != 0) {robot_still = false;}}
-  bool store = save_pending_;
   for (int i = 4; i < N_STEPPER; ++i) {
     StepAxis & a = ax_[i];
     const uint8_t bit = static_cast<uint8_t>(1u << (i - 4));
@@ -734,10 +738,10 @@ void Firmware::persist_tick(uint32_t now)
     if (i < 8) {rec_.lift_m[i - 4] = pos;} else {rec_.width_m = pos;}
     rec_.pos_valid |= bit;
     a.may_move = false;
-    store = true;
+    save_pending_ = true;
   }
-  if (store && robot_still && now - last_save_us_ >= 2000000u) {persist_save();}
-  else if (store && !robot_still && save_pending_) {persist_save();}   // calibration: write now
+  // at most one write per 2 s (EEPROM wear; a flash erase can stall the ISRs for a few ms)
+  if (save_pending_ && now - last_save_us_ >= 2000000u) {persist_save();}
 }
 
 }  // namespace fw

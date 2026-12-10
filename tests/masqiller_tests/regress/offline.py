@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline tier of the masqiller regression suite (no sim). Prints REGRESS lines (see rlib.py).
 
-  python3 offline.py [section ...]      sections: motor imu slope slip lint xacro mesh compile (default: all)
+  python3 offline.py [section ...]      sections: motor imu slope slip lint cmdlint xacro mesh compile (default: all)
 
 motor    motor_model.py math against the hand formula (stall torque, holdable slope asin(4 tau / (m g r)), driver
          presets, static load seen in full = the effort_scale 2.0 bug)
@@ -9,10 +9,12 @@ imu      imu_fusion.py --selftest
 slope    slope_test.classify() on synthetic traces (steady climb, stall, rocking in place, success, slide)
 slip     slip/analyze.py replay of slip/data/*.jsonl through the live detector core: detection and latency
 lint     get_logger().warn( anywhere in ~/ros2_ws/src (rclpy here only has .warning())
+cmdlint  test loops that publish /cmd_vel and block on a `gz` subprocess (swerve_driver cmd_timeout 0.5 s)
 xacro    xacro of the URDF for sensor_mount v1 / v2 and electronics:=true, with parse and tree checks
 mesh     every collision .obj under swerve_sim_env/models: vn count == v count and > 0 faces
 compile  compile() of every .py under ~/ros2_ws/src and masqiller_tests (no .pyc written)
 """
+import ast
 import glob
 import hashlib
 import json
@@ -313,7 +315,87 @@ def sec_compile():
     emit('offline.compile.files', n, 'python files compiled (info)', mode='info')
 
 
-SECTIONS = dict(motor=sec_motor, imu=sec_imu, slope=sec_slope, slip=sec_slip, lint=sec_lint, xacro=sec_xacro,
+# ------------------------------------------------------------------------------------------------ /cmd_vel starvation
+def _callee(call):
+    f = call.func
+    return f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else '')
+
+
+def _is_gz_subproc(call):
+    if _callee(call) not in ('run', 'Popen', 'check_output', 'call', 'check_call'):
+        return False
+    a = call.args[0] if call.args else None
+    return isinstance(a, (ast.List, ast.Tuple)) and bool(a.elts) and isinstance(a.elts[0], ast.Constant) and a.elts[0].value == 'gz'
+
+
+def _walk(node, into_loops=True):
+    """ast.walk without nested function / lambda / class bodies (and, optionally, without nested loops)."""
+    todo = list(ast.iter_child_nodes(node))
+    while todo:
+        x = todo.pop()
+        yield x
+        if isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        if not into_loops and isinstance(x, (ast.For, ast.While)):
+            continue
+        todo.extend(ast.iter_child_nodes(x))
+
+
+def cmdvel_starvation(path):
+    """Loop lines in `path` that publish /cmd_vel and, at the same loop level, shell out to `gz` (directly or through a
+    function of the file that does, or rlib.gz_pose / set_pose). Each such call blocks ~0.5 s wall on a loaded machine
+    and swerve_driver stops after cmd_timeout 0.5 s. Files using CmdKeepAlive, or publishing /cmd_vel from a
+    threading.Thread target, pass."""
+    src = open(path, errors='replace').read()
+    if 'CmdKeepAlive' in src or '/cmd_vel' not in src:
+        return []
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return []
+    pubs = set()
+    for nd in ast.walk(tree):
+        if isinstance(nd, ast.Assign) and isinstance(nd.value, ast.Call) and _callee(nd.value) == 'create_publisher' and \
+                any(isinstance(a, ast.Constant) and a.value == '/cmd_vel' for a in nd.value.args):
+            pubs.update(t.attr if isinstance(t, ast.Attribute) else getattr(t, 'id', '') for t in nd.targets)
+    if not pubs:
+        return []
+    funcs = {f.name: f for f in ast.walk(tree) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))}
+
+    def publishes(node, into_loops=True):
+        # a bare `pub.publish(Twist())` (zero, a deliberate stop before a teleport) does not count
+        return any(isinstance(c, ast.Call) and _callee(c) == 'publish' and isinstance(c.func, ast.Attribute) and
+                   (getattr(c.func.value, 'attr', None) in pubs or getattr(c.func.value, 'id', None) in pubs) and
+                   not (c.args and isinstance(c.args[0], ast.Call) and not c.args[0].args and not c.args[0].keywords)
+                   for c in _walk(node, into_loops))
+    for nd in ast.walk(tree):                               # threaded publisher
+        if isinstance(nd, ast.Call) and _callee(nd) == 'Thread':
+            for kw in nd.keywords:
+                if kw.arg == 'target' and isinstance(kw.value, ast.Name) and kw.value.id in funcs and publishes(funcs[kw.value.id]):
+                    return []
+    gzf, changed = {'gz_pose', 'set_pose'}, True
+    while changed:
+        changed = False
+        for nm, f in funcs.items():
+            if nm not in gzf and any(isinstance(c, ast.Call) and (_is_gz_subproc(c) or _callee(c) in gzf) for c in _walk(f)):
+                gzf.add(nm)
+                changed = True
+    return [nd.lineno for nd in ast.walk(tree) if isinstance(nd, (ast.For, ast.While)) and publishes(nd, False) and
+            any(isinstance(c, ast.Call) and (_is_gz_subproc(c) or _callee(c) in gzf) for c in _walk(nd, False))]
+
+
+def sec_cmdlint():
+    hits = []
+    for dp, dn, fn in os.walk(TESTS):
+        dn[:] = [x for x in dn if x not in ('__pycache__', 'work', 'logs')]
+        for f in fn:
+            if f.endswith('.py'):
+                p = os.path.join(dp, f)
+                hits += [f'{os.path.relpath(p, TESTS)}:{ln}' for ln in cmdvel_starvation(p)]
+    emit('offline.lint.cmd_vel_starvation', len(hits), '; '.join(sorted(hits)) or 'no test loop blocks on gz while publishing /cmd_vel')
+
+
+SECTIONS = dict(motor=sec_motor, imu=sec_imu, slope=sec_slope, slip=sec_slip, lint=sec_lint, cmdlint=sec_cmdlint, xacro=sec_xacro,
                 mesh=sec_mesh, compile=sec_compile)
 
 if __name__ == '__main__':

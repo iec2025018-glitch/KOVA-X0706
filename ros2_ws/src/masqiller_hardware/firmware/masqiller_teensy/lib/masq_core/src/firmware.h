@@ -151,7 +151,8 @@ private:
   uint8_t fsm_ = proto::BOOT;
   uint32_t faults_ = 0, fsm_transitions_ = 0;
   uint32_t ctl_us_max_ = 0, overruns_ = 0;
-  uint32_t last_ctl_us_ = 0;
+  uint32_t last_ctl_us_ = 0, ms_ = 0, ms_frac_ = 0;
+  bool width_unref_ = false;   // width position not restored (assumed 0)
   // link
   masq_link::Parser parser_;
   uint8_t tx_[masq_link::MAX_FRAME];

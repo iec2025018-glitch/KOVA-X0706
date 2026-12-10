@@ -94,6 +94,9 @@ elevation_mapper:
     rough_window: 5
     use_attitude: true
     integrate_z: true
+    zgrad_min_support: 25         # base z from the mapped grade (needs >= 25 of 49 cells, no step >= 2 cm
+    zgrad_max_step: 0.02          # within 0.3 m), else from the IMU body pitch
+    zgrad_step_radius: 0.30
 
 # Dynamic footprint from the width joints (footprint_publisher.py, roadmap C3)
 footprint_publisher:

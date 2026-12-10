@@ -579,3 +579,13 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - elev_climb10b re-run is queued. I asked for a check on the map→z feedback loop and an elev_steps regression check.
 - **Shortcoming 1:** elev_slopes never ran (01:59). My own non-atomic sim_gate.sh edit killed it. queue_main.sh re-runs it first, so no action needed.
 - **Shortcoming 2:** all planning runs use spawn's default `motor_model:=false`, i.e. ideal unlimited torque, so the climb-10 success and the nav gates are only an upper bound. Fix: `planning/queue_gates3.sh` repeats the gentle Yosemite gate and the Rubicon gate with `motor_model:=true` (the fixed 330 rpm + VNH5019 model). It runs after queue_gates2. Ideal vs real-motor can then be compared side by side.
+
+### 11 Dec ~02:40: Planning handback + a queue-chaining slip of mine (caught before any harm)
+- **Planning agent handback:**
+  - elev_climb10 re-scored with a slope-aware edge mask: 10° board 88 % within 2 cm, RMSE 1.1 cm, reads 11.1°.
+  - The 5° board's free 106 mm top edge is correctly lethal.
+  - The base z bug (body pitch used instead of surface grade) is fixed; climb10b is queued.
+  - Queues: elev_ditch → elev_slopes → climb10b → nav_terrain1 / nav_base1 → SLAM ×2 → rubicon → yosemite gates.
+- **My slip:** queue_gates2/3 waited on the old PID of queue_gates.sh. The agent rebuilt its queues with new PIDs, so my gentle gate was released early on the same domain and partition (88 / plan1) as elev_ditch.
+  - Both were still waiting at sim_gate, so no sim had launched and nothing was disturbed.
+  - Stopped mine by PID. Replaced with `queue_gates23.sh`, which waits until no planning queue is running, matched by command line rather than PID. It runs the gentle Yosemite gate (ideal motor), then the gentle Yosemite and Rubicon gates with motor_model:=true.
