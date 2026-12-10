@@ -272,6 +272,8 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 
     A pretrained deep model (RUGD/RELLIS) would need the user to approve the install and download.
 
+- **PID tuning started (offline pre-tune, agent).** Wheel-speed PI with back-EMF feed-forward and anti-windup, for the ESP32 + L298N + LiPo + JGB37 (330 rpm vs 107 rpm). Tested in a 1 kHz simulator built on the motor model: encoder quantisation, PWM, battery sag, slope and kerb loads, ±30 % plant uncertainty. Output: gains, margins, plots and ESP32 reference code (`masqiller_tests/pid/`). The steppers (steering, lifts) run open loop, so they need no PID. Final gains come after the motor bench test.
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|

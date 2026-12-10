@@ -61,8 +61,12 @@ def load_stl(path):
 
 
 class Robot:
-    def __init__(self):
-        xml = xacro.process_file(os.path.join(DESC, 'urdf', 'masqiller.urdf.xacro'), mappings={'sim': 'false'}).toxml()
+    def __init__(self, mount=None):
+        # sensor_mount: v1 = the CAD mount this audit documents (default here); v2 = the mount-study default of the
+        # xacro. Override with the env AUDIT_SENSOR_MOUNT=v2 or Robot(mount='v2').
+        mount = mount or os.environ.get('AUDIT_SENSOR_MOUNT', 'v1')
+        xml = xacro.process_file(os.path.join(DESC, 'urdf', 'masqiller.urdf.xacro'),
+                                 mappings={'sim': 'false', 'sensor_mount': mount}).toxml()
         self.root = ET.fromstring(xml)
         self.joints = {}
         self.child_of = {}
