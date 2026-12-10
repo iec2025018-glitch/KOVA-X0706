@@ -32,6 +32,7 @@ target_link_libraries(masqiller_hardware PUBLIC
   rclcpp::rclcpp
   rclcpp_lifecycle::rclcpp_lifecycle
   ${std_msgs_TARGETS}
+  ${sensor_msgs_TARGETS}
   ${diagnostic_msgs_TARGETS})
 pluginlib_export_plugin_description_file(hardware_interface masqiller_hardware.xml)
 
@@ -52,5 +53,5 @@ if(BUILD_TESTING)
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(hardware_interface pluginlib rclcpp rclcpp_lifecycle std_msgs diagnostic_msgs)
+ament_export_dependencies(hardware_interface pluginlib rclcpp rclcpp_lifecycle std_msgs sensor_msgs diagnostic_msgs)
 ament_package()

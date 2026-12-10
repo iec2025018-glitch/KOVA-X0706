@@ -54,6 +54,36 @@ int64_t MasqillerSystem::now_ns()
   return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
 }
 
+// Board clock (u32 us, wraps every 71.6 min) -> host system clock. The offset is the MINIMUM of
+// (host receive time - board stamp) over the frames: the frame with the least transport + polling delay wins.
+// It may only creep upwards slowly (50 us/s, i.e. crystal drift of 50 ppm) so one late frame never shifts it.
+// A board reboot (time jumps back > 1 s) restarts the mapping.
+void MasqillerSystem::Board::clock_sample(uint32_t t_us, int64_t rx_ns)
+{
+  if (!clk_init) {
+    clk_init = true;
+    clk_last32 = t_us;
+    clk_t64 = t_us;
+    clk_off_ns = rx_ns - clk_t64 * 1000;
+    clk_upd_ns = rx_ns;
+    return;
+  }
+  const int32_t d = static_cast<int32_t>(t_us - clk_last32);
+  if (d < -1000000) {clk_init = false; clock_sample(t_us, rx_ns); return;}   // board rebooted
+  if (d > 0) {clk_t64 += d; clk_last32 = t_us;}
+  const int64_t t64 = clk_t64 + (d < 0 ? d : 0);
+  const int64_t off = rx_ns - t64 * 1000;
+  const int64_t creep = (rx_ns - clk_upd_ns) / 20000;   // 50 us per s
+  clk_upd_ns = rx_ns;
+  clk_off_ns = std::min(off, clk_off_ns + std::max<int64_t>(creep, 0));
+}
+
+int64_t MasqillerSystem::Board::board_to_host_ns(uint32_t t_us)
+{
+  const int32_t d = static_cast<int32_t>(t_us - clk_last32);
+  return (clk_t64 + d) * 1000 + clk_off_ns;
+}
+
 // ------------------------------------------------------------------------------------------------ init
 CallbackReturn MasqillerSystem::on_init(const hardware_interface::HardwareComponentInterfaceParams & params)
 {
@@ -86,6 +116,10 @@ bool MasqillerSystem::parse_parameters()
   heartbeat_topic_ = param(hp, "heartbeat_topic", "/hardware/heartbeat");
   fault_reset_topic_ = param(hp, "fault_reset_topic", "/safety/hw_reset");
   rearm_threshold_ = paramd(hp, "rearm_threshold", 0.05);
+  imu_prefix_ = param(hp, "imu_topic_prefix", "/imu");
+  battery_topic_ = param(hp, "battery_topic", "/battery_state");
+  calib_topic_ = param(hp, "calib_topic", "/hardware/calib_zero");
+  battery_cells_ = static_cast<int>(paramd(hp, "battery_cells", 3));
   const auto ports = split(param(hp, "ports", ""));
 
   joints_.clear();
@@ -231,7 +265,9 @@ bool MasqillerSystem::open_links()
         mp.needs_homing = a.homing != Homing::NONE && home_on_activate_;
         m->add_axis(a.id, mp);
       }
+      m->set_imu(&bd == &boards_.front());   // the IMUs are on board 0 (the Teensy)
       bd.mock = m.get();
+      bd.version = protocol::VERSION;
       bd.link = std::move(m);
     } else {
       bd.link = std::make_unique<SerialTransport>(bd.port, baud_);
@@ -261,25 +297,47 @@ void MasqillerSystem::send_config()
 void MasqillerSystem::poll_links(double dt)
 {
   std::vector<uint8_t> bytes;
+  std::vector<protocol::ImuSample> imu;
+  std::vector<ImuOut> imu_out;
   for (auto & bd : boards_) {
     if (!bd.link) {continue;}
     bd.link->advance(dt);
     bytes.clear();
     if (!bd.link->read(bytes)) {continue;}
+    const int64_t rx_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+      std::chrono::system_clock::now().time_since_epoch()).count();
     bd.parser.feed(bytes.data(), bytes.size());
     while (auto f = bd.parser.pop()) {
-      if (f->type == protocol::STATE) {
+      if (f->type == protocol::STATE || f->type == protocol::STATE2) {
         protocol::StateMsg s;
-        if (protocol::decode_state(*f, s)) {
+        const bool ok = f->type == protocol::STATE ? protocol::decode_state(*f, s) : protocol::decode_state2(*f, s);
+        if (ok) {
           bd.state = s;
           bd.have_state = true;
           bd.last_rx = Clock::now();
           ++bd.rx_states;
+          if (s.v2) {bd.clock_sample(s.t_us, rx_ns);}
+        }
+      } else if (f->type == protocol::IMU) {
+        if (protocol::decode_imu(*f, imu)) {
+          for (const auto & smp : imu) {bd.clock_sample(smp.t_us, rx_ns);}
+          for (const auto & smp : imu) {imu_out.push_back({bd.board_to_host_ns(smp.t_us), smp});}
         }
       } else if (f->type == protocol::ACK && f->payload.size() == 2 && f->payload[1] != 0) {
         RCLCPP_WARN(get_logger(), "Board %s NACK for message 0x%02x, code %d", bd.port.c_str(), f->payload[0],
           f->payload[1]);
+      } else if (f->type == protocol::ACK && f->payload.size() == 2 && f->payload[0] == protocol::CALIB) {
+        RCLCPP_INFO(get_logger(), "Board %s: CALIB stored (encoder zero = current pose)", bd.port.c_str());
       }
+    }
+  }
+  if (!imu_out.empty() && imu_pub_[0]) {
+    std::lock_guard<std::mutex> lk(imu_mtx_);
+    imu_rx_ += imu_out.size();
+    if (imu_q_.size() < 4000) {
+      imu_q_.insert(imu_q_.end(), imu_out.begin(), imu_out.end());
+    } else {
+      imu_dropped_ += imu_out.size();   // publisher not running: never grow without bound
     }
   }
 }
@@ -330,11 +388,12 @@ CallbackReturn MasqillerSystem::on_configure(const rclcpp_lifecycle::State &)
             ok = true;
             RCLCPP_INFO(get_logger(), "Board %s: protocol v%d firmware %d.%d, %d axes", bd.port.c_str(),
               f->payload[0], f->payload[1], f->payload[2], f->payload[3]);
-            if (f->payload[0] != protocol::VERSION) {
-              RCLCPP_ERROR(get_logger(), "Board %s speaks protocol v%d, host v%d", bd.port.c_str(),
-                f->payload[0], protocol::VERSION);
+            if (f->payload[0] < protocol::MIN_VERSION || f->payload[0] > protocol::VERSION) {
+              RCLCPP_ERROR(get_logger(), "Board %s speaks protocol v%d, host v%d..v%d", bd.port.c_str(),
+                f->payload[0], protocol::MIN_VERSION, protocol::VERSION);
               return CallbackReturn::ERROR;
             }
+            bd.version = f->payload[0];
           }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -383,6 +442,22 @@ CallbackReturn MasqillerSystem::on_configure(const rclcpp_lifecycle::State &)
           RCLCPP_WARN(get_logger(), "Fault reset requested: CLEAR_FAULTS to the boards");
           clear_faults_ = 5;
         });
+    }
+    // v2 boards (Teensy): BMI088 x3 -> <imu_topic_prefix>/{a,b,c}/data in imu_{a,b,c}_link (the sim's names),
+    // battery -> BatteryState, encoder zero calibration (CALIB) on request
+    static const char * const IMU_NAMES[3] = {"a", "b", "c"};
+    for (int i = 0; i < 3; ++i) {
+      imu_pub_[i] = node->create_publisher<sensor_msgs::msg::Imu>(
+        imu_prefix_ + "/" + IMU_NAMES[i] + "/data", rclcpp::SensorDataQoS());
+    }
+    if (!battery_topic_.empty()) {
+      bat_pub_ = node->create_publisher<sensor_msgs::msg::BatteryState>(battery_topic_, 10);
+    }
+    imu_timer_ = node->create_wall_timer(std::chrono::milliseconds(5), [this]() {publish_imu_battery();});
+    if (!calib_topic_.empty()) {
+      calib_sub_ = node->create_subscription<std_msgs::msg::String>(
+        calib_topic_, rclcpp::QoS(10).reliable(),
+        [this](std_msgs::msg::String::ConstSharedPtr m) {on_calib(m->data);});
     }
   } else {
     RCLCPP_WARN(get_logger(), "No component node: topic watchdog, %s and diagnostics are disabled "
@@ -442,6 +517,10 @@ CallbackReturn MasqillerSystem::on_cleanup(const rclcpp_lifecycle::State &)
   reset_sub_.reset();
   hb_timer_.reset();
   hb_pub_.reset();
+  imu_timer_.reset();
+  for (auto & p : imu_pub_) {p.reset();}
+  bat_pub_.reset();
+  calib_sub_.reset();
   for (auto & bd : boards_) {
     if (bd.link) {bd.link->close(); bd.link.reset(); bd.mock = nullptr;}
   }
@@ -585,6 +664,12 @@ return_type MasqillerSystem::write(const rclcpp::Time &, const rclcpp::Duration 
   }
   const bool sw_estop = sw_estop_.load();
   const bool estop = hw_estop || sw_estop;
+  // a board holding a latched fault (E-stop, driver/over-current/battery, polarity) has its outputs off until
+  // CLEAR_FAULTS: treat it like an E-stop here (wheels disarm, position axes hold) so nothing jumps on release
+  bool latched = false;
+  for (const auto & bd : boards_) {
+    if (bd.have_state && (bd.state.status & protocol::STATUS_LATCHED)) {latched = true;}
+  }
   // wheel watchdog: no wheel-command message for cmd_timeout, or the control loop itself stalled
   const double since_msg = (now_ns() - last_wheel_msg_ns_.load()) * 1e-9;
   const bool topic_stale = !watchdog_topic_.empty() && since_msg > cmd_timeout_;
@@ -617,7 +702,7 @@ return_type MasqillerSystem::write(const rclcpp::Time &, const rclcpp::Duration 
   // Disarm on E-stop / link loss / homing: restart only from a ~0 command (no lurch on release).
   // The watchdogs (no fresh wheel command, loop stall) only zero the output while they last: fresh commands
   // after an idle period are new intent and drive immediately.
-  if (estop || link_lost || !homing_done_) {
+  if (estop || latched || link_lost || !homing_done_) {
     wheels_armed_ = false;
   } else if (!wheels_armed_) {
     bool all_zero = true;
@@ -637,7 +722,7 @@ return_type MasqillerSystem::write(const rclcpp::Time &, const rclcpp::Duration 
         c.mode = protocol::MODE_VELOCITY;
         c.value = static_cast<float>(v * a.scale);
       }
-    } else if (estop || link_lost || !axis_ready(a) || (!homing_done_ && a.homing != Homing::NONE)) {
+    } else if (estop || latched || link_lost || !axis_ready(a) || (!homing_done_ && a.homing != Homing::NONE)) {
       a.target = a.pos;   // hold where it is; resume from here without a jump
     } else {
       // the mean of the joints on this axis (width: one belt motor for width_left and width_right)
@@ -663,6 +748,16 @@ return_type MasqillerSystem::write(const rclcpp::Time &, const rclcpp::Duration 
     if (!boards_[b].link->write(protocol::encode_cmd(boards_[b].seq++, flags, cmds[b]))) {
       RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 1000, "Write to board %s failed",
         boards_[b].port.c_str());
+    }
+  }
+  // encoder zero calibration requests (calib_topic)
+  {
+    std::unique_lock<std::mutex> lk(calib_mtx_, std::try_to_lock);
+    if (lk.owns_lock() && !calib_req_.empty()) {
+      for (size_t b = 0; b < boards_.size() && b < calib_req_.size(); ++b) {
+        if (calib_req_[b]) {boards_[b].link->write(protocol::encode_calib(boards_[b].seq++, calib_req_[b]));}
+      }
+      calib_req_.clear();
     }
   }
   last_write_ = now;
@@ -698,6 +793,17 @@ return_type MasqillerSystem::write(const rclcpp::Time &, const rclcpp::Duration 
           snap_.vbat_min_mv = bd.state.vbat_mv;
         }
       }
+    }
+    snap_.latched = latched;
+    snap_.fsm.resize(boards_.size());
+    snap_.faults.resize(boards_.size());
+    snap_.ibat_10ma.resize(boards_.size());
+    snap_.v2.resize(boards_.size());
+    for (size_t b = 0; b < boards_.size(); ++b) {
+      snap_.v2[b] = boards_[b].state.v2;
+      snap_.fsm[b] = boards_[b].state.fsm;
+      snap_.faults[b] = boards_[b].state.faults;
+      snap_.ibat_10ma[b] = boards_[b].state.ibat_10ma;
     }
     snap_.axis_names.resize(axes_.size());
     snap_.axis_flags.resize(axes_.size());
@@ -771,7 +877,13 @@ void MasqillerSystem::publish_diagnostics()
   for (size_t b = 0; b < s.link_ok.size(); ++b) {
     kv("board" + std::to_string(b) + "_link", s.link_ok[b] ? "ok" : "LOST");
     kv("board" + std::to_string(b) + "_vbat_mV", std::to_string(s.vbat_mv[b]));
+    if (b < s.v2.size() && s.v2[b]) {
+      kv("board" + std::to_string(b) + "_fsm", protocol::fsm_name(s.fsm[b]));
+      kv("board" + std::to_string(b) + "_faults", s.faults[b] ? protocol::fault_names(s.faults[b]) : "none");
+      kv("board" + std::to_string(b) + "_ibat_A", std::to_string(s.ibat_10ma[b] * 0.01));
+    }
   }
+  kv("latched", s.latched ? "true (outputs off until /safety/reset -> CLEAR_FAULTS)" : "false");
   if (!s.fault.empty()) {kv("fault", s.fault);}
   const bool link_ok = std::all_of(s.link_ok.begin(), s.link_ok.end(), [](bool b) {return b;});
   if (!s.fault.empty() || !link_ok) {
@@ -780,6 +892,9 @@ void MasqillerSystem::publish_diagnostics()
   } else if (s.hw_estop || s.sw_estop) {
     st.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
     st.message = "E-stop engaged";
+  } else if (s.latched) {
+    st.level = diagnostic_msgs::msg::DiagnosticStatus::ERROR;
+    st.message = "board fault latched";
   } else if (s.homing) {
     st.level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
     st.message = "homing";
@@ -792,6 +907,101 @@ void MasqillerSystem::publish_diagnostics()
   }
   arr.status.push_back(st);
   diag_pub_->publish(arr);
+}
+
+void MasqillerSystem::publish_imu_battery()
+{
+  std::vector<ImuOut> q;
+  {
+    std::lock_guard<std::mutex> lk(imu_mtx_);
+    q.swap(imu_q_);
+  }
+  static const char * const FRAMES[3] = {"imu_a_link", "imu_b_link", "imu_c_link"};
+  for (const auto & o : q) {
+    if (o.s.imu > 2 || !imu_pub_[o.s.imu] || !(o.s.flags & protocol::IMU_OK) || (o.s.flags & protocol::IMU_FAIL)) {
+      continue;
+    }
+    sensor_msgs::msg::Imu m;
+    m.header.stamp = rclcpp::Time(o.stamp_ns, RCL_SYSTEM_TIME);
+    m.header.frame_id = FRAMES[o.s.imu];
+    m.orientation_covariance[0] = -1.0;   // no orientation estimate
+    m.angular_velocity.x = o.s.gyr[0];
+    m.angular_velocity.y = o.s.gyr[1];
+    m.angular_velocity.z = o.s.gyr[2];
+    m.linear_acceleration.x = o.s.acc[0];
+    m.linear_acceleration.y = o.s.acc[1];
+    m.linear_acceleration.z = o.s.acc[2];
+    // BMI088 datasheet noise densities at the configured bandwidths (gyro 47 Hz, accel ~145 Hz)
+    for (int i = 0; i < 3; ++i) {
+      m.angular_velocity_covariance[i * 4] = 4.4e-6;      // (0.0021 rad/s)^2
+      m.linear_acceleration_covariance[i * 4] = 6.7e-4;   // (0.026 m/s^2)^2
+    }
+    imu_pub_[o.s.imu]->publish(m);
+  }
+  // battery at 10 Hz
+  if (!bat_pub_ || ++imu_timer_ticks_ % 20 != 0) {return;}
+  Snapshot s;
+  {
+    std::lock_guard<std::mutex> lk(snap_mtx_);
+    s = snap_;
+  }
+  if (s.vbat_min_mv == 0) {return;}
+  sensor_msgs::msg::BatteryState b;
+  b.header.stamp = get_node()->now();
+  b.voltage = s.vbat_min_mv * 1e-3f;
+  b.current = std::numeric_limits<float>::quiet_NaN();
+  for (size_t i = 0; i < s.v2.size(); ++i) {
+    if (s.v2[i]) {b.current = -0.01f * s.ibat_10ma[i];}   // ROS: negative while discharging
+  }
+  b.charge = b.capacity = b.design_capacity = std::numeric_limits<float>::quiet_NaN();
+  // LiPo, loaded cell voltage -> rough state of charge (3.3 V = 0 %, 4.2 V = 100 %, piecewise linear)
+  const float vc = b.voltage / std::max(battery_cells_, 1);
+  static const float V[] = {3.30f, 3.50f, 3.68f, 3.74f, 3.80f, 3.87f, 3.95f, 4.05f, 4.20f};
+  static const float P[] = {0.00f, 0.05f, 0.15f, 0.25f, 0.40f, 0.55f, 0.70f, 0.85f, 1.00f};
+  float pct = vc <= V[0] ? 0.f : 1.f;
+  for (int i = 1; i < 9; ++i) {
+    if (vc <= V[i]) {pct = P[i - 1] + (P[i] - P[i - 1]) * (vc - V[i - 1]) / (V[i] - V[i - 1]); break;}
+  }
+  b.percentage = pct;
+  b.power_supply_status = sensor_msgs::msg::BatteryState::POWER_SUPPLY_STATUS_DISCHARGING;
+  b.power_supply_health = (s.status_or & protocol::STATUS_UNDERVOLT) ?
+    sensor_msgs::msg::BatteryState::POWER_SUPPLY_HEALTH_DEAD : sensor_msgs::msg::BatteryState::POWER_SUPPLY_HEALTH_GOOD;
+  b.power_supply_technology = sensor_msgs::msg::BatteryState::POWER_SUPPLY_TECHNOLOGY_LIPO;
+  b.present = true;
+  b.cell_voltage.assign(static_cast<size_t>(std::max(battery_cells_, 1)), vc);
+  b.location = "masqiller";
+  bat_pub_->publish(b);
+}
+
+// "steer", "lift", "all", or a comma list of axis / joint names: store the current absolute-encoder reading of those
+// axes as their zero (board EEPROM). The joint must physically BE at zero (alignment jig) when this is sent.
+void MasqillerSystem::on_calib(const std::string & what)
+{
+  std::vector<uint16_t> req(boards_.size(), 0);
+  const auto items = split(what);
+  for (const auto & a : axes_) {
+    if (a.homing != Homing::ABSOLUTE) {continue;}
+    bool hit = false;
+    for (const auto & it : items) {
+      if (it == "all" || it == a.group || it == a.name) {hit = true;}
+      for (auto j : a.joints) {if (joints_[j].name == it) {hit = true;}}
+    }
+    if (hit) {req[a.board] |= static_cast<uint16_t>(1u << a.id);}
+  }
+  bool any = false;
+  for (size_t b = 0; b < req.size(); ++b) {
+    if (req[b]) {
+      any = true;
+      RCLCPP_WARN(get_logger(), "CALIB board %zu axes mask 0x%04x: current pose stored as joint zero", b, req[b]);
+    }
+  }
+  if (!any) {
+    RCLCPP_WARN(get_logger(), "CALIB '%s': no absolute-encoder axis matches (use steer, lift, all or axis/joint "
+      "names)", what.c_str());
+    return;
+  }
+  std::lock_guard<std::mutex> lk(calib_mtx_);
+  calib_req_ = req;
 }
 
 }  // namespace masqiller_hardware

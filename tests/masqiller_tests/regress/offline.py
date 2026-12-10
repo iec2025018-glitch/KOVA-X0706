@@ -24,6 +24,7 @@ import re
 import subprocess
 import sys
 import time
+import types
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -206,6 +207,97 @@ def sec_slip(min_age_s=300):
         emit(pre + 'max_latency_s', max(lat) if lat else None, f'over {len(lat)} scenarios with a gt event; gate < 0.5 s', 's',
              mode='max', limit=0.5, pinned=True, source='slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s')
         emit(pre + 'replay_wall_s', time.time() - t0, 'replay time (info)', 's', mode='info')
+
+
+# ------------------------------------------------------------------------------------------------ motor ratio limit
+PRE_RATIO = os.path.join(TESTS, 'results', 'motor_model.py.pre_ratio')
+MM_PY = os.path.join(WS_SRC, 'swerve_sim_env', 'scripts', 'roboterrain', 'motor_model.py')
+
+
+def _load_src(name, path):
+    import importlib.machinery
+    import importlib.util
+    sp = importlib.util.spec_from_file_location(name, path, loader=importlib.machinery.SourceFileLoader(name, path))
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+def sec_ratio():
+    """Ratio-preserving limit (coordinator, 11 Dec ~03:10: MotorModel.ratio_caps + Motor.step(cap)). Drives four
+    Motor objects without ROS the way MotorModel.step does (filt, common load, ratio_caps, step with the cap).
+    (a) equal requests: bit-identical to results/motor_model.py.pre_ratio for a seeded random effort / request run;
+    (b) arc [3.3, 6.9, 3.3, 6.9] rad/s under a fixed common load: every wheel reaches the same fraction of its request,
+        and that fraction equals the old code's slowest wheel (the cap must not over-limit)."""
+    import random
+    import yaml
+    cur = _load_src('mm_cur', MM_PY)
+    cfg = yaml.safe_load(open(MM_YAML))
+    emit('offline.motor.cfg.ratio_preserving_limit', cfg['motor_model'].get('ratio_preserving_limit'), 'motor_model.yaml',
+         source='coordinator fix 11 Dec (flat-arc stall found by the slip agent)')
+
+    def run(mod, reqs, effs, load=None, dt=0.01, V=12.0):
+        c = dict(cfg['motor_model'])
+        c.update(cfg['drivers'][c['driver']])
+        M = [mod.Motor(cfg['variants'][c['variant']], c, dt) for _ in range(4)]
+        n = types.SimpleNamespace(m=M, W=list('abcd'), faults={}, c=c, req=None)
+        w = [0.0] * 4
+        n.g = lambda x: (w[n.W.index(x)], 0.0)
+        caps_fn = getattr(getattr(mod, 'MotorModel', None), 'ratio_caps', None)
+        hist = []
+        for req, eff in zip(reqs, effs):
+            n.req = req
+            for m, e in zip(M, eff):
+                m.filt(dt, e)
+            cm = load if load is not None else sum(m.direction(r) * m.eff_f for m, r in zip(M, req)) / 4.0
+            if caps_fn:
+                caps = caps_fn(n, dt, V, cm)
+                out = [m.step(dt, r, w[k], V, cm, caps[k]) for k, (m, r) in enumerate(zip(M, req))]
+            else:
+                out = [m.step(dt, r, w[k], V, cm) for k, (m, r) in enumerate(zip(M, req))]
+            w[:] = out
+            hist.append(tuple(out))
+        return hist, M
+
+    # (a) equal requests
+    if os.path.exists(PRE_RATIO):
+        pre = _load_src('mm_pre', PRE_RATIO)
+        rng = random.Random(20261211)
+        reqs, effs, r = [], [], 0.0
+        for k in range(1500):
+            if k % 150 == 0:
+                r = rng.choice([-1, 1]) * rng.uniform(0.5, 9.0)
+            reqs.append([r] * 4)
+            effs.append([rng.gauss(0.04, 0.05) for _ in range(4)])
+        a, _ = run(cur, reqs, effs)
+        b, _ = run(pre, reqs, effs)
+        diff = max(abs(x - y) for p_, q_ in zip(a, b) for x, y in zip(p_, q_))
+        emit('offline.motor.ratio.equal_requests_identical', a == b,
+             f'{len(a)} steps x 4 wheels, 10 random equal requests, seeded random efforts; max |diff| {diff:.3g} rad/s',
+             pinned=True, source='straight driving must be bit-identical to results/motor_model.py.pre_ratio')
+        pre_ok = True
+    else:
+        skip('offline.motor.ratio.equal_requests', f'{PRE_RATIO} missing')
+        pre_ok = False
+    # (b) arc under a common load
+    arc = [3.3, 6.9, 3.3, 6.9]
+    for load in (0.085, 0.095):
+        tag = f'arc_{int(round(load * 1000)):03d}'
+        h, M = run(cur, [arc] * 300, [[load] * 4] * 300, load=load)
+        fr = [o / q for o, q in zip(h[-1], arc)]
+        spread = max(fr) - min(fr)
+        det = f'fractions {[round(x, 3) for x in fr]} after 3 s at {load} N m common load'
+        if pre_ok:
+            ho, _ = run(pre, [arc] * 300, [[load] * 4] * 300, load=load)
+            fo = [o / q for o, q in zip(ho[-1], arc)]
+            det += f'; old code {[round(x, 3) for x in fo]}'
+            emit(f'offline.motor.ratio.{tag}.vs_old_slowest', abs(min(fr) - min(fo)),
+                 'common fraction minus the old code\'s slowest-wheel fraction (cap must not over-limit)', mode='max',
+                 limit=0.005, pinned=True, source='coordinator spec 11 Dec')
+        emit(f'offline.motor.ratio.{tag}.spread', spread, det, mode='max', limit=0.005, pinned=True,
+             source='coordinator spec 11 Dec: every wheel the same fraction of its request (+-0.005)')
+        emit(f'offline.motor.ratio.{tag}.fraction', min(fr), 'common fraction of the request reached', tol=0.01,
+             source='motor_model.py 03:10 (ratio_caps), hand-checked against the old code\'s slowest wheel')
 
 
 # ------------------------------------------------------------------------------------------------ lint
@@ -427,7 +519,7 @@ def sec_cmdlint():
     emit('offline.lint.cmd_vel_starvation', len(hits), det)
 
 
-SECTIONS = dict(motor=sec_motor, imu=sec_imu, slope=sec_slope, slip=sec_slip, lint=sec_lint, cmdlint=sec_cmdlint, xacro=sec_xacro,
+SECTIONS = dict(motor=sec_motor, ratio=sec_ratio, imu=sec_imu, slope=sec_slope, slip=sec_slip, lint=sec_lint, cmdlint=sec_cmdlint, xacro=sec_xacro,
                 mesh=sec_mesh, compile=sec_compile)
 
 if __name__ == '__main__':

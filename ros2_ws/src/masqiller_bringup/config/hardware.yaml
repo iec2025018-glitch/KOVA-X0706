@@ -2,20 +2,26 @@
 # Units: joint units are rad, rad/s (steer, wheel) and m, m/s (lift, width). `scale` = device counts per joint
 # unit (encoder counts for the DC wheels, microsteps for the steppers). Lines marked MEASURE are assumptions.
 #
-# Board layout (one serial port per board, in board-index order; use udev symlinks, see README):
-#   board 0  /dev/masq_drive : 4 x JGB37-520 + quadrature encoders (ESP32: 4 PCNT units), axes 0..3 = FL FR RL RR
-#   board 1  /dev/masq_steer : 4 x NEMA17 steering (TMC2209, 3:1) + zero switches, axes 0..3; width belt motor axis 4
-#   board 2  /dev/masq_lift  : 4 x NEMA17 + T8x2 lead screw (TMC2209) + bottom switches, axes 0..3
-ports: /dev/masq_drive,/dev/masq_steer,/dev/masq_lift
-baud: 921600
+# Board layout (Stage F, 11 Dec): ONE Teensy 4.1 (firmware/masqiller_teensy, protocol v2), udev symlink
+# /dev/masq_teensy (see firmware/masqiller_teensy/BRINGUP.md):
+#   axes 0..3   4 x JGB37-520 330 rpm + Hall encoders on 2 x Pololu VNH5019, FL FR RL RR (VELOCITY, counts/s)
+#   axes 4..7   4 x NEMA17 steering (STEP/DIR driver, 3:1) + AS5600 absolute encoders (POSITION, microsteps)
+#   axes 8..11  4 x NEMA17 + T8x2 lead-screw lifts + AS5600 (multi-turn, EEPROM-saved turn count / bottom-stop seek)
+#   axis 12     width belt stepper (open loop, EEPROM-saved position)
+#   + 3 x BMI088 (/imu/{a,b,c}/data), INA226 battery (/battery_state), E-stop sense.
+# The previous 3-board ESP32 layout is in git history / the Stage E docs.
+ports: /dev/masq_teensy
+baud: 921600                                 # USB CDC: ignored by the Teensy (full USB speed)
 watchdog_topic: /wheel_controller/commands   # stream whose silence for cmd_timeout stops the wheels ('' = off)
 estop_topic: /estop                          # std_msgs/Bool software E-stop (true engages and stays engaged until false)
-mcu_watchdog_ms: 500                         # boards stop DC motors / hold steppers without a CMD for this long
+mcu_watchdog_ms: 100                         # board stops DC motors / holds steppers without a CMD for this long (the
+                                             # Teensy firmware caps it at 100 ms: the host can only tighten it)
 link_timeout: 0.25                           # s without STATE -> wheels 0, position axes hold
 link_error_timeout: 1.0                      # s without STATE -> hardware returns ERROR (controllers stop)
 home_on_activate: true
 homing_order: lift,steer,width               # lifts first (body settles low), then steering, then width
-homing_timeout: 30.0                         # s per phase (lift from 80 mm at 6 mm/s homing speed ~ 14 s)
+homing_timeout: 55.0                         # s per phase. Normally < 0.1 s (absolute encoders + EEPROM); a lift with
+                                             # no saved position seeks the bottom stop at 2 mm/s: 80 mm -> 40 s
 rearm_threshold: 0.05                        # rad/s: after an E-stop the wheels restart only from a ~0 command
 
 joints:
@@ -23,8 +29,8 @@ joints:
     rm_limits: true                # keep ros2_control's velocity saturation (URDF 20 rad/s) as a 2nd layer
     board: 0
     axes: [0, 1, 2, 3]
-    signs: [1, 1, 1, 1]            # MEASURE: + = wheel rolls forward at steer 0 (right-side motors are mirrored)
-    scale: 210.0845                # MEASURE: 11 PPR hall x4 x 1:30 gearbox = 1320 counts/rev (variant unknown)
+    signs: [1, 1, 1, 1]            # + = wheel rolls forward at steer 0 (the firmware's WHEEL_ENC_SIGN mirrors the right side)
+    scale: 131.6549                # JGB37-520 330 rpm: 11 PPR x4 x 18.8 gearbox = 827.2 counts/rev / 2 pi (MEASURE: 1 rev)
     max_velocity: 15.0             # rad/s
     max_acceleration: 40.0         # rad/s^2
     effort_scale: 0.0              # N m per mA: set from the A5 bench fit (0 = effort reported as 0)
@@ -33,14 +39,14 @@ joints:
     rm_limits: false               # plugin limits/slews itself; ros2_control's limiter off (sim does this for lifts)
     mech_min: -1.5708               # mechanical stops = URDF limits (soft = mech -/+ limit_margin)
     mech_max: 1.5708
-    board: 1
-    axes: [0, 1, 2, 3]
+    board: 0
+    axes: [4, 5, 6, 7]
     signs: [1, 1, 1, 1]            # MEASURE: + = CCW seen from above
     scale: 1527.887                # 200 steps x 16 microsteps x 3 (gear) / 2 pi
     limit_margin: 0.026            # rad (1.5 deg) inside the +/-90 deg stops
     max_velocity: 3.0              # rad/s (URDF limit)
     max_acceleration: 15.0
-    homing: switch                 # zero switch (or 'absolute' with an AS5600 on the steering axis)
+    homing: absolute               # AS5600 on the steering axis: homes at power-up without moving
     homing_group: steer
     mock_tau: 0.04
     mock_initial: [0.30, -0.20, 0.10, -0.40]   # mock: unhomed start angles, so homing visibly moves
@@ -48,14 +54,14 @@ joints:
     rm_limits: false               # plugin limits/slews itself; ros2_control's limiter off (sim does this for lifts)
     mech_min: 0.0                   # mechanical stops = URDF limits (soft = mech -/+ limit_margin)
     mech_max: 0.08
-    board: 2
-    axes: [0, 1, 2, 3]
+    board: 0
+    axes: [8, 9, 10, 11]
     signs: [1, 1, 1, 1]            # MEASURE: + = body up (carriage down on the screw)
     scale: 1600000.0               # 200 steps x 16 microsteps / 0.002 m (T8x2 lead screw)
     limit_margin: 0.001            # m inside 0 .. 0.080
     max_velocity: 0.012            # m/s (URDF limit, 6 rev/s of the screw)
     max_acceleration: 0.05
-    homing: switch                 # bottom switch
+    homing: absolute               # AS5600 multi-turn + EEPROM turn count; bottom-stop seek when nothing is saved
     homing_group: lift
     mock_tau: 0.05
     mock_initial: [0.020, 0.025, 0.030, 0.015]
@@ -63,14 +69,15 @@ joints:
     rm_limits: false               # plugin limits/slews itself; ros2_control's limiter off (sim does this for lifts)
     mech_min: -0.12                 # mechanical stops = URDF limits (soft = mech -/+ limit_margin)
     mech_max: 0.108
-    board: 1
-    axes: [4, 4]                   # width_left_joint and width_right_joint -> the ONE belt motor
+    board: 0
+    axes: [12, 12]                 # width_left_joint and width_right_joint -> the ONE belt motor
     signs: [1, 1]
     axis_name: width_belt
     scale: 80000.0                 # MEASURE: placeholder (NEMA17 16 usteps, GT2 20T pulley = 40 mm/rev, arm travel = belt travel)
     limit_margin: 0.003            # m inside -0.120 .. +0.108
     max_velocity: 0.05             # m/s (URDF limit)
     max_acceleration: 0.2
-    homing: none                   # no width switch in the spec: power up at the CAD home (0) or add a switch
+    homing: none                   # no width switch: position restored from EEPROM (saved at rest), else assumed 0
+                                   # (STATE2 fault NO_SAVED_POS): power up at the CAD home or add a switch
     homing_group: width
     mock_tau: 0.05

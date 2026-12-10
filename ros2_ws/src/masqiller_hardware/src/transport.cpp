@@ -129,11 +129,23 @@ void MockTransport::handle(const protocol::Frame & f)
           it->second.mode = c.mode;
           it->second.target = c.value;
         }
-        // answer with STATE (filled after the next advance(), i.e. one cycle of latency like the real link)
+        // answer with STATE2 (v2 board; filled after the next advance(), i.e. one cycle of latency like the real
+        // link)
         StateMsg s;
         s.seq = f.seq;
         s.status = (hw_estop_ ? STATUS_HW_ESTOP : 0);
         s.vbat_mv = 12600;
+        s.v2 = true;
+        s.t_us = static_cast<uint32_t>(static_cast<uint64_t>(t_ * 1e6));
+        s.ibat_10ma = 150;
+        bool homing = false, unhomed = false, moving = false;
+        for (const auto & [id, a] : axes_) {
+          homing = homing || a.homing;
+          unhomed = unhomed || !a.homed;
+          moving = moving || std::abs(a.vel) > 1e-3;
+        }
+        s.fsm = hw_estop_ ? FSM_ESTOP : homing ? FSM_HOMING : unhomed ? FSM_UNHOMED :
+          (moving && enabled_) ? FSM_DRIVING : FSM_READY;
         for (const auto & [id, a] : axes_) {
           AxisState st;
           st.axis = id;
@@ -143,7 +155,7 @@ void MockTransport::handle(const protocol::Frame & f)
           st.effort = 0.f;
           s.axes.push_back(st);
         }
-        const auto bytes = encode_state(s);
+        const auto bytes = encode_state2(s);
         tx_.insert(tx_.end(), bytes.begin(), bytes.end());
         break;
       }
@@ -171,7 +183,18 @@ void MockTransport::handle(const protocol::Frame & f)
         break;
       }
     case PING: {
-        const auto b = encode_frame(PONG, f.seq, {VERSION, 0, 1, static_cast<uint8_t>(axes_.size())});
+        const auto b = encode_pong(f.seq, VERSION, 2, 0, static_cast<uint8_t>(axes_.size()),
+          static_cast<uint32_t>(static_cast<uint64_t>(t_ * 1e6)));
+        tx_.insert(tx_.end(), b.begin(), b.end());
+        break;
+      }
+    case CALIB: {
+        uint16_t mask = 0;
+        if (!decode_calib(f, mask)) {return;}
+        for (auto & [id, a] : axes_) {
+          if (id < 16 && (mask & (1u << id))) {a.pos = 0.0; a.target = 0.0; a.homed = true;}
+        }
+        const auto b = encode_ack(f.seq, CALIB, 0);
         tx_.insert(tx_.end(), b.begin(), b.end());
         break;
       }
@@ -184,6 +207,23 @@ void MockTransport::advance(double dt)
 {
   if (dt <= 0.0) {return;}
   since_cmd_ += dt;
+  t_ += dt;
+  // IMU frames at 400 Hz, 3 samples each (level, at rest: gravity on +z)
+  if (imu_) {
+    if (imu_due_ < t_ - 0.1) {imu_due_ = t_;}   // no burst after a pause
+    while (imu_due_ <= t_) {
+      std::vector<protocol::ImuSample> v(3);
+      for (uint8_t i = 0; i < 3; ++i) {
+        v[i].t_us = static_cast<uint32_t>(static_cast<uint64_t>(imu_due_ * 1e6)) + 30u * i;
+        v[i].imu = i;
+        v[i].flags = protocol::IMU_OK;
+        v[i].acc[2] = 9.80665f;
+      }
+      const auto b = protocol::encode_imu(v);
+      tx_.insert(tx_.end(), b.begin(), b.end());
+      imu_due_ += 0.0025;
+    }
+  }
   const bool watchdog = since_cmd_ > watchdog_s_;
   for (auto & [id, a] : axes_) {
     const double k = 1.0 - std::exp(-dt / std::max(a.p.tau, 1e-4));

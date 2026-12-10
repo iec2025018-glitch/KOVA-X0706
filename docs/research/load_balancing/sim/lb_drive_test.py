@@ -30,7 +30,7 @@ W = os.environ.get('WORLD', 'validation_courses')
 OUT = os.environ.get('OUT', os.path.expanduser('~/swerve_metrics/research/load_balancing/sim/drive_results.json'))
 C = ['front_left', 'front_right', 'rear_left', 'rear_right']
 K, REF, M_BELOW = 1910.0, -0.0192053, 2.17
-LB = ['load_mode:=load', 'lean_mode:=margin', 'traction_mode:=false', 'width_hint:=true', 'tilt_source:=auto']
+LB = ['load_mode:=load', 'lean_mode:=margin', 'traction_mode:=false', 'width_hint:=true', 'tilt_source:=orientation']
 CONF = {'off': None, 'level': [], 'lb': LB}
 CONFIGS = os.environ.get('CONFIGS', 'off,level,lb').split(',')
 CASES = os.environ.get('CASES', 'side_15_narrow,side_20_narrow,side_15_mid,side_20_mid,up_5,up_10,pit,rocks').split(',')

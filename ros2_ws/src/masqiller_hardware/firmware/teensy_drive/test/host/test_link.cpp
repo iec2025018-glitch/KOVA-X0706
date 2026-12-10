@@ -84,7 +84,9 @@ int main()
     n = masq_link::encode_pong(6, 1, 0, 4, buf);
     hpar.feed(buf, n);
     f = hpar.pop();
-    CHECK(f && f->type == hp::PONG && f->payload.size() == 4 && f->payload[0] == hp::VERSION, "PONG");
+    CHECK(f && f->type == hp::PONG && f->payload.size() == 4 &&
+      f->payload[0] >= hp::MIN_VERSION && f->payload[0] <= hp::VERSION, "PONG (fw v%d, host accepts v%d..v%d)",
+      f ? f->payload[0] : 0, hp::MIN_VERSION, hp::VERSION);
   }
   // noise, a corrupted frame, a false SYNC0 and a frame hidden behind it
   {

@@ -18,9 +18,12 @@
 #include "masqiller_hardware/protocol.hpp"
 #include "masqiller_hardware/transport.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "sensor_msgs/msg/battery_state.hpp"
+#include "sensor_msgs/msg/imu.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/empty.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
+#include "std_msgs/msg/string.hpp"
 
 namespace masqiller_hardware
 {
@@ -91,6 +94,15 @@ private:
     uint32_t rx_states = 0;      // STATE frames received (heartbeat counter)
     uint8_t seq = 0;
     std::vector<int> axes;       // indices into axes_
+    uint8_t version = 1;         // protocol version from PONG (mock: VERSION)
+    // board clock -> host (system) clock, v2 boards: unwrapped u32 us + min-filtered offset with drift creep
+    bool clk_init = false;
+    uint32_t clk_last32 = 0;
+    int64_t clk_t64 = 0;         // us, unwrapped
+    int64_t clk_off_ns = 0;      // host_ns = t_us * 1000 + off
+    int64_t clk_upd_ns = 0;      // host time of the last offset update
+    int64_t board_to_host_ns(uint32_t t_us);
+    void clock_sample(uint32_t t_us, int64_t rx_ns);
   };
 
   // parameters
@@ -106,6 +118,8 @@ private:
   std::string heartbeat_topic_, fault_reset_topic_;
   std::atomic<int> clear_faults_{0};   // CMD frames still to carry CLEAR_FAULTS
   double rearm_threshold_ = 0.05;   // rad/s: wheels re-arm after an E-stop only once commanded ~0
+  std::string imu_prefix_ = "/imu", battery_topic_ = "/battery_state", calib_topic_ = "/hardware/calib_zero";
+  int battery_cells_ = 3;
 
   std::vector<Joint> joints_;
   std::vector<Axis> axes_;
@@ -140,6 +154,12 @@ private:
     std::vector<std::string> axis_names;
     std::vector<uint8_t> axis_flags;
     std::vector<float> axis_raw_eff;
+    // v2 boards
+    std::vector<uint8_t> fsm;
+    std::vector<uint32_t> faults;
+    std::vector<int16_t> ibat_10ma;
+    std::vector<bool> v2;
+    bool latched = false;
   };
   std::mutex snap_mtx_;
   Snapshot snap_;
@@ -152,6 +172,23 @@ private:
   rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr reset_sub_;
   rclcpp::TimerBase::SharedPtr hb_timer_;
   uint32_t hb_last_rx_ = 0;
+  // v2: IMU frames -> sensor_msgs/Imu (queued by read(), published by a timer on the component node's executor)
+  struct ImuOut
+  {
+    int64_t stamp_ns;
+    protocol::ImuSample s;
+  };
+  std::mutex imu_mtx_;
+  std::vector<ImuOut> imu_q_;
+  rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_[3];
+  rclcpp::Publisher<sensor_msgs::msg::BatteryState>::SharedPtr bat_pub_;
+  rclcpp::TimerBase::SharedPtr imu_timer_;
+  uint32_t imu_timer_ticks_ = 0;
+  uint64_t imu_rx_ = 0, imu_dropped_ = 0;
+  // v2: CALIB requests (topic thread) -> sent by write()
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr calib_sub_;
+  std::mutex calib_mtx_;
+  std::vector<uint16_t> calib_req_;
 
   bool parse_parameters();
   bool open_links();
@@ -162,6 +199,8 @@ private:
   void send_stop_all(bool enable);
   void publish_diagnostics();
   void publish_heartbeat();
+  void publish_imu_battery();
+  void on_calib(const std::string & what);
   static int64_t now_ns();
 };
 

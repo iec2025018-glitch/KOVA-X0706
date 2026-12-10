@@ -124,7 +124,7 @@ def evaluate(run_dir, tier):
             row.update(status='FAIL')
         elif b is None:
             row.update(status='NEW' if m['value'] is not None else 'FAIL',
-                       tolerance=(m.get('suggest') or {}).get('mode', ''))
+                       tolerance=(m.get('suggest') or {}).get('mode', ''), suggest=m.get('suggest') or {})
         else:
             ok, ttxt = judge(m['value'], b)
             row['tolerance'] = ttxt

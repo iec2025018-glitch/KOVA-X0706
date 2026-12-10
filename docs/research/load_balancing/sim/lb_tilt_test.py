@@ -34,13 +34,13 @@ C = ['front_left', 'front_right', 'rear_left', 'rear_right']
 K, REF, M_BELOW = 1910.0, -0.0192053, 2.17
 TABLES = {'table_a': 0.0, 'table_b': 6.0}
 Z_TOP = 0.625
-LB = ['load_mode:=load', 'lean_mode:=margin', 'traction_mode:=false', 'width_hint:=true', 'tilt_source:=auto']
+LB = ['load_mode:=load', 'lean_mode:=margin', 'traction_mode:=false', 'width_hint:=true', 'tilt_source:=orientation']
 CASE_DEFS = {
     # name: (table, yaw, width, leveller params or None, fused imu)
     'roll_narrow_off': ('table_a', 0.0, -0.12, None, False),
     'roll_narrow_level': ('table_a', 0.0, -0.12, [], False),
     'roll_narrow_lb': ('table_a', 0.0, -0.12, LB, False),
-    'roll_narrow_lb_fused': ('table_a', 0.0, -0.12, LB + ['imu_topic:=/imu/data_fused'], True),
+    'roll_narrow_lb_fused': ('table_a', 0.0, -0.12, LB[:-1] + ['imu_topic:=/imu/data_fused', 'tilt_source:=auto'], True),
     'roll_mid_off': ('table_a', 0.0, 0.0, None, False),
     'roll_mid_level': ('table_a', 0.0, 0.0, [], False),
     'roll_mid_lb': ('table_a', 0.0, 0.0, LB, False),

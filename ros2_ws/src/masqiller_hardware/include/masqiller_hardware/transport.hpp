@@ -70,6 +70,7 @@ public:
   void advance(double dt) override;
   std::string describe() const override {return "mock:" + name_;}
   void set_hw_estop(bool on) {hw_estop_ = on;}
+  void set_imu(bool on) {imu_ = on;}   // emit v2 IMU frames (3 x BMI088 at 400 Hz) like the Teensy board
 
 private:
   struct Ax
@@ -84,6 +85,9 @@ private:
   bool open_ = false;
   bool hw_estop_ = false;
   bool enabled_ = false;
+  bool imu_ = false;
+  double t_ = 0.0;            // board clock (s)
+  double imu_due_ = 0.0;
   double since_cmd_ = 1e9;
   double watchdog_s_ = 0.5;
   std::map<uint8_t, Ax> axes_;

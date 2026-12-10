@@ -20,6 +20,9 @@ include(cmake/yosemite_real.cmake)
 # ---- Suite B: roboterrain ---------------------------------------------------------
 include(cmake/roboterrain.cmake)
 
+# ---- masqiller sensor models (gz system plugins) ------------------------------------
+include(cmake/masqiller_sensors.cmake)
+
 # ---- shared -----------------------------------------------------------------------
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 install(DIRECTORY config/masqiller_models DESTINATION share/${PROJECT_NAME}/config)

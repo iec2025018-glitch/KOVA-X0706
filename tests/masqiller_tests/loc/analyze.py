@@ -79,7 +79,8 @@ def attitude(gt, t0, t1, slope_deg=4.0):
     v = np.convolve(v, np.ones(15) / 15, mode='same')
     tilt = np.degrees(np.hypot(g[:, 4], g[:, 5]))
     cls = np.where(tilt > slope_deg, 'slope', 'flat')
-    mov = np.where(v > 0.02, 'moving', 'static')
+    wz = np.convolve(np.abs(np.gradient(np.unwrap(g[:, 6]), g[:, 0])), np.ones(15) / 15, mode='same')
+    mov = np.where(wz > 0.15, 'turning', np.where(v > 0.02, 'moving', 'static'))
     out = {}
     srcs = dict(ATTD)
     srcs['EKF (2D)'] = [[t, 0.0, 0.0] for t in g[::5, 0]]
@@ -273,7 +274,10 @@ def main():
     path = sys.argv[1]
     gt, pose, tw, info, pats, segs, ws = load(path)
     res = {}
-    for name, t0, t1 in windows(pats, segs):
+    wins = windows(pats, segs)
+    if not wins and len(gt):
+        wins = [('ALL', float(gt[0, 0]), float(gt[-1, 0]))]   # attitude-only logs (att_log.py)
+    for name, t0, t1 in wins:
         row = {}
         for topic in ORDER:
             if topic not in pose:
@@ -302,6 +306,8 @@ def main():
     # print
     for name, row in res.items():
         any_m = next((v for k, v in row.items() if not k.startswith('_')), None)
+        if any_m is None and not row.get('_attitude'):
+            continue
         print(f"\n=== {name}  dist {any_m['dist'] if any_m else '?'} m   slip {row['_slip']}")
         print(f"{'estimate':14s} {'end_m':>7s} {'max_m':>7s} {'drift10':>8s} {'d10max':>7s} {'yaw10':>6s} "
               f"{'yawend':>7s} {'yawmax':>7s} cover")

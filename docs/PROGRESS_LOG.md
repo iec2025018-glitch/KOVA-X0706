@@ -676,3 +676,15 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - **Localisation:** the `attitude_source:=gt|filtered|fused` switch is wired into all 7 launch paths (default gt, unchanged).
   - LO 4.1 ms per scan, VO 4.4 ms per frame, slip odometry < 0.1 ms.
   - Sim evaluation (asphalt square / figure-8, sand 10° ramp) is queued.
+
+### 11 Dec ~03:25: Load balancing: analysis complete (sim queued unattended)
+- **Saved:** `research/load_balancing/ANALYSIS.md`, plus static, dynamic and model-in-the-loop results and 6 figures. The Gazebo chain (`sim/chain.sh`, domain 108) runs unattended through sim_gate.
+- **Diagonal 20° slope, 476 mm track:** the new `lean_mode:=margin` gives 29.4° tip margin (optimum 30.1°, default leveller 23.9°), with 0 lift reversals.
+- **Turning costs little:** at 0.3 m/s with R 0.5 m, about 1° of safe slope; a 0.6 m/s² crab costs about 3°. At the 1.38 m/s free speed with R 0.5 m, the robot is unsafe even on flat ground with the narrow track.
+- **Danger found: spin in place while leaning.** The frozen lean points the wrong way. Narrow track at 15°: margin 27.5° → 2.4°. At 20° it tips (135° of yaw).
+- **Slope entry:** onto a 20° side slope with the narrow track at 0.3 m/s, the margin is 9.1-9.7°, below the 10° reserve. At 0.15 m/s it is 10.8°; at 0.10 m/s, 12.0°.
+- **Sent to the stability-guard owner (101) as opt-in guard limits:**
+  1. entry speed ≤ 0.15 m/s for track < 300 mm and side slope ≥ 15°, or while the lifts are > 10 mm from target;
+  2. no spins while leaning (or ≤ 0.19 rad/s);
+  3. a_y = v·wz ≤ 0.36 m/s² on slopes, from odometry, not from the faulty IMU accel.
+- **Defaults** remain bit-identical; the load_balance profile uses orientation tilt because of the IMU accel bug.
