@@ -739,3 +739,53 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - Tested detached: flat → LIGHT, Yosemite → HEAVY. Misdetection errs to HEAVY (the old behaviour).
   - Atomic replace; backup in `results/sim_gate.sh.pre_light`.
   - Callers already waiting keep the old 7500; each queue's next run uses the new rule.
+
+### 11 Dec ~04:20: Stage F firmware integration done (one Teensy 4.1, protocol v2): host 71/71, mock 13/13, SIL demo passes
+- **Firmware:** `~/ros2_ws/src/masqiller_hardware/firmware/masqiller_teensy/`
+  - Logic (`lib/masq_core`, hardware-independent `fw::Hal`):
+    - wheel_pi M/T speed + PI (gains.h is checked to be identical);
+    - safety core 104 and AS5600 AxisController 106, both linked unmodified;
+    - 50 kHz DDA step generator for 9 axes;
+    - BMI088 ×3 at 400 Hz with timestamps, INA226;
+    - one FSM; EEPROM persistence;
+    - lift seek homing when no position is saved.
+  - Teensy HAL in `src/main.cpp`, syntax-checked against stubs. Tools: `platformio.ini`, `tools/fw_console.py`, `BRINGUP.md` (pin map plus wiring requirements).
+- **Pin map:** all 42 of 42 edge pins are used, with a 3 × 74HC595 chain carrying DIR, INA/INB, IMU CS and the LED. QuadEncoder XBAR conflict fixed (wheel encoders on 0/1, 2/3, 7/8, 30/31).
+- **Protocol v2:** STATE2, IMU, CALIB, PONG v2, CMD DUTY.
+  - Plugin: decodes STATE2; publishes `/imu/{a,b,c}/data` (400 Hz, board clock mapped to host time) and `/battery_state`; adds a CALIB topic; treats LATCHED as disarm.
+  - Plugin homing now judges only fresh STATE frames.
+  - The mock emits v2 frames.
+  - hardware.yaml now describes the single board.
+- **Host tests:** 71/71.
+  - Outputs are safe before the first CMD, and /OE is enabled only after the safe latch.
+  - E-stop: GPIO interrupt to PWM 0 / EN off in 0 µs; the polling fallback takes 0.7 ms.
+  - I2C load is 41 % including retries.
+  - Also covered: steering homing, step loss, lift seek, EEPROM reboot, polarity latch, battery cut-off, cross-check against the plugin codec.
+- **SIL** (`fw_sil` on a pty plus bringup sim:=false, safety:=true, domain 112, no Gazebo):
+  - Homing: 3.8 s for the lift seek; steering 20 ms (absolute, no motion).
+  - Square: odometry within 1.7 cm of truth over 3.8 m.
+  - Software E-stop: 0.36 s.
+  - Mushroom: latched; resumes driving 0.44 s after /safety/reset.
+  - cmd_vel timeout: 0.39 s. Firmware heartbeat: 100 ms. IMU at 400 Hz.
+- **Problem → fix:**
+  - DDA lost pulses on the forced-low tick (rate halved): it now accumulates on every tick.
+  - DIR was never set when the first move was positive: the initial direction is now "unknown".
+  - HOME and stepper re-enable dropped HOMED, which made the plugin restart homing in a loop: HOME is now a no-op on an axis that is already referenced, and the plugin decides only on fresh STATE frames.
+  - HW_ESTOP stayed set while latched, so a reset was impossible: it now reflects only the live loop state. Agent 104 fixed the same bug in the bench firmware.
+  - A shared static INA226 retry counter became a member variable.
+- **Not done:** the Teensy compile. The toolchain (PlatformIO / Teensyduino) is not installed, and QuadEncoder must be vendored; steps are in BRINGUP.md.
+
+### 11 Dec ~04:10: Stage F firmware: software-in-the-loop demo PASS (no Teensy compile yet)
+- **Setup:** the real firmware logic runs on a pty (`fw_sil`) against the full bring-up stack (`sim:=false mock:=false safety:=true`).
+- **Results:**
+  - homing 3.8 s (lift bottom-stop seek; steering absolute in 20 ms with no motion);
+  - square: odometry within 1.7 cm over 3.84 m (open-loop timing, so turns about 84°);
+  - software E-stop: wheels below 0.3 rad/s in 0.36 s;
+  - mushroom E-stop: all outputs off at the first sample, latched until reset with a ~0 command;
+  - cmd_vel timeout stop 0.39 s; link-loss heartbeat PWM 0 at 100 ms; IMU 400 Hz.
+- **Tests:** host 71/71, mock 13/13, and the other agents' suites pass.
+- **Bugs fixed:**
+  - E-stop reset deadlock (both firmwares);
+  - homing restart loop from stale STATE frames;
+  - step generator at half the pulse rate, and DIR not set on the first positive move.
+- **Still needs:** a Teensy toolchain (user) to compile for the real board.

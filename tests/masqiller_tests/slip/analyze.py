@@ -393,6 +393,8 @@ def dump(name, rows, outs, every=0.1):
 MOTOR = {   # gearbox-output Kt N eta (N m/A), no-load current, stall torque (motor_model.yaml constants)
     '330': dict(enc_cpr=827.0, current_kout=0.0963, current_i0=0.08, current_stall_torque=0.108),
     '107': dict(enc_cpr=2464.0, current_kout=0.2581, current_i0=0.06, current_stall_torque=0.294),
+    # 330 rpm with gear efficiency 0.6 (motor_variant jgb37_520_12v_330rpm_eta06; tau_avail at rest 2.02x eta 0.297)
+    '330e6': dict(enc_cpr=827.0, current_kout=0.1947, current_i0=0.08, current_stall_torque=0.218),
 }
 
 
