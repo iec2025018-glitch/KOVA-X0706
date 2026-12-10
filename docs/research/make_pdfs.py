@@ -7,7 +7,8 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
 
 OUT = os.path.dirname(os.path.abspath(__file__))
-DATE = "10 December 2026"
+DATE = "11 December 2026"
+RQ1_PNG = os.path.join(OUT, "rq1_analysis", "rq1_envelope.png")
 C1, C2 = "#3a6ea5", "#d9822b"          # blue / orange: CVD-safe pair
 
 
@@ -23,14 +24,14 @@ def style_ax(ax):
 
 # ============================================================ research plan
 def research_plan(path):
-    d = Doc(path, "Masqiller research plan", f"Draft 2 · {DATE}")
+    d = Doc(path, "Masqiller research plan", f"Draft 3 · {DATE}")
     d.title_block(
         "Masqiller: research plan",
         "Terrain-adaptive track width, ride height and stuck-wheel recovery "
         "on a reconfigurable four-wheel swerve rover",
-        f"Draft 2 · {DATE} · Built from ROADMAP.md, the simulation test report "
-        "and the A10 validation courses. All references checked against arXiv or "
-        "Crossref on 10 Dec 2026 (see LIT_CHECK.md).")
+        f"Draft 3 · {DATE} · Built from ROADMAP.md, the simulation test report "
+        "(masqiller_tests/REPORT.md), the A10 validation courses and the first RQ1 analysis. "
+        "All references checked against arXiv or Crossref on 10 Dec 2026 (see LIT_CHECK.md).")
 
     d.callout("In one paragraph",
         "Masqiller is a 15 kg four-wheel swerve rover. It can change its track width "
@@ -48,23 +49,40 @@ def research_plan(path):
     d.h2("1. The platform")
     d.table(["Degree of freedom", "Count", "Actuator and range"], [
         ["Body (free-floating)", "6", "x, y, z, roll, pitch, yaw"],
-        ["Wheel drive", "4", "JGB37 DC gear motor; sim cap 15 rad/s ≈ 0.6 m/s (variant not yet known)"],
+        ["Wheel drive", "4", "JGB37-520 12 V 330 rpm (1:18.8), datasheet stall 0.11 N·m at the wheel; "
+         "too weak for slopes in the sim, so the 107 rpm (1:56) version is recommended"],
         ["Steering", "4", "NEMA17 stepper, ±90°, slewed at 2.7 rad/s"],
         ["Corner lift (ride height)", "4", "Self-locking T8×2 lead screw, 0–80 mm at 12 mm/s"],
         ["Track width", "1 (sim: 2)", "Belt cascade, +108 / −120 mm per side, 0.05 m/s"],
         ["Suspension springs (passive)", "4", "9.5 mm bump, 25 mm droop at the unloaded ride height"],
         ["Coupled, no own actuator", "19", "10 cascade stages, 8 four-bar arms, right arm = left arm"],
     ], [0.32, 0.12, 0.56])
-    d.p("**Sensors:** L2 lidar, Intel RealSense D435i (depth + IMU), a body IMU and eight "
-        "VL53L1X time-of-flight sensors that look at the ground around the chassis. "
-        "**Mass:** 14.96 kg (CAD). **Wheels:** 80 mm diameter.")
+    d.p("**Sensors (since 11 Dec 2026):** RPLIDAR A1M8 2D lidar (replaces the Unitree L2), "
+        "Intel RealSense D435i at the front plus a rear camera, three BMI088 IMUs cross-checked by "
+        "a fusion node, and eight VL53L1X time-of-flight sensors that look at the ground around the "
+        "chassis. **Compute:** Jetson Orin Nano Super 8 GB + Teensy 4.1. **Power:** 3S LiPo, "
+        "L298N drivers. **Mass:** 14.96 kg (CAD). **Wheels:** 80 mm diameter.")
 
+    d.need(200)
     d.h2("2. Research questions")
 
-    def rq(title, rows):
+    def rq(title, rows, fig=None):
         d.h3(title)
-        d.table(["", ""], rows, [0.19, 0.81], head_size=0.1) if False else \
-            d.table(["Item", "Plan"], rows, [0.19, 0.81])
+        if fig:
+            d.figure(*fig)
+        d.table(["Item", "Plan"], rows, [0.19, 0.81])
+
+    def rq1_fig(fig, rect):
+        ax = fig.add_axes(rect)
+        ax.imshow(plt.imread(RQ1_PNG), interpolation="lanczos")
+        ax.set_aspect("equal")
+        ax.axis("off")
+    rq1_figure = (CW * 645 / 1080, rq1_fig,
+                  "Figure 1. RQ1 side-slope envelope (rq1_analysis/rq1_envelope.png). "
+                  "Coloured: tip limit minus a 10° reserve, by lift. Grey dashed: slide limit "
+                  "atan(μ) for the A6 literature surfaces. The safe slope is the lower of the two, "
+                  "so beyond the crossover track widening gains nothing. Static analysis; μ not yet "
+                  "measured.")
 
     rq("RQ1 · Terrain-adaptive width and height", [
         ["Question", "Does online width and height control, driven by the elevation map, "
@@ -82,9 +100,20 @@ def research_plan(path):
          "IMU levelling, static optimisation (Iagnemma et al. 2003)."],
         ["Metrics", "Minimum stability margin, peak roll and pitch, success rate, time, "
          "energy per metre (needs the A5 motor model), number of reconfigurations."],
-        ["Evidence so far", "With the lifts fixed, the corner leveller holds the body at "
-         "**1.2° pitch on an 11° Rubicon slope** (11.2° with it off) and cuts the spring "
-         "spread from 32.4 to 9.7 mm."],
+        ["Evidence so far", "**First RQ1 analysis (11 Dec, static, literature μ, 10° reserve; "
+         "Figure 1).** Narrow is tip-limited at **14–19°** safe side slope (18.7 / 16.3 / 14.2° at "
+         "lift 0 / 40 / 80 mm). Past a μ-dependent track (436 mm asphalt, 348 mm packed dirt, "
+         "262 mm grass) the robot **slides before it tips**, so the wide setting (692 mm) never "
+         "raises the side-slope limit on any modelled surface. Widening narrow → mid costs about "
+         "**10 J** (about 0.36 m of driving), so the real cost of being wide is footprint, not "
+         "energy. So the controller needs a **μ estimate**, not just the slope. Also: the A7 sim "
+         "tilt test matches the tip model within 0.6° (18/18), and the corner leveller holds the "
+         "body at 1.2° pitch on an 11° Rubicon slope (11.2° with it off)."],
+        ["Refined question", "How narrow can the robot safely be for this surface? The useful "
+         "range is narrow → the grip crossover track, which depends on μ. Rule to test: track ≥ "
+         "max(passage minimum, crossover(μ, lift)), and keep the lift low while tip-limited. The "
+         "hypothesis above should be re-worded: widening raises the side-slope limit only up to "
+         "the slide limit atan(μ)."],
         ["Closest work", "Iagnemma et al. 2003; Grand et al. 2004; Cordes et al. 2018 (SherpaTT); "
          "Reid et al. 2020 (MAMMOTH: footprint and height planning with an energy cost); "
          "Wang et al. 2026 (online track-width control on a wheel-legged robot); Zhao et al. 2025 "
@@ -92,7 +121,7 @@ def research_plan(path):
         ["Novelty", "**Moderate.** Reconfiguring for stability is old, so frame it as \"when is "
          "reconfiguring worth it?\": a swerve base with continuous width and per-corner height, "
          "driven by the map, with a dynamic Nav2 footprint and a measured cost/benefit."],
-    ])
+    ], rq1_figure)
     rq("RQ2 · Traction-vector extraction from geometric wheel traps (most novel)", [
         ["Question", "Can three free swerve wheels plus a lifted corner free one trapped "
          "wheel faster, and more often, than full reverse, push-pull or inching?"],
@@ -116,6 +145,10 @@ def research_plan(path):
         ["Baselines", "Naive full reverse; symmetric push-pull or inching (Creager et al. 2015; "
          "Moreland et al. 2011); wheel-walking; lift-only (MARCEL / RP15 style); later a "
          "learned recovery policy."],
+        ["Status", "Pilot started 11 Dec: reverse, push-pull, lift-only and lift + steer the "
+         "other three wheels, in the C8 pit and C5 ditch, with ideal and real motors. No results "
+         "yet; the motor cases are being re-run after the motor-model fix. The weak 330 rpm drive "
+         "motor (holds about 4–8.5° in the sim) limits every escape that relies on wheel torque."],
         ["Metrics", "Success rate, time to escape, energy, peak wheel torque, peak tilt; for "
          "the detector, time to detect and false-alarm rate. Grid: depth × width × friction × "
          "approach angle."],
@@ -145,8 +178,10 @@ def research_plan(path):
         ["Assets", "The 1:1 Yosemite lidar world, the RoboTerrain suite, and ten canonical "
          "courses that exist in both sim and real."],
         ["Gaps found already", "Rigid ground; a soil model built for 150 mm wheels gives "
-         "50–75 % slip for 80 mm wheels; an 8-bit heightmap with 19.6 mm height steps; a "
-         "DART limit/servo ordering issue that froze the lifts until fixed."],
+         "50–75 % slip for 80 mm wheels; the ODE contact checker let wheels sink up to 39 mm into "
+         "heightmaps (Bullet: 4 mm); a DART limit/servo ordering issue that froze the lifts; "
+         "Gazebo's perfect IMU orientation; a motor-model scale factor that doubled static wheel "
+         "loads. All found and fixed in the sim, each a measurable source of sim-to-real error."],
     ])
     rq("RQ5 · Open-source engineering paper", [
         ["Content", "Swerve ros2_control controller with module-flip optimisation; an "
@@ -196,7 +231,7 @@ def research_plan(path):
         for t, x, y in labels:
             ax.text(x, y, t, ha="center", fontsize=7.6, color=C2 if "RQ" in t else MUTED,
                     family=FAMILY, fontweight="bold")
-    d.figure(150, stages, "Figure 1. Stages of the roadmap and where each research "
+    d.figure(150, stages, "Figure 2. Stages of the roadmap and where each research "
              "question gets its evidence. Stage D (orange) is the heart of the robot and "
              "the baseline for vision and RL. RQ4 runs alongside every stage.")
 
@@ -226,12 +261,16 @@ def research_plan(path):
         ["Parameters are datasheet values, not measurements",
          "Bench a single corner module, a drawbar test and a tilt board early (A5, A6, A7). "
          "Report uncalibrated vs calibrated results separately."],
-        ["Slow simulation (real-time factor 0.4–0.65)",
+        ["Slow simulation (real-time factor 0.35–0.69 while driving)",
          "Speed does not change correctness, but it limits data volume and sensor timing. "
          "Do RL in a reduced model in a GPU simulator, then check it in Gazebo."],
         ["Coarse terrain (8-bit heightmap, 73 mm cells, 19.6 mm steps)",
-         "Wheels appear 7–15 mm inside the rock. Contact tests with other detectors and "
-         "wheel shapes are queued; use finer heightmaps for contact-sensitive work."],
+         "Wheels sank up to 39 mm with the ODE contact checker; Bullet keeps it to 4.2 mm and "
+         "is now the default on RoboTerrain. Yosemite still to check. Use finer heightmaps for "
+         "contact-sensitive work."],
+        ["Model bugs that look like physics",
+         "The motor model's \"cannot climb 5°\" was a scale-factor bug. Before trusting a "
+         "surprising result, check it against a hand calculation and a diagnostic run."],
         ["Run-to-run variation on rock (31–98 % tracking)",
          "Fixed starts, a reset per trial, several repetitions, and medians with spread."],
     ], [0.36, 0.64])
@@ -243,8 +282,9 @@ def research_plan(path):
         "controller, the stuck detector and real C5/C8 runs. Target IROS 2027 or RA-L with the "
         "IROS option (deadline 1 March 2027); early sim results fit an IROS/ICRA space- or "
         "field-robotics workshop.",
-        "**Third: RQ1, adaptive width and height.** It needs the CoG table, the tilt-table "
-        "results (A7) and the elevation map (B4).",
+        "**Third: RQ1, adaptive width and height.** The CoG table, the tilt test (A7) and a "
+        "first static analysis are done; it still needs the elevation map (B4), a μ estimate "
+        "and the C2 side-slope runs.",
         "**Alongside: RQ4, the fidelity benchmark.** Collect sim-vs-real data from every "
         "real-robot test. It costs little extra.",
         "**Last: RQ3, anticipatory vs end-to-end.** It needs vision and RL, and other groups "
@@ -264,12 +304,16 @@ def research_plan(path):
 
     d.h2("8. What is needed from you")
     d.bullets([
-        "The exact JGB37 variant (voltage, gear ratio, rated rpm). It sets top speed and torque.",
+        "A bench test of one drive motor (stall torque and current, a5/fit_motor.py). It decides "
+        "between the 107 rpm (1:56) motor and running the 330 rpm motor on 24 V.",
+        "The LiPo capacity (2.2 Ah is assumed) and how the three BMI088s connect (SPI or I2C, to "
+        "which board).",
         "One corner module on a bench with a current sensor and an encoder: torque–speed "
         "curve, step response, steering speed under load, lift creep test.",
         "A drawbar pull test and a tilt board on your real surfaces (μ, slip vs pull, tip angle).",
         "A 2–3 hour still IMU recording for Allan variance; still lidar, depth and ToF captures.",
-        "Run: sudo apt install ros-lyrical-pointcloud-to-laserscan (needed for /scan).",
+        "Measurements M1–M13 of the real robot (SENSOR_MOUNTS.md §7), the JGB37 encoder counts "
+        "and the width-belt scale.",
     ])
 
     d.h2("9. Key references")
@@ -334,185 +378,320 @@ def research_plan(path):
         "flipper controller for tracked robots; title not quoted, see LIT_CHECK.md).",
     ]
     for i, r in enumerate(refs, 1):
+        d.need(2 * 8.2 * 1.42 + 3)
         d.p(f"[{i}] {r}", size=8.2, indent=0, after=2.5)
     d.close()
 
 
 # ============================================================ status report
 def status_report(path):
-    d = Doc(path, "Masqiller simulation status report", DATE)
+    d = Doc(path, "Masqiller simulation status report", f"Draft 2 · {DATE}")
     d.title_block(
         "Masqiller simulation: status report",
         "Where the simulation stands, what it can already show, and what it still needs",
-        f"{DATE} · ROS 2 Lyrical, Gazebo Sim 10 (DART) · worlds: flat test, "
-        "RoboTerrain Rubicon, Yosemite 1:1 · source: masqiller_tests/REPORT.md")
+        f"Draft 2 · {DATE} · ROS 2 Lyrical, Gazebo Sim 10 (DART; Bullet contact on RoboTerrain) · "
+        "worlds: flat test, A10 validation courses, RoboTerrain Rubicon, Yosemite 1:1 · "
+        "source: masqiller_tests/REPORT.md §13 and PROGRESS_LOG.md")
 
     d.callout("Summary",
-        "The model matches the CAD, every degree of freedom moves, and the numerics are "
-        "healthy (gates A1–A3 pass). The ride-height lifts, which never moved before, now "
-        "raise the chassis 80 mm in 6.7 s, and the corner leveller holds the body at 1.2° "
-        "on an 11° slope. The simulation is still too slow (A4: real-time factor 0.41–0.65). "
-        "Motor, grip and sensor-noise models (A5, A6, A8) are being built from datasheet "
-        "values and need your bench measurements to become calibrated. Wheels visibly sink "
-        "7–15 mm into the Rubicon rock; contact tests are re-queued after a script fix.")
+        "Gates A1–A3 pass, and the A7 tilt test now passes too (sim within 0.6° of the tip model "
+        "in 18/18 cases). The motor, grip and sensor-noise models (A5, A6, A8) exist but are "
+        "uncalibrated. **The biggest finding is the drive motor:** after a bug in the motor model "
+        "was fixed, the real 330 rpm JGB37-520 holds only about 4° (datasheet torque) to 8.5° "
+        "(realistic gearbox) in the sim, matching the hand calculation; the 107 rpm (1:56) version "
+        "is recommended, pending a bench test. Wheel sinking on Rubicon is fixed (Bullet contact, "
+        "39 → 4 mm), the stability guard stops the flip that happened in the DoF demo, and the "
+        "nav stack runs through Nav2 (6/10 goals; the EKF passes, but only without sensor noise). "
+        "The simulation is still too slow (A4 fail).")
 
-    d.h2("1. Realism gates")
+    d.h2("1. Realism gates (Stage A)")
     d.table(["Gate", "Status", "Detail"], [
-        ["A1 Model = CAD", "**Pass**", "Joints within 2 mm, 14.957 kg. CoG-vs-configuration "
-         "table being built."],
+        ["A1 Model = CAD", "**Pass**", "Joints within 2 mm, 14.957 kg. CoG 174.9 / 191.7 / "
+         "208.5 mm above ground at lift 0 / 40 / 80 mm; width does not move it."],
         ["A2 Every DoF works", "**Pass (sim)**", "All 18 follower joints, width while driving "
-         "(drift 14 cm → 0.2 cm after the driver fix), lifts 0 → 80 mm. Real belt friction "
-         "still to check."],
+         "(drift 14 cm → 0.2 cm after the driver fix), lifts 0 → 80 mm in 6.7 s. Real belt "
+         "friction still to check."],
         ["A3 Numerically healthy", "**Pass**", "Rest jitter 0–0.4 mm, creep ≤ 1.3 mm; halving "
          "the step changes moves 1–3 % (spin 5.6 %)."],
-        ["A4 Performance", "**Fail**", "Real-time factor 0.41–0.65 (target ≥ 0.9 flat). "
-         "Clean benchmark of 7 configurations queued for a quiet machine."],
-        ["A5 Real motors", "In progress", "Torque–speed, current limit and battery model "
-         "from datasheets. Needs the JGB37 variant."],
-        ["A6 Contact and terrain", "In progress", "Per-surface grip presets (uncalibrated). "
-         "Wheel penetration on Rubicon being tested."],
-        ["A7 Stability envelope", "In progress", "Tilt test and CoG table running. "
-         "Leveller works (section 3)."],
-        ["A8 Sensor realism", "In progress", "Datasheet noise for IMU, lidar, D435i and ToF; "
-         "Allan variance from your recording later."],
-        ["A10 Validation courses", "**Done**", "C0–C9 plus C9R specified and built as a "
-         "world; added to the install, rebuild pending."],
-    ], [0.24, 0.16, 0.60])
+        ["A4 Performance", "**Fail**", "Driving RTF 0.43–0.63 on the flat world, 0.35–0.37 on "
+         "Rubicon (target ≥ 0.9 flat, ≥ 0.7 Rubicon); see section 6. Yosemite crop in progress."],
+        ["A5 Real motors", "**Partial**", "Model done (torque–speed, current limit, heating, 3S "
+         "LiPo, L298N drop). A scale bug was found and fixed; the real motor is too weak for "
+         "slopes (section 3). Calibration needs a bench test."],
+        ["A6 Contact and terrain", "**Partial**", "9 surface presets (literature μ, uncalibrated); "
+         "slides at tan(slope) ≈ μ as modelled. Sinking fixed with Bullet on RoboTerrain; "
+         "Yosemite still to check. Needs real drawbar tests."],
+        ["A7 Stability envelope", "**Pass (sim)**", "Tilt test within 0.6° of the model, 18/18. "
+         "Safe side slope narrow 18 / 16 / 13°, mid/wide about 30°; fore/aft 24 / 22 / 20° "
+         "(lift 0 / 40 / 80 mm). Real tilt board not started."],
+        ["A8 Sensor realism", "**Partial**", "Datasheet noise in the sim (within 1–3 %); attitude "
+         "filter; triple-IMU fusion self-test passes. Real Allan variance and captures later."],
+        ["A9 Environment", "**Partial**", "Wind re-test valid: no effect up to 83 N. Battery sag "
+         "in the motor model. Temperature not modelled."],
+        ["A10 Validation courses", "**Done**", "C0–C9 plus C9R specified and built as a world."],
+    ], [0.24, 0.14, 0.62])
 
-    d.h2("2. Driving in each world")
-    d.p("Tracking is the share of the commanded speed the robot reached (moves at 0.3 m/s).")
-    d.table(["World", "Forward", "Crab", "Diagonal", "Spin", "Wheel slip", "Max tilt"], [
-        ["Flat, 1 ms step", "99 %", "99 %", "101 %", "97 %", "≤ 2 %", "0.1°"],
-        ["Rubicon (rock)", "99 %", "100 %", "98 %", "98 %", "≤ 4 %", "14° (was 34°)"],
-        ["Yosemite meadow, soil on", "16–24 %", "18–42 %", "31–36 %", "24 %", "50–75 %", "3°"],
-    ], [0.27, 0.11, 0.11, 0.12, 0.10, 0.14, 0.15])
-    d.p("Rubicon diagonal and spin vary between runs (31–98 %) because of where earlier "
-        "moves leave the robot on the rock; fixed-start trials are needed. The Yosemite "
-        "soil model was built for 150 mm wheels and is unproven for 80 mm wheels until a "
-        "real grass pull test.", size=8.8, color=MUTED)
+    d.h2("2. State estimation, navigation, recovery (Stages B–D)")
+    d.table(["Gate", "Status", "Detail"], [
+        ["B1 IMU + EKF", "**Pass (noise-free)**", "Spin yaw error 10.3° → 0.15°; drive-and-turn "
+         "7.3 → 0.5 cm. Re-test with sensor noise and the IMU fusion pending."],
+        ["B2 LiDAR /scan", "**Pass (old L2)**", "Posts within 0.2–0.9 cm. Now /scan comes "
+         "straight from the RPLIDAR A1M8; not yet re-run with it."],
+        ["B3 Localisation for terrain", "**Partial**", "2D SLAM passes in a walled world (≤ 6.3 cm), "
+         "fails in a featureless one (0.11 m). Visual-inertial odometry (D435i + IMUs) not started."],
+        ["B4 Elevation map", "In progress", "From D435i depth (the 2D lidar cannot see the ground)."],
+        ["B5 Slip / stuck signals", "In progress", "Gate: flag a stuck wheel in < 0.5 s."],
+        ["C1 Nav2 (MPPI Omni)", "**Partial**", "6/10 goals; a 60 mm kerb is seen too late "
+         "(section 5)."],
+        ["C2 Traversability layer", "In progress", "Slope, step, roughness, with the A7 and A5 limits."],
+        ["C3 Dynamic footprint", "In progress", "Footprint follows the measured width."],
+        ["C4 Cliff layer", "**Partial**", "Stays on a 250 mm platform at 0.3 m/s with no margin; "
+         "went over at 0.45 m/s. Speed capped at 0.3 m/s."],
+        ["C5 Rubicon / Yosemite gate", "Not started", "After C1–C3 pass on the flat world."],
+        ["D1 Stability monitor", "**Done**", "Stability guard: the flipping replay now stops "
+         "upright at 31°; normal driving unchanged (96–99 %). Off by default for now."],
+        ["D3/D4 Stuck detection, RQ2 escape", "In progress", "Stuck detector and RQ2 pilot started."],
+    ], [0.24, 0.17, 0.59])
 
-    d.h2("3. Ride height and auto-levelling")
-    d.h3("The lift fix")
-    d.p("The lifts never moved because of the order in which DART applies joint "
-        "constraints: position limit, then velocity limit, then the servo. Under the body's "
-        "weight the carriage latched onto its velocity limit, slid to the lower stop and "
-        "stayed there. The fix gives the joint a 10 mm travel margin, a velocity limit it "
-        "never reaches, and 150 N of friction to model the self-locking screw. A small node "
-        "(lift_actuator.py) applies the real 12 mm/s screw speed to the commands.")
-    d.bullets([
-        "Flat world: all four corners 0 → 80.0 mm in 6.7 s; body rose 80 mm and stayed level; "
-        "springs unchanged (±0.2 mm), so the lifts carry the load.",
-        "Yosemite demo: nose up −15.4°, nose down +13.9°, roll +6.7° and −7.5° from the "
-        "corner lifts alone.",
-        "Rubicon demo, 11.9° slope: lifting the front levelled the body to −2.2° pitch.",
-    ])
-    d.h3("Auto-levelling on an 11° Rubicon slope")
+    d.h2("3. Drive motor: a model bug, then a real gearing problem")
+    d.p("The motor-model robot could not climb even 5°. A diagnostic run on the 5° board showed "
+        "the true load per wheel is 0.128 N·m (m·g·r·sin 5° / 4), but the model used 0.255 N·m: "
+        "a factor of 2 meant only for the acceleration part (effort_scale) was applied to every "
+        "load. Fixed: effort unscaled, 0.5 on the acceleration term only. With the fix the "
+        "diagnostic run climbed the whole board, and **every motor slope result from before the "
+        "fix is void**.")
+    d.p("After the fix, the real drive motor (JGB37-520 12 V 330 rpm, 1:18.8) behaves as the hand "
+        "formula asin(4·τ_stall / (m·g·r)) predicts:")
+    d.table(["Motor (stall torque at the wheel)", "Hold (calc.)", "5°", "10°", "15°", "20°", "25°"], [
+        ["Ideal servo (no torque limit)", "—", "climbed", "climbed", "climbed", "stall*", "climbed"],
+        ["330 rpm, datasheet (0.108 N·m)", "4.2°", "stall", "stall", "stall", "stall", "stall"],
+        ["330 rpm, gearbox η 0.6 (0.218 N·m)", "8.5°", "**climbed**", "stall", "stall", "stall", "stall"],
+        ["330 rpm datasheet, 3S LiPo + L298N", "—", "stall", "stall", "stall", "stall", "stall"],
+        ["330 rpm η 0.6, 3S LiPo + L298N", "—", "**climbed**", "stall", "stall", "stall", "stall"],
+        ["107 rpm (0.29 N·m), LiPo + L298N", "11.6° at 12 V", "stall", "stall", "in progress",
+         "in progress", "in progress"],
+        ["107 rpm encoder (0.47 N·m), LiPo + L298N", "18.7° at 12 V", "queued", "queued", "queued",
+         "queued", "queued"],
+    ], [0.34, 0.13, 0.11, 0.105, 0.105, 0.105, 0.105], size=7.8)
+    d.need(40)
+    d.p("C1 slope ladder, 0.75 m of climb per board at 0.3 m/s. \"Stall\" = stopped before the top. "
+        "*The ideal 20° run climbed the first time; on the re-run a wheel caught the board edge. "
+        "Parked robots never rolled back (the model gearbox does not back-drive).",
+        size=8.3, color=MUTED)
 
-    def lev(fig, rect):
+    def ladder(fig, rect):
         l, b, w, h = rect
-        modes = ["Off", "Load balance", "Balance + level"]
-        a1 = fig.add_axes([l + w * 0.06, b + h * 0.13, w * 0.40, h * 0.72])
-        x = range(3)
-        rest, after = [32.4, 10.9, 9.7], [21.0, 14.0, 5.4]
+        ax = fig.add_axes([l + w * 0.08, b + h * 0.16, w * 0.62, h * 0.70])
+        boards = [5, 10, 15, 20, 25]
+        vend = [0.401, 0.185, 0.046, 0.0, 0.0]
+        eta = [0.749, 0.31, 0.249, 0.174, 0.027]
         bw = 0.36
-        a1.bar([i - bw / 2 - 0.01 for i in x], rest, bw, color=C1, label="At rest")
-        a1.bar([i + bw / 2 + 0.01 for i in x], after, bw, color=C2,
-               label="10 s after a drive")
+        x = list(range(5))
+        ax.bar([i - bw / 2 - 0.02 for i in x], vend, bw, color=C1,
+               label="330 rpm, datasheet torque (0.108 N·m)")
+        ax.bar([i + bw / 2 + 0.02 for i in x], eta, bw, color=C2,
+               label="330 rpm, gearbox η 0.6 (0.218 N·m)")
         for i in x:
-            a1.text(i - bw / 2 - 0.01, rest[i] + 0.8, f"{rest[i]:g}", ha="center",
-                    fontsize=7, color=INK, family=FAMILY)
-            a1.text(i + bw / 2 + 0.01, after[i] + 0.8, f"{after[i]:g}", ha="center",
-                    fontsize=7, color=INK, family=FAMILY)
-        a1.set_xticks(list(x))
-        a1.set_xticklabels(modes, family=FAMILY)
-        a1.set_ylim(0, 38)
-        style_ax(a1)
-        a1.set_title("Spring spread across the 4 corners (mm)", fontsize=8.2,
-                     color=INK, loc="left", family=FAMILY)
-        a1.legend(fontsize=7, frameon=False, loc="upper right", labelcolor=INK)
-        a2 = fig.add_axes([l + w * 0.58, b + h * 0.13, w * 0.40, h * 0.72])
-        pitch = [11.2, 11.6, 1.2]
-        a2.bar(list(x), pitch, 0.5, color=C1)
-        for i in x:
-            a2.text(i, pitch[i] + 0.3, f"{pitch[i]:g}°", ha="center", fontsize=7,
-                    color=INK, family=FAMILY)
-        a2.set_xticks(list(x))
-        a2.set_xticklabels(modes, family=FAMILY)
-        a2.set_ylim(0, 14)
-        style_ax(a2)
-        a2.set_title("Body pitch at rest (°)", fontsize=8.2, color=INK, loc="left",
-                     family=FAMILY)
-    d.figure(175, lev, "Figure 1. Corner leveller on Rubicon (lev3 runs). Balancing loads "
-             "alone evens the springs but leaves the body tilted; balancing plus levelling "
-             "does both. The leveller holds still while driving by design, so the spread "
-             "rises during a drive and recovers about 10 s after stopping. 10 s after a "
-             "drive with the full leveller: roll −0.5°, pitch 0.2°.")
+            ax.text(i - bw / 2 - 0.02, vend[i] + 0.015, f"{vend[i]:.2f}", ha="center",
+                    fontsize=6.8, color=INK, family=FAMILY)
+            ax.text(i + bw / 2 + 0.02, eta[i] + 0.015, f"{eta[i]:.2f}", ha="center",
+                    fontsize=6.8, color=INK, family=FAMILY)
+        ax.axhline(0.75, color=MUTED, lw=0.9, ls=(0, (3, 2)))
+        ax.text(4.45, 0.765, "top of board", ha="right", fontsize=7, color=MUTED, family=FAMILY)
+        ax.set_xticks(x)
+        ax.set_xticklabels([f"{v}°" for v in boards], family=FAMILY)
+        ax.set_ylim(0, 0.86)
+        style_ax(ax)
+        ax.set_title("Distance climbed on each board (m), 12 V supply, after the fix",
+                     fontsize=8.2, color=INK, loc="left", family=FAMILY)
+        ax.legend(fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(1.02, 1.0),
+                  labelcolor=INK)
+    d.figure(150, ladder, "Figure 1. Slope ladder with the robot's real drive motor "
+             "(results_slope330b.log). The datasheet-torque motor stalls on every board; the "
+             "realistic-gearbox version climbs only the 5° board.")
+    d.callout("Finding and recommendation",
+        "The 330 rpm gearing trades torque for speed the robot never uses: Nav2 is capped at "
+        "0.3 m/s (7.5 rad/s at the wheel), while this motor spins at 34.6 rad/s with no load. "
+        "**Recommended:** the JGB37-520 1:56 (107 rpm), 0.29–0.47 N·m and 11–19° hold at 12 V, "
+        "0.45 m/s top speed; or the 330 rpm motor on 24 V if the driver allows. A bench test of "
+        "one motor decides. **Caution:** the first two 107 rpm boards on the LiPo + L298N chain "
+        "stalled (0.55 m and 0.25 m); the 11–19° figure assumes 12 V at the motor and no driver "
+        "drop, so wait for the full run. The **L298N** drops about 2.5 V at 1 A (1.9 V + "
+        "0.65 Ω·I) and has no current sensing; a MOSFET driver with current sensing (VNH5019 "
+        "class) is recommended instead.")
 
-    d.h2("4. Simulation speed (A4)")
+    d.h2("4. Other new results")
+    d.h3("Wheel sinking on Rubicon: fixed")
+    d.table(["Setup (same Rubicon drive)", "Worst penetration", "Mean"], [
+        ["Cylinder wheels, ODE contact checker (old)", "39.2 mm", "14.8 mm"],
+        ["Sphere wheels, ODE", "39.6 mm", "10.1 mm"],
+        ["**Cylinder wheels, Bullet contact checker (now default)**", "**4.2 mm**", "**0.6 mm**"],
+    ], [0.56, 0.24, 0.20])
+    d.p("The ODE contact checker missed heightmap contacts; the wheel shape did not matter. The "
+        "4 RoboTerrain worlds now use Bullet. Driving on Bullet: forward 96 %, reverse 99 %, "
+        "crab 100 %, diagonal 98 %, spin 99 %, wheel slip ≤ 3.6 %, max tilt 9.5° (ODE: 14°). "
+        "Yosemite (mesh ground, ODE) is still to be checked.", size=8.8)
+    d.h3("Wind (valid re-test)")
+    d.p("The first test pushed on a link Gazebo had merged away, so no force was applied. Re-test "
+        "with 9.2 / 37 / 83.2 N (10 / 20 / 30 m/s) at rest: 0 mm drift, no measurable roll. "
+        "Driving at 0.3 m/s with 37 N: no side drift or heading change. Consistent with the hand "
+        "check (grip limit about 140 N). The sim tyres have no sideways give, so real drift will "
+        "be slightly higher.", size=8.8)
+    d.h3("Stability guard (D1)")
+    d.p("The DoF-demo flip was reproduced on Bullet: the robot drove onto a 41° nose-down spot, "
+        "past its 35° fore/aft tip limit (short 281 mm wheelbase), and a steering swing lifted a "
+        "rear wheel. The guard computes the tip margin per edge from the IMU, width and lift. "
+        "Below 15° it slows and blocks narrowing, big steering swings and spins; below 5° it "
+        "stops (widening and a slow straight back-out still allowed). With it, the same replay "
+        "stops upright at 31°; normal driving is unchanged (96–99 % tracking).", size=8.8)
+    d.h3("Triple-IMU fusion (3 × BMI088), offline self-test: pass")
+    d.bullets([
+        "Gyro noise 0.14°/s fused against 0.24°/s for one unit; learnt biases within 0.004°/s "
+        "of the true ±1°/s offsets.",
+        "A 5°/s step fault on one unit flagged 95 % of the time, and the unit recovered after "
+        "it; shock spikes on another unit rejected; accelerometer within 0.13 m/s².",
+        "Not yet wired into the launch (needs the three sim IMUs from the mount study).",
+    ], size=8.8)
+    d.h3("RQ1 analysis (static, literature μ)")
+    d.p("Narrow is tip-limited at 14–19° safe side slope. Past a μ-dependent track (436 mm "
+        "asphalt, 348 mm dirt, 262 mm grass) the robot slides before it tips, so the wide "
+        "setting never raises the side-slope limit. Widening costs about 10 J. The controller "
+        "therefore needs a μ estimate. Details in the research plan, draft 3.", size=8.8)
+
+    d.h2("5. Navigation stack (Phases 2–6)")
+    d.p("Flat test worlds, old Unitree L2 → /scan pipeline, sensor noise off. Raw results in "
+        "masqiller_tests/nav/results/.", size=8.8, color=MUTED)
+    d.table(["Phase", "Verdict", "Numbers"], [
+        ["2 Wheel odometry", "**Pass**", "1–7 cm over 8 m squares; 10.3° yaw after 2 spins"],
+        ["3 EKF (wheels + gyro)", "**Pass, noise-free**", "0.15° after 2 spins; 0.5 cm on the "
+         "drive-and-turn square. Re-test with noise pending"],
+        ["4 LiDAR /scan", "**Pass**", "Posts within 0.2–0.9 cm; outlines within 3–4 cm"],
+        ["5 SLAM, walled world", "**Pass**", "≤ 6.3 cm along the loop; 3 walls 98–100 % mapped, "
+         "1 wall 57 %"],
+        ["5 SLAM, featureless world", "**Fail**", "0.11 m / 2.5° at the loop end"],
+        ["6 Nav2, 10 goals", "**Partial (6/10)**", "Goals 1–4 within 6–10 cm. A 60 mm kerb is "
+         "seen only by the ToFs at < 0.4 m; the robot dithers, odometry drifts about 0.5 m, later "
+         "goals fail or end 0.8–1.0 m off"],
+        ["6 Platform edge (250 mm)", "**Pass at 0.3 m/s, no margin**", "Stayed on in 3/3 runs, "
+         "wheel contacts up to 26 mm past the edge line. Went over at 0.45 m/s: the cliff ToFs "
+         "see only 4–13 cm ahead"],
+    ], [0.25, 0.22, 0.53])
+
+    d.need(320)
+    d.h2("6. Simulation speed (A4)")
 
     def rtf(fig, rect):
         l, b, w, h = rect
-        ax = fig.add_axes([l + w * 0.13, b + h * 0.2, w * 0.6, h * 0.6])
-        cases = ["All sensors", "No sensors"]
-        vals = [0.41, 0.55]
-        ax.barh(cases, vals, 0.5, color=C1)
-        for i, v in enumerate(vals):
-            ax.text(v + 0.01, i, f"{v:.2f}", va="center", fontsize=7.5, color=INK,
-                    family=FAMILY)
+        ax = fig.add_axes([l + w * 0.30, b + h * 0.13, w * 0.52, h * 0.74])
+        cases = ["All sensors, full cascade", "All sensors, cascade stages",
+                 "All sensors, cascade off", "No sensors, full cascade",
+                 "2 ms step, full cascade", "2 ms step, cascade stages",
+                 "Rubicon, ODE contact", "Rubicon, Bullet contact"]
+        rest = [0.488, 0.571, 0.694, 0.549, 0.501, 1.038, 0.371, 0.381]
+        drive = [0.434, 0.528, 0.63, 0.509, 0.474, 0.508, 0.354, 0.374]
+        y = list(range(len(cases)))
+        bh = 0.36
+        ax.barh([i - bh / 2 - 0.02 for i in y], rest, bh, color=C1, label="At rest")
+        ax.barh([i + bh / 2 + 0.02 for i in y], drive, bh, color=C2, label="Driving")
+        for i in y:
+            ax.text(rest[i] + 0.01, i - bh / 2 - 0.02, f"{rest[i]:.2f}", va="center",
+                    fontsize=6.6, color=INK, family=FAMILY)
+            ax.text(drive[i] + 0.01, i + bh / 2 + 0.02, f"{drive[i]:.2f}", va="center",
+                    fontsize=6.6, color=INK, family=FAMILY)
         ax.axvline(0.9, color=MUTED, lw=0.9, ls=(0, (3, 2)))
-        ax.text(0.905, -0.45, "target 0.9", ha="left", fontsize=7, color=MUTED,
+        ax.text(0.89, len(cases) - 0.35, "flat-world target 0.9", ha="right", fontsize=7, color=MUTED,
                 family=FAMILY)
-        ax.set_xlim(0, 1.0)
+        ax.set_yticks(y)
+        ax.set_yticklabels(cases, family=FAMILY)
+        ax.set_xlim(0, 1.15)
         ax.invert_yaxis()
         style_ax(ax)
         ax.yaxis.grid(False)
         ax.xaxis.grid(True, color="#eaeef2", lw=0.6)
-        ax.set_title("Real-time factor, flat world (rough: busy machine)", fontsize=8.2,
+        ax.set_title("Real-time factor (flat world unless noted; busy machine)", fontsize=8.2,
                      color=INK, loc="left", family=FAMILY)
-        for t in ax.get_yticklabels():
-            t.set_family(FAMILY)
-    d.figure(120, rtf, "Figure 2. The sensors cost about a quarter of the speed; physics alone "
-             "(50-link model, 18 follower joints, 1 ms step) caps it near 0.55 on this laptop. "
-             "The queued benchmark tests cascade on/stages/off, no ToF and a 2 ms step.")
+        ax.legend(fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1.0),
+                  labelcolor=INK)
+    d.figure(200, rtf, "Figure 2. Benchmark (rtf2.sh, rtf3.sh), run while other sims kept the "
+             "load average at 13–26, so the absolute values are rough. No case reaches 0.9 while "
+             "driving. The belt cascade (18 follower joints) costs more than the sensors. Bullet "
+             "costs no speed on Rubicon. A no-ToF case ran at load 23 and is left out.")
 
-    d.h2("5. Wheels sinking into the Rubicon rock")
-    d.table(["Wheel", "Front left", "Front right", "Rear left", "Rear right"],
-            [["Penetration at rest", "7.0 mm", "15.1 mm", "0", "0.8 mm"]],
-            [0.28, 0.18, 0.18, 0.18, 0.18])
-    d.bullets([
-        "Rubicon's heightmap is an 8-bit image (513 × 513 over 37.5 m): 73 mm cells and "
-        "19.6 mm height steps under an 80 mm wheel.",
-        "The GUI draws the rock with level-of-detail and a normal map, so what you see is "
-        "not exactly the physics surface.",
-        "Test: cylinder wheels with the ODE and Bullet collision detectors, and sphere "
-        "wheels. The first attempt crashed on a script bug (an integer in a velocity "
-        "message), now fixed; the runs are re-queued and wait for free memory.",
-    ])
+    d.h2("7. Ride height and auto-levelling")
+    d.p("The lifts now raise the chassis 0 → 80 mm in 6.7 s (a DART limit/servo ordering "
+        "problem had frozen them). On Rubicon's 11° slope the corner leveller brings the body "
+        "from 11.2° to 1.2° pitch at rest. Slow-drive levelling (up to 0.15 m/s) about halves "
+        "roll and pitch while driving compared with the old hold, with no tip in 11 runs. With "
+        "the noisy IMU and the new attitude filter on Bullet: 10.7° → 3.0° at rest (one lift at "
+        "its 80 mm limit).")
 
-    d.h2("6. Workflow phases (ROS_WORKFLOW.md)")
-    d.table(["Phase", "Status"], [
-        ["1–2 Model, teleop, swerve driver and odometry", "**Done** in simulation"],
-        ["3–5 IMU + EKF, lidar, mapping", "In progress in simulation (nav agent). /scan "
-         "needs the pointcloud_to_laserscan package"],
-        ["6 Navigation (Nav2, omni motion, footprint following the width)", "In progress in simulation"],
-        ["7 Hardware interface and bring-up", "Being prepared: hardware plugin, bring-up "
-         "launch, and a mount audit of the lidar, IMU and D435i against the CAD"],
-        ["8–9 Real-robot tests", "Need the robot; logging tools being prepared"],
-    ], [0.52, 0.48])
 
-    d.h2("7. Open issues")
+    d.h2("8. Hardware decisions (11 Dec)")
+    d.table(["Part", "Decision", "By"], [
+        ["Drive motor", "JGB37-520 12 V 330 rpm (owned); 107 rpm 1:56 recommended", "User / recommendation"],
+        ["Steering and lifts", "NEMA 17 PR42HS40-1504-D steppers (open loop, no PID needed)", "User"],
+        ["Motor driver", "L298N; a VNH5019-class MOSFET driver with current sensing recommended",
+         "User / recommendation"],
+        ["Battery", "3S LiPo (capacity not yet given; 2.2 Ah assumed)", "User"],
+        ["2D lidar", "RPLIDAR A1M8 (360°, 0.15–12 m, 5.5 Hz) instead of the Unitree L2", "User"],
+        ["IMU", "3 × BMI088, cross-checked by the fusion node", "User"],
+        ["Cameras", "D435i at the front plus a rear camera (2 allowed); mounts left to us", "User / mount study"],
+        ["Compute", "Jetson Orin Nano Super 8 GB (GPU segmentation and elevation mapping) + "
+         "Teensy 4.1 (4 hardware encoder decoders, 1 kHz loops, micro-ROS)",
+         "Us (the user left it open)"],
+    ], [0.20, 0.56, 0.24])
+    d.p("The physical lidar and cameras come later; everything above is modelled in the sim "
+        "first. The motor model's electronics load was raised to 22 W.", size=8.8, color=MUTED)
+
+    d.h2("9. Open issues")
     d.table(["Issue", "Proposed next step"], [
-        ["Springs bottom out with +6 kg or on twisted ground (9.5 mm bump travel)",
-         "Back the coilover collar off 8 mm (tested in sim: +6 kg then rests at +1 mm, "
-         "no stop hits); keep the leveller for uneven ground."],
-        ["Tip-over in the Rubicon DoF demo while driving and changing width on a 12° slope",
-         "Analyse steps 27–28. Limit width changes while moving on slopes, using the live "
-         "stability margin (Stage D)."],
-        ["Leveller only works when stopped", "Level at low driving speed next; predictive "
-         "levelling from the terrain ahead later."],
-        ["Top speed 0.6 m/s and motor torque unknown", "Needs the JGB37 variant and a bench test."],
-        ["PID gains not tuned", "Deferred until the motor model and bench data exist."],
+        ["Drive motor too weak: 330 rpm holds about 4–8.5°; the 11° Rubicon test spot is beyond it",
+         "Bench-test one motor; switch to the 107 rpm (1:56) version or 24 V. Full 107 rpm ladder "
+         "in progress."],
+        ["L298N drops about 2.5 V at 1 A and cannot measure current",
+         "VNH5019-class driver with current sensing (also a torque signal for stuck detection); "
+         "the PID agent compares both."],
+        ["A4: no configuration reaches RTF 0.9 while driving",
+         "Yosemite core crop; cascade as stages for long runs; repeat on a quiet machine."],
+        ["EKF passes only without sensor noise", "Re-test with sensor_noise:=datasheet and the "
+         "IMU fusion."],
+        ["Nav results used the L2; the A1M8 scan plane (about 0.53 m) sees walls and posts only",
+         "Re-run Phases 4–6 with lidar:=2d; kerbs and steps must come from D435i depth."],
+        ["60 mm kerb seen too late; cliff margin near zero at 0.3 m/s",
+         "D435i depth in the costmap; per-wheel cliff ToFs (mount study v2); speed cap 0.3 m/s "
+         "until then."],
+        ["Yosemite still on the ODE contact checker", "Check wheel penetration there."],
+        ["Springs bottom out with +6 kg (9.5 mm bump travel)",
+         "Back the coilover collar off 8 mm (tested in sim: +6 kg then rests at +1 mm)."],
     ], [0.45, 0.55])
+
+    d.h2("10. Work in progress (parallel agents, no results yet)")
+    d.bullets([
+        "**Path planning (Stage C):** elevation map from D435i depth (B4), traversability "
+        "costmap layer (C2), dynamic footprint (C3), the kerb fix and a re-run of the 10 goals, "
+        "then the Rubicon gate.",
+        "**Vision (Stage E):** surface classifier on D435i colour images trained on Yosemite's "
+        "ground-truth surface map (OpenCV); /perception/mu_ahead, the friction estimate RQ1 needs; "
+        "a logger for self-supervised labels.",
+        "**Slip and stuck detection (B5/D3):** gate is flagging a stuck wheel in < 0.5 s.",
+        "**PID pre-tune:** wheel-speed PI with back-EMF feed-forward and anti-windup, tested in a "
+        "1 kHz simulator on the motor model (330 vs 107 rpm, ±30 % plant uncertainty). Final "
+        "gains after the bench test.",
+        "**Sensor mount study:** A1M8 on a 57 mm spacer (360° clear at every width and lift), "
+        "ToF aims, three IMUs on one plate, D435i moved to the deck front edge and pitched 30° "
+        "down, rear camera and electronics space. Sim check running.",
+        "**Yosemite crop:** world:=yosemite_core (meadow, forest, river only), target RTF ≥ 0.9.",
+        "**RQ2 pilot:** escape strategies in the C8 pit and the C5 ditch; motor cases re-running "
+        "after the fix.",
+    ], size=8.8)
+
+    d.h2("11. Needed from you")
+    d.bullets([
+        "A bench test of one drive motor: stall torque and current (a5/fit_motor.py).",
+        "The LiPo capacity, and how the three BMI088s connect (SPI or I2C, to which board).",
+        "Real-robot measurements M1–M13 (SENSOR_MOUNTS.md §7), the JGB37 encoder counts and the "
+        "width-belt scale.",
+    ], size=8.8)
     d.close()
 
 

@@ -85,18 +85,20 @@ Sensors since 11 Dec 2026: RPLIDAR A1M8 2D lidar (replaces the Unitree L2), 3 ×
 Build a hand-designed controller *before* vision and RL. It is the baseline every later method must beat, and it shows what the mechanism can physically do.
 
 1. **Stability monitor:** compute the force-angle stability margin (Papadopoulos & Rey, ICRA 1996) live from the IMU, the joint states and the CoG table (A1).
-   - **Done (10–11 Dec 2026): the stability guard** (`masqiller_description/scripts/stability_guard.py`, `stability_guard:=true`, off by default for now). Live tip margin per edge from the IMU, width and lift, using the A1/A7 table (matches A7 within 0.8°). Below 15° of margin: slower, no narrowing, no large steering swings, no spins. Below 5°: stop (widening and a slow straight back-out along the last travel direction still allowed). Test: the Bullet replay that flipped end over end now stops upright at 31° nose-down; normal Rubicon driving unchanged (96–99 % tracking).
+   - **Done (10 Dec 2026): the stability guard** (`masqiller_description/scripts/stability_guard.py`, `stability_guard:=true`, off by default for now). Live tip margin per edge from the IMU, width and lift, using the A1/A7 table (matches A7 within 0.8°). Below 15° of margin: slower, no narrowing, no large steering swings, no spins. Below 5°: stop (widening and a slow straight back-out along the last travel direction still allowed). Test: the Bullet replay that flipped end over end now stops upright at 31° nose-down; normal Rubicon driving unchanged (96–99 % tracking).
 2. **Width and height policy:** choose width/height from slope, roughness, step height and passage width (elevation map), plus the live margin. Examples:
    - widen on side slopes;
    - narrow for gaps;
    - raise for steps and rocks;
    - lower for speed and stability.
 3. **Stuck detection:** slip > threshold on one wheel, spring at full droop or a long downward ToF range, and body roll.
+   - *Status 11 Dec:* in progress (agent; gate B5: flag a stuck wheel in < 0.5 s).
 4. **Stuck-wheel extraction behaviours** (your idea, and the likely main contribution):
    - lift or unload the stuck corner;
    - steer the other three wheels so their combined force points out of the ditch;
    - alternatively, push-pull or inchworm using width and lift (the telescopic arms can "inch").
    - **Gate:** extraction success over a grid of ditch depth (20–80 mm), width and friction. Compare with naive full reverse.
+   - *Status 11 Dec:* RQ2 pilot started (`~/swerve_metrics/research/rq2_pilot/`): reverse, push-pull, lift-only, and lift + steer the other three wheels, in the C8 pit and the C5 ditch, with ideal and real motors. No results yet (its motor cases are being re-run after the A5 fix).
 5. **Behaviour tree** that ties navigation, reconfiguration and recovery together (Nav2 BT recovery nodes).
 
 ---
@@ -113,6 +115,8 @@ Build a hand-designed controller *before* vision and RL. It is the baseline ever
 ## Stage F: Integration on the real robot (Phases 7–9)
 
 - Hardware plugin, bring-up ladder, then the Stage A10 courses on the real robot.
+  - *Status 11 Dec:* hardware plugin (`masqiller_hardware`) and bring-up (`masqiller_bringup`, `sim:=true/false`, `mock:=true`) done and mock-tested (13/13 self-tests). Firmware sketches are outlines only.
+  - Hardware baseline (11 Dec): drive JGB37-520 12 V 330 rpm (the 107 rpm, 1:56 version is recommended instead, see A5); NEMA 17 PR42HS40-1504-D for steering and lifts; L298N drivers (a MOSFET driver with current sensing, VNH5019 class, recommended instead: no ~2.5 V drop, and it gives a torque estimate for stuck detection); 3S LiPo; Jetson Orin Nano Super 8 GB + Teensy 4.1 (four hardware quadrature decoders, 1 kHz loops, micro-ROS).
 - Report the sim-vs-real gap per course: trajectory error, slip curves, tilt, success rate, energy per metre.
 - Use the Sim2Real Correlation Coefficient (Kadian et al., RA-L 2020) across configurations.
 
@@ -144,6 +148,7 @@ Novelty checked against 2018–2026 work on 10 Dec 2026; details and links in `~
    - Frame it as "when is reconfiguring worth it?": a swerve base with continuous width and per-corner height, map-driven, with a dynamic Nav2 footprint and a measured cost/benefit.
    - Baselines: fixed wide, fixed narrow, reactive IMU control, static optimisation (Iagnemma et al. 2003).
    - Closest work: Reid et al., JFR 2020 (MAMMOTH, footprint/height planning with energy cost); Wang et al., IEEE/ASME T-Mech 2026 (online track-width control, wheel-legged); Zhao et al., RA-L 2025 (ODD, spacing changed while driving). Kleinow et al. SPIE 2022 is a recorded talk only.
+   - First analysis (11 Dec 2026, `~/swerve_metrics/research/rq1_analysis/RQ1_ANALYSIS.md`, static, literature μ): narrow is tip-limited at 18.7 / 16.3 / 14.2° safe side slope (lift 0 / 40 / 80 mm, 10° reserve). Past a μ-dependent track (436 mm asphalt, 348 mm packed dirt, 262 mm grass) the wheels slide before the robot tips, so the wide setting (692 mm) never raises the side-slope limit. Widening narrow → mid costs about 10 J (about 0.36 m of driving). So the question narrows to "how narrow can the robot safely be on this surface?", and the controller needs a μ estimate (planned: `/perception/mu_ahead` from the vision work).
 2. **Traction-vector extraction from geometric wheel traps.** Novelty: strongest, in this narrower form.
    - Already published: lifting/unloading one corner while driving the others (NASA RP15 / Mini Rover, Shrivastava et al. 2020; MARCEL, Bouton & Gao JFR 2023; ERNEST, Bouton et al. 2026; VIPER's inchworm and wheel-walking modes), and a learned escape policy with an entrapment detector (Promit et al., arXiv 2610.24827, sim only).
    - New (no prior work found): (1) steering the three free wheels so their combined pull points out of the trap; (2) inching sideways with the telescopic width; (3) geometric traps on rigid ground (ditches, rock gaps), which Gazebo models truthfully; (4) trap detection with downward ToF plus spring droop and slip.

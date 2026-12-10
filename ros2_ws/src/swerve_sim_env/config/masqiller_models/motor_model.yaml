@@ -65,7 +65,7 @@ motor_model:
   # VCEsat(H)+VCEsat(L) ~2.55 V typ at 1 A, ~3.2 V at 2 A  ->  drop = 1.9 V + 0.65 ohm * I  (uncalibrated: datasheet)
   driver_resistance_ohm: 0.65
   driver_drop_v: 1.9
-  driver: l298n                 # preset from `drivers:` below (overrides the three values above/below)
+  driver: vnh5019                 # preset from `drivers:` below (overrides the three values above/below)
   driver_efficiency: 0.95       # battery-side power = motor electrical power / this
   current_limit_a: 2.0          # L298N 2 A continuous per channel (datasheet); > JGB37 stall 1.2 A, so inactive at 12 V
   regen: false                  # true: braking power flows back into the battery (most cheap drivers: some, small)

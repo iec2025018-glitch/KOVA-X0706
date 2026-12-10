@@ -33,6 +33,11 @@ colcon build --symlink-install && source install/setup.bash
 
 ## Licences
 
+Our own code and docs: Apache License 2.0 (see `LICENSE`), as declared in the package.xml files.
+
+`ros2_ws/src/terrain_costmap` is adapted from [nav2-terrain-aware-sim](https://github.com/janmesh-p/nav2-terrain-aware-sim)
+by Janmesh Patel (Apache-2.0; original licence and maintainer kept in that package).
+
 Third-party assets keep their own licences; see `ros2_ws/src/swerve_sim_env/third_party/roboterrain/`
 (RoboTerrain Apache-2.0, Clearpath BSD-3-Clause, Gazebo Fuel CC-BY-4.0). Yosemite data: USGS / USDA public domain,
 ERA5 via Open-Meteo CC-BY-4.0.

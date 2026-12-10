@@ -2,26 +2,35 @@
 
 Geometry first (CAD visual meshes of `masqiller_description` through `sensor_audit.Robot`, every width
 -0.120 / 0 / +0.108 m, lift 0 / 80 mm, steering 0 / +-90 deg), one headless Gazebo run to confirm.
-Sensor suite as of 11 Dec: **RPLIDAR A1M8 2D lidar** (replaces the Unitree L2), **D435i**, **3 x BMI088**, 8 x VL53L1X.
-Robot: 14.96 kg, 80 mm wheels, base_link 120 mm + lift above ground, top deck 443 mm, camera cradle top 525 mm.
+Sensor suite as of 11 Dec: **RPLIDAR A1M8 2D lidar** (replaces the Unitree L2), **D435i** (front), **rear wide camera**
+(IMX219, 160 deg lens), **3 x BMI088**, 8 x VL53L1X. Electronics: Jetson Orin Nano Super devkit, Teensy 4.1,
+2 x Pololu Dual VNH5019, 3S LiPo. Everything is sim only for now.
+Robot: 14.96 kg, 80 mm wheels, base_link 120 mm + lift above ground, top deck 443 mm (lift 0).
 
-Scripts (all in this folder): `lidar2d_camera_study.py` (decisions 1, 6), `tof_imu_study.py` (3, 4),
-`imu3_study.py` (5), `lidar_study.py` (L2 appendix), `sim/run_mount.sh` + `sim/mount_check.py` (sim check),
-`tools/patch_gen.py` (the xacro options, applied to `masqiller_description/tools/gen.py`). Logs: `*.log`, `*.json`.
+**The recommended mount ("v2") is now the sim default** (`sensor_mount:=v2`); the CAD mount stays available as
+`sensor_mount:=v1`, which reproduces the pre-study URDF byte for byte.
+
+Scripts (all in this folder): `lidar2d_camera_study.py` (1, 6 with the v1 camera), `v2_camera_study.py` (1, 6, 7 with
+the v2 camera), `tof_imu_study.py` (3, 4), `imu3_study.py` (5), `free_space_study.py` + `electronics_study.py` (8),
+`lidar_study.py` (L2 appendix), `sim/run_mount.sh` + `sim/mount_check.py` (sim check), `tools/patch_gen.py` (the
+xacro options, applied to `masqiller_description/tools/gen.py`). Logs: `*.log`, `*.json`.
 
 ## Recommendations at a glance
 
 | # | Sensor | Recommendation | Key numbers |
 |---|---|---|---|
-| 1 | RPLIDAR A1M8 | On a **57 mm spacer at the old L2 spot** (x -60 mm), scan plane **0.535 m** above ground (lift 0) / 0.615 m (lift 80) = 8 mm above the camera cradle top | 360 deg free at every width / lift / steering; minimum plane 0.527 m; a top mount lower than that loses 37 deg (cradle); a bumper mount sees only 50-72 % |
-| 2 | RPLIDAR A1M8 | Accept that it is a **wall / post sensor**: everything lower than ~0.53-0.61 m (kerbs, the 250 mm platform, rocks, logs, low furniture tops) is invisible to it | Floor enters /scan within 5 m from 6.1 deg body pitch (lift 0) / 7.0 deg (lift 80), within 12 m from 2.6 / 2.9 deg; a 40 mm step under a wheel pair pitches the body 8.2 deg (floor at 3.7 m) |
+| 1 | RPLIDAR A1M8 | On a **62 mm spacer at the old L2 spot** (x -60 mm), scan plane base_link z 0.420 = **0.540 m** above ground (lift 0) / 0.620 m (lift 80), over the camera cradle | 360 deg free at every width / lift / steering; minimum plane 0.534 / 0.614 m (cradle top, v2 camera pose, 1 deg margin); a lower top mount loses the forward 37 deg; a bumper mount sees only 50-72 % |
+| 2 | RPLIDAR A1M8 | Accept that it is a **wall / post sensor**: everything lower than ~0.54-0.62 m (kerbs, the 250 mm platform, rocks, logs, low furniture tops) is invisible to it | Floor enters /scan within 5 m from 6.2 deg body pitch (lift 0) / 7.1 deg (lift 80), within 12 m from 2.6 / 3.0 deg; a 40 mm step under a wheel pair pitches the body 8.2 deg (floor at 3.8 m) |
 | 3 | ToF obstacle | Pitch **4 deg UP** with an **8 x 8 ROI (20 deg)** (lower cone edge 6 deg down); gate by IMU pitch on slope transitions | Floor at 2.01 m (lift 0) / 2.77 m (lift 80), never inside the 1.5 m marking range; was 0.44 / 0.61 m |
 | 4 | ToF cliff | **One per wheel, on that wheel's own track** (arm y = wheel y), straight ahead (front) / behind (rear), 60 deg down, **4 x 4 ROI (15 deg)** | Hole under the wheel path detected 0.170 m (lift 0) / 0.203 m (lift 80) before the contact; stop from 0.3 m/s needs 0.094 m (65 ms, 0.6 m/s^2 ramp) / 0.120 m (150 ms): margin 50-109 mm. Current pods never see it |
-| 5 | 3 x BMI088 | On a rigid plate at **base_link z +30 mm**, at x 0, y 0 / +30 / -30 mm (A / B / C), A identity, B 90 deg about z, C chip x->z, y->x, z->y | Lever arm from the CoG 25 / 40 / 38 mm (lift 0), 22 / 38 / 36 mm (lift 80); old imu_link 104 mm; >= 284 mm from every drive motor |
-| 6 | D435i | Current mount sees the full track width only from **0.61 m (lift 0) / 0.73 m (lift 80)** ahead of the chassis front (FoV bottom + deck corners), then out past 2.5 m. Move it to the chassis front edge and pitch it 30 deg down | Front edge, 30 deg: full track width from 0.32 / 0.37 m to beyond 2.5 m (96-99 % of the 0.3-2 m strip) |
+| 5 | 3 x BMI088 | On a rigid plate at **base_link z +30 mm**, at x 0, y 0 / +30 / -30 mm (A / B / C), A identity, B 90 deg about z, C chip x->z, y->x, z->y; Teensy 4.1 next to it (SPI runs < 15 cm) | Lever arm from the CoG 25 / 40 / 38 mm (lift 0), 22 / 38 / 36 mm (lift 80); old imu_link 104 mm; >= 284 mm from every drive motor; motor drivers and Jetson kept away (section 8) |
+| 6 | D435i | **At the top-deck front edge** (+112.5 mm x, camera_link x 0.215), **pitched 30 deg down** (cradle and yoke move with it) | Full track width seen from 0.32 m (lift 0) / 0.37 m (lift 80) ahead of the chassis front to beyond 2.5 m, 99 / 96 % of the 0.3-2 m strip in depth (colour 92 / 89 %), no robot part in the image; was from 0.61 / 0.73 m |
+| 7 | Rear camera | **IMX219 with a 160 deg lens on the Jetson CSI port**, rear face centre (x -0.212, base z 0.300 = 0.42 / 0.50 m above ground), **pitched 20 deg down** | Full track width behind the robot from 0.18 m (lift 0) / 0.22 m (lift 80) behind the rear face to beyond 2.5 m, 100 % of the 0.3-2 m strip, no robot part in the image, 108 mm below the lidar plane (no occlusion). The Pi Camera Module 3 Wide (102 deg) at its best pose: from 0.22-0.38 m |
+| 8 | Electronics | __ELECROW__ | __ELECNUM__ |
 
-Implemented in the sim as xacro options (defaults unchanged, see "Sim implementation"): `lidar:=2d`,
-`imu_config:=triple`, `sensor_mount:=v2` (decisions 3 + 4). The camera move (6) is a CAD change, not implemented.
+Implemented in the sim as xacro options, **v2 is the default** (see "Sim implementation"): `sensor_mount:=v2` turns on
+3 + 4 + 6, and with the other args at `auto` also the 2D lidar (1), three BMI088 (5, plus the legacy `/imu/data`) and
+the rear camera (7). `electronics:=true` adds the masses of 8. `sensor_mount:=v1` gives back the CAD robot.
 
 ---
 
@@ -42,25 +51,28 @@ None of them move with width, lift or steering relative to base_link (the arms a
 | centre (x 0) | 406 mm | 526 / 606 mm | camera cradle, 93 mm away |
 | rear (x -0.12) | 408 mm | 528 / 608 mm | camera cradle, 207 mm away |
 | above the camera (x +0.085) | 406 mm | 526 / 606 mm | camera cradle, 45 mm below |
+| **old L2 spot, v2 camera** (cradle at the deck front edge, 30 deg) | **414 mm** | **534 / 614 mm** | camera cradle top (410 mm), 263 mm away |
 
 Free azimuth of the scan plane (+-1 deg band; raster of the CAD meshes, all widths, lifts and steering angles):
 
 | Candidate | Plane above ground (lift 0) | Free azimuth | Blocked by |
 |---|---|---|---|
-| **Top, plane base z 0.415 (recommended)** | **0.535 m** | **100 % at every width / lift / steering** | - |
+| Top, plane base z 0.415 (v1 camera) | 0.535 m | 100 % at every width / lift / steering | - |
+| **Top, plane base z 0.420 (recommended, v2 camera)** | **0.540 m** | **100 % (>= 1 deg over every part)** | - |
 | Top, plane base z 0.460 | 0.580 m | 100 % | - |
 | Top, plane base z 0.380 (below the cradle top) | 0.500 m | 89.7 % (a 37 deg sector ahead lost) | camera cradle, straight ahead |
 | Front bumper (x 0.215), plane 0.30 m | 0.30 m | 64.9-72.5 % | arms, arm tips, lift carriages, chassis |
 | Front bumper (x 0.215), plane 0.20 m | 0.20 m | 50.3-53.5 % | chassis, telescopic stages |
 
-**Recommendation:** at the old L2 spot (x -0.06, y 0) on a 57 mm spacer, scan plane at base_link z 0.415
-(535 mm above ground at lift 0, 615 mm at lift 80), 8 mm above the cradle top (3.8 deg at the cradle). Higher costs
-pitch margin (below) for nothing; lower loses the forward 37 deg to the cradle; a low bumper mount sees only half to
-three quarters of the circle and still cannot see kerbs.
+**Recommendation:** at the old L2 spot (x -0.06, y 0) on a 62 mm spacer from the top deck, scan plane at base_link
+z 0.420 (540 mm above ground at lift 0, 620 mm at lift 80): 10 mm over the moved camera cradle's top (2.2 deg at
+263 mm), 6 mm over the 1 deg criterion, and still free with the v1 camera. Higher costs pitch margin (below) for
+nothing; lower loses the forward 37 deg to the cradle; a low bumper mount sees only half to three quarters of the
+circle and still cannot see kerbs. Nothing else on the deck may reach base z 0.400 (keep-out used in section 8).
 
 ## 2. RPLIDAR A1M8: what the scan plane sees, and pitch sensitivity
 
-**Seen:** walls, posts, trunks, people, vehicle sides, furniture legs, anything that crosses 0.535-0.615 m.
+**Seen:** walls, posts, trunks, people, vehicle sides, furniture legs, anything that crosses 0.540-0.620 m.
 **Not seen (below the plane):** kerbs (60 mm), steps, the 250 mm platform of `masqiller_test`, rocks and logs, low
 boxes, coffee-table tops (0.40-0.45 m), cliffs and holes, ramps. These must come from the D435i (decision 6) ahead
 and from the corner ToFs (decisions 3, 4) near the robot. The sim check confirms it: straight ahead, over the kerb at
@@ -72,14 +84,15 @@ d = h / tan(pitch) (figure `fig_lidar2d_pitch.png`):
 
 | Body pitch vs ground ahead | 2 deg | 4 deg | 6 deg | 8 deg | 10 deg | 12 deg | 15 deg | floor inside 5 m from | inside 12 m from |
 |---|---|---|---|---|---|---|---|---|---|
-| plane 0.535 m (lift 0) | 15.3 | 7.7 | 5.1 | 3.8 | 3.0 | 2.5 | 2.0 m | 6.1 deg | 2.6 deg |
-| plane 0.615 m (lift 80) | 17.6 | 8.8 | 5.9 | 4.4 | 3.5 | 2.9 | 2.3 m | 7.0 deg | 2.9 deg |
+| plane 0.540 m (lift 0) | 15.5 | 7.7 | 5.1 | 3.8 | 3.1 | 2.5 | 2.0 m | 6.2 deg | 2.6 deg |
+| plane 0.620 m (lift 80) | 17.8 | 8.9 | 5.9 | 4.4 | 3.5 | 2.9 | 2.3 m | 7.1 deg | 3.0 deg |
 | (plane 0.30 m, bumper) | 8.6 | 4.3 | 2.9 | 2.1 | 1.7 | 1.4 | 1.1 m | 3.4 deg | 1.4 deg |
 
 Body pitch from a step under one wheel pair (wheelbase 0.281 m): 20 mm -> 4.1 deg, 40 mm -> 8.2 deg,
 60 mm (a kerb) -> 12.3 deg, 80 mm -> 16.6 deg. Braking at the 0.6 m/s^2 ramp pitches the body only ~0.6 deg
-(spring rate 1910 N/m per wheel). Consequences: climbing a kerb puts a phantom floor arc at 2.4-2.9 m in front
-(or behind) for the time the robot is tilted; a 10 deg ramp ahead appears as a wall at 3.0-3.5 m from its foot.
+(spring rate 1910 N/m per wheel). Consequences: climbing a kerb puts a phantom floor arc at 2.5-2.9 m in front
+(or behind) for the time the robot is tilted; a 10 deg ramp ahead appears as a wall at 3.1-3.5 m from its foot.
+(The figure was drawn for the 0.535 / 0.615 m plane; 5 mm higher changes it by < 1 %.)
 Mitigation in software: drop scan points farther than 0.9 h / tan(|pitch|) on the side that dips (pitch from the
 fused IMU, h from the lift), or clear them from the costmap with the D435i ground; with `corner_leveler`
 level_body the body stays level over steps but then every uniform slope >= 6 deg shows its rising ground within 5 m.
@@ -201,36 +214,83 @@ excluded); depth 87 x 58 deg, colour 69 x 42 deg.
 | current, pitched 25 deg | 0 / 80 | 0.32 / 0.39 m | 0.61 / 0.73 m | 87 / 85 %, 81 / 79 % | 13 / 17 % |
 | at the chassis front edge (x 0.215), 15 deg | 0 / 80 | 0.54 / 0.63 m | 0.54 / 0.63 m | 86 / 75 %, 81 / 69 % | 0 |
 | at the front edge, 25 deg | 0 / 80 | 0.39 / 0.45 m | 0.39 / 0.45 m | 95 / 88 %, 91 / 83 % | 0 |
-| **at the front edge, 30 deg** | 0 / 80 | **0.32 / 0.37 m** | **0.32 / 0.37 m** | **99 / 92 %, 96 / 89 %** | 0 |
+| **at the front edge, 30 deg (v2, default)** | 0 / 80 | **0.32 / 0.37 m** | **0.32 / 0.37 m** | **99 / 92 %, 96 / 89 %** | 0 |
+
+The v2 row was re-checked with the yoke and tilt cradle carried rigidly with the camera (`v2_camera_study.py`):
+identical at every width (-0.120 / 0 / +0.108), colour image full track from 0.43 / 0.49 m, no robot part anywhere
+in the depth or colour image.
 
 (distances measured ahead of the chassis front edge, x = 0.20 m)
 
-**Answer: not the first 0.3-0.6 m.** Beyond 0.61 m (lift 0) / 0.73 m (lift 80) ahead of the chassis front the
-whole track width is seen out past 2.5 m (and the horizon is in the image), at every width. Nearer than that the
-ground is cut off by the bottom of the 58 deg depth FoV (centre line from 0.54 / 0.64 m) and, at the sides of the
-track, by the front corners of the chassis deck (8-9 % of the 0.3-2 m strip; checked with exact ray-mesh
+**Answer with the CAD mount: not the first 0.3-0.6 m.** Beyond 0.61 m (lift 0) / 0.73 m (lift 80) ahead of the
+chassis front the whole track width is seen out past 2.5 m (and the horizon is in the image), at every width. Nearer
+than that the ground is cut off by the bottom of the 58 deg depth FoV (centre line from 0.54 / 0.64 m) and, at the
+sides of the track, by the front corners of the chassis deck (8-9 % of the 0.3-2 m strip; checked with exact ray-mesh
 intersection, not only the raster). Pitching the camera down at its current place only helps the centre line (the
-deck corners stay in the way: full track still from 0.61 / 0.73 m). **Recommendation:** move the D435i forward to
-the deck front edge (about +112 mm in x) and pitch it 30 deg down: full track width from 0.32 m (lift 0) / 0.37 m
-(lift 80) to beyond 2.5 m, 96-99 % of the 0.3-2 m strip in the depth image, top of the image still at the horizon
-(-1 deg). 25 deg is the compromise if more far field is wanted (0.39 / 0.45 m). CAD change; not in the sim option.
-Until then the 0.3-0.6 m band ahead is covered only by the corner ToFs (obstacle cones from ~0.2 m, cliff spots
-0.17-0.25 m ahead of each wheel).
+deck corners stay in the way).
+
+**v2 (default):** the D435i sits at the deck front edge (camera_link (0.215, 0, 0.386) in base_link, 112.5 mm forward
+of the CAD spot) pitched 30 deg down: full track width from 0.32 m (lift 0) / 0.37 m (lift 80) to beyond 2.5 m,
+96-99 % of the 0.3-2 m strip in the depth image, top of the depth image still 1 deg above the horizon, colour image
+from 0.43 / 0.49 m. 25 deg would be the compromise if more far field is wanted (0.39 / 0.45 m). The USB 3 cable runs
+~0.35 m back to the Jetson (section 8). In the sim the CAD yoke + cradle visuals move with the camera; their mass
+(0.17 kg) stays in base_link's CAD inertial (< 2 mm CoG shift). CAD change for the real robot.
+
+## 7. Rear camera
+
+Sim only for now. Candidates on the rear face centre (x -0.212, just behind the chassis rear face at -0.200, below the
+deck), ground from the rear face to 2.5 m behind it across the track +-40 mm, occlusion by every robot part
+(`v2_camera_study.py`; all widths, lift 0 / 80):
+
+| Camera | Pose (base z, pitch) | Whole track width seen from (behind the rear face, lift 0 / 80) | 0.3-2 m strip | Robot in image |
+|---|---|---|---|---|
+| Pi Camera Module 3 Wide, 16:9 (102 x 67 deg) | 0.300, 20 deg | 0.33 / 0.38 m | 98 / 95 % | 0 |
+| Pi Camera Module 3 Wide, 16:9 | 0.300, 30 deg | 0.22 / 0.26 m | 100 % | 0 |
+| Pi Camera Module 3 Wide, 4:3 crop (83 x 67 deg) | 0.300, 30 deg | 0.22-0.28 / 0.26-0.30 m | 100 % | 0 |
+| IMX219 160 deg lens, sim pinhole 112 x 96 deg | 0.300, 15 deg | 0.23 / 0.27 m | 100 % | 0 |
+| **IMX219 160 deg lens, sim pinhole 112 x 96 deg** | **0.300, 20 deg** | **0.18 / 0.22 m** | **100 %** | **0** |
+| IMX219 160 deg lens | 0.300, 30 deg | 0.10 / 0.12 m | 100 % | 0 |
+| (z 0.250 rows: 10-40 mm nearer, the same coverage; see `v2_camera.log`) | | | | |
+
+**Choice: IMX219 with a 160 deg (diagonal) lens on the Jetson's CSI port**, as the coordinator proposed: native on
+the Jetson (no IMX708 driver work), and the wider vertical field (~96 deg) gives both the near ground (from 0.18 m)
+and the far field (top of the image 28 deg above the horizon at 20 deg pitch). A second D435i is not worth it: it
+would add ~0.3 m of near-field blind zone behind (its 58 deg depth FoV from 0.42 m height), 72 g, a second USB 3
+stream on the Jetson, and nothing behind the robot needs metric depth that the 2D lidar and the rear ToFs do not
+give; the rear camera is for reversing / docking / teleop views.
+
+Pose: camera_rear_link (-0.212, 0, 0.300) in base_link, rpy (0, 20 deg, pi) (x looking backwards, z up),
+camera_rear_optical_frame below it in the REP-103 optical convention. It is 108 mm below the lidar scan plane (no
+occlusion of /scan) and outside the rear ToF cones. CSI flex to a Jetson at the rear of the deck: ~0.15 m.
+Sim model: gz `camera` 640 x 480 at 15 Hz, HFOV 112 deg (`camera_rear_hfov` 1.9548), a pinhole matched on the
+lens's vertical field; the real fisheye-like lens reaches further sideways in the image corners (~128 deg H) and is
+strongly distorted (calibrate with the fisheye / equidistant model). Image noise sigma 0.007.
+
+__ELECSECTION__
 
 ## Sim implementation
 
 `masqiller_description` xacro (generated by `tools/gen.py`; patched by `tools/patch_gen.py` here, so a
-regeneration keeps the options). All defaults reproduce the previous URDF exactly (diffed with and without
-`sim:=true`). Launches that do not pass the args (`swerve_sim_env/spawn_masqiller.launch.py` passes only `sim` and
-`rigid_suspension`) can set them by environment: `MASQILLER_LIDAR=2d MASQILLER_IMU_CONFIG=triple MASQILLER_SENSOR_MOUNT=v2`.
+regeneration keeps the options). **Default = v2.** `sensor_mount:=v1` with the other args at `auto` reproduces the
+pre-study URDF exactly (diffed with and without `sim:=true`). Launches that do not pass the args
+(`swerve_sim_env/spawn_masqiller.launch.py` passes only `sim` and `rigid_suspension`) can set them by environment:
+`MASQILLER_SENSOR_MOUNT`, `MASQILLER_LIDAR`, `MASQILLER_IMU_CONFIG`, `MASQILLER_CAMERA_REAR`, `MASQILLER_ELECTRONICS`
+(e.g. `MASQILLER_SENSOR_MOUNT=v1` for the old robot).
 
 | Arg | Values | Effect |
 |---|---|---|
-| `lidar` | `l2` (default) / `2d` | 2d: no L2 mesh or sensor, `laser_link` at (lidar2d_x, 0, lidar2d_plane_z) = (-0.06, 0, 0.415), A1M8 box + spacer visuals, gpu_lidar `lidar_2d` 1 ray x `lidar2d_samples` 1450 at `lidar2d_rate` 5.5 Hz, 0.15-12 m, resolution 0.5 mm, gaussian sigma `lidar2d_noise` 0.02 m -> gz `scan` -> ROS `/scan` (LaserScan, frame laser_link). `lidar_link` stays as an unused frame. |
-| `imu_config` | `single` (default) / `triple` | triple: `imu_{a,b,c}_link` + gz IMUs `imu_{a,b,c}` at 200 Hz with BMI088 noise -> `/imu/{a,b,c}/data`; the single `imu` sensor (`/imu/data`) is left out (the fusion node publishes `/imu/data`); `imu_link` frame kept. |
-| `sensor_mount` | `v1` (default) / `v2` | v2: obstacle ToF pitch -4 deg, grid +-0.1745 rad (20 deg); cliff ToFs at arm y = wheel y, yaw 0 / pi, pitch 60 deg, grid +-0.1309 rad (15 deg). Frame names unchanged. |
+| `sensor_mount` | `v2` (default) / `v1` | v2: obstacle ToF pitch -4 deg, grid +-0.1745 rad (20 deg); cliff ToFs at arm y = wheel y, yaw 0 / pi, pitch 60 deg, grid +-0.1309 rad (15 deg); `camera_link` at (0.215, 0, 0.386) pitched 30 deg, yoke + cradle visuals moved with it. Frame names unchanged. |
+| `lidar` | `auto` (default: 2d with v2, l2 with v1) / `2d` / `l2` | 2d: no L2 mesh or sensor, `laser_link` at (lidar2d_x, 0, lidar2d_plane_z) = (-0.06, 0, 0.420), A1M8 box + spacer visuals, gpu_lidar `lidar_2d` 1 ray x `lidar2d_samples` 1450 at `lidar2d_rate` 5.5 Hz, 0.15-12 m, resolution 0.5 mm, gaussian sigma `lidar2d_noise` 0.02 m -> gz `scan` -> ROS `/scan` (LaserScan, frame laser_link). `lidar_link` stays as an unused frame. |
+| `imu_config` | `auto` (default: triple with v2, single with v1) / `single` / `triple` / `triple_only` | triple: `imu_{a,b,c}_link` + gz IMUs `imu_{a,b,c}` at 200 Hz with BMI088 noise -> `/imu/{a,b,c}/data`, **and** the legacy `imu` sensor on `imu_link` -> `/imu/data` (100 Hz), so the EKF, leveller and guard keep working until the fusion node (`imu_fusion.py`, publishes `/imu/data_fused`) is wired in. triple_only drops the legacy sensor. |
+| `camera_rear` | `auto` (default: true with v2) / `true` / `false` | `camera_rear_link` + `camera_rear_optical_frame`, gz camera `camera_rear` (`camera_rear_width` 640 x `camera_rear_height` 480, `camera_rear_hfov` 1.9548 rad, `camera_rear_rate` 15 Hz) -> `/camera_rear/image_raw` + `/camera_rear/camera_info`, header frame `camera_rear_optical_frame`. |
+| `electronics` | `false` (default) / `true` | adds the boxes of section 8 as fixed links with mass and inertia (`elec_*_link`); `battery_mass` (default 0.30 kg) sets the LiPo. Off by default so the default robot mass stays the CAD 14.96 kg. |
 
-`config/gz_bridge.yaml` gained `/scan` and `/imu/{a,b,c}/data` entries (idle when the sensors are absent).
+Frame note: the rear image header is `camera_rear_optical_frame` (z forward, x right), like the D435i's
+`camera_optical_frame`; `camera_rear_link` is the body frame (x backwards out of the lens). Use the optical frame for
+projection; TF has both.
+
+`config/gz_bridge.yaml` gained `/scan`, `/imu/{a,b,c}/data`, `/camera_rear/image_raw` and `/camera_rear/camera_info`
+entries (idle when the sensors are absent).
 1450 samples were kept (not 720): a single-ray gpu_lidar is far cheaper than the L2's 32 x 360 it replaces
 (RTF in the check run below). gz cannot make the noise range-proportional: 0.02 m = 1 % at 2 m (too high near the
 robot, too low beyond 2 m); a relay node would be needed for 1 % / 2 % / 2.5 % of range.
@@ -249,4 +309,15 @@ __SIMCHECK__
 
 ## Appendix: Unitree L2 options (obsolete since 11 Dec, kept for reference)
 
-__L2APPENDIX__
+Kept from the first round (L2 replaced on 11 Dec). Raster of the CAD meshes, upright L2 with the sim FoV (-6..+90
+deg), raise above the CAD spot, tilt forward by k deg (`lidar_all.log`, `lidar_minraise.log`):
+
+| Option | Lens height (lift 0) | Camera shadow | Self-hits | First ground hit ahead |
+|---|---|---|---|---|
+| CAD spot (raise 0) | 0.478 m | -18..+19 deg (37 deg) | 3.5 % | 4.59 m (30 deg off-axis; straight ahead blocked) |
+| raised 62 mm (minimum to clear the cradle, upright) | 0.540 m | none | 0 | 5.19 m |
+| tilted 5 deg, raised 76 mm | 0.554 m | none | 0 | 2.83 m |
+| tilted 10 deg, raised 90 mm | 0.569 m | none | 0 | 1.94 m |
+| tilted 15 deg, raised 106 mm | 0.585 m | none | 0 | 1.47 m |
+| tilted 20 deg, raised 124 mm | 0.603 m | none | 0 | 1.18 m |
+| inverted, raised 200 / 300 / 400 mm | 0.68 / 0.78 / 0.88 m | -18..+19 deg | 22 / 15 / 11 % | 0.65 / 0.50 / 0.43 m |

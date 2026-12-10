@@ -17,8 +17,8 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='Janmesh Patel',
-    maintainer_email='janmesh.4300@gmail.com',
+    maintainer='Masqiller team',
+    maintainer_email='masqiller@example.com',
     description='Camera terrain classifier and felt-terrain logger for masqiller',
     license='Apache-2.0',
     entry_points={

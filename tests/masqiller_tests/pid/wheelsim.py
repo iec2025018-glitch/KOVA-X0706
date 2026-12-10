@@ -156,34 +156,44 @@ class Encoder:
 
 
 class SpeedEstimator:
-    def __init__(self, mode, T, cpr, min_counts=4, min_span_ticks=5, max_age=0.25):
+    """Wheel speed from the x4 count. M / MA: count differences. MT_*: M/T method over the recorded edge times,
+    window >= min_counts counts (4 = one quadrature cycle, cancels the uneven Hall edges) and >= min_span seconds;
+    edge times are known to the quantum q:
+      MT_tick  q = loop period   (hardware counter read once per control tick)
+      MT_fast  q = 100 us        (hardware counter polled by a 10 kHz timer, ~0.5 % CPU on a Teensy 4.1)
+      MT_isr   q = 0             (pin-change ISR / input capture with a cycle-counter timestamp)
+    When no edge arrives the estimate decays as 1 count / age (and is 0 after max_age)."""
+    QUANT = {'MT_tick': None, 'MT_fast': 1e-4, 'MT_isr': 0.0}
+
+    def __init__(self, mode, T, cpr, min_counts=4, min_span=None, max_age=0.25):
         self.mode = mode; self.T = T; self.kc = 2 * math.pi / cpr
         self.prev_c = None; self.hist = deque(maxlen=max(2, int(round(max(T, 0.02) / T)) + 1))
-        self.chg = deque(maxlen=256)    # (t, count) at the ticks where the count changed (MT_tick)
-        self.min_counts = min_counts; self.min_span = min_span_ticks * T; self.max_age = max_age
+        self.q = self.QUANT.get(mode, 0.0)
+        if self.q is None: self.q = T
+        if min_span is None:
+            min_span = {'MT_tick': max(4 * T, 0.01), 'MT_fast': 0.002, 'MT_isr': 0.0}.get(mode, 0.0)
+        self.min_counts = min_counts; self.min_span = min_span; self.max_age = max_age
+        self.rec = deque(maxlen=256); self._last_raw = -1.0
         self.w = 0.0
 
-    def _mt(self, recs, t_now, c_now, min_span):
+    def _mt(self, t_now):
+        recs = self.rec
         if not recs:
             return 0.0
         t_last, c_last = recs[-1]
-        ref = None
-        for (tr, cr) in reversed(recs):
-            if t_last - tr > self.max_age: break
-            if abs(c_last - cr) >= self.min_counts and t_last - tr >= min_span:
-                ref = (tr, cr); break
-        if ref is None:   # not enough counts yet: use the oldest record within max age
-            for (tr, cr) in recs:
-                if t_last - tr <= self.max_age and tr < t_last:
-                    ref = (tr, cr); break
-        if ref is None:
-            w = 0.0
-        else:
-            w = (c_last - ref[1]) * self.kc / (t_last - ref[0])
-        # no edge for a while: the speed is at most 1 count / age
         age = t_now - t_last
         if age > self.max_age:
             return 0.0
+        ref = None; oldest = None
+        for (tr, cr) in reversed(recs):
+            if t_last - tr > self.max_age: break
+            if tr < t_last: oldest = (tr, cr)
+            if abs(c_last - cr) >= self.min_counts and t_last - tr >= self.min_span:
+                ref = (tr, cr); break
+        if ref is None: ref = oldest
+        if ref is None:
+            return 0.0
+        w = (c_last - ref[1]) * self.kc / (t_last - ref[0])
         if w != 0.0 and age > 0:
             bound = self.kc / age
             if abs(w) > bound: w = math.copysign(bound, w)
@@ -191,18 +201,25 @@ class SpeedEstimator:
 
     def update(self, t, count, enc_edges):
         if self.prev_c is None:
-            self.prev_c = count; self.hist.append(count); self.chg.append((t, count)); return 0.0
+            self.prev_c = count; self.hist.append(count); self.rec.append((t, count))
+            if enc_edges: self._last_raw = enc_edges[-1][0]
+            return 0.0
         m = self.mode
         if m == 'M':
             self.w = (count - self.prev_c) * self.kc / self.T
         elif m == 'MA':
             self.hist.append(count)
             self.w = (self.hist[-1] - self.hist[0]) * self.kc / (self.T * (len(self.hist) - 1))
-        elif m == 'MT_tick':
-            if count != self.prev_c: self.chg.append((t, count))
-            self.w = self._mt(self.chg, t, count, self.min_span)
-        elif m == 'MT_isr':
-            self.w = self._mt(enc_edges, t, count, 0.0) if enc_edges else 0.0
+        else:
+            # new edges since the last tick (enc_edges is a bounded deque: take the ones newer than the last record)
+            q = self.q
+            new = [e for e in enc_edges if e[0] > self._last_raw]
+            for (te, c) in new:
+                tq = math.ceil(te / q - 1e-9) * q if q > 0 else te
+                tq = min(tq, t)
+                self.rec.append((tq, c))
+            if new: self._last_raw = new[-1][0]
+            self.w = self._mt(t)
         self.prev_c = count
         return self.w
 
@@ -211,9 +228,8 @@ class SpeedEstimator:
         cps = max(abs(w) / self.kc, 1e-6)
         if self.mode == 'M': return self.T / 2
         if self.mode == 'MA': return max(self.T, 0.02) / 2
-        win = self.min_counts / cps
-        if self.mode == 'MT_tick': return max(win, self.min_span) / 2 + self.T / 2 + 0.5 / cps
-        return win / 2 + 0.5 / cps
+        win = max(self.min_counts / cps, self.min_span)
+        return win / 2 + min(0.5 / cps, self.T) + self.q / 2
 
 
 # ------------------------------------------------------------------------------------------------ controller
@@ -329,7 +345,7 @@ def slew(prev, target, rate, T):
     return prev + max(-rate * T, min(rate * T, d))
 
 
-def run(p, ctrl_kw, f_loop=200.0, est='MT_tick', duration=5.0, ref=lambda t: 0.0, load=lambda t, w: 0.0,
+def run(p, ctrl_kw, f_loop=200.0, est='MT_tick', est_kw=None, duration=5.0, ref=lambda t: 0.0, load=lambda t, w: 0.0,
         ocv=lambda t: 11.7, cmd_rate=100.0, slew_rate=18.75, use_slew=True, plant_hz=None, friction='coulomb',
         tau_roll=0.03, ctrl_model=None, i_noise=0.01, seed=1, w0=None, log_every=1):
     """Closed loop. ref(t): wheel speed command [rad/s] as sent by the ROS side (sampled at cmd_rate, held);
@@ -344,7 +360,7 @@ def run(p, ctrl_kw, f_loop=200.0, est='MT_tick', duration=5.0, ref=lambda t: 0.0
     pl = Plant(p, friction=friction, tau_roll=tau_roll)
     cm = ctrl_model or p
     ctrl = WheelPI(T, cm, **ctrl_kw)
-    enc = Encoder(p['cpr']); es = SpeedEstimator(est, T, p['cpr'])
+    enc = Encoder(p['cpr']); es = SpeedEstimator(est, T, p['cpr'], **(est_kw or {}))
     if w0:
         pl.w = w0; es.w = w0
         ctrl.I = 0.0

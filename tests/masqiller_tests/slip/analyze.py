@@ -1,0 +1,248 @@
+"""Replay recorded runs (data/<tag>.jsonl) through the detector core (terrain_proprioception.Core) and score it
+against Gazebo ground truth.
+
+  python3 analyze.py data/run.jsonl [--params '{"slip_on": 0.3}'] [--live] [--dump scenario]
+
+Per scenario:
+  gt_event   ground-truth time the robot got stuck: after the drive starts, the first time the model's ground speed
+             (finite difference over 0.1 s) is < 0.02 m/s and stays < 0.03 m/s for 1 s while it is still commanded
+             (if it never reached 0.05 m/s, the time the wheels were first commanded); for HANGING the first time
+             the front-left wheel link is 15 mm below its height at the drive start (or spawn).
+  detect     first time /terrain/stuck (or the scenario's expected state on any wheel) is set; latency = detect - gt
+  false      alarms in 'none' scenarios, and alarms before gt_event - 0.3 s in the others (count, total s)
+--live scores the node's live output (recorded /terrain/wheel_states) instead of the replay.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.expanduser('~/ros2_ws/src/masqiller_recovery/scripts'))
+import terrain_proprioception as TP  # noqa: E402
+
+
+def load(path):
+    rows = [json.loads(l) for l in open(path)]
+    rows.sort(key=lambda r: r[0])
+    return rows
+
+
+def replay(rows, params):
+    core = TP.Core(params)
+    rate = core.P['rate']
+    outs = []
+    next_tick = None
+    for t, k, d, sc in rows:
+        if k in ('scenario', 'mark', 'live', 'gt', 'odom'):
+            continue
+        if next_tick is None:
+            next_tick = t
+        while t >= next_tick:
+            o = core.tick(next_tick)
+            if o is not None:
+                outs.append((next_tick, o, sc))
+            next_tick += 1.0 / rate
+        if k == 'js':
+            core.on_js(t, d['n'], d['p'], d['v'], d['e'])
+        elif k == 'ekf':
+            core.on_ekf(t, *d)
+        elif k == 'imu':
+            core.on_imu(t, tuple(d['q']), tuple(d['f']), tuple(d['g']))
+        elif k == 'cmd':
+            core.on_cmd(t, d)
+        elif k == 'motor':
+            core.on_motor(t, d)
+        elif k == 'tof':
+            r = d[1]
+            if r is None:
+                continue
+            core.on_tof(t, d[0], float(r) if not isinstance(r, str) else float(r))
+        elif k == 'geom':
+            core.set_geometry(d['xy'], d['zw'], [tuple(x) if x else None for x in d['tof']])
+    return outs, core
+
+
+def speed_series(gt):
+    """gt: list of (t, [x,y,z,...]) -> list of (t, horizontal speed) by central difference over ~0.1 s."""
+    out = []
+    j = 0
+    for i in range(len(gt)):
+        t = gt[i][0]
+        while j < len(gt) and gt[j][0] < t - 0.05:
+            j += 1
+        k = i
+        while k + 1 < len(gt) and gt[k + 1][0] <= t + 0.05:
+            k += 1
+        if k > j and gt[k][0] - gt[j][0] > 0.03:
+            dx, dy = gt[k][1][0] - gt[j][1][0], gt[k][1][1] - gt[j][1][1]
+            out.append((t, math.hypot(dx, dy) / (gt[k][0] - gt[j][0])))
+    return out
+
+
+def scenario_metrics(name, rows, outs, live=False):
+    meta = next(d for t, k, d, sc in rows if k == 'scenario' and sc == name)
+    expect = meta['expect']
+    sr = [r for r in rows if r[3] == name]
+    t_drive = next((d['t'] for t, k, d, sc in sr if k == 'mark' and d.get('ev') == 'drive'), sr[0][0])
+    t_end = next((t for t, k, d, sc in sr if k == 'mark' and d.get('ev') == 'end'), sr[-1][0])
+    gt = [(t, d['masqiller']) for t, k, d, sc in sr if k == 'gt' and 'masqiller' in d]
+    flw = [(t, d['front_left_wheel']) for t, k, d, sc in sr if k == 'gt' and 'front_left_wheel' in d]
+    cmd = [(t, d) for t, k, d, sc in sr if k == 'cmd']
+    sp = speed_series(gt)
+    if live:
+        o = [(t, d) for t, k, d, sc in sr if k == 'live']
+    else:
+        o = [(t, d) for t, d, sc in outs if sc == name]
+    o = [(t, d) for t, d in o if t >= t_drive - 0.5]
+    res = dict(scenario=name, expect=expect)
+    # ---- ground truth event
+    t_cmd = next((t for t, d in cmd if t >= t_drive and max(abs(c) for c in d) * 0.04 > 0.03), None)
+    gt_ev = None
+    mx = 0.0
+    if expect in ('STUCK', 'BLOCKED') and sp:
+        moving = [v for t, v in sp if t_drive <= t <= t_end]
+        mx = max(moving) if moving else 0.0
+        active = [(t, v) for t, v in sp if t_drive + 0.3 <= t <= t_end - 2.0]
+        for i, (t, v) in enumerate(active):
+            if v < 0.02 and all(vv < 0.03 for tt, vv in active[i:] if tt <= t + 1.0) and \
+                    any(tt >= t + 0.9 for tt, vv in active[i:]):
+                gt_ev = t
+                break
+        if mx < 0.05 and t_cmd is not None:
+            gt_ev = t_cmd
+        res['gt_max_speed'] = round(mx, 3)
+        if gt:
+            res['gt_x_end'] = round(gt[-1][1][0], 3)
+    if expect == 'HANGING' and flw:
+        z0 = [p[2] for t, p in flw if t <= t_drive]
+        z0 = z0[-1] if z0 else flw[0][1][2]
+        drop = next((t for t, p in flw if t >= t_drive and p[2] < z0 - 0.015), None)
+        if drop is None:   # already in the pit at the drive start (wheel_in): measure from the drive start
+            res['gt_note'] = f'FL wheel not dropping after the drive start (z0 {z0:.3f})'
+            drop = t_drive
+        gt_ev = drop
+        res['gt_fl_z_min'] = round(min(p[2] for t, p in flw if t >= t_drive - 5), 4)
+        # robot stopped?
+        moving = [v for t, v in sp if t_drive <= t <= t_end]
+        res['gt_max_speed'] = round(max(moving), 3) if moving else None
+        res['gt_x_end'] = round(gt[-1][1][0], 3) if gt else None
+        stop = None
+        active = [(t, v) for t, v in sp if t_drive + 0.3 <= t <= t_end - 2.0]
+        for i, (t, v) in enumerate(active):
+            if v < 0.02 and all(vv < 0.03 for tt, vv in active[i:] if tt <= t + 1.0) and \
+                    any(tt >= t + 0.9 for tt, vv in active[i:]):
+                stop = t
+                break
+        res['gt_stop'] = None if stop is None else round(stop - t_drive, 3)
+    if expect == 'SLIPPING':
+        res['gt_max_speed'] = round(max([v for t, v in sp if t_drive <= t <= t_end] or [0]), 3)
+    res['gt_event'] = None if gt_ev is None else round(gt_ev - t_drive, 3)
+    # ---- detections
+    first = {}
+    for t, d in o:
+        for st in set(d['states']):
+            if st != 'OK' and st not in first:
+                first[st] = t
+        if d['stuck'] and 'stuck_topic' not in first:
+            first['stuck_topic'] = t
+    res['first'] = {k: round(v - t_drive, 3) for k, v in sorted(first.items(), key=lambda kv: kv[1])}
+    # per-wheel episodes
+    eps = []
+    cur = [('OK', None)] * 4
+    for t, d in o:
+        for i, st in enumerate(d['states']):
+            if st != cur[i][0]:
+                if cur[i][0] != 'OK':
+                    eps.append((TP.CORNERS[i], cur[i][0], cur[i][1], t))
+                cur[i] = (st, t)
+    for i in range(4):
+        if cur[i][0] != 'OK':
+            eps.append((TP.CORNERS[i], cur[i][0], cur[i][1], o[-1][0] if o else t_end))
+    res['episodes'] = [(w, s, round(a - t_drive, 2), round(b - a, 2)) for w, s, a, b in eps]
+    stuck_eps = []
+    on = None
+    for t, d in o:
+        if d['stuck'] and on is None:
+            on = t
+        elif not d['stuck'] and on is not None:
+            stuck_eps.append((on, t))
+            on = None
+    if on is not None:
+        stuck_eps.append((on, o[-1][0]))
+    if expect == 'none':
+        res['false_alarms'] = len(eps)
+        res['false_alarm_s'] = round(sum(b - a for _, _, a, b in eps), 2)
+        res['false_stuck_s'] = round(sum(b - a for a, b in stuck_eps), 2)
+        res['drive_s'] = round(t_end - t_drive, 1)
+    else:
+        lim = (gt_ev if gt_ev is not None else t_end) - 0.3
+        fa = [(w, s, a, b) for w, s, a, b in eps if a < lim and s != expect and s != 'SLIPPING']
+        res['false_alarms'] = len(fa)
+        tgt = expect
+        tdet = first.get(tgt)
+        if expect in ('STUCK', 'HANGING'):
+            tdet = first.get('stuck_topic') if tdet is None else min(tdet, first.get('stuck_topic', 1e9))
+        res['detect'] = None if tdet is None else round(tdet - t_drive, 3)
+        res['latency'] = None if (tdet is None or gt_ev is None) else round(tdet - gt_ev, 3)
+        res['any_alarm_latency'] = None
+        alarm = [first[k] for k in ('STUCK', 'BLOCKED', 'HANGING') if k in first]
+        if alarm and gt_ev is not None:
+            res['any_alarm_latency'] = round(min(alarm) - gt_ev, 3)
+    return res
+
+
+def dump(name, rows, outs, every=0.1):
+    sr = [r for r in rows if r[3] == name]
+    t_drive = next((d['t'] for t, k, d, sc in sr if k == 'mark' and d.get('ev') == 'drive'), sr[0][0])
+    gt = [(t, d['masqiller']) for t, k, d, sc in sr if k == 'gt' and 'masqiller' in d]
+    sp = speed_series(gt)
+    flw = [(t, d.get('front_left_wheel')) for t, k, d, sc in sr if k == 'gt']
+    nxt = -1e9
+    for t, d, sc in outs:
+        if sc != name or t < nxt:
+            continue
+        nxt = t + every
+        g = min(sp, key=lambda x: abs(x[0] - t))[1] if sp else float('nan')
+        gx = min(gt, key=lambda x: abs(x[0] - t))[1] if gt else [float('nan')] * 3
+        fz = min(flw, key=lambda x: abs(x[0] - t))[1] if flw else None
+        b = d['body']
+        ws = d['wheels']
+        print(f"{t - t_drive:6.2f} gt v={g:5.3f} x={gx[0]:6.3f} z={gx[2]:.3f} flz={fz[2] if fz else float('nan'):.3f} | "
+              f"ekf {b['ekf'][0]:6.3f} obs {b['observer'][0]:6.3f} {'C' if b['observer_coupled'] else 'D'} "
+              f"rms {b['wheel_lsq_rms']:.3f} r/p {math.degrees(b['roll'] or 0):5.1f}/{math.degrees(b['pitch'] or 0):5.1f} | "
+              + ' '.join(f"{w['state'][:4]} s{w['slip']:+.2f} rim{w['rim_v']:+.3f} c{(w['cmd_v'] or 0):+.2f} "
+                         f"L{(w['load'] if w['load'] is not None else -1):.2f} sp{(w['spring'] or 0)*1000:+.1f}"
+                         f"{'D' if w['full_droop'] else ''} tof{w['tof'] if isinstance(w['tof'], str) else round(w['tof'] or -1, 3)}"
+                         f"/{w['tof_expected']}"
+                         for w in ws))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('files', nargs='+')
+    ap.add_argument('--params', default='{}')
+    ap.add_argument('--live', action='store_true')
+    ap.add_argument('--dump', default='')
+    ap.add_argument('--every', type=float, default=0.1)
+    ap.add_argument('--json', default='')
+    a = ap.parse_args()
+    allres = []
+    for f in a.files:
+        rows = load(f)
+        outs, _ = replay(rows, json.loads(a.params)) if not a.live or a.dump else ([], None)
+        if a.dump:
+            dump(a.dump, rows, outs, a.every)
+            continue
+        names = [d['name'] for t, k, d, sc in rows if k == 'scenario']
+        for nm in names:
+            r = scenario_metrics(nm, rows, outs, a.live)
+            r['file'] = os.path.basename(f)
+            allres.append(r)
+            print(json.dumps(r))
+    if a.json:
+        json.dump(allres, open(a.json, 'w'), indent=1)
+
+
+if __name__ == '__main__':
+    main()

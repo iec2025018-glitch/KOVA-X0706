@@ -1,0 +1,179 @@
+% paper.bib for the RQ5 JOSS draft (11 Dec 2026).
+%
+% Entries marked "% SOURCE: LIT_CHECK.md" use the bibliographic data verified in
+% ~/swerve_metrics/research/LIT_CHECK.md (checked against arXiv/Crossref on 10 Dec 2026).
+%
+% Entries marked "% VERIFY" are NOT in LIT_CHECK.md. They are standard citations for the tools the software
+% builds on (ROS 2, Gazebo, DART, Nav2, slam_toolbox, robot_localization) and for the data sources, written from
+% general knowledge. Check every field and DOI against Crossref / the publisher before submission.
+
+% ---------------------------------------------------------------- from LIT_CHECK.md
+
+@inproceedings{papadopoulos1996,
+  % SOURCE: LIT_CHECK.md row 2
+  author    = {Papadopoulos, E. G. and Rey, D. A.},
+  title     = {A new measure of tipover stability margin for mobile manipulators},
+  booktitle = {Proceedings of the IEEE International Conference on Robotics and Automation (ICRA)},
+  volume    = {4},
+  pages     = {3111--3116},
+  year      = {1996},
+  doi       = {10.1109/ROBOT.1996.509185}
+}
+
+@article{kadian2020,
+  % SOURCE: LIT_CHECK.md row 20
+  author  = {Kadian, A. and Truong, J. and Gokaslan, A. and Clegg, A. and Wijmans, E. and Lee, S. and Savva, M. and Chernova, S. and Batra, D.},
+  title   = {{Sim2Real} predictivity: Does evaluation in simulation predict real-world performance?},
+  journal = {IEEE Robotics and Automation Letters},
+  volume  = {5},
+  number  = {4},
+  pages   = {6670--6677},
+  year    = {2020},
+  doi     = {10.1109/LRA.2020.3013848}
+}
+
+@article{iagnemma2003,
+  % SOURCE: LIT_CHECK.md row 1
+  author  = {Iagnemma, K. and Rzepniewski, A. and Dubowsky, S. and Schenker, P.},
+  title   = {Control of robotic vehicles with actively articulated suspensions in rough terrain},
+  journal = {Autonomous Robots},
+  volume  = {14},
+  number  = {1},
+  pages   = {5--16},
+  year    = {2003},
+  doi     = {10.1023/A:1020962718637}
+}
+
+@article{reid2020,
+  % SOURCE: LIT_CHECK.md section 2, RQ1 closest prior work (JFR 37(5), online 2019)
+  author  = {Reid, W. and Fitch, R. and G{\"o}kto{\u{g}}an, A. H. and Sukkarieh, S.},
+  title   = {Sampling-based hierarchical motion planning for a reconfigurable wheel-on-leg planetary analogue exploration rover},
+  journal = {Journal of Field Robotics},
+  volume  = {37},
+  number  = {5},
+  pages   = {786--811},
+  year    = {2020},
+  doi     = {10.1002/rob.21894}
+}
+
+@misc{xu2024,
+  % SOURCE: LIT_CHECK.md row 11 (preprint only; "VW-Chrono" is the paper's simulator)
+  author        = {Xu, T. and Pan, C. and Xiao, X.},
+  title         = {Reinforcement learning for wheeled mobility on vertically challenging terrain},
+  year          = {2024},
+  eprint        = {2409.02383},
+  archiveprefix = {arXiv},
+  url           = {https://arxiv.org/abs/2409.02383}
+}
+
+@misc{zhang2024,
+  % SOURCE: LIT_CHECK.md row 16 (preprint, cs.CE)
+  author        = {Zhang, Y. and Dai, J. and Hu, W. and Negrut, D.},
+  title         = {Using high-fidelity discrete element simulation to calibrate an expeditious terramechanics model in a multibody dynamics framework},
+  year          = {2024},
+  eprint        = {2407.18903},
+  archiveprefix = {arXiv},
+  url           = {https://arxiv.org/abs/2407.18903}
+}
+
+@inproceedings{kern2025,
+  % SOURCE: LIT_CHECK.md row 17 (cite the iSpaRo version)
+  author    = {Kern, J. M. and Hurrell, J. M. and Santra, S. and Takehana, K. and Uno, K. and Yoshida, K.},
+  title     = {Data-driven terramechanics approach towards a realistic real-time simulator for lunar rovers},
+  booktitle = {International Conference on Space Robotics (iSpaRo)},
+  pages     = {662--668},
+  year      = {2025},
+  doi       = {10.1109/iSpaRo66239.2025.11436587}
+}
+
+
+% ---------------------------------------------------------------- tools and data (NOT in LIT_CHECK.md)
+
+@article{macenski2022ros2,
+  % VERIFY: not in LIT_CHECK.md
+  author  = {Macenski, Steven and Foote, Tully and Gerkey, Brian and Lalancette, Chris and Woodall, William},
+  title   = {Robot Operating System 2: Design, architecture, and uses in the wild},
+  journal = {Science Robotics},
+  volume  = {7},
+  number  = {66},
+  pages   = {eabm6074},
+  year    = {2022},
+  doi     = {10.1126/scirobotics.abm6074}
+}
+
+@inproceedings{koenig2004gazebo,
+  % VERIFY: not in LIT_CHECK.md
+  author    = {Koenig, Nathan and Howard, Andrew},
+  title     = {Design and use paradigms for {Gazebo}, an open-source multi-robot simulator},
+  booktitle = {Proceedings of the IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)},
+  pages     = {2149--2154},
+  year      = {2004},
+  doi       = {10.1109/IROS.2004.1389727}
+}
+
+@article{lee2018dart,
+  % VERIFY: not in LIT_CHECK.md
+  author  = {Lee, Jeongseok and Grey, Michael X. and Ha, Sehoon and Kunz, Tobias and Jain, Sumit and Ye, Yuting and Srinivasa, Siddhartha S. and Stilman, Mike and Liu, C. Karen},
+  title   = {{DART}: Dynamic Animation and Robotics Toolkit},
+  journal = {Journal of Open Source Software},
+  volume  = {3},
+  number  = {22},
+  pages   = {500},
+  year    = {2018},
+  doi     = {10.21105/joss.00500}
+}
+
+@inproceedings{macenski2020nav2,
+  % VERIFY: not in LIT_CHECK.md
+  author    = {Macenski, Steve and Mart{\'i}n, Francisco and White, Ruffin and Gin{\'e}s Clavero, Jonatan},
+  title     = {The Marathon 2: A Navigation System},
+  booktitle = {Proceedings of the IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)},
+  pages     = {2718--2725},
+  year      = {2020},
+  doi       = {10.1109/IROS45743.2020.9341207}
+}
+
+@article{macenski2021slam,
+  % VERIFY: not in LIT_CHECK.md
+  author  = {Macenski, Steve and Jambrecic, Ivona},
+  title   = {{SLAM} Toolbox: {SLAM} for the dynamic world},
+  journal = {Journal of Open Source Software},
+  volume  = {6},
+  number  = {61},
+  pages   = {2783},
+  year    = {2021},
+  doi     = {10.21105/joss.02783}
+}
+
+@inproceedings{moore2014,
+  % VERIFY: not in LIT_CHECK.md. Conference held 2014; check whether to cite year 2014 or the 2016 volume.
+  author    = {Moore, Thomas and Stouch, Daniel},
+  title     = {A generalized extended {Kalman} filter implementation for the {Robot Operating System}},
+  booktitle = {Intelligent Autonomous Systems 13 (IAS-13)},
+  series    = {Advances in Intelligent Systems and Computing},
+  volume    = {302},
+  pages     = {335--348},
+  publisher = {Springer},
+  year      = {2016},
+  doi       = {10.1007/978-3-319-08338-4_25}
+}
+
+@misc{roboterrain,
+  % SOURCE: swerve_sim_env/README.md and README_roboterrain.md (URL); licence Apache-2.0 per third_party/roboterrain/.
+  % VERIFY: add a version / commit hash of the ported upstream state.
+  author       = {Vice, Jack},
+  title        = {{RoboTerrain}},
+  howpublished = {GitHub repository},
+  url          = {https://github.com/jackvice/RoboTerrain},
+  note         = {Gazebo Fortress / ROS 2 Humble worlds and metrics}
+}
+
+@misc{usgs3dep,
+  % SOURCE: swerve_sim_env/README.md "Data pipeline" and "Data credits" (USGS 3DEP 1 m lidar DTM via the TNM
+  % ImageServer; NAIP via USGS The National Map). VERIFY the URL; consider a separate NAIP entry.
+  author       = {{U.S. Geological Survey}},
+  title        = {{3D Elevation Program} (3DEP) 1 m digital terrain model, accessed through The National Map},
+  howpublished = {Public-domain dataset},
+  url          = {https://www.usgs.gov/3d-elevation-program},
+  note         = {Imagery: USDA Farm Service Agency, National Agriculture Imagery Program (NAIP), via The National Map}
+}
