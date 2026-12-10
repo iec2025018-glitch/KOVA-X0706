@@ -190,6 +190,28 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 
   Caveat: this ran with sensor noise off (perfect gyro). It must be re-tested with `sensor_noise:=on` and the IMU filter.
 
+- **Nav agent finished (stages B and C, workflow Phases 2–6)**; raw results in `masqiller_tests/nav/results/`, maps in `~/swerve_metrics/maps/`.
+
+  | Phase | Verdict | Numbers |
+  |---|---|---|
+  | 2 Wheel odometry | Pass | 1–7 cm error over 8 m squares; 10° yaw error after 2 spins |
+  | 3 EKF (wheels + gyro) | Pass | 0.15° after 2 spins; 0.1–0.5 cm on squares. Fuses the gyro only, because Gazebo's IMU orientation is ground truth |
+  | 4 LiDAR /scan | Pass | Posts within 0.2–0.9 cm; outlines within 3–4 cm |
+  | 5 SLAM, plain flat world | Fail (few features) | 0.11 m / 2.5° at loop end |
+  | 5 SLAM, walled world | Pass | ≤ 6 cm, walls 98–100 % mapped |
+  | 6 Nav2, 10 goals | 6/10 | Goals 1–4 reached within 6–10 cm. A 60 mm kerb is seen only by the ToFs at < 0.4 m; the robot dithers, odometry drifts 0.5 m, and the later goals fail |
+  | 6 Platform edge (250 mm drop) | Pass at 0.3 m/s (small margin) | At 0.45 m/s it went over the edge: the cliff ToF sees only 4–13 cm ahead. Nav speed capped at 0.3 m/s |
+
+  Fixed on the way: EKF lifecycle activation, EKF publishing to the wrong frame (broke TF), a ToF costmap layer of its own, a separate SLAM scan band (removes a phantom wall).
+  **Gaps for the next round:**
+  - wheel-slip detection (B5);
+  - D435i depth in the costmap, to see kerbs;
+  - lidar tilt / cliff ToF aim (mount study running);
+  - dynamic footprint (C3);
+  - Nav2 tuning;
+  - the EKF re-test with a noisy IMU.
+- **Yosemite GUI sim launched for the user** (ROS domain 42, partition `user_yosemite`): the robot spawned fine, but it ran at 0.5 % real time because 5 test sims were running (load 20, 8 GB swap). Waiting for the user to choose: pause the tests, or close Yosemite until later.
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|

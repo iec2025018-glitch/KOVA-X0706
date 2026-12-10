@@ -5,3 +5,57 @@ GOAL {"goal_world": [3.2, 2.2], "accepted": true, "status": "ABORTED", "error_co
 GOAL {"goal_world": [0.0, 2.6], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 116.4, "path_m": 0.0, "final_gt": [-1.083, -0.068, 0.0], "final_err_m": 2.879, "min_clearance_m": {"post_a": 1.378, "post_b": 2.972, "kerb_60mm": 1.587}, "collision_monitor_actions": 3}
 GOAL {"goal_world": [-0.6, -1.2], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 117.6, "path_m": 0.0, "final_gt": [-1.083, -0.068, 0.0], "final_err_m": 1.231, "min_clearance_m": {"post_a": 1.378, "post_b": 2.972, "kerb_60mm": 1.587}, "collision_monitor_actions": 3}
 GOAL {"goal_world": [2.4, 0.0], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 117.5, "path_m": 0.0, "final_gt": [-1.083, -0.068, 0.0], "final_err_m": 3.484, "min_clearance_m": {"post_a": 1.378, "post_b": 2.972, "kerb_60mm": 1.587}, "collision_monitor_actions": 3}
+GOAL {"goal_world": [-0.5, 3.5], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 117.5, "path_m": 0.0, "final_gt": [-1.083, -0.068, 0.0], "final_err_m": 3.615, "min_clearance_m": {"post_a": 1.378, "post_b": 2.972, "kerb_60mm": 1.587}, "collision_monitor_actions": 3}
+GOAL {"goal_world": [-4.5, 2.0], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 117.5, "path_m": 0.0, "final_gt": [-1.083, -0.068, 0.0], "final_err_m": 3.994, "min_clearance_m": {"post_a": 1.378, "post_b": 2.972, "kerb_60mm": 1.587}, "collision_monitor_actions": 3}
+GOAL {"goal_world": [-4.5, -2.5], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 117.5, "path_m": 0.0, "final_gt": [-1.083, -0.068, 0.0], "final_err_m": 4.194, "min_clearance_m": {"post_a": 1.378, "post_b": 2.972, "kerb_60mm": 1.587}, "collision_monitor_actions": 3}
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/nav_test.py", line 126, in main
+    rclpy.spin_once(n, timeout_sec=0.05)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 303, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 738, in _wait_for_ready_callbacks
+    timeout_timer = Timer(
+        None, timeout_nsec, self._clock, context=self._context
+    )
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/timer.py", line 207, in __init__
+    super().__init__(
+    ~~~~~~~~~~~~~~~~^
+        callback=callback,
+        ^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        on_destroy=on_destroy
+        ^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/timer.py", line 99, in __init__
+    self.__timer = _rclpy.Timer(
+                   ~~~~~~~~~~~~^
+        self._clock.handle, self._context.handle, timer_period_ns, autostart)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+rclpy._rclpy_pybind11.RCLError: failed to create timer: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/guard_condition.c:60
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/nav_test.py", line 194, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/nav_test.py", line 188, in main
+    stop(nav)
+    ~~~~^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/nav/common.py", line 84, in stop
+    time.sleep(0.3)
+    ~~~~~~~~~~^^^^^
+KeyboardInterrupt
