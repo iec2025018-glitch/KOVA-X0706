@@ -632,3 +632,27 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   2. A flat-arc stall should not happen with correct swerve kinematics. Requested per-wheel steer error and load to rule out wheels fighting.
   3. The η 0.297 default comes from the vendor stall label; a 1:18.8 spur gearbox is typically η 0.6-0.8. Findings are to be reported as a band (2.7-5.4 N per wheel) until the user's bench stall test settles it. The motor stays as the user specified.
 - **Attitude leak (localisation agent):** Gazebo's /imu/data orientation is ground truth. elevation_mapper, reconfig_policy, mission_bt, terrain_proprioception, feel_logger and the dashboard read it directly; only the leveller and guard use the estimated /imu/data_filtered. Task assigned: one `attitude_source:=gt|filtered|fused` switch that remaps all consumers, plus an estimator comparison on slopes.
+
+### 11 Dec ~02:30: Soft-soil model (sand, mud): model validated, motor-limit verdict; sim runs queued
+- **Done**
+  - Wong-Reece / Bekker module `swerve_sim_env/scripts/roboterrain/terramechanics.py`, with 36 unit tests.
+  - Calibrated on Sutoh 2010 small wheels (D116-327). The leave-one-wheel-out slip RMSE is 0.12 with the Meirion-Griffith & Spenko 2011 diameter-dependent sinkage (Bekker form: 0.14). The textbook dry-sand values miss by 0.17-0.52.
+  - Opt-in Gazebo coupling `soil_contact.py` (`soil_model:=true`, default off). It cannot run together with TerrainZones, so the soil force is never counted twice.
+  - Test world `soil_test.sdf`.
+  - Full write-up: `research/terramechanics/SOIL_MODEL.md`.
+- **Finding (motor limit)**
+  - 2.7 N rim force = 0.072 W per wheel.
+  - Every soft soil (dry/loose/firm sand, loam, clay/mud, wet clay; Yosemite classes 0, 1, 3, 4, 7) needs R/W ≥ 0.15, so it is NO-GO with all wheels in it. This holds for both small-wheel model forms and at gearbox η 0.6.
+  - Only the dirt trail is GO (max slope 1.3°).
+  - Terrain cost for a soil-class layer: `research/terramechanics/soil_traversability.yaml`.
+- **Problems and fixes**
+  - The D116-only calibration failed out of sample; a joint fit with leave-one-wheel-out testing replaced it.
+  - The smoke sim timed out in the sim_gate queue. It was restarted as `soil_campaign.sh` (runs A-D, each gated).
+
+### 11 Dec ~03:05: Climb limit now derived from the motor model (no hard-coded 4°)
+- **How:** reconfig_core computes the climb limit at start-up from motor_model.yaml (active variant, driver, wheel r, URDF mass, 3S battery voltage, margin 0.9). A future `bench_fit` variant propagates automatically.
+- **Results** (14.96 kg, 0.1 m/s, 11.1 V):
+  - catalogue η 0.297: climb 3.20°, hold 3.47°;
+  - η 0.6: climb 6.46°, hold 7.02°;
+  - at 12.33 V the catalogue hold is about 4.3°, matching the measured about 4°.
+- **probe1:** runs both variants.

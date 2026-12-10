@@ -63,6 +63,18 @@ struct Rig
     }
   }
   const P::AxisState & ax(int a) {return st.axes.at(a);}
+  // HOME the lifts (seek to the bottom stop when nothing is saved); returns ms taken
+  uint32_t home_lifts(uint32_t max_ms = 6000)
+  {
+    send(P::encode_home(seq++, 0x0F00));
+    for (uint32_t t = 0; t < max_ms; t += 20) {
+      run(20);
+      bool ok = st.axes.size() == 13;
+      for (int i = 8; ok && i < 12; ++i) {ok = (ax(i).flags & P::AX_HOMED) != 0;}
+      if (ok) {return t + 20;}
+    }
+    return max_ms;
+  }
 };
 
 static double rad_s(const P::AxisState & a) {return a.vel * 2 * M_PI / fw::WHEEL_COUNTS_PER_REV;}
@@ -224,6 +236,8 @@ static void test_wheel_drive_and_heartbeat()
 {
   std::printf("[wheel PI, heartbeat watchdog]\n");
   Rig r;
+  r.run(30);   // the safety core arms only from a ~zero command
+  r.home_lifts();
   for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, cps(5.0));}
   r.run(1500);
   double w = r.h.wheel_w(0);
@@ -247,6 +261,7 @@ static void test_estop()
   std::printf("[E-stop: GPIO edge -> PWM 0 + EN/DIAG low + stepper EN off; latch; re-arm only from 0]\n");
   for (int variant = 0; variant < 2; ++variant) {
     Rig r;
+    r.run(30);
     for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, cps(5.0));}
     r.set(4, P::MODE_POSITION, static_cast<float>(1.0 * fw::STEER_USTEPS_PER_RAD));   // steering moving
     r.run(1200);
@@ -292,6 +307,7 @@ static void test_polarity_and_battery()
   std::printf("[wrong encoder polarity latch; battery cut-off]\n");
   {
     Rig r([](sim::SimHal & h) {h.set_wheel_enc_sign(1, -1);});
+    r.run(30);
     r.set(1, P::MODE_VELOCITY, cps(4.0));
     r.run(1000);
     CHECK((r.st.faults & P::SF_POLARITY) && r.h.endiag_low() && r.st.fsm == P::FSM_FAULT,
@@ -300,6 +316,7 @@ static void test_polarity_and_battery()
   }
   {
     Rig r;
+    r.run(30);
     for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, cps(4.0));}
     r.run(800);
     r.h.set_vbat_override(9.6);   // 3.2 V/cell
@@ -340,6 +357,57 @@ static void test_imu_and_link()
   CHECK((r2.st.faults & P::SF_IMU1) && r2.imu.size() == 2, "IMU B missing -> SF_IMU1, 2 samples per frame");
 }
 
+static void test_link_frames()
+{
+  std::printf("[link: PING -> PONG v2, CALIB, SW E-stop flag, corrupted frames]\n");
+  Rig r([](sim::SimHal & h) {h.steer0[2] = 0.25; h.enc_zero_true[2] = 3000;});
+  r.run(50);
+  // PONG (decoded by hand with the host parser: version, fw major, minor, n_axes, u32 t_us)
+  r.send(P::encode_ping(77));
+  sim::run_us(r.h, r.f, 200);
+  auto tx = r.h.tx_take();
+  P::Parser ps;
+  ps.feed(tx.data(), tx.size());
+  bool pong = false;
+  while (auto fr = ps.pop()) {
+    if (fr->type == P::PONG && fr->seq == 77 && fr->payload.size() == 8) {
+      const uint32_t t = fr->payload[4] | fr->payload[5] << 8 | fr->payload[6] << 16 | static_cast<uint32_t>(fr->payload[7]) << 24;
+      pong = fr->payload[0] == 2 && fr->payload[3] == 13 && t > 50000 && t <= r.h.micros();
+    }
+  }
+  CHECK(pong, "PONG v2: version 2, 13 axes, firmware clock");
+  // CALIB steer 2 at the current pose: zero -> reported 0, saved
+  r.send(P::encode_calib(r.seq++, 1u << 6));
+  const uint32_t ack0 = r.n_ack;
+  r.run(60);
+  CHECK(r.n_ack == ack0 + 1, "CALIB acknowledged");
+  CHECK(std::fabs(r.ax(6).pos) < 0.0087 * fw::STEER_USTEPS_PER_RAD && (r.ax(6).flags & P::AX_HOMED),
+    "steer 2 reads %.4f rad after CALIB at its pose", r.ax(6).pos / fw::STEER_USTEPS_PER_RAD);
+  r.run(2100);
+  fw::PersistRec rec;
+  CHECK(r.h.persist_load(&rec, sizeof(rec)) && (rec.zero_valid & 4) && std::abs(rec.enc_zero[2] - (3000 + 163)) < 4,
+    "zero stored in EEPROM: %d (expect ~%d)", rec.enc_zero[2], 3000 + 163);
+  // SW E-stop flag in the CMD: wheels brake, STATE reports the watchdog/disabled reason
+  r.run(30);
+  for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, cps(4.0));}
+  r.run(1000);
+  r.flags = P::CMD_ENABLE | P::CMD_SW_ESTOP;
+  r.run(30);
+  CHECK(r.f.wheel_duty(0) == 0.0f && (r.st.status & P::STATUS_WATCHDOG), "SW E-stop: braked (status 0x%02x)", r.st.status);
+  // corrupted bytes on the link: resync, no spurious command
+  r.flags = P::CMD_ENABLE;
+  for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, 0.f);}
+  const uint32_t rx0 = r.f.rx_frames();
+  auto bad = P::encode_cmd(200, P::CMD_ENABLE, {{0, P::MODE_VELOCITY, 9999.f}});
+  bad[bad.size() - 3] ^= 0x40;
+  r.send(bad);
+  const uint8_t junk[] = {0xA5, 0x5A, 0xFF, 0x00, 0x13, 0x37};
+  r.h.rx_push(junk, sizeof(junk));
+  r.run(200);
+  CHECK(r.f.rx_frames() >= rx0 + 19 && std::fabs(r.h.wheel_w(0)) < 0.1, "bad CRC / junk dropped, link resynced (%u frames)",
+    r.f.rx_frames() - rx0);
+}
+
 int main()
 {
   test_stepgen();
@@ -351,6 +419,7 @@ int main()
   test_estop();
   test_polarity_and_battery();
   test_imu_and_link();
+  test_link_frames();
   std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

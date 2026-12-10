@@ -91,14 +91,16 @@ def real(context):
     jsb = spawner('joint_state_broadcaster')
     others = spawner(*[n for n in names if n != 'joint_state_broadcaster'])
     safety_on = arg('safety') == 'true'
+    # opt-in: masqiller_calibration calib_merge.py output (wheel_radius, steer_offsets); '' = unchanged
+    calp = [arg('calibration_params')] if arg('calibration_params') else []
     driver = Node(package='masqiller_description', executable='swerve_driver.py', output='screen',
-                  parameters=[shared] + ([{'speed_scale_topic': '/safety/speed_scale'}] if safety_on else []))
+                  parameters=[shared] + calp + ([{'speed_scale_topic': '/safety/speed_scale'}] if safety_on else []))
     # masqiller_safety: watchdogs (cmd 0.25 s, board heartbeat 0.1 s), latching E-stop, LiPo cut-off, over-current
     safety = [Node(package='masqiller_safety', executable='safety_supervisor.py', name='safety_supervisor',
                    output='screen', parameters=[os.path.join(get_package_share_directory('masqiller_safety'), 'config',
                                                              'safety.yaml'), no_sim_time])] if safety_on else []
     odom = Node(package='masqiller_description', executable='swerve_odometry.py', output='screen',
-                parameters=[shared, {'publish_tf': arg('odom_tf') == 'true'}])
+                parameters=[shared] + calp + [{'publish_tf': arg('odom_tf') == 'true'}])
     leveler = [Node(package='masqiller_description', executable='corner_leveler.py', output='screen',
                     parameters=[shared])] if arg('leveler') == 'true' else []
     sensors = [IncludeLaunchDescription(
@@ -146,6 +148,9 @@ def generate_launch_description():
         DeclareLaunchArgument('tof', default_value='true'),
         DeclareLaunchArgument('shared_params', default_value=os.path.join(BRINGUP, 'config', 'masqiller_shared.yaml')),
         DeclareLaunchArgument('hardware_params', default_value=os.path.join(BRINGUP, 'config', 'hardware.yaml')),
+        DeclareLaunchArgument('calibration_params', default_value='',
+                              description='sim:=false: calibration_params.yaml from masqiller_calibration calib_merge.py '
+                                          '(swerve_driver / swerve_odometry); URDF overrides: export MASQILLER_CALIBRATION'),
         DeclareLaunchArgument('keep_controller_types', default_value='false',
                               description='true: load the yaml types verbatim (needs position_/velocity_controllers)'),
         GroupAction([spawn], condition=IfCondition(sim)),

@@ -30,6 +30,58 @@ import math
 import numpy as np
 
 W_MIN, W_MAX = -0.120, 0.108          # width offset (arm travel per side), m
+
+KGCM = 0.0980665
+CLIMB_FALLBACK_DEG = 4.0              # only if motor_model.yaml cannot be read (catalogue 330 rpm, A5)
+G = 9.81
+
+
+def _motor_constants(v):
+    """Same as swerve_sim_env motor_model.motor_constants (A5 model; the node imports that one when it can):
+    variant dict -> (N, R25, Kt motor side, I0, eta, v_nom)."""
+    N = float(v['ratio']); vn = float(v.get('v_nom', 12.0)); i0 = float(v.get('no_load_current_a', 0.08))
+    if 'resistance_ohm' in v:
+        R = float(v['resistance_ohm']); kt = float(v['kt_nm_per_a']); eta = float(v.get('efficiency', 0.6))
+    else:
+        R = vn / float(v['stall_current_a'])
+        kt = (vn - i0 * R) / (float(v['no_load_rpm']) * 2 * math.pi / 60 * N)
+        if 'efficiency_override' in v:
+            eta = float(v['efficiency_override'])
+        else:
+            eta = float(v['stall_torque_kgcm']) * KGCM / (kt * N * (float(v['stall_current_a']) - i0))
+    return N, R, kt, i0, min(max(eta, 0.05), 1.0), vn
+
+
+def climb_limit_from_motor(cfg, variant='', mass=None, v=0.10, margin=0.9, v_batt=0.0, wheel_r=None, consts=None):
+    """Steepest grade (deg) the four drive motors can climb at speed v, from the motor_model.yaml dict `cfg`.
+    Per wheel at w = v / r (steady line of the A5 model): tau = Ko eta ((V - drop - Ko w) / (R + R_drv) - I0), the
+    current capped at the driver limit; 4 margin tau / r = m g sin(theta). Returns (theta_deg, info dict)."""
+    c = dict(cfg['motor_model'])
+    drv = c.get('driver', '')
+    if drv:
+        c.update(cfg.get('drivers', {}).get(drv, {}))
+    var = variant or c['variant']
+    vd = cfg['variants'][var]
+    N, R, kt, i0, eta, vn = (consts or _motor_constants)(vd)
+    r = float(wheel_r or c.get('wheel_radius', 0.040))
+    m = float(mass or c.get('vehicle_mass_kg', 14.96))
+    if v_batt <= 0:
+        v_batt = 3.7 * float(cfg.get('battery', {}).get('cells_series', 3))
+    V = v_batt - float(c.get('driver_drop_v', 0.0)) - float(vd.get('brush_drop_v', 0.0))
+    Rt = R + float(c.get('driver_resistance_ohm', 0.0))
+    Ko = kt * N
+
+    def theta(w):
+        i = min((V - Ko * w) / Rt, float(c.get('current_limit_a', 1e9)))
+        tau = max(0.0, Ko * eta * (i - i0))
+        return math.degrees(math.asin(min(1.0, 4 * margin * tau / (r * m * G)))), tau
+    th, tau = theta(v / r)
+    th0, tau0 = theta(0.0)
+    return th, dict(variant=var, driver=drv, eta=round(eta, 3), v_batt=round(v_batt, 2), mass_kg=round(m, 2),
+                    margin=margin, v=v, tau_wheel_nm=round(tau, 4), climb_deg=round(th, 2),
+                    stall_tau_nm=round(tau0, 4), hold_deg=round(th0, 2))
+
+
 H_MIN, H_MAX = 0.0, 0.080             # ride height (lift), m
 
 DEFAULTS = dict(
@@ -60,8 +112,12 @@ DEFAULTS = dict(
     tip_reserve_deg=10.0,             # RQ1 / A7 reserve
     grip_reserve_deg=2.0,
     grade_on_deg=3.0,
-    climb_max_deg=4.0,                # JGB37-520 330 rpm on VNH5019, catalogue torque: ~4 deg hold (A5, 11 Dec);
-                                      # above: flag climb_limited (the motor, not tipping, limits climbing)
+    climb_max_deg=-1.0,               # <= 0: derived at start-up from motor_model.yaml (climb_limit_from_motor: the
+                                      # active variant's stall torque x efficiency / efficiency_override, the driver
+                                      # preset, wheel r, URDF mass, climb_torque_margin) so a bench_fit variant
+                                      # propagates. > 0: manual override. Above it: flag climb_limited.
+    climb_torque_margin=0.9,          # use this share of the available wheel torque
+    climb_v_batt=0.0,                 # V at the battery for the derivation; <= 0: cells x 3.7 V (nominal, conservative)
     v_climb=0.10,                     # m/s on grades between grade_on_deg and climb_max_deg (the motor is near stall)
     step_on=0.020, step_climb_max=0.040,   # m; climb_max from the probe (see REPORT); above: flag step_too_high
     rough_on=0.010, rough_raise=0.020,
@@ -287,7 +343,7 @@ class Policy:
                              h_max=max(H_MIN, H_MAX - 2 * hx * math.tan(math.radians(abs(grade)))) if P['lean'] else H_MIN)
                     if grade > 0:
                         r['v_cap'] = P['v_climb']
-                    if grade > P['climb_max_deg']:
+                    if grade > (P['climb_max_deg'] if P['climb_max_deg'] > 0 else CLIMB_FALLBACK_DEG):
                         r['flag'] = 'climb_limited'
                     R.append(r)
                 st = d.get('step_m', 0.0)

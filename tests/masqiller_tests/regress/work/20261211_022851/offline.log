@@ -1,0 +1,21 @@
+REGRESS {"id": "offline.motor.cfg.effort_scale", "value": 1.0, "detail": "motor_model.yaml effort_scale", "unit": ""}
+REGRESS {"id": "offline.motor.cfg.inertial_effort_ratio", "value": 0.5, "detail": "motor_model.yaml", "unit": ""}
+REGRESS {"id": "offline.motor.cfg.default_variant", "value": "jgb37_520_12v_330rpm", "detail": "motor_model.yaml variant", "unit": ""}
+REGRESS {"id": "offline.motor.cfg.default_driver", "value": "vnh5019", "detail": "motor_model.yaml driver", "unit": ""}
+REGRESS {"id": "offline.motor.preset.vnh5019", "value": "drop 0.0 V, R 0.05 ohm, I_lim 12.0 A", "detail": "drivers: preset in motor_model.yaml", "unit": ""}
+REGRESS {"id": "offline.motor.preset.l298n", "value": "drop 1.9 V, R 0.65 ohm, I_lim 2.0 A", "detail": "drivers: preset in motor_model.yaml", "unit": ""}
+REGRESS {"id": "offline.motor.stall_torque.330rpm.nodriver", "value": 0.107873, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.330rpm.nodriver", "value": 4.215288, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.330rpm.vnh5019", "value": 0.107298, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.330rpm.vnh5019", "value": 4.192778, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.330rpm.l298n", "value": 0.083636, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.330rpm.l298n", "value": 3.267014, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.330rpm_eta06.vnh5019", "value": 0.216632, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.330rpm_eta06.vnh5019", "value": 8.488589, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.107rpm.vnh5019", "value": 0.292659, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.107rpm.vnh5019", "value": 11.502836, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.stall_torque.107rpm_enc.vnh5019", "value": 0.468164, "detail": "model steady line w_line = 0 at this load (Motor.step)", "unit": "N m"}
+REGRESS {"id": "offline.motor.hold_slope.107rpm_enc.vnh5019", "value": 18.602776, "detail": "asin(4 tau_stall / (m g r)) from the model stall torque", "unit": "deg"}
+REGRESS {"id": "offline.motor.static_load.5deg", "value": 0.127907, "detail": "model tau_load for a held per-wheel effort 0.1279 N m", "unit": "N m"}
+REGRESS {"id": "offline.motor.static_load.10deg", "value": 0.254841, "detail": "model tau_load for a held per-wheel effort 0.2548 N m", "unit": "N m"}
+section motor: 0.4 s

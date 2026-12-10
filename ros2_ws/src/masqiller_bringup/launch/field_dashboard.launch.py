@@ -15,6 +15,7 @@ every source exists. Brought up here:
   rviz2                      rviz/field_dashboard.rviz (rviz:=true)
   foxglove_bridge            foxglove:=true, ws://<robot>:8765; layout foxglove/field_dashboard_layout.json
                              (Foxglove: Layouts -> Import from file). Needs: sudo apt install ros-lyrical-foxglove-bridge
+attitude_source:=gt|filtered|fused (default: env MASQILLER_ATTITUDE_SOURCE, else gt): roll/pitch topic for every IMU consumer, gt = /imu/data (Gazebo ground-truth orientation in sim), filtered = /imu/data_filtered (imu_complementary.py), fused = /imu/attitude_fused (masqiller_localization slip_odometry.py); an explicit topic argument still wins (passed to the proprioception and elevation includes).
 """
 import os
 
@@ -53,10 +54,11 @@ def setup(context):
                                             launch_arguments=args.items()))
 
     s = 'true' if sim else 'false'
-    include('masqiller_recovery', 'terrain_proprioception.launch.py', {'sim': s, 'imu_topic': arg('imu_topic')},
-            'proprioception')
-    include('masqiller_navigation', 'terrain.launch.py', {'sim': s, 'elevation': 'true', 'footprint': 'false'},
-            'elevation')
+    att = arg('attitude_source')
+    include('masqiller_recovery', 'terrain_proprioception.launch.py',
+            {'sim': s, 'imu_topic': arg('imu_topic'), 'attitude_source': att}, 'proprioception')
+    include('masqiller_navigation', 'terrain.launch.py',
+            {'sim': s, 'elevation': 'true', 'footprint': 'false', 'attitude_source': att}, 'elevation')
     include('masqiller_perception', 'terrain_perception.launch.py', {'use_sim_time': s}, 'perception')
     include('masqiller_safety', 'safety.launch.py', {'sim': s}, 'safety')
     if arg('rviz') == 'true':
@@ -92,8 +94,10 @@ def generate_launch_description():
         DeclareLaunchArgument('foxglove_port', default_value='8765'),
         DeclareLaunchArgument('proprioception', default_value='true',
                               description='start terrain_proprioception (per-wheel OK/SLIPPING/STUCK/HANGING)'),
-        DeclareLaunchArgument('imu_topic', default_value='/imu/data',
-                              description='terrain_proprioception IMU (/imu/data_filtered with sensor noise / real)'),
+        DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', 'gt'),
+                              description='gt | filtered | fused: roll/pitch source (sets the topic below when it is empty)'),
+        DeclareLaunchArgument('imu_topic', default_value='',
+                              description='terrain_proprioception IMU (empty = from attitude_source)'),
         DeclareLaunchArgument('elevation', default_value='true', description='start elevation_mapper.py'),
         DeclareLaunchArgument('perception', default_value='false',
                               description='start the terrain classifier (/perception/mu_grid)'),

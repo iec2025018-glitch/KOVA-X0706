@@ -166,7 +166,7 @@ private:
   Bmi088 imu_[N_IMU];
   uint32_t next_imu_us_ = 0, imu_frames_ = 0, imu_retry_us_ = 0;
   Ina226 ina_;
-  uint32_t next_ina_us_ = 0, next_enc_us_ = 0, ina_fail_ = 0;
+  uint32_t next_ina_us_ = 0, next_enc_us_ = 0, ina_fail_ = 0, ina_retry_ = 0;
   float vbat_ina_ = 0, ibat_ = 0;
   bool ina_fresh_ = false;
   // persistence

@@ -22,7 +22,7 @@ setsid ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN x:=$
 NC=6; case " ${LAUNCH_EXTRA:-} " in *" cascade:=false "*) NC=5;; esac
 end=$((SECONDS+900)); until [ $(grep -c "Configured and activated" $S/spawn_$TAG.log) -ge $NC ] || [ $SECONDS -gt $end ]; do sleep 2; done
 echo "controllers active: $(grep -c 'Configured and activated' $S/spawn_$TAG.log)/$NC"
-WORLD=$WN TAG=$TAG python3 "$@"; rc=$?
+WORLD=$WN TAG=$TAG timeout ${TEST_TIMEOUT:-3000} python3 "$@"; rc=$?
 ours() {   # PIDs whose environ has exactly our domain and partition and whose cmdline matches $1 (regex)
   for d in /proc/[0-9]*; do p=${d#/proc/}
     tr '\0' '\n' < $d/environ 2>/dev/null | grep -qx "ROS_DOMAIN_ID=$DOM" || continue

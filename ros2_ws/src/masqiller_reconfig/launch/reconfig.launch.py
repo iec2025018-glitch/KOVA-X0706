@@ -14,6 +14,7 @@ sees /ride_height, so it does not write the lifts either. arbiter:=false: no lev
 /ride_height and the driver applies it to all four lifts.
 Inputs the policy uses when present: /elevation_map/cells (masqiller_navigation terrain.launch.py), /stability/*
 (stability_guard), /terrain/wheel_states (masqiller_recovery terrain_proprioception.launch.py), /perception/mu_ahead.
+attitude_source:=gt|filtered|fused (default: env MASQILLER_ATTITUDE_SOURCE, else gt): roll/pitch topic for every IMU consumer, gt = /imu/data (Gazebo ground-truth orientation in sim), filtered = /imu/data_filtered (imu_complementary.py), fused = /imu/attitude_fused (masqiller_localization slip_odometry.py); an explicit topic argument still wins.
 """
 import json
 import os
@@ -32,8 +33,10 @@ def setup(context):
     cfg = os.path.join(get_package_share_directory(PKG), 'config', 'reconfig.yaml')
     sim = {'use_sim_time': a('sim') == 'true'}
     arb = a('arbiter') == 'true'
-    imu = a('imu_topic')
+    imu = a('imu_topic') or {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}.get(a('attitude_source'), '/imu/data')
     pol = {'mode': a('mode'), 'imu_topic': imu, 'height_topic': '/reconfig/ride_height' if arb else '/ride_height'}
+    if a('motor_variant'):
+        pol['motor_variant'] = a('motor_variant')
     if a('fixed_width'):
         pol['fixed_width'] = float(a('fixed_width'))
     if a('fixed_height'):
@@ -82,7 +85,12 @@ def generate_launch_description():
         DeclareLaunchArgument('leveler_imu', default_value='', description="leveler IMU topic (tilt_source auto)"),
         DeclareLaunchArgument('leveler_params', default_value='', description='JSON dict of extra corner_leveler params '
                               '(width_command is always forced false: the policy is the only width writer)'),
-        DeclareLaunchArgument('imu_topic', default_value='/imu/data', description='/imu/data_filtered with sensor noise'),
+        DeclareLaunchArgument('motor_variant', default_value='',
+                              description='JGB37 variant for the climb limit (same as spawn motor_variant; empty = yaml default)'),
+        DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', 'gt'),
+                              description='gt | filtered | fused: roll/pitch source (sets the topic below when it is empty)'),
+        DeclareLaunchArgument('imu_topic', default_value='',
+                              description='policy / leveler / mission_bt IMU (empty = from attitude_source)'),
         DeclareLaunchArgument('bt', default_value='false', description='run mission_bt.py'),
         DeclareLaunchArgument('backend', default_value='follow', description='follow | nav2'),
         DeclareLaunchArgument('waypoints', default_value='', description='follow backend: "x,y;x,y;..." in odom'),

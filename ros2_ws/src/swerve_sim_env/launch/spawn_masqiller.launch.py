@@ -38,6 +38,7 @@ import masq_grip            # noqa: E402  A6: per-surface wheel friction / slip
 import masq_sensor_noise    # noqa: E402  A8: datasheet sensor noise
 
 PKG = 'masqiller_description'
+ATT_TOPICS = {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}
 OUT = pathlib.Path.home() / '.ros' / 'masqiller_sim'
 # Ride-height lifts in sim (see fix_urdf): travel margin past 0 .. 0.080 m, DART joint velocity limit (kept out of
 # reach, the real 0.012 m/s is applied by lift_actuator.py), self-locking lead-screw friction (N, > 1/4 body weight).
@@ -428,7 +429,16 @@ def setup(context):
     # optional active posture (corner lifts): load balance + body levelling, see corner_leveler.py
     # Gazebo's IMU orientation is ground truth even with noise on; with imu_filter the attitude comes from a
     # complementary filter on the (noisy) gyro + accel instead, as on the real robot. auto = on when sensor_noise != off
-    filt = arg('imu_filter') == 'true' or (arg('imu_filter') == 'auto' and arg('sensor_noise') != 'off')
+    # attitude_source (opt-in, empty = the behaviour above): gt = /imu/data, filtered = /imu/data_filtered (starts
+    # imu_complementary.py), fused = /imu/attitude_fused (masqiller_localization slip_odometry.py, started by
+    # masqiller_navigation localization.launch.py with the same attitude_source); applied to leveler and guard
+    att_src = arg('attitude_source')
+    if att_src and att_src not in ATT_TOPICS:
+        raise RuntimeError(f'attitude_source:={att_src} unknown (gt | filtered | fused)')
+    filt = arg('imu_filter') == 'true' or (arg('imu_filter') == 'auto' and (arg('sensor_noise') != 'off'
+                                                                            or att_src == 'filtered'))
+    att_topic = ATT_TOPICS[att_src] if att_src else ('/imu/data_filtered' if filt else '/imu/data')
+    att_remap = [('/imu/data', att_topic)] if att_topic != '/imu/data' else []
     imu_filt = [Node(package='swerve_sim_env', executable='imu_complementary.py', output='screen',
                      parameters=[sim])] if filt else []
     # leveler_profile (opt-in, default = unchanged): load_balance = load-space twist, lean to the polygon centre,
@@ -441,10 +451,10 @@ def setup(context):
     if arg('leveler_imu'):
         lev_p.update({'imu_topic': arg('leveler_imu'), 'tilt_source': 'auto'})
     leveler = [Node(package=PKG, executable='corner_leveler.py', output='screen',
-                    remappings=([('/imu/data', '/imu/data_filtered')] if filt and not arg('leveler_imu') else []) + js_hw,
+                    remappings=(att_remap if not arg('leveler_imu') else []) + js_hw,
                     parameters=[sim, lev_p])] if arg('leveler') == 'true' else []
     guard = [Node(package=PKG, executable='stability_guard.py', output='screen', parameters=[sim],
-                  remappings=([('/imu/data', '/imu/data_filtered')] if filt else []) + js_hw)] if guard_on else []
+                  remappings=att_remap + js_hw)] if guard_on else []
     # sensor realism extras
     tof_relay = [Node(package='swerve_sim_env', executable='tof_cone_min.py', output='screen',
                       parameters=[sim, {'sensors': tofs}, {f'noise_{k}': v for k, v in
@@ -568,6 +578,9 @@ def generate_launch_description():
                                           'cut-off, over-current); swerve_driver gets speed_scale_topic. Use with motor_model:=true'),
         DeclareLaunchArgument('stability_guard', default_value='false',
                               description='true: stability_guard.py filters /cmd_vel and /track_width_offset by the live tip margin (Stage D1)'),
+        DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', ''),
+                              description='leveler / stability_guard roll-pitch: empty = by imu_filter (as before) | gt | '
+                                          'filtered | fused (/imu/attitude_fused from localization.launch.py)'),
         DeclareLaunchArgument('imu_filter', default_value='auto',
                               description='attitude from imu_complementary.py on /imu/data_filtered (leveler uses it): auto (on with sensor_noise) | true | false'),
         DeclareLaunchArgument('motor_model', default_value='false',

@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.expanduser('~/ros2_ws/src/swerve_sim_env/scripts/robo
 import terramechanics as tm  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-T_AVAIL = 0.108
+T_AVAIL = float(os.environ.get('T_AVAIL', 0.108))   # N m; 0.216 = gearbox eta 0.6 instead of the label's 0.297
 WH = tm.Wheel()
 W = tm.masqiller_load()
 F_RIGID = T_AVAIL / WH.r          # 2.7 N per wheel on firm ground (mu 0.8-1 never limits at 37.7 N)
@@ -154,8 +154,8 @@ def main():
             R_s0_over_W_band=[min(x['R_s0_over_W'] for x in al), max(x['R_s0_over_W'] for x in al)],
             z_rest_mm_band=[min(x['z_rest_mm'] for x in al), max(x['z_rest_mm'] for x in al)],
             T_s0_Nm_band=[min(x['T_s0_Nm'] for x in al), max(x['T_s0_Nm'] for x in al)])
-    with open(os.path.join(HERE, 'soil_traversability.yaml'), 'w') as f:
-        f.write('# masqiller soil traversability (traversability.py): motor-limited, W 37.7 N/wheel, T_avail 0.108 N m.\n'
+    with open(os.path.join(HERE, 'soil_traversability.yaml' if T_AVAIL == 0.108 else f'soil_traversability_T{T_AVAIL:g}.yaml'), 'w') as f:
+        f.write(f'# masqiller soil traversability (traversability.py): motor-limited, W 37.7 N/wheel, T_avail {T_AVAIL:g} N m.\n'
                 '# cost: 254 = lethal (no-go with all wheels in the soil), else 252 x (torque needed / available).\n')
         yaml.safe_dump(res, f, sort_keys=False)
 

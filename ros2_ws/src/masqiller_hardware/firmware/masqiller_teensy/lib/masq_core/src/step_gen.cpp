@@ -27,10 +27,11 @@ uint16_t StepGen::tick()
   uint16_t out = 0;
   for (int k = 0; k < MAX_AXES; ++k) {
     const uint16_t bit = static_cast<uint16_t>(1u << k);
-    if (high_ & bit) {continue;}                      // was high last tick: low this tick
     if (pending_[k] == 0) {acc_[k] = 0; continue;}
+    // accumulate on every tick (rate <= ONE/2 guarantees acc < ONE on the tick after a pulse, so the forced-low
+    // tick never loses a pulse and the full 25 kHz is reachable)
     acc_[k] += rate_[k];
-    if (acc_[k] >= ONE) {
+    if (!(high_ & bit) && acc_[k] >= ONE) {
       acc_[k] -= ONE;
       pending_[k] -= dir_[k];
       emitted_[k] += dir_[k];

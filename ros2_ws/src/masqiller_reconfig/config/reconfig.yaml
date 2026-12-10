@@ -30,7 +30,11 @@ reconfig_policy:
     tip_reserve_deg: 10.0
     grip_reserve_deg: 2.0
     grade_on_deg: 3.0
-    climb_max_deg: 4.0
+    climb_max_deg: -1.0          # <= 0: derived from motor_model.yaml (variant, driver, URDF mass); > 0: manual
+    climb_torque_margin: 0.9
+    climb_v_batt: 0.0            # <= 0: cells x 3.7 V
+    motor_model_config: ''       # '' = swerve_sim_env config/masqiller_models/motor_model.yaml
+    motor_variant: ''            # '' = the yaml default; pass the same value as spawn motor_variant:=
     v_climb: 0.1
     step_on: 0.02
     step_climb_max: 0.04

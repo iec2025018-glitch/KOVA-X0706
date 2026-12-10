@@ -133,6 +133,7 @@ void Firmware::isr_estop()
     for (int k = 0; k < N_WHEEL; ++k) {hal_.pwm(k, 0.0f);}
     hal_.endiag_drive_low(true);
     hal_.stepper_enable(false);
+    for (int i = 0; i < N_STEPPER; ++i) {sg_.flush(i);}   // the step ISR has a lower priority: cannot interleave
     vnh_disabled_ = true;
     steppers_on_ = false;
     estop_event_ = true;
@@ -194,8 +195,11 @@ void Firmware::isr_control()
   if (in.estop_open || (o.latched & masq::F_ESTOP_HW) || latched) {stepper_armed_ = false;}
   else if (host_run_) {stepper_armed_ = true;}
   const bool on = stepper_armed_ && !latched && !in.estop_open;
-  if (on != steppers_on_ || (!on && steppers_on_)) {
-    if (!on) {for (int i = 0; i < N_STEPPER; ++i) {sg_.flush(i);}}
+  if (!on) {
+    Crit c(hal_);
+    for (int i = 0; i < N_STEPPER; ++i) {sg_.flush(i);}
+  }
+  if (on != steppers_on_) {
     hal_.stepper_enable(on);
     steppers_on_ = on;
   }
@@ -498,8 +502,7 @@ void Firmware::loop()
   if (booted_ && due(hal_.micros(), next_ina_us_)) {
     next_ina_us_ = hal_.micros() + INA226_PERIOD_US;
     if (!ina_.ok()) {
-      static uint32_t retry = 0;
-      if (++retry % 100 == 0) {ina_.begin(hal_, INA226_ADDR, INA226_SHUNT_OHM, INA226_I_LSB);}
+      if (++ina_retry_ % 100 == 0) {ina_.begin(hal_, INA226_ADDR, INA226_SHUNT_OHM, INA226_I_LSB);}
       ina_fresh_ = false;
     } else if (ina_.read(hal_)) {
       vbat_ina_ = ina_.volts();

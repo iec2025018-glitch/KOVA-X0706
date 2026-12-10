@@ -23,7 +23,7 @@ Model (same as motor_model.py)
 Without a torque column eta cannot be separated from J (only J/eta and I0 are fitted): do the torque steps.
 Prints the fitted numbers and a `bench_fit` variant block for motor_model.yaml.
 """
-import argparse, csv, math, sys
+import argparse, glob, csv, math, sys
 import numpy as np
 
 
@@ -219,7 +219,7 @@ def selftest():
 import os  # noqa: E402
 SYSID = os.path.expanduser('~/swerve_metrics/sysid')
 sys.path.insert(0, SYSID)
-from sysid_core import linfit, lmfit, propagate, read_csv, write_csv, vs, save_result, fmt, coverage, G  # noqa: E402
+from sysid_core import linfit, lmfit, propagate, read_csv, write_csv, vs, save_result, fmt, coverage, wmean, G  # noqa: E402
 
 HALL_PPR = 11                   # JGB37-520 Hall encoder pulses per motor rev and channel (x4 quadrature)
 RPM2RAD = 2 * math.pi / 60
@@ -322,6 +322,8 @@ def load_bench(d):
         p = os.path.join(d, f'{k}.csv')
         if os.path.exists(p):
             T[k] = read_csv(p)
+    for p in sorted(glob.glob(os.path.join(d, 'motor_loadstep_*.csv'))):      # repeats / closed loop: motor_loadstep_<x>.csv
+        T[os.path.basename(p)[:-4]] = read_csv(p)
     return T
 
 
@@ -335,12 +337,21 @@ def _exp_rise(t, y, t0):
     return float(r['p'][1]), float(r['se'][1]), float(r['p'][0])
 
 
-def _step_tau(t, y, t0):
-    """First-order step response after t0: y = a + b (1 - exp(-(t - t0 - d)/tau)), small dead time d >= 0.
-    Grid over (d, tau) + linear LS for (a, b); LM polish for the sigmas. Returns tau, se, t90 (from t0)."""
-    pre = t < t0; post = (t >= t0) & (t <= t0 + 1.0)
+def _onset(t, y):
+    """Rough load-step time when step_time_s is not given: 10 % crossing of the 25-sample smoothed signal, minus 0.1 s
+    (the dead-time scan of _step_tau then finds the true onset)."""
+    k = 25; ys = np.convolve(y, np.ones(k) / k, mode='same'); n = len(y)
+    a = float(np.median(ys[k:max(k + 1, n // 10)])); b = float(np.median(ys[-max(1, n // 5):-k]))
+    i = int(np.argmax((ys - a) * np.sign(b - a) > 0.1 * abs(b - a)))
+    return float(t[i]) - 0.1
+
+
+def _step_tau(t, y, t0, dmax=0.006):
+    """First-order step response after t0: y = a + b (1 - exp(-(t - t0 - d)/tau)), dead time 0 <= d < dmax.
+    Grid over (d, tau) + linear LS for (a, b); LM polish for the sigmas. Returns tau, se, t90 (from the onset t0 + d)."""
+    pre = t < t0; post = (t >= t0) & (t <= t0 + 1.0 + dmax)
     a0 = float(np.mean(y[pre][-200:])) if pre.any() else float(y[0]); best = None
-    for d in np.arange(0.0, 0.006, 0.0005):
+    for d in np.arange(0.0, dmax, 0.0005 if dmax <= 0.01 else 0.001):
         for tau in np.exp(np.linspace(np.log(2e-4), np.log(3.0), 200)):
             e = np.where(t[post] - t0 - d > 0, 1 - np.exp(-(t[post] - t0 - d) / tau), 0.0)
             A = np.c_[np.ones(post.sum()), e]; cc, *_ = np.linalg.lstsq(A, y[post], rcond=None); sse = float(np.sum((A @ cc - y[post]) ** 2))
@@ -349,7 +360,7 @@ def _step_tau(t, y, t0):
     f = lambda x, p: p[0] + p[1] * np.where(x - d > 0, 1 - np.exp(-(x - d) / max(p[2], 1e-5)), 0.0)
     r = lmfit(f, [cc[0], cc[1], tau], t[post] - t0, y[post])
     # type-B 1 %: CS/encoder filtering and the slack-string snap make the step not perfectly first-order
-    return dict(tau=float(r['p'][2]), se=float(math.hypot(r['se'][2], 0.01 * r['p'][2])), dead=d, t90=d + 2.303 * float(r['p'][2]), a=a0, b=float(r['p'][1]))
+    return dict(tau=float(r['p'][2]), se=float(math.hypot(r['se'][2], 0.01 * r['p'][2])), dead=d, onset=t0 + d, t90=2.303 * float(r['p'][2]), a=a0, b=float(r['p'][1]))
 
 
 def fit_bench(T, ratio_nominal=18.8, v_nom=12.0, wheel_J=1.45e-4, verbose=True):
@@ -448,17 +459,27 @@ def fit_bench(T, ratio_nominal=18.8, v_nom=12.0, wheel_J=1.45e-4, verbose=True):
         out['tau_e'] = vs(tau_e, s_tau, 's', 'L/R')
         out['L'] = vs(tau_e * R, math.hypot(s_tau * R, tau_e * out['R']['sigma']), 'H')
     # ---- 1.8 load step: response time of current and speed to a sudden load (vs the sim's effort_filter_s)
-    if 'motor_loadstep' in T:
-        c, m = T['motor_loadstep']
-        t = np.asarray(c['time_s']); ts0 = float(m.get('step_time_s', t[np.argmax(np.abs(np.diff(c['current_a'])))]))
-        ri = _step_tau(t, np.asarray(c['current_a']), ts0)
-        out['loadstep_tau_current'] = vs(ri['tau'], ri['se'], 's', f"load -> current, {m.get('mode', 'open')} loop; t90 {ri['t90'] * 1000:.0f} ms")
-        if 'speed_rad_s' in c:
-            rw = _step_tau(t, np.asarray(c['speed_rad_s']), ts0)
-            out['loadstep_tau_speed'] = vs(rw['tau'], rw['se'], 's', 'load -> speed')
+    LS = sorted(k for k in T if k.startswith('motor_loadstep'))
+    if LS:
+        opn = []
+        for k in LS:
+            c, m = T[k]; sfx = k[len('motor_loadstep'):]; mode = str(m.get('mode', 'open')).strip() or 'open'
+            t = np.asarray(c['time_s']); y = np.asarray(c['current_a'])
+            st = str(m.get('step_time_s', '')).strip()
+            ts0, dmax = (float(st), 0.006) if st else (_onset(t, y), 0.2)
+            ri = _step_tau(t, y, ts0, dmax)
+            out['loadstep_tau_current' + sfx] = vs(ri['tau'], ri['se'], 's', f"load -> current, {mode} loop; t90 {ri['t90'] * 1000:.0f} ms, onset {ri['onset']:.3f} s")
+            if 'speed_rad_s' in c:
+                rw = _step_tau(t, np.asarray(c['speed_rad_s']), ri['onset'], 0.006)
+                out['loadstep_tau_speed' + sfx] = vs(rw['tau'], rw['se'], 's', 'load -> speed')
+            if mode == 'open':
+                opn.append((ri['tau'], ri['se'], float(m.get('load_mass_kg', 0.0)), float(m.get('drum_radius_m', DRUM_R))))
+        if len(opn) > 1:
+            wv, ws = wmean(np.array([o[0] for o in opn]), np.array([o[1] for o in opn]))
+            out['loadstep_tau_current'] = vs(wv, ws, 's', f'load -> current, open loop, mean of {len(opn)} steps')
         # prediction of the identified model (open loop): tau = J_total / (Ko eta (Ko / R + cv)), J incl. the mass
-        if 'J_out' in out and m.get('mode', 'open') == 'open':
-            Jl = out['J_out']['value'] + float(m.get('load_mass_kg', 0.0)) * float(m.get('drum_radius_m', DRUM_R)) ** 2
+        if 'J_out' in out and opn:
+            Jl = out['J_out']['value'] + opn[0][2] * opn[0][3] ** 2
             tm_ = Jl / (Ko * eta['value'] * (Ko / R + cv))
             out['loadstep_tau_model'] = vs(tm_, tm_ * math.hypot(out['J_out']['sigma'] / out['J_out']['value'], eta['sigma'] / eta['value']),
                                            's', 'identified model, same inertia (sim effort_filter_s is 0.3 s on top of this)')

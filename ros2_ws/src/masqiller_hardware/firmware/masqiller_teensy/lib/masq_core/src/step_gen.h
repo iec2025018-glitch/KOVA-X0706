@@ -32,7 +32,7 @@ private:
   int32_t pending_[MAX_AXES] = {};
   uint32_t acc_[MAX_AXES] = {};
   uint32_t rate_[MAX_AXES] = {};
-  int8_t dir_[MAX_AXES] = {1, 1, 1, 1, 1, 1, 1, 1, 1};
+  int8_t dir_[MAX_AXES] = {};                         // 0 = unknown: the first load() always sets DIR
   int64_t emitted_[MAX_AXES] = {};
   uint16_t high_ = 0;
   uint32_t max_backlog_ = 0;

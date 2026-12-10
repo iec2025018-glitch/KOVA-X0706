@@ -50,6 +50,7 @@ class LBModel:
         self.s_ref = self.tm.s_ref['front_left_suspension_joint']
         self.k_stop = k_stop_factor * self.k
         self._cache = {}
+        self.c_off = np.zeros(3)          # what-if CoG shift of the whole robot (e.g. an off-centre payload), base frame
 
     # ------------------------------------------------------------------ linear kinematics per width
     def _fk(self, w, lifts, s):
@@ -102,7 +103,7 @@ class LBModel:
         s = np.where(N > 0, s_c, np.minimum(s_c, self.s_ref))   # hanging wheel: carrier at free droop (s_ref)
         s = np.where(N > 0, s, self.s_ref)
         P = Wl + np.outer(s, ez) + self.r * dd               # contact points (hanging: lowest point of the wheel)
-        cg = c0 + (lifts @ dl) + (s @ ds)
+        cg = c0 + (lifts @ dl) + (s @ ds) + self.c_off
         # in-plane basis and gravity
         xp = np.array([1.0, 0, 0]) - n[0] * n; xp /= np.linalg.norm(xp)
         yp = np.cross(n, xp)

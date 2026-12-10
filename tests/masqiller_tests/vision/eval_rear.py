@@ -68,7 +68,6 @@ def main():
         Rw, pw = np.array(m['R_world_base']), np.array(m['p_world_base'])
         o = pw + Rw @ REAR_T
         sub = (np.arange(4) + 0.5) * P / 4
-        uu, vv = np.meshgrid(np.arange(C)[:, None] * P + sub[None, :], res['r0'] + np.arange(R)[:, None] * P + sub[None, :])
         # rays per (row, col, 4, 4)
         U = (np.arange(C) * P)[None, :, None, None] + sub[None, None, None, :] + 0 * sub[None, None, :, None]
         V = (res['r0'] + np.arange(R) * P)[:, None, None, None] + sub[None, None, :, None] + 0 * sub[None, None, None, :]

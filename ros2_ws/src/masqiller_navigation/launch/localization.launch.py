@@ -12,6 +12,8 @@ Needs swerve_odometry with publish_tf false (spawn arg odom_tf:=false), robot_st
                             odometry + D435i visual odometry + triple-IMU gyro (config/ekf_fused.yaml there);
                             fused_sources:=slip,lidar,visual picks a subset, fused_depth_topic overrides the depth
                             image (sim with sensor noise: /camera/depth/image_noisy). Default mode is unchanged.
+  attitude_source:=fused    (opt-in) start /imu/attitude_fused (roll/pitch for the elevation map, proprioception,
+                            reconfig, leveler, guard: same arg / env MASQILLER_ATTITUDE_SOURCE in their launches)
 """
 import os
 
@@ -54,6 +56,13 @@ def setup(context):
             depth_topic=arg('fused_depth_topic') or None)
     elif arg('localization_mode') != 'default':
         raise RuntimeError(f"localization_mode:={arg('localization_mode')} unknown (default | fused)")
+    elif arg('attitude_source') == 'fused':
+        # opt-in: /imu/attitude_fused (triple IMU + wheel-compensated tilt) for the attitude consumers
+        import sys
+        sys.path.insert(0, os.path.join(get_package_share_directory('masqiller_localization'), 'launch'))
+        import fused_localization
+        extra_nodes = fused_localization.attitude_nodes(sim=arg('sim') == 'true',
+                                                        imu_fusion=arg('fused_imu_fusion') == 'true')
     # robot_localization is a lifecycle node in this distribution. launch autostart can leave it INACTIVE when
     # a change_state response is lost, so lifecycle_activate.py configures/activates it with retries.
     nodes = [LifecycleNode(package='robot_localization', executable='ekf_node', name='ekf_filter_node', namespace='',
@@ -99,6 +108,9 @@ def generate_launch_description():
                               description='with localization_mode:=fused: comma list of slip, lidar, visual'),
         DeclareLaunchArgument('fused_imu_fusion', default_value='true',
                               description='with localization_mode:=fused: start imu_fusion.py (/imu/data_fused)'),
+        DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', 'gt'),
+                              description='fused: also start the /imu/attitude_fused producer (masqiller_localization) '
+                                          'in the default mode (localization_mode:=fused always runs it)'),
         DeclareLaunchArgument('fused_depth_topic', default_value='',
                               description='with localization_mode:=fused: depth image for visual odometry (empty = yaml)'),
         OpaqueFunction(function=setup),

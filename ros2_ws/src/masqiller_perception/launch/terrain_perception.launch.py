@@ -5,7 +5,10 @@
   ros2 launch masqiller_perception terrain_perception.launch.py rear:=true            # + /camera_rear/image_raw
   ros2 launch masqiller_perception terrain_perception.launch.py feel_log:=true        # + Stage E2 logger
 On the real D435i use depth_topic:=/camera/aligned_depth_to_color/image_raw depth_aligned:=true.
+attitude_source:=gt|filtered|fused (default: env MASQILLER_ATTITUDE_SOURCE, else gt): roll/pitch topic for every IMU consumer, gt = /imu/data (Gazebo ground-truth orientation in sim), filtered = /imu/data_filtered (imu_complementary.py), fused = /imu/attitude_fused (masqiller_localization slip_odometry.py); an explicit topic argument still wins.
 """
+import os
+
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
@@ -31,7 +34,7 @@ def generate_launch_description():
                     'grid_x_min': -3.0, 'grid_x_max': -0.5, 'corridor_x_min': -2.0, 'corridor_x_max': -0.5}])
     feel = Node(package='masqiller_perception', executable='feel_logger', name='feel_logger', output='screen',
                 condition=IfCondition(A('feel_log')),
-                parameters=[use_sim, {'odom_topic': A('odom_topic'), 'imu_topic': A('imu_topic')}])
+                parameters=[use_sim, {'odom_topic': A('odom_topic'), 'imu_topic': PythonExpression(["'", LaunchConfiguration('imu_topic'), "' or {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}.get('", LaunchConfiguration('attitude_source'), "', '/imu/data')"])}])
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('image_topic', default_value='/camera/image_raw'),
@@ -46,6 +49,8 @@ def generate_launch_description():
         DeclareLaunchArgument('rear_camera_info_topic', default_value='/camera_rear/camera_info'),
         DeclareLaunchArgument('feel_log', default_value='false'),
         DeclareLaunchArgument('odom_topic', default_value='/odometry/filtered'),
-        DeclareLaunchArgument('imu_topic', default_value='/imu/data'),
+        DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', 'gt'),
+                              description='gt | filtered | fused: roll/pitch source (sets the topic below when it is empty)'),
+        DeclareLaunchArgument('imu_topic', default_value='', description='feel_logger IMU (empty = from attitude_source)'),
         front, rear, feel,
     ])

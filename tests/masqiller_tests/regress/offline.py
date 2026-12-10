@@ -175,8 +175,23 @@ def sec_slip(min_age_s=300):
         nogt = [nm for nm in names if nm not in has_gt]
         emit(pre + 'scenarios_without_gt', len(nogt), ', '.join(nogt) or 'every scenario has ground truth', mode='eq',
              warn_only=True, source='recording quality of the slip data file')
+        # gt that starts after a scenario's drive start gives a wrong gt_event reference (v330 pit_wheel_in: -0.499 s);
+        # such latencies are invalid and not emitted
+        gt0, drive0 = {}, {}
+        for t, k, dd, sc in rows:
+            if k == 'gt':
+                gt0.setdefault(sc, t)
+            elif k == 'mark' and isinstance(dd, dict) and dd.get('ev') == 'drive':
+                drive0.setdefault(sc, t)
+        late = [nm for nm in names if nm in gt0 and nm in drive0 and gt0[nm] > drive0[nm] + 0.05]
+        emit(pre + 'scenarios_gt_late', len(late), ', '.join(f'{nm} (gt from {gt0[nm] - drive0[nm]:+.2f} s)' for nm in late) or
+             'gt covers every drive start', mode='eq', warn_only=True, source='recording quality of the slip data file')
         lat = []
         for nm in names:
+            if nm in nogt or nm in late:                 # cannot be scored against ground truth: not baselined
+                skip(pre + f'{nm}.', f'{nm}: gt {"missing" if nm in nogt else "starts after the drive start"} in {stem}; '
+                                     're-record it with the gt wait')
+                continue
             r = analyze.scenario_metrics(nm, rows, outs)
             if r['expect'] == 'none':
                 emit(pre + f'{nm}.false_alarms', r['false_alarms'], f"normal driving {r.get('drive_s')} s", mode='eq')
@@ -184,11 +199,12 @@ def sec_slip(min_age_s=300):
                 emit(pre + f'{nm}.detected', r.get('detect') is not None, f"expect {r['expect']}, first {r.get('first')}")
                 if r.get('detect') is not None:
                     emit(pre + f'{nm}.detect_s', r['detect'], f"first {r['expect']} after the drive start", 's', tol=0.15)
-                if r.get('latency') is not None:         # undefined without a ground-truth event
+                # undefined without a ground-truth event; invalid when gt started after the drive start
+                if r.get('latency') is not None and nm not in late:
                     emit(pre + f'{nm}.latency_s', r['latency'], f"gt_event {r.get('gt_event')} s, detect {r.get('detect')} s", 's', tol=0.1)
-                if r.get('latency') is not None:
                     lat.append(r['latency'])
-        emit(pre + 'max_latency_s', max(lat) if lat else None, f'over {len(lat)} scenarios with a gt event; gate < 0.5 s', 's')
+        emit(pre + 'max_latency_s', max(lat) if lat else None, f'over {len(lat)} scenarios with a gt event; gate < 0.5 s', 's',
+             mode='max', limit=0.5, pinned=True, source='slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s')
         emit(pre + 'replay_wall_s', time.time() - t0, 'replay time (info)', 's', mode='info')
 
 
@@ -341,11 +357,12 @@ def _walk(node, into_loops=True):
         todo.extend(ast.iter_child_nodes(x))
 
 
-def cmdvel_starvation(path):
+def cmdvel_starvation(path, with_allowed=False):
     """Loop lines in `path` that publish /cmd_vel and, at the same loop level, shell out to `gz` (directly or through a
     function of the file that does, or rlib.gz_pose / set_pose). Each such call blocks ~0.5 s wall on a loaded machine
     and swerve_driver stops after cmd_timeout 0.5 s. Files using CmdKeepAlive, or publishing /cmd_vel from a
-    threading.Thread target, pass."""
+    threading.Thread target, pass. A loop carrying a `# keepalive-ok: <reason>` comment is allowed (reported, not counted);
+    with_allowed=True returns (line, reason or None) for every flagged loop."""
     src = open(path, errors='replace').read()
     if 'CmdKeepAlive' in src or '/cmd_vel' not in src:
         return []
@@ -380,19 +397,34 @@ def cmdvel_starvation(path):
             if nm not in gzf and any(isinstance(c, ast.Call) and (_is_gz_subproc(c) or _callee(c) in gzf) for c in _walk(f)):
                 gzf.add(nm)
                 changed = True
-    return [nd.lineno for nd in ast.walk(tree) if isinstance(nd, (ast.For, ast.While)) and publishes(nd, False) and
-            any(isinstance(c, ast.Call) and (_is_gz_subproc(c) or _callee(c) in gzf) for c in _walk(nd, False))]
+    lines = src.splitlines()
+    out = []
+    for nd in ast.walk(tree):
+        if isinstance(nd, (ast.For, ast.While)) and publishes(nd, False) and \
+                any(isinstance(c, ast.Call) and (_is_gz_subproc(c) or _callee(c) in gzf) for c in _walk(nd, False)):
+            # allow marker: a `# keepalive-ok: <reason>` comment (non-empty reason) on any line of the loop
+            ok = [m.group(1).strip() for ln in lines[nd.lineno - 1:nd.end_lineno]
+                  for m in [KEEPALIVE_OK.search(ln)] if m and m.group(1).strip()]
+            out.append((nd.lineno, ok[0] if ok else None))
+    return out if with_allowed else [ln for ln, why in out if why is None]
+
+
+KEEPALIVE_OK = re.compile(r'#\s*keepalive-ok:\s*(.*)$')
 
 
 def sec_cmdlint():
-    hits = []
+    hits, allowed = [], []
     for dp, dn, fn in os.walk(TESTS):
         dn[:] = [x for x in dn if x not in ('__pycache__', 'work', 'logs')]
         for f in fn:
             if f.endswith('.py'):
                 p = os.path.join(dp, f)
-                hits += [f'{os.path.relpath(p, TESTS)}:{ln}' for ln in cmdvel_starvation(p)]
-    emit('offline.lint.cmd_vel_starvation', len(hits), '; '.join(sorted(hits)) or 'no test loop blocks on gz while publishing /cmd_vel')
+                for ln, why in cmdvel_starvation(p, with_allowed=True):
+                    (allowed if why else hits).append(f'{os.path.relpath(p, TESTS)}:{ln}' + (f' ({why})' if why else ''))
+    det = '; '.join(sorted(hits)) or 'no test loop blocks on gz while publishing /cmd_vel'
+    if allowed:
+        det += ' | allowed by keepalive-ok: ' + '; '.join(sorted(allowed))
+    emit('offline.lint.cmd_vel_starvation', len(hits), det)
 
 
 SECTIONS = dict(motor=sec_motor, imu=sec_imu, slope=sec_slope, slip=sec_slip, lint=sec_lint, cmdlint=sec_cmdlint, xacro=sec_xacro,

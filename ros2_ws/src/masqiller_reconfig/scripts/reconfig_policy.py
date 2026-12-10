@@ -81,6 +81,12 @@ class ReconfigPolicy(Node):
         self.frame_map = self.declare_parameter('map_frame', 'odom').value
         self.frame_base = self.declare_parameter('base_frame', 'base_footprint').value
         self.no_go = set(self.declare_parameter('no_go_classes', ['riverbed']).value)
+        # drive-motor climb limit (climb_max_deg <= 0): derived from motor_model.yaml, re-derived with the URDF mass
+        self.motor_cfg_path = self.declare_parameter('motor_model_config', '').value
+        self.motor_variant = self.declare_parameter('motor_variant', '').value
+        self.climb_manual = float(self.P['climb_max_deg']) > 0
+        self.motor_cfg = None
+        self.derive_climb(None)
         self.cells = None; self.t_cells = None
         self.js = {}; self.steer_cmd = None
         self.rp = None; self.margin = None; self.guard_state = None
@@ -127,7 +133,48 @@ class ReconfigPolicy(Node):
                                f"{self.P['lookahead'] if self.P['mode'] == 'anticipatory' else self.P['reactive_reach']} m")
 
     # ---------------------------------------------------------------- inputs
+    def derive_climb(self, mass):
+        if self.climb_manual:
+            if mass is None:
+                self.get_logger().info(f"climb limit {self.P['climb_max_deg']:.1f} deg (manual climb_max_deg)")
+            return
+        try:
+            if self.motor_cfg is None:
+                import yaml
+                path = self.motor_cfg_path
+                if not path or not os.path.exists(path):
+                    from ament_index_python.packages import get_package_share_directory
+                    path = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models',
+                                        'motor_model.yaml')
+                self.motor_cfg = yaml.safe_load(open(path))
+                self.motor_cfg_path = path
+            consts = None
+            try:   # the A5 model's own constants function, so a bench_fit variant form is read identically
+                from ament_index_python.packages import get_package_prefix
+                sys.path.insert(0, os.path.join(get_package_prefix('swerve_sim_env'), 'lib', 'swerve_sim_env'))
+                from motor_model import motor_constants as consts  # noqa: F811
+            except Exception:  # noqa: BLE001
+                consts = None
+            th, info = rc.climb_limit_from_motor(self.motor_cfg, self.motor_variant, mass, self.P['v_climb'],
+                                                 self.P['climb_torque_margin'], self.P['climb_v_batt'], consts=consts)
+            self.P['climb_max_deg'] = th
+            self.climb_info = info
+            self.get_logger().info(f'climb limit derived from {self.motor_cfg_path}: {th:.2f} deg at '
+                                   f"{info['v']} m/s ({json.dumps(info)})")
+        except Exception as e:  # noqa: BLE001
+            self.P['climb_max_deg'] = rc.CLIMB_FALLBACK_DEG
+            self.get_logger().warning(f'climb limit not derived from motor_model.yaml ({e}); '
+                                      f'fallback {rc.CLIMB_FALLBACK_DEG} deg')
+
     def on_description(self, m):
+        try:
+            import xml.etree.ElementTree as ET
+            mass = sum(float(i.find('mass').get('value')) for i in ET.fromstring(m.data).iter('inertial')
+                       if i.find('mass') is not None)
+            if mass > 1.0:
+                self.derive_climb(mass)
+        except Exception as e:  # noqa: BLE001
+            self.get_logger().warning(f'robot_description mass not read ({e})')
         if self.tip_ready:
             return
         try:
@@ -304,7 +351,7 @@ class ReconfigPolicy(Node):
                       measured=[round(w_m, 4), round(h_m, 4)], speed_limit=out['speed_limit'], ready=ready,
                       t_remaining=out['t_remaining'], flags=sorted(flags), reasons=out['reasons'], caps=out['caps'],
                       margin=None if self.margin is None else round(self.margin, 1), mu=mu, features=summary,
-                      active=out['active'][:6])
+                      active=out['active'][:6], climb_max_deg=round(float(self.P['climb_max_deg']), 2))
         self.pub_s.publish(String(data=json.dumps(status)))
 
     @staticmethod

@@ -27,9 +27,9 @@
     "normal_drive_s": 117.2,
     "slip": {
      "n_gt": 52,
-     "detected": 16,
-     "class_ok": 12,
-     "max_latency": 0.208,
+     "detected": 20,
+     "class_ok": 16,
+     "max_latency": 0.214,
      "median_latency": 0.177,
      "missed": [
       [
@@ -196,22 +196,8 @@
       [
        "mu06_slope3",
        "front_left",
-       9.11,
-       1.09,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "front_left",
        10.77,
        1.91,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "front_right",
-       9.11,
-       1.09,
        "skid"
       ],
       [
@@ -224,22 +210,8 @@
       [
        "mu06_slope3",
        "rear_left",
-       9.11,
-       1.09,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "rear_left",
        10.77,
        1.91,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "rear_right",
-       9.11,
-       1.09,
        "skid"
       ],
       [
@@ -317,38 +289,6 @@
        5.02,
        0.26,
        0.14
-      ],
-      [
-       "split_mu",
-       "front_left",
-       "SLIPPING",
-       10.82,
-       0.56,
-       0.18
-      ],
-      [
-       "split_mu",
-       "front_right",
-       "SLIPPING",
-       10.84,
-       0.54,
-       0.09
-      ],
-      [
-       "split_mu",
-       "rear_left",
-       "SLIPPING",
-       10.82,
-       0.56,
-       0.1
-      ],
-      [
-       "split_mu",
-       "rear_right",
-       "SLIPPING",
-       10.82,
-       0.56,
-       0.1
       ],
       [
        "pit_drive_in",
@@ -446,8 +386,8 @@
      "gt_event": 5.581,
      "gt_stall": 5.581,
      "first": {
-      "BLOCKED": 5.733,
       "STUCK": 5.733,
+      "BLOCKED": 5.733,
       "stuck_topic": 5.733
      },
      "slip": {
@@ -1179,28 +1119,28 @@
        "front_left",
        "SLIPPING",
        10.83,
-       0.54,
+       0.56,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
        10.83,
-       0.54,
+       0.56,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
        10.83,
-       0.54,
+       0.56,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
        10.83,
-       0.54,
+       0.56,
        "slip"
       ]
      ],
@@ -1424,79 +1364,19 @@
      "gt_max_speed": 0.3,
      "gt_event": null,
      "gt_stall": null,
-     "first": {
-      "SLIPPING": 10.815
-     },
+     "first": {},
      "slip": {
       "gt_episodes": [],
-      "false_slip": [
-       [
-        "front_left",
-        "SLIPPING",
-        10.82,
-        0.56,
-        0.18
-       ],
-       [
-        "front_right",
-        "SLIPPING",
-        10.84,
-        0.54,
-        0.09
-       ],
-       [
-        "rear_left",
-        "SLIPPING",
-        10.82,
-        0.56,
-        0.1
-       ],
-       [
-        "rear_right",
-        "SLIPPING",
-        10.82,
-        0.56,
-        0.1
-       ]
-      ],
+      "false_slip": [],
       "n_gt": 0,
       "n_detected": 0,
       "n_correct_class": 0,
       "max_latency": null,
       "median_latency": null
      },
-     "episodes": [
-      [
-       "front_left",
-       "SLIPPING",
-       10.82,
-       0.56,
-       "stall"
-      ],
-      [
-       "front_right",
-       "SLIPPING",
-       10.84,
-       0.54,
-       "stall"
-      ],
-      [
-       "rear_left",
-       "SLIPPING",
-       10.82,
-       0.56,
-       "stall"
-      ],
-      [
-       "rear_right",
-       "SLIPPING",
-       10.82,
-       0.56,
-       "stall"
-      ]
-     ],
+     "episodes": [],
      "false_alarms": 0,
-     "detect": 10.815,
+     "detect": null,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -1508,7 +1388,8 @@
      "gt_event": null,
      "gt_stall": null,
      "first": {
-      "BLOCKED": 0.187
+      "BLOCKED": 0.187,
+      "SLIPPING": 9.327
      },
      "slip": {
       "gt_episodes": [
@@ -1533,10 +1414,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "front_left",
@@ -1571,10 +1454,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "front_right",
@@ -1609,10 +1494,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "rear_left",
@@ -1647,10 +1534,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "rear_right",
@@ -1667,10 +1556,10 @@
       ],
       "false_slip": [],
       "n_gt": 12,
-      "n_detected": 4,
-      "n_correct_class": 0,
-      "max_latency": -0.103,
-      "median_latency": -0.103
+      "n_detected": 8,
+      "n_correct_class": 4,
+      "max_latency": 0.214,
+      "median_latency": 0.214
      },
      "episodes": [
       [
@@ -1700,10 +1589,38 @@
        0.19,
        0.5,
        "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       9.33,
+       1.12,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       9.33,
+       1.12,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       9.33,
+       1.12,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       9.33,
+       1.12,
+       "slip"
       ]
      ],
      "false_alarms": 0,
-     "detect": null,
+     "detect": 9.327,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -1917,8 +1834,8 @@
      "gt_event": 0.841,
      "gt_stall": 0.841,
      "first": {
-      "BLOCKED": 0.967,
       "STUCK": 0.967,
+      "BLOCKED": 0.967,
       "stuck_topic": 0.967
      },
      "slip": {
@@ -2151,14 +2068,14 @@
     },
     "false_alarms_normal": 0,
     "false_alarm_s_normal": 0,
-    "false_alarms_before_event": 2,
+    "false_alarms_before_event": 0,
     "normal_drive_s": 117.2,
     "slip": {
      "n_gt": 52,
-     "detected": 12,
-     "class_ok": 12,
-     "max_latency": 0.228,
-     "median_latency": 0.197,
+     "detected": 16,
+     "class_ok": 16,
+     "max_latency": 0.234,
+     "median_latency": 0.208,
      "missed": [
       [
        "flat",
@@ -2331,13 +2248,6 @@
       [
        "mu06_slope3",
        "front_left",
-       9.11,
-       1.09,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "front_left",
        10.77,
        1.91,
        "skid"
@@ -2352,13 +2262,6 @@
       [
        "mu06_slope3",
        "front_right",
-       9.11,
-       1.09,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "front_right",
        10.77,
        1.91,
        "skid"
@@ -2369,13 +2272,6 @@
        0.29,
        0.88,
        "slip"
-      ],
-      [
-       "mu06_slope3",
-       "rear_left",
-       9.11,
-       1.09,
-       "skid"
       ],
       [
        "mu06_slope3",
@@ -2390,13 +2286,6 @@
        0.29,
        0.88,
        "slip"
-      ],
-      [
-       "mu06_slope3",
-       "rear_right",
-       9.11,
-       1.09,
-       "skid"
       ],
       [
        "mu06_slope3",
@@ -2489,38 +2378,6 @@
        5.02,
        0.26,
        0.14
-      ],
-      [
-       "split_mu",
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.18
-      ],
-      [
-       "split_mu",
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.1
-      ],
-      [
-       "split_mu",
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.2,
-       0.09
-      ],
-      [
-       "split_mu",
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.2,
-       0.1
       ],
       [
        "pit_drive_in",
@@ -3178,7 +3035,7 @@
      "gt_event": null,
      "gt_stall": null,
      "first": {
-      "SLIPPING": 10.849
+      "SLIPPING": 10.829
      },
      "slip": {
       "gt_episodes": [
@@ -3214,7 +3071,7 @@
         "peak": 1.0,
         "body_v": 0.129,
         "detected": "SLIPPING",
-        "latency": 0.228,
+        "latency": 0.208,
         "states": [
          "SLIPPING"
         ],
@@ -3264,7 +3121,7 @@
         "peak": 1.0,
         "body_v": 0.129,
         "detected": "SLIPPING",
-        "latency": 0.228,
+        "latency": 0.208,
         "states": [
          "SLIPPING"
         ],
@@ -3314,7 +3171,7 @@
         "peak": 1.0,
         "body_v": 0.129,
         "detected": "SLIPPING",
-        "latency": 0.228,
+        "latency": 0.208,
         "states": [
          "SLIPPING"
         ],
@@ -3364,7 +3221,7 @@
         "peak": 1.0,
         "body_v": 0.129,
         "detected": "SLIPPING",
-        "latency": 0.228,
+        "latency": 0.208,
         "states": [
          "SLIPPING"
         ],
@@ -3387,41 +3244,41 @@
       "n_gt": 16,
       "n_detected": 4,
       "n_correct_class": 4,
-      "max_latency": 0.228,
-      "median_latency": 0.228
+      "max_latency": 0.208,
+      "median_latency": 0.208
      },
      "episodes": [
       [
        "front_left",
        "SLIPPING",
-       10.85,
-       0.54,
+       10.83,
+       0.58,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
-       10.85,
-       0.54,
+       10.83,
+       0.58,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
-       10.85,
-       0.54,
+       10.83,
+       0.58,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
-       10.85,
-       0.54,
+       10.83,
+       0.58,
        "slip"
       ]
      ],
      "false_alarms": 0,
-     "detect": 10.849,
+     "detect": 10.829,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -3640,79 +3497,19 @@
      "gt_max_speed": 0.3,
      "gt_event": null,
      "gt_stall": null,
-     "first": {
-      "SLIPPING": 10.855
-     },
+     "first": {},
      "slip": {
       "gt_episodes": [],
-      "false_slip": [
-       [
-        "front_left",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.18
-       ],
-       [
-        "rear_right",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.1
-       ],
-       [
-        "front_right",
-        "SLIPPING",
-        10.86,
-        1.2,
-        0.09
-       ],
-       [
-        "rear_left",
-        "SLIPPING",
-        10.86,
-        1.2,
-        0.1
-       ]
-      ],
+      "false_slip": [],
       "n_gt": 0,
       "n_detected": 0,
       "n_correct_class": 0,
       "max_latency": null,
       "median_latency": null
      },
-     "episodes": [
-      [
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.2,
-       "false"
-      ],
-      [
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.2,
-       "false"
-      ]
-     ],
-     "false_alarms": 2,
-     "detect": 10.855,
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -3723,7 +3520,9 @@
      "gt_max_speed": 0.222,
      "gt_event": null,
      "gt_stall": null,
-     "first": {},
+     "first": {
+      "SLIPPING": 9.327
+     },
      "slip": {
       "gt_episodes": [
        {
@@ -3745,10 +3544,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.234,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "front_left",
@@ -3781,10 +3582,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "front_right",
@@ -3817,10 +3620,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.234,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "rear_left",
@@ -3853,10 +3658,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "rear_right",
@@ -3873,14 +3680,43 @@
       ],
       "false_slip": [],
       "n_gt": 12,
-      "n_detected": 0,
-      "n_correct_class": 0,
-      "max_latency": null,
-      "median_latency": null
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.234,
+      "median_latency": 0.234
      },
-     "episodes": [],
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       9.35,
+       1.12,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       9.33,
+       1.14,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       9.35,
+       1.12,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       9.33,
+       1.14,
+       "slip"
+      ]
+     ],
      "false_alarms": 0,
-     "detect": null,
+     "detect": 9.327,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -4307,7 +4143,7 @@
    "seed": 2,
    "summary": {
     "n_stuck": 13,
-    "detected": 11,
+    "detected": 10,
     "max_latency": 0.345,
     "latencies": {
      "pit_wheel_in": -0.499,
@@ -4326,13 +4162,13 @@
     },
     "false_alarms_normal": 0,
     "false_alarm_s_normal": 0,
-    "false_alarms_before_event": 2,
+    "false_alarms_before_event": 0,
     "normal_drive_s": 117.2,
     "slip": {
      "n_gt": 52,
      "detected": 16,
      "class_ok": 16,
-     "max_latency": 0.254,
+     "max_latency": 0.234,
      "median_latency": 0.208,
      "missed": [
       [
@@ -4636,38 +4472,6 @@
        5.02,
        0.26,
        0.14
-      ],
-      [
-       "split_mu",
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.18
-      ],
-      [
-       "split_mu",
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.1
-      ],
-      [
-       "split_mu",
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.2,
-       0.09
-      ],
-      [
-       "split_mu",
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.2,
-       0.1
       ],
       [
        "pit_drive_in",
@@ -5542,28 +5346,28 @@
        "front_left",
        "SLIPPING",
        10.83,
-       0.52,
+       0.6,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
        10.83,
-       0.52,
+       0.6,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
        10.83,
-       0.52,
+       0.6,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
        10.83,
-       0.52,
+       0.6,
        "slip"
       ]
      ],
@@ -5787,79 +5591,19 @@
      "gt_max_speed": 0.3,
      "gt_event": null,
      "gt_stall": null,
-     "first": {
-      "SLIPPING": 10.855
-     },
+     "first": {},
      "slip": {
       "gt_episodes": [],
-      "false_slip": [
-       [
-        "front_left",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.18
-       ],
-       [
-        "rear_right",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.1
-       ],
-       [
-        "front_right",
-        "SLIPPING",
-        10.86,
-        1.2,
-        0.09
-       ],
-       [
-        "rear_left",
-        "SLIPPING",
-        10.86,
-        1.2,
-        0.1
-       ]
-      ],
+      "false_slip": [],
       "n_gt": 0,
       "n_detected": 0,
       "n_correct_class": 0,
       "max_latency": null,
       "median_latency": null
      },
-     "episodes": [
-      [
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.2,
-       "false"
-      ],
-      [
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.2,
-       "false"
-      ]
-     ],
-     "false_alarms": 2,
-     "detect": 10.855,
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -5871,7 +5615,7 @@
      "gt_event": null,
      "gt_stall": null,
      "first": {
-      "SLIPPING": 9.367
+      "SLIPPING": 9.347
      },
      "slip": {
       "gt_episodes": [
@@ -5895,7 +5639,7 @@
         "peak": 1.0,
         "body_v": 0.155,
         "detected": "SLIPPING",
-        "latency": 0.254,
+        "latency": 0.234,
         "states": [
          "SLIPPING"
         ],
@@ -5933,7 +5677,7 @@
         "peak": 1.0,
         "body_v": 0.155,
         "detected": "SLIPPING",
-        "latency": 0.254,
+        "latency": 0.234,
         "states": [
          "SLIPPING"
         ],
@@ -5971,7 +5715,7 @@
         "peak": 1.0,
         "body_v": 0.155,
         "detected": "SLIPPING",
-        "latency": 0.254,
+        "latency": 0.234,
         "states": [
          "SLIPPING"
         ],
@@ -6009,7 +5753,7 @@
         "peak": 1.0,
         "body_v": 0.155,
         "detected": "SLIPPING",
-        "latency": 0.254,
+        "latency": 0.234,
         "states": [
          "SLIPPING"
         ],
@@ -6032,41 +5776,41 @@
       "n_gt": 12,
       "n_detected": 4,
       "n_correct_class": 4,
-      "max_latency": 0.254,
-      "median_latency": 0.254
+      "max_latency": 0.234,
+      "median_latency": 0.234
      },
      "episodes": [
       [
        "front_left",
        "SLIPPING",
-       9.37,
-       0.64,
+       9.35,
+       1.1,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
-       9.37,
-       0.64,
+       9.35,
+       1.1,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
-       9.37,
-       0.64,
+       9.35,
+       1.1,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
-       9.37,
-       0.64,
+       9.35,
+       1.1,
        "slip"
       ]
      ],
      "false_alarms": 0,
-     "detect": 9.367,
+     "detect": 9.347,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -6493,7 +6237,7 @@
    "seed": 3,
    "summary": {
     "n_stuck": 13,
-    "detected": 11,
+    "detected": 10,
     "max_latency": 0.345,
     "latencies": {
      "pit_wheel_in": -0.499,
@@ -6512,7 +6256,7 @@
     },
     "false_alarms_normal": 0,
     "false_alarm_s_normal": 0,
-    "false_alarms_before_event": 2,
+    "false_alarms_before_event": 0,
     "normal_drive_s": 117.2,
     "slip": {
      "n_gt": 52,
@@ -6822,38 +6566,6 @@
        5.02,
        0.26,
        0.14
-      ],
-      [
-       "split_mu",
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.18
-      ],
-      [
-       "split_mu",
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.1
-      ],
-      [
-       "split_mu",
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.22,
-       0.09
-      ],
-      [
-       "split_mu",
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.22,
-       0.1
       ],
       [
        "pit_drive_in",
@@ -7728,28 +7440,28 @@
        "front_left",
        "SLIPPING",
        10.83,
-       0.62,
+       0.6,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
        10.83,
-       0.62,
+       0.6,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
        10.83,
-       0.62,
+       0.6,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
        10.83,
-       0.62,
+       0.6,
        "slip"
       ]
      ],
@@ -7973,79 +7685,19 @@
      "gt_max_speed": 0.3,
      "gt_event": null,
      "gt_stall": null,
-     "first": {
-      "SLIPPING": 10.855
-     },
+     "first": {},
      "slip": {
       "gt_episodes": [],
-      "false_slip": [
-       [
-        "front_left",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.18
-       ],
-       [
-        "rear_right",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.1
-       ],
-       [
-        "front_right",
-        "SLIPPING",
-        10.86,
-        1.22,
-        0.09
-       ],
-       [
-        "rear_left",
-        "SLIPPING",
-        10.86,
-        1.22,
-        0.1
-       ]
-      ],
+      "false_slip": [],
       "n_gt": 0,
       "n_detected": 0,
       "n_correct_class": 0,
       "max_latency": null,
       "median_latency": null
      },
-     "episodes": [
-      [
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.22,
-       "false"
-      ],
-      [
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.22,
-       "false"
-      ]
-     ],
-     "false_alarms": 2,
-     "detect": 10.855,
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -8226,28 +7878,28 @@
        "front_left",
        "SLIPPING",
        9.33,
-       0.66,
+       1.14,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
        9.33,
-       0.66,
+       1.14,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
        9.33,
-       0.66,
+       1.14,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
        9.33,
-       0.66,
+       1.14,
        "slip"
       ]
      ],
@@ -8704,8 +8356,8 @@
     "normal_drive_s": 117.2,
     "slip": {
      "n_gt": 52,
-     "detected": 16,
-     "class_ok": 12,
+     "detected": 20,
+     "class_ok": 16,
      "max_latency": 0.269,
      "median_latency": 0.208,
      "missed": [
@@ -8873,22 +8525,8 @@
       [
        "mu06_slope3",
        "front_left",
-       9.11,
-       1.09,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "front_left",
        10.77,
        1.91,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "front_right",
-       9.11,
-       1.09,
        "skid"
       ],
       [
@@ -8901,22 +8539,8 @@
       [
        "mu06_slope3",
        "rear_left",
-       9.11,
-       1.09,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "rear_left",
        10.77,
        1.91,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "rear_right",
-       9.11,
-       1.09,
        "skid"
       ],
       [
@@ -8963,38 +8587,6 @@
       ]
      ],
      "false_slip": [
-      [
-       "split_mu",
-       "front_left",
-       "SLIPPING",
-       10.82,
-       0.56,
-       0.18
-      ],
-      [
-       "split_mu",
-       "front_right",
-       "SLIPPING",
-       10.84,
-       0.54,
-       0.09
-      ],
-      [
-       "split_mu",
-       "rear_left",
-       "SLIPPING",
-       10.82,
-       0.56,
-       0.1
-      ],
-      [
-       "split_mu",
-       "rear_right",
-       "SLIPPING",
-       10.82,
-       0.56,
-       0.1
-      ],
       [
        "pit_drive_in",
        "rear_left",
@@ -9793,28 +9385,28 @@
        "front_left",
        "SLIPPING",
        10.83,
-       0.54,
+       0.56,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
        10.83,
-       0.54,
+       0.56,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
        10.83,
-       0.54,
+       0.56,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
        10.83,
-       0.54,
+       0.56,
        "slip"
       ]
      ],
@@ -10038,79 +9630,19 @@
      "gt_max_speed": 0.3,
      "gt_event": null,
      "gt_stall": null,
-     "first": {
-      "SLIPPING": 10.815
-     },
+     "first": {},
      "slip": {
       "gt_episodes": [],
-      "false_slip": [
-       [
-        "front_left",
-        "SLIPPING",
-        10.82,
-        0.56,
-        0.18
-       ],
-       [
-        "front_right",
-        "SLIPPING",
-        10.84,
-        0.54,
-        0.09
-       ],
-       [
-        "rear_left",
-        "SLIPPING",
-        10.82,
-        0.56,
-        0.1
-       ],
-       [
-        "rear_right",
-        "SLIPPING",
-        10.82,
-        0.56,
-        0.1
-       ]
-      ],
+      "false_slip": [],
       "n_gt": 0,
       "n_detected": 0,
       "n_correct_class": 0,
       "max_latency": null,
       "median_latency": null
      },
-     "episodes": [
-      [
-       "front_left",
-       "SLIPPING",
-       10.82,
-       0.56,
-       "stall"
-      ],
-      [
-       "front_right",
-       "SLIPPING",
-       10.84,
-       0.54,
-       "stall"
-      ],
-      [
-       "rear_left",
-       "SLIPPING",
-       10.82,
-       0.56,
-       "stall"
-      ],
-      [
-       "rear_right",
-       "SLIPPING",
-       10.82,
-       0.56,
-       "stall"
-      ]
-     ],
+     "episodes": [],
      "false_alarms": 0,
-     "detect": 10.815,
+     "detect": null,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -10122,7 +9654,8 @@
      "gt_event": null,
      "gt_stall": null,
      "first": {
-      "BLOCKED": 0.187
+      "BLOCKED": 0.187,
+      "SLIPPING": 9.327
      },
      "slip": {
       "gt_episodes": [
@@ -10147,10 +9680,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "front_left",
@@ -10185,10 +9720,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "front_right",
@@ -10223,10 +9760,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "rear_left",
@@ -10261,10 +9800,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "rear_right",
@@ -10281,10 +9822,10 @@
       ],
       "false_slip": [],
       "n_gt": 12,
-      "n_detected": 4,
-      "n_correct_class": 0,
-      "max_latency": -0.103,
-      "median_latency": -0.103
+      "n_detected": 8,
+      "n_correct_class": 4,
+      "max_latency": 0.214,
+      "median_latency": 0.214
      },
      "episodes": [
       [
@@ -10314,10 +9855,38 @@
        0.19,
        0.5,
        "stall"
+      ],
+      [
+       "front_left",
+       "SLIPPING",
+       9.33,
+       1.12,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       9.33,
+       1.12,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       9.33,
+       1.12,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       9.33,
+       1.12,
+       "slip"
       ]
      ],
      "false_alarms": 0,
-     "detect": null,
+     "detect": 9.327,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -10765,14 +10334,14 @@
     },
     "false_alarms_normal": 0,
     "false_alarm_s_normal": 0,
-    "false_alarms_before_event": 2,
+    "false_alarms_before_event": 0,
     "normal_drive_s": 117.2,
     "slip": {
      "n_gt": 52,
-     "detected": 12,
-     "class_ok": 12,
+     "detected": 16,
+     "class_ok": 16,
      "max_latency": 0.289,
-     "median_latency": 0.228,
+     "median_latency": 0.214,
      "missed": [
       [
        "flat",
@@ -10945,13 +10514,6 @@
       [
        "mu06_slope3",
        "front_left",
-       9.11,
-       1.09,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "front_left",
        10.77,
        1.91,
        "skid"
@@ -10966,13 +10528,6 @@
       [
        "mu06_slope3",
        "front_right",
-       9.11,
-       1.09,
-       "skid"
-      ],
-      [
-       "mu06_slope3",
-       "front_right",
        10.77,
        1.91,
        "skid"
@@ -10983,13 +10538,6 @@
        0.29,
        0.88,
        "slip"
-      ],
-      [
-       "mu06_slope3",
-       "rear_left",
-       9.11,
-       1.09,
-       "skid"
       ],
       [
        "mu06_slope3",
@@ -11004,13 +10552,6 @@
        0.29,
        0.88,
        "slip"
-      ],
-      [
-       "mu06_slope3",
-       "rear_right",
-       9.11,
-       1.09,
-       "skid"
       ],
       [
        "mu06_slope3",
@@ -11056,38 +10597,6 @@
       ]
      ],
      "false_slip": [
-      [
-       "split_mu",
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.18
-      ],
-      [
-       "split_mu",
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.1
-      ],
-      [
-       "split_mu",
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.2,
-       0.09
-      ],
-      [
-       "split_mu",
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.2,
-       0.1
-      ],
       [
        "pit_drive_in",
        "rear_left",
@@ -11669,7 +11178,7 @@
      "gt_event": null,
      "gt_stall": null,
      "first": {
-      "SLIPPING": 10.849
+      "SLIPPING": 10.829
      },
      "slip": {
       "gt_episodes": [
@@ -11705,7 +11214,7 @@
         "peak": 1.0,
         "body_v": 0.129,
         "detected": "SLIPPING",
-        "latency": 0.228,
+        "latency": 0.208,
         "states": [
          "SLIPPING"
         ],
@@ -11755,7 +11264,7 @@
         "peak": 1.0,
         "body_v": 0.129,
         "detected": "SLIPPING",
-        "latency": 0.228,
+        "latency": 0.208,
         "states": [
          "SLIPPING"
         ],
@@ -11805,7 +11314,7 @@
         "peak": 1.0,
         "body_v": 0.129,
         "detected": "SLIPPING",
-        "latency": 0.228,
+        "latency": 0.208,
         "states": [
          "SLIPPING"
         ],
@@ -11855,7 +11364,7 @@
         "peak": 1.0,
         "body_v": 0.129,
         "detected": "SLIPPING",
-        "latency": 0.228,
+        "latency": 0.208,
         "states": [
          "SLIPPING"
         ],
@@ -11878,41 +11387,41 @@
       "n_gt": 16,
       "n_detected": 4,
       "n_correct_class": 4,
-      "max_latency": 0.228,
-      "median_latency": 0.228
+      "max_latency": 0.208,
+      "median_latency": 0.208
      },
      "episodes": [
       [
        "front_left",
        "SLIPPING",
-       10.85,
-       0.54,
+       10.83,
+       0.58,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
-       10.85,
-       0.54,
+       10.83,
+       0.58,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
-       10.85,
-       0.54,
+       10.83,
+       0.58,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
-       10.85,
-       0.54,
+       10.83,
+       0.58,
        "slip"
       ]
      ],
      "false_alarms": 0,
-     "detect": 10.849,
+     "detect": 10.829,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -12131,79 +11640,19 @@
      "gt_max_speed": 0.3,
      "gt_event": null,
      "gt_stall": null,
-     "first": {
-      "SLIPPING": 10.855
-     },
+     "first": {},
      "slip": {
       "gt_episodes": [],
-      "false_slip": [
-       [
-        "front_left",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.18
-       ],
-       [
-        "rear_right",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.1
-       ],
-       [
-        "front_right",
-        "SLIPPING",
-        10.86,
-        1.2,
-        0.09
-       ],
-       [
-        "rear_left",
-        "SLIPPING",
-        10.86,
-        1.2,
-        0.1
-       ]
-      ],
+      "false_slip": [],
       "n_gt": 0,
       "n_detected": 0,
       "n_correct_class": 0,
       "max_latency": null,
       "median_latency": null
      },
-     "episodes": [
-      [
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.2,
-       "false"
-      ],
-      [
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.2,
-       "false"
-      ]
-     ],
-     "false_alarms": 2,
-     "detect": 10.855,
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -12214,7 +11663,9 @@
      "gt_max_speed": 0.222,
      "gt_event": null,
      "gt_stall": null,
-     "first": {},
+     "first": {
+      "SLIPPING": 9.327
+     },
      "slip": {
       "gt_episodes": [
        {
@@ -12236,10 +11687,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.234,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "front_left",
@@ -12272,10 +11725,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "front_right",
@@ -12308,10 +11763,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.234,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "rear_left",
@@ -12344,10 +11801,12 @@
         "kind": "skid",
         "peak": 1.0,
         "body_v": 0.155,
-        "detected": null,
-        "latency": null,
-        "states": [],
-        "class_ok": false
+        "detected": "SLIPPING",
+        "latency": 0.214,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
        },
        {
         "wheel": "rear_right",
@@ -12364,14 +11823,43 @@
       ],
       "false_slip": [],
       "n_gt": 12,
-      "n_detected": 0,
-      "n_correct_class": 0,
-      "max_latency": null,
-      "median_latency": null
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.234,
+      "median_latency": 0.234
      },
-     "episodes": [],
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       9.35,
+       1.12,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       9.33,
+       1.14,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       9.35,
+       1.12,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       9.33,
+       1.14,
+       "slip"
+      ]
+     ],
      "false_alarms": 0,
-     "detect": null,
+     "detect": 9.327,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -12798,7 +12286,7 @@
    "seed": 2,
    "summary": {
     "n_stuck": 13,
-    "detected": 11,
+    "detected": 10,
     "max_latency": 0.345,
     "latencies": {
      "pit_wheel_in": -0.499,
@@ -12817,14 +12305,14 @@
     },
     "false_alarms_normal": 0,
     "false_alarm_s_normal": 0,
-    "false_alarms_before_event": 2,
+    "false_alarms_before_event": 0,
     "normal_drive_s": 117.2,
     "slip": {
      "n_gt": 52,
      "detected": 16,
      "class_ok": 16,
      "max_latency": 0.289,
-     "median_latency": 0.254,
+     "median_latency": 0.234,
      "missed": [
       [
        "flat",
@@ -13080,38 +12568,6 @@
       ]
      ],
      "false_slip": [
-      [
-       "split_mu",
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.18
-      ],
-      [
-       "split_mu",
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.1
-      ],
-      [
-       "split_mu",
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.2,
-       0.09
-      ],
-      [
-       "split_mu",
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.2,
-       0.1
-      ],
       [
        "pit_drive_in",
        "rear_left",
@@ -13910,28 +13366,28 @@
        "front_left",
        "SLIPPING",
        10.83,
-       0.52,
+       0.6,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
        10.83,
-       0.52,
+       0.6,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
        10.83,
-       0.52,
+       0.6,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
        10.83,
-       0.52,
+       0.6,
        "slip"
       ]
      ],
@@ -14155,79 +13611,19 @@
      "gt_max_speed": 0.3,
      "gt_event": null,
      "gt_stall": null,
-     "first": {
-      "SLIPPING": 10.855
-     },
+     "first": {},
      "slip": {
       "gt_episodes": [],
-      "false_slip": [
-       [
-        "front_left",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.18
-       ],
-       [
-        "rear_right",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.1
-       ],
-       [
-        "front_right",
-        "SLIPPING",
-        10.86,
-        1.2,
-        0.09
-       ],
-       [
-        "rear_left",
-        "SLIPPING",
-        10.86,
-        1.2,
-        0.1
-       ]
-      ],
+      "false_slip": [],
       "n_gt": 0,
       "n_detected": 0,
       "n_correct_class": 0,
       "max_latency": null,
       "median_latency": null
      },
-     "episodes": [
-      [
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.2,
-       "false"
-      ],
-      [
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.2,
-       "false"
-      ]
-     ],
-     "false_alarms": 2,
-     "detect": 10.855,
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -14239,7 +13635,7 @@
      "gt_event": null,
      "gt_stall": null,
      "first": {
-      "SLIPPING": 9.367
+      "SLIPPING": 9.347
      },
      "slip": {
       "gt_episodes": [
@@ -14263,7 +13659,7 @@
         "peak": 1.0,
         "body_v": 0.155,
         "detected": "SLIPPING",
-        "latency": 0.254,
+        "latency": 0.234,
         "states": [
          "SLIPPING"
         ],
@@ -14301,7 +13697,7 @@
         "peak": 1.0,
         "body_v": 0.155,
         "detected": "SLIPPING",
-        "latency": 0.254,
+        "latency": 0.234,
         "states": [
          "SLIPPING"
         ],
@@ -14339,7 +13735,7 @@
         "peak": 1.0,
         "body_v": 0.155,
         "detected": "SLIPPING",
-        "latency": 0.254,
+        "latency": 0.234,
         "states": [
          "SLIPPING"
         ],
@@ -14377,7 +13773,7 @@
         "peak": 1.0,
         "body_v": 0.155,
         "detected": "SLIPPING",
-        "latency": 0.254,
+        "latency": 0.234,
         "states": [
          "SLIPPING"
         ],
@@ -14400,41 +13796,41 @@
       "n_gt": 12,
       "n_detected": 4,
       "n_correct_class": 4,
-      "max_latency": 0.254,
-      "median_latency": 0.254
+      "max_latency": 0.234,
+      "median_latency": 0.234
      },
      "episodes": [
       [
        "front_left",
        "SLIPPING",
-       9.37,
-       0.64,
+       9.35,
+       1.1,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
-       9.37,
-       0.64,
+       9.35,
+       1.1,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
-       9.37,
-       0.64,
+       9.35,
+       1.1,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
-       9.37,
-       0.64,
+       9.35,
+       1.1,
        "slip"
       ]
      ],
      "false_alarms": 0,
-     "detect": 9.367,
+     "detect": 9.347,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -14861,7 +14257,7 @@
    "seed": 3,
    "summary": {
     "n_stuck": 13,
-    "detected": 11,
+    "detected": 10,
     "max_latency": 0.345,
     "latencies": {
      "pit_wheel_in": -0.499,
@@ -14880,7 +14276,7 @@
     },
     "false_alarms_normal": 0,
     "false_alarm_s_normal": 0,
-    "false_alarms_before_event": 2,
+    "false_alarms_before_event": 0,
     "normal_drive_s": 117.2,
     "slip": {
      "n_gt": 52,
@@ -15143,38 +14539,6 @@
       ]
      ],
      "false_slip": [
-      [
-       "split_mu",
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.18
-      ],
-      [
-       "split_mu",
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       0.1
-      ],
-      [
-       "split_mu",
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.22,
-       0.09
-      ],
-      [
-       "split_mu",
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.22,
-       0.1
-      ],
       [
        "pit_drive_in",
        "rear_left",
@@ -15973,28 +15337,28 @@
        "front_left",
        "SLIPPING",
        10.83,
-       0.62,
+       0.6,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
        10.83,
-       0.62,
+       0.6,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
        10.83,
-       0.62,
+       0.6,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
        10.83,
-       0.62,
+       0.6,
        "slip"
       ]
      ],
@@ -16218,79 +15582,19 @@
      "gt_max_speed": 0.3,
      "gt_event": null,
      "gt_stall": null,
-     "first": {
-      "SLIPPING": 10.855
-     },
+     "first": {},
      "slip": {
       "gt_episodes": [],
-      "false_slip": [
-       [
-        "front_left",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.18
-       ],
-       [
-        "rear_right",
-        "SLIPPING",
-        10.86,
-        0.74,
-        0.1
-       ],
-       [
-        "front_right",
-        "SLIPPING",
-        10.86,
-        1.22,
-        0.09
-       ],
-       [
-        "rear_left",
-        "SLIPPING",
-        10.86,
-        1.22,
-        0.1
-       ]
-      ],
+      "false_slip": [],
       "n_gt": 0,
       "n_detected": 0,
       "n_correct_class": 0,
       "max_latency": null,
       "median_latency": null
      },
-     "episodes": [
-      [
-       "front_left",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "rear_right",
-       "SLIPPING",
-       10.86,
-       0.74,
-       "stall"
-      ],
-      [
-       "front_right",
-       "SLIPPING",
-       10.86,
-       1.22,
-       "false"
-      ],
-      [
-       "rear_left",
-       "SLIPPING",
-       10.86,
-       1.22,
-       "false"
-      ]
-     ],
-     "false_alarms": 2,
-     "detect": 10.855,
+     "episodes": [],
+     "false_alarms": 0,
+     "detect": null,
      "latency": null,
      "any_alarm_latency": null,
      "file": "v330s.jsonl"
@@ -16471,28 +15775,28 @@
        "front_left",
        "SLIPPING",
        9.33,
-       0.66,
+       1.14,
        "slip"
       ],
       [
        "front_right",
        "SLIPPING",
        9.33,
-       0.66,
+       1.14,
        "slip"
       ],
       [
        "rear_left",
        "SLIPPING",
        9.33,
-       0.66,
+       1.14,
        "slip"
       ],
       [
        "rear_right",
        "SLIPPING",
        9.33,
-       0.66,
+       1.14,
        "slip"
       ]
      ],

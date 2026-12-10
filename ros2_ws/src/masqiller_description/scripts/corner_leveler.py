@@ -43,6 +43,10 @@ below reproduces the behaviour above exactly; launch profile `leveler_profile:=l
                  moves the gravity line to the centre of the wheel polygon (lateral / longitudinal load moments
                  e_y, e_x -> 0). On a slope this is the tip-margin optimum within the lift travel (static model);
                  with an off-centre CoG it differs from 'level'. Clamped to +-centre_max_deg, no wind-up at the stops.
+                 margin = centre + travel allocation: when the lift travel is used up (e.g. a diagonal slope), lean
+                 is moved from the axis with the larger tip margin to the smaller one (margins estimated as
+                 atan(d/h) - |tilt| per axis, d = half track or half wheelbase) instead of splitting it evenly.
+                 Static model: +6 deg of margin for the mid track on a 20 deg diagonal slope.
   traction_mode  false | true: /terrain/wheel_states (masqiller_recovery) SLIPPING / STUCK on a wheel moves the twist
                  setpoint so that wheel and its diagonal partner carry more load (traction_shift of the total in
                  load mode, traction_shift_m of spring diagonal in spring mode), held traction_hold_s after the flag.
@@ -117,6 +121,8 @@ class CornerLeveler(Node):
         self.k_centre = math.radians(P('k_centre_deg_s', 4.0)) # rad/s of target per unit of e_x / e_y
         self.dead_c = P('deadband_centre', 0.03)
         self.c_max = math.radians(P('centre_max_deg', 8.0))
+        self.k_alloc = P('k_alloc', 0.5)                       # 1/s: lean moved between axes when saturated
+        self.dm_alloc = math.radians(P('alloc_deadband_deg', 1.0))
         self.traction = P('traction_mode', False)
         self.tr_shift = P('traction_shift', 0.25)              # e_d setpoint (load mode)
         self.tr_shift_m = P('traction_shift_m', 0.004)         # spring-diagonal setpoint, m (spring mode)
@@ -350,7 +356,21 @@ class CornerLeveler(Node):
                 th += g * self.k_level * pitch * dt    # nose down (pitch > 0) -> raise the front corners
             if abs(roll) > dead_t:
                 ph += g * self.k_level * roll * dt     # left side up (roll > 0) -> lower the left corners
-            if self.lean_mode == 'centre' and N is not None:
+            if self.lean_mode == 'margin':
+                cmd0 = self.lifts(self.T, self.theta, self.phi)
+                if max(cmd0) - min(cmd0) >= LIFT_MAX - self.base - 1e-3:
+                    # travel used up: estimate per-axis tip margins and move lean toward the poorer axis
+                    hgt = 0.1749 + 0.42 * (sum(cmd0) / 4.0)
+                    hy = self.hy0 + self.width
+                    r_w, p_w = (self.rp_f if filt else self.rp)
+                    m_r = math.atan2(hy, hgt) - abs(r_w)
+                    m_p = math.atan2(self.hx, hgt) - abs(p_w)
+                    shrink = max(0.0, 1.0 - g * self.k_alloc * dt)
+                    if m_p < m_r - self.dm_alloc:
+                        ph = self.phi * shrink                 # give up roll lean; the pitch loop takes the travel
+                    elif m_r < m_p - self.dm_alloc:
+                        th = self.theta * shrink
+            if self.lean_mode in ('centre', 'margin') and N is not None:
                 ex = (N[0] + N[1] - N[2] - N[3]) / max(sum(N), 1.0)    # > 0: gravity line ahead of the centre
                 ey = (N[0] + N[2] - N[1] - N[3]) / max(sum(N), 1.0)    # > 0: gravity line left of the centre
                 cmd0 = self.lifts(self.T, self.theta, self.phi)

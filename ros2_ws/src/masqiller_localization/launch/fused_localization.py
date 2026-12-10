@@ -33,6 +33,17 @@ def ekf_params(sources=('slip', 'lidar', 'visual'), imu_topic='/imu/data_fused',
     return base
 
 
+def attitude_nodes(sim=True, imu_fusion=True):
+    """only the /imu/attitude_fused producer (imu_fusion + slip_odometry), for attitude_source:=fused with the
+    default EKF (slip_odometry also publishes /odom_slip; nothing subscribes to it then)."""
+    cfg = os.path.join(get_package_share_directory(PKG), 'config', 'localization_sources.yaml')
+    st = {'use_sim_time': sim}
+    nodes = [Node(package='masqiller_description', executable='imu_fusion.py', name='imu_fusion', output='screen',
+                  parameters=[cfg, st])] if imu_fusion else []
+    return nodes + [Node(package=PKG, executable='slip_odometry.py', name='slip_odometry', output='screen',
+                         parameters=[cfg, st])]
+
+
 def ekf_and_sources(sim=True, sources='slip,lidar,visual', imu_fusion=True, depth_topic=None):
     srcs = [s.strip() for s in sources.split(',') if s.strip()]
     cfg = os.path.join(get_package_share_directory(PKG), 'config', 'localization_sources.yaml')

@@ -6,9 +6,10 @@
                  [--steer steer_zero.yaml] [--hardware masqiller_bringup/config/hardware.yaml] [--counts-per-rev 827]
 writes
   D/masqiller_calibration.yaml  URDF overrides: xacro ... calibration:=D/masqiller_calibration.yaml
-                                (or export MASQILLER_CALIBRATION=...; bringup.launch.py calibration:=...)
+                                (or export MASQILLER_CALIBRATION=<file> before any launch: sim spawn and real bringup)
   D/calibration_params.yaml     ROS params for imu_fusion, swerve_driver, swerve_odometry
-                                (bringup.launch.py calibration_params:=...; or --params-file)
+                                (bringup.launch.py calibration_params:=... for swerve_driver/odometry;
+                                imu_fusion: --ros-args --params-file ...)
   D/hardware_calibrated.yaml    hardware.yaml with the wheel encoder scale, steer offsets and width-belt scale/offset
                                 (bringup.launch.py hardware_params:=...)
 """

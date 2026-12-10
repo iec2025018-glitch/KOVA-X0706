@@ -67,4 +67,14 @@ o = run('past rock, slope ahead', lambda x, y: np.clip((x - 1.2) / 0.4, 0, 1) * 
 assert o['height'] == 0.0, o
 print('tip table (analytic fallback) side tip narrow/home/wide at lift 0:',
       [round(rc.TipTable().side_tip(w, 0.0), 1) for w in (-0.12, 0.0, 0.108)])
+try:   # drive-motor climb limit from the A5 motor model config (the node derives climb_max_deg the same way)
+    import os, yaml
+    cfg = yaml.safe_load(open(os.path.expanduser('~/ros2_ws/src/swerve_sim_env/config/masqiller_models/motor_model.yaml')))
+    th, i1 = rc.climb_limit_from_motor(cfg, 'jgb37_520_12v_330rpm', 14.96)
+    th6, i6 = rc.climb_limit_from_motor(cfg, 'jgb37_520_12v_330rpm_eta06', 14.96)
+    assert 2.5 < th < 4.5 and 2.1 * th > th6 > 1.8 * th, (i1, i6)
+    print('climb limit at 0.1 m/s, 11.1 V, margin 0.9: catalogue eta %.3f -> %.2f deg, eta 0.6 -> %.2f deg (hold %.2f / %.2f)'
+          % (i1['eta'], th, th6, i1['hold_deg'], i6['hold_deg']))
+except (ImportError, FileNotFoundError) as e:
+    print('climb derivation not tested:', e)
 print('ALL OK')

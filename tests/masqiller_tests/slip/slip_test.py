@@ -184,6 +184,13 @@ class Rec(Node):
             q=[m.orientation.x, m.orientation.y, m.orientation.z, m.orientation.w],
             f=[m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z],
             g=[m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z])), qos_profile_sensor_data)
+        # diagnostics (IMU attenuation / arc checks): the three BMI088 units, the fused IMU, steering commands
+        for u in ('a', 'b', 'c', 'fused'):
+            S(Imu, f'/imu/{u}/data' if u != 'fused' else '/imu/data_fused', lambda m, u=u: s.rec('imux', dict(
+                u=u, fr=m.header.frame_id, q=[m.orientation.x, m.orientation.y, m.orientation.z, m.orientation.w],
+                f=[m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z],
+                g=[m.angular_velocity.x, m.angular_velocity.y, m.angular_velocity.z])), qos_profile_sensor_data)
+        S(Float64MultiArray, '/steering_controller/commands', lambda m: s.rec('scmd', list(m.data)), 10)
         S(Float64MultiArray, '/wheel_controller/commands', lambda m: s.rec('cmd', list(m.data)), 10)
         S(String, '/motor_model/state', lambda m: s.rec('motor', json.loads(m.data)), 10)
         for i, c in enumerate(TOF):
@@ -254,7 +261,9 @@ def main():
         time.sleep(0.2)
     procs = [start(['ros2', 'launch', 'masqiller_navigation', 'localization.launch.py', 'sim:=true', 'scan:=false',
                     'tof:=false'], 'loc'),
-             start(['python3', os.path.join(HERE, 'gt_logger.py'), os.path.join(HERE, 'data', f'{TAG}_gt.jsonl')], 'gt')]
+             start(['python3', os.path.join(HERE, 'gt_logger.py'), os.path.join(HERE, 'data', f'{TAG}_gt.jsonl')], 'gt'),
+             start(['ros2', 'run', 'masqiller_description', 'imu_fusion.py', '--ros-args', '-p', 'use_sim_time:=true'],
+                   'fusion')]
     tp = ['ros2', 'run', 'masqiller_recovery', 'terrain_proprioception.py', '--ros-args', '-p', 'use_sim_time:=true']
     for k, v in json.loads(os.environ.get('TP_PARAMS', '{}')).items():
         tp += ['-p', f'{k}:={json.dumps(v)}']

@@ -8,8 +8,9 @@ Procedure: docs/CALIBRATION.md section 7.
   solve --session S [--lidar lidar.yaml]
         body motion of each maneuver from lidar scan matching (constant-twist fit) vs a rolling/no-side-slip model of
         the 4 modules: least squares for the 4 offsets (+ one speed factor per maneuver).
-        Forward/sideways driving sees the common offset and the front-rear / left-right differences exactly
-        (kinematically consistent); the 'toe' pattern (FL-FR-RL+RR) only through the off-centre rotations.
+        Driving observes 3 of the 4 offset patterns: common, front-rear and left-right.  The 'toe' pattern
+        (FL-FR-RL+RR)/4 is NOT observable from body motion for any rotation centre (the lateral wheel forces it
+        causes cancel on the symmetric rectangle), so it comes from the jig (--jig) or --toe-deg, else 0.
   jig   [--module front_left] [--step 0.2]
         manual: hold a straightedge against the wheel, jog the module (+/-) until the wheel is flush, record.
 Output steer_zero.yaml -> calib_merge.py -> hardware.yaml steer offsets (per joint) [or swerve_driver steer_offsets].
