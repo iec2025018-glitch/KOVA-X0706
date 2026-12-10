@@ -3,47 +3,37 @@
 A plain running log: what is done, what went wrong, and what was fixed. Newest entries at the top of each day.
 Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src/swerve_sim_env/docs/ROADMAP.md` (gates).
 
-## Where things stand
+## Where things stand (updated 11 Dec)
 
 | Item | State |
 |---|---|
-| A1 model = CAD, A2 every DoF, A3 numerics | Pass |
-| Ride-height lifts | Fixed and verified (0 → 80 mm in 6.7 s) |
-| Auto-levelling at rest | Works (11° slope: pitch 11.2° → 1.2°) |
-| Levelling while driving slowly | **Done**: on by default inside the leveller (≤ 0.15 m/s); roll/pitch during drives about halved vs the old hold; never tipped in 11 runs |
-| A4 sim speed | Fail (0.41–0.65); clean benchmark queued |
-| A8 sensor noise | Done in sim (`sensor_noise:=datasheet`, measured noise within 1–3 % of config); needs real captures to calibrate |
-| IMU attitude filter | `imu_complementary.py` wired in: `imu_filter:=auto` (on whenever `sensor_noise` is on), the leveller then uses `/imu/data_filtered`. Sim test queued |
-| A5 motor + battery model | **Done** (`motor_model:=true`, `motor_variant:=`); **datasheet motors look too weak for 11° slopes**: slope-ladder test queued |
-| A6 ground grip | **Done**: 9 surface presets (`surface:=grass` etc., literature values), slip model verified; use `surface:=default` on Yosemite |
-| A1 CoG table + A7 tilt test | **Done**: sim tip angles within 0.6° of the model with springs (18/18) |
-| Stability guard (Stage D1) | **Works**: the replay that flipped now ends parked upright at 31° (guard stopped it, refused the swing and narrowing); normal driving unchanged (96–99 %). Back-out recovery added. `stability_guard:=true` (off by default for now) |
-| A10 validation courses | Done; world installed |
-| Wheel sinking on Rubicon | **Fixed**: the 4 RoboTerrain worlds now use the Bullet contact checker (max 4 mm vs 39 mm). Driving re-check queued. Yosemite (mesh ground, ODE) still to check |
-| Rubicon tip-over in the DoF demo | **Fixed with the stability guard** (reproduced flip → no flip) |
-| Nav stack (workflow phases 3–6) | Running in sim (agent) |
-| Hardware layer (phase 7) | **Done, mock-tested**: `masqiller_hardware` plugin + `masqiller_bringup` (`sim:=true/false`, `mock:=true`), 13/13 self-tests pass |
-| Sensor mount audit (lidar, IMU, camera, ToF) | Done; IMU exact (0.0 mm); **5 lidar/ToF mounting problems need your decision** |
-| Literature and novelty check | Done (`research/LIT_CHECK.md`); plan PDF and roadmap updated |
-| Research PDFs | Plan at draft 2 (literature check folded in); status report draft 1 |
-| GitHub upload (KOVA-X0706) | **Done, PUBLIC since 11 Dec** (Apache-2.0): https://github.com/iec2025018-glitch/KOVA-X0706 (675 files); iec2025005-hue invited with write access (must accept the invite) |
+| A1–A3 model, DoF, numerics; A7 tilt + CoG; A10 courses | Pass |
+| A4 sim speed | **Fail**: 0.35–0.63× real time while driving. Cropped Yosemite world in progress |
+| A5 motors | Model fixed and verified against the hand formula. 330 rpm on 12 V holds 4.2° (vendor torque) / 8.5° (η 0.6). Driver now VNH5019 (L298N lost ~2.5 V). VNH5019 slope ladder queued; bench test needed |
+| A6 grip | 9 presets (literature μ); Bullet fixed sinking on RoboTerrain (39 → 4 mm); Yosemite check in progress |
+| A8 sensors | Sim noise models done. New suite: RPLIDAR A1M8, 3 × BMI088 (fusion node passes self-test), D435i + rear camera. Mount study in progress |
+| A9 wind | Valid: 30 m/s side wind moves nothing |
+| B1 EKF | Pass with noise off. Re-test with a noisy IMU pending |
+| B2 scan / SLAM | Pass with the old L2 pipeline and in the walled world; re-run with the A1M8 pending |
+| B4 elevation map, C2 traversability, C3 dynamic footprint | In progress (planning agent) |
+| B5/D3 slip and stuck detection | In progress (agent) |
+| C Nav2 | 6/10 by Nav2's count; against ground truth only goals 1–4 within 10 cm (kerb invisible → drift) |
+| D1 stability guard | Done: the replayed flip ends parked at 31°, normal driving unchanged |
+| D4 / RQ2 stuck-wheel escape | Pilot running |
+| E vision | Surface classifier + μ-ahead in progress (OpenCV) |
+| Wheel-speed PID | Offline pre-tune for Teensy 4.1 + VNH5019 in progress |
+| Docs | ROADMAP, REPORT §13, Status Report draft 2, Research Plan draft 3 (11 Dec); RQ5 JOSS draft done |
+| GitHub | **Public**, Apache-2.0: https://github.com/iec2025018-glitch/KOVA-X0706 (synced after every result) |
 
 ## Waiting on you
 
-- GitHub: done. Ask iec2025005-hue to accept the invitation (email or github.com/notifications).
-- Motors: answered (JGB37-520 12 V 330 rpm; NEMA 17 PR42HS40-1504-D; driver Pololu Dual VNH5019 ×2 (replacing the L298N, 11 Dec); battery 3S LiPo; compute Jetson Orin Nano Super + Teensy 4.1). Still useful: the LiPo capacity (mAh), and if possible a quick bench test of one drive motor (stall current and torque) with `tests/masqiller_tests/a5/fit_motor.py`.
-- IMU: answered (11 Dec): **3 × BMI088**, cross-checked. Still needed: how they connect (SPI/I2C to which board).
-- 2D lidar: answered (11 Dec): **RPLIDAR A1M8** (360°, 0.15–12 m, 8000 samples/s, 5.5 Hz, USB serial at 115200 baud). Driver: no apt package for ROS Lyrical was found here, so build Slamtec `sllidar_ros2` from source in ~/ros2_ws/src when the lidar is connected.
-- Sensor mounting decisions (from the audit, details in `masqiller_bringup/docs/SENSOR_MOUNTS.md`):
-  1. The camera cradle blocks the L2 lidar straight ahead (±18° wide). Raise the L2 by ≥ 62 mm or move the camera.
-  2. The L2 cannot see the ground closer than 4.5 m (its lowest beam is 37 cm high at 1 m). Tilt or invert it before Nav2?
-  3. The forward ToF sensors (15° down, 27° cone) will see the floor at ~0.44 m as a fake obstacle. Set them level with an 8×8 region of interest?
-  4. The cliff sensors look 18 cm outside the wheel track, so a hole only under a wheel is missed.
-- Packages for the real robot: `sudo apt install ros-lyrical-realsense2-camera ros-lyrical-bno055 ros-lyrical-pointcloud-to-laserscan ros-lyrical-imu-filter-madgwick ros-lyrical-plotjuggler-ros`
-- Real-robot measurements M1–M13 (template in `SENSOR_MOUNTS.md` §7), the JGB37 encoder counts, and the width-belt scale.
-- `sudo apt install ros-lyrical-pointcloud-to-laserscan` (for /scan).
-- The JGB37 motor variant (voltage, gear ratio, rpm).
-- Optional: Yosemite assets are not in the repo (1.6 GB); rebuild with `./fetch_assets.sh yosemite`.
+- **LiPo capacity** (mAh). 2.2 Ah is assumed.
+- **Bench test of one drive motor** (stall current and torque; `a5/fit_motor.py`). It decides 330 rpm vs 107 rpm.
+- Real robot later: how the 3 BMI088s connect to the Teensy (SPI pins); the M1–M13 measurements (`SENSOR_MOUNTS.md` §7); encoder counts; width-belt scale.
+- One install for the real camera when the time comes: `sudo apt install ros-lyrical-realsense2-camera`. The RPLIDAR driver (`sllidar_ros2`) will be built from source; no sudo needed.
+- RQ5 paper: author names and affiliations, and check JOSS's policy on AI-written code.
+- Collaborator iec2025005-hue: accept the GitHub invitation.
+- Decided already: motors JGB37-520 330 rpm (107 rpm recommended); NEMA 17 steppers for steering and lifts; VNH5019 ×2 drivers; 3S LiPo; Jetson Orin Nano Super + Teensy 4.1; RPLIDAR A1M8; 3 × BMI088; D435i + rear camera; mounts chosen by us.
 
 ---
 

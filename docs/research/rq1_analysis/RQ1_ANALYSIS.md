@@ -11,7 +11,7 @@ Script: `rq1_envelope.py` → `rq1_envelope.json`, `rq1_envelope.png`.
 2. **Past about 0.35–0.54 m track, widening buys nothing:** the wheels slide sideways before the robot could tip. The crossover track is 458 mm on granite and 436 mm on asphalt (just under mid, 476 mm), 348 mm on packed dirt, 262 mm on grass and 242 mm on sand (lift 0). **The wide setting (692 mm) never raises the side-slope limit on any surface we model**; it only adds margin against bumps and dynamic loads.
 3. **Height costs about 2.3° per 40 mm on a narrow track** and only matters while the robot is tip-limited (narrow, or high μ below mid).
 4. **Reconfiguring is cheap in energy:** widening narrow → mid takes about 2.4 s and about 10 J, roughly the energy of driving 0.36 m on grass (estimate 27 J/m). Raising all four lifts by 80 mm takes about 6.7 s and about 107 J (about 4 m of driving). So the real cost of being wide is **footprint** (narrow passages), not energy.
-5. **The drive motors are the tighter limit for climbing, not tipping:** with the robot's JGB37-520 330 rpm motors (datasheet torque) the sim robot stalls on a 5° climb (results pending for the 330 rpm runs; 200 rpm stalled at 5°). Side slopes are crossed along the contour, so they need little torque, but any climbing does.
+5. **The drive motors are the tighter limit for climbing, not tipping:** with the robot's JGB37-520 330 rpm motors (datasheet torque) the sim robot stalls on a 5° climb (after the motor-model fix: 330 rpm holds about 4.2° with vendor torque and 8.5° with η 0.6; see PROGRESS_LOG 11 Dec). Side slopes are crossed along the contour, so they need little torque, but any climbing does.
 
 ## What this means for RQ1
 

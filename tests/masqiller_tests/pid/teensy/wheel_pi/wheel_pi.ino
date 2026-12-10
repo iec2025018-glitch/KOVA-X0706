@@ -233,7 +233,8 @@ void comms_loop() {
 }
 #else
 // text protocol stub (USB serial, 115200):  "c w0 w1 w2 w3"  speed commands [rad/s]
-//   "d k duty"  open-loop duty on wheel k (ID mode, step-duty test; "d k nan" ends it)   "l 1" / "l 0" CSV log
+//   "D duty"    open-loop duty on all wheels (ID mode, on-ground step-duty test; "D" alone ends it)
+//   "d k duty"  open-loop duty on wheel k ("d k" ends it)      "l 1" / "l 0": 1 kHz CSV log of wheel 0
 static bool log_on = false;
 void comms_setup() { Serial.begin(115200); }
 void comms_loop() {
@@ -245,6 +246,9 @@ void comms_loop() {
       float a[4]; int k;
       if (line[0] == 'c' && sscanf(line + 1, "%f %f %f %f", &a[0], &a[1], &a[2], &a[3]) == 4) {
         noInterrupts(); for (int j = 0; j < NW; j++) cmd[j] = a[j]; cmd_ms = millis(); interrupts();
+      } else if (line[0] == 'D') {             // "D duty": all four wheels open-loop (on-ground ID test); "D" alone ends it
+        float dd = NAN; sscanf(line + 1, "%f", &dd);
+        for (int j = 0; j < NW; j++) duty_override[j] = dd;
       } else if (line[0] == 'd' && sscanf(line + 1, "%d %f", &k, &a[0]) == 2 && k >= 0 && k < NW) {
         duty_override[k] = a[0];
       } else if (line[0] == 'd' && sscanf(line + 1, "%d", &k) == 1 && k >= 0 && k < NW) {
