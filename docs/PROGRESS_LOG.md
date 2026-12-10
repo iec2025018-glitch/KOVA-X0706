@@ -955,3 +955,28 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 - `/motor_model/state` now also publishes `grav=` for the live steady-load check.
 - **Live check queued:** `slope_gff.sh` (domain 93) runs the slope ladder with the fixed motor at η 0.297 and 0.6, writing results/slope_gff_vnh_*.txt. If it agrees with fastsim physical and the steady loads match, I'll make it the default and re-baseline.
 - Backup: results/motor_model.py.pre_gravff.
+
+## 11 Dec ~04:05 — D2 reconfiguration policy / D5 behaviour tree / E3 anticipation: code done, sims running
+**Done (agent finished)**
+- New package `masqiller_reconfig`:
+  - `reconfig_policy`: the only width writer. Elevation-map rules:
+    - widen on side slopes (tip ≥ slope + 10°, capped at atan μ);
+    - narrow for gaps (560 mm → w −0.095);
+    - raise for steps, rocks and ditches;
+    - a speed governor until the configuration is reached.
+  - `lift_arbiter`: the only lift writer. Priority: recovery override > leveller > common lift.
+  - `mission_bt` on a minimal BT executor. Priority: safety > margin < 8° > stuck recovery (RQ2 strategy table) > three-wheel mode > navigate with a terrain gate.
+  - 15 synthetic-terrain unit tests pass. A no-sim smoke test narrowed for the 560 mm gap about 1.2 m early.
+- **Climb limit derived from motor_model.yaml** (my earlier request), for the fixed motor at 11.1 V with a 0.9 margin:
+  - catalogue (η 0.297): climb 3.20°, hold 3.47°;
+  - η 0.6: climb 6.46°, hold 7.02°;
+  - full-charge catalogue hold ~4.3°, matching Gazebo's ~4°.
+- I wrote `research/reconfig_bt/REPORT.md` from the agent's draft (its own write was blocked).
+- I added ROADMAP status lines for D2, D3 (slip gate PASS), D5 and E3. Backup: results/ROADMAP.md.pre_d2.
+
+**Running / queued (domain 111):**
+- probe1 started 04:01: steps, ditch, side slope, gap and 5° slope, with both η passes. It sets step_climb_max.
+- mix1 next: the E3 gate, comparing anticipatory vs reactive vs fixed modes on the mixed course.
+- I will analyse both (the agent is done) and fill in REPORT §2.
+
+**Queue drained:** the vision capture finished (423/423 frames). Sims are now starting again: RTF debug, the AS5600 encoder test A, and probe1.

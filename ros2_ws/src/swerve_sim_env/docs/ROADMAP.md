@@ -91,8 +91,9 @@ Build a hand-designed controller *before* vision and RL. It is the baseline ever
    - narrow for gaps;
    - raise for steps and rocks;
    - lower for speed and stability.
+   - *Status 11 Dec:* `masqiller_reconfig` (reconfig_policy + lift_arbiter; one writer per actuator). Elevation-map rules: widen on side slopes (tip(w,h) >= slope + 10 deg, capped at atan(mu)), narrow for gaps, raise for steps/rocks/ditches, speed governor until the configuration is reached; climb limit derived from motor_model.yaml (3.20 deg catalogue / 6.46 deg eta 0.6, 0.9 margin). 15 synthetic-terrain unit tests pass; sim probe (`research/reconfig_bt/`, domain 111) running.
 3. **Stuck detection:** slip > threshold on one wheel, spring at full droop or a long downward ToF range, and body roll.
-   - *Status 11 Dec:* in progress (agent; gate B5: flag a stuck wheel in < 0.5 s).
+   - *Status 11 Dec:* **gate PASS** (`masqiller_recovery/terrain_proprioception.py`): stuck/stall <= 0.345 s, STUCK/BLOCKED <= 0.245 s, 0 false alarms over 4 sim matrices (ideal, degraded Teensy+VNH, L298N). Open: 4 false alarms under the realistic timing model (being fixed); ramp-rate skids need an absolute speed source.
 4. **Stuck-wheel extraction behaviours** (your idea, and the likely main contribution):
    - lift or unload the stuck corner;
    - steer the other three wheels so their combined force points out of the ditch;
@@ -100,6 +101,7 @@ Build a hand-designed controller *before* vision and RL. It is the baseline ever
    - **Gate:** extraction success over a grid of ditch depth (20–80 mm), width and friction. Compare with naive full reverse.
    - *Status 11 Dec:* RQ2 pilot started (`~/swerve_metrics/research/rq2_pilot/`): reverse, push-pull, lift-only, and lift + steer the other three wheels, in the C8 pit and the C5 ditch, with ideal and real motors. No results yet (its motor cases are being re-run after the A5 fix).
 5. **Behaviour tree** that ties navigation, reconfiguration and recovery together (Nav2 BT recovery nodes).
+   - *Status 11 Dec:* `mission_bt.py` on a minimal BT executor (py_trees not installed): safety > margin < 8 deg > stuck recovery (RQ2 strategy table) > three-wheel mode > navigate with a terrain gate. Waypoint backend tested offline; Nav2 backend written, untested.
 
 ---
 
@@ -108,6 +110,7 @@ Build a hand-designed controller *before* vision and RL. It is the baseline ever
 1. Terrain segmentation from the D435i: start from a model pretrained on off-road datasets (RELLIS-3D, RUGD, GOOSE), then fine-tune on sim and real images.
 2. **Self-supervised labels:** let the robot label terrain by what it *felt* (slip, vibration, spring travel), as in Wild Visual Navigation (Frey et al., RSS 2023) and "How Does It Feel?" (ICRA 2023).
 3. **Anticipatory reconfiguration:** predict terrain 1–3 m ahead and change width/height *before* reaching it. **Gate:** smaller roll/pitch and slip spikes at terrain transitions than the reactive Stage D controller.
+   - *Status 11 Dec:* map-based anticipatory (2.5 m) vs reactive (0.45 m) modes plus fixed_home / fixed_narrow_high baselines on `reconfig_mixed.sdf` (560 mm gap, 60 mm rock, 25 deg twisted side slope, C4 ditch). Run `mix1` queued; gate unmeasured. (Vision-based prediction comes later; this measures the value of anticipation itself.)
 4. Sim realism for vision: sun position and time of day, textures from NAIP (already in Yosemite), and camera noise and exposure.
 
 ---

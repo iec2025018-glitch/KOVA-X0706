@@ -150,6 +150,22 @@ def terrain_rpy(L, x, y, yaw):
     return roll, pitch
 
 
+_WATER = None
+
+
+def water_z(x, y):
+    """Height of the visible water surface (nan = none), from water_map.npz (build_water_map.py)."""
+    global _WATER
+    if _WATER is None:
+        d = np.load(HERE / 'water_map.npz')
+        _WATER = (d['z'], float(d['x0']), float(d['y0']), float(d['res']))
+    z, x0, y0, res = _WATER
+    j = np.floor((x - x0) / res).astype(int)
+    i = np.floor((y0 - y) / res).astype(int)
+    ok = (i >= 0) & (j >= 0) & (i < z.shape[0]) & (j < z.shape[1])
+    return np.where(ok, z[np.clip(i, 0, z.shape[0] - 1), np.clip(j, 0, z.shape[1] - 1)], np.nan)
+
+
 def make_labels(L, rgb_shape, depth, K, Kd, Rw, pw, cam_t=None, cam_pitch=None):
     """Per-colour-pixel label, height above ground and range from the depth image + camera pose."""
     h, w = rgb_shape[:2]
@@ -173,7 +189,13 @@ def make_labels(L, rgb_shape, depth, K, Kd, Rw, pw, cam_t=None, cam_pitch=None):
     rd = L.river_depth(np.where(good, X, 0), np.where(good, Y, 0))
     top = np.where(cls == 7, rd + 0.3, 0.6)
     ok = good & (cls < 255) & (hag > -0.3) & (hag < top)
-    lab = np.where(ok, cls, 255).astype(np.uint8).reshape(h, w)
+    lab = np.where(ok, cls, 255).astype(np.uint8)
+    # visible water (river surface spreading over the banks, pools in the marsh): the point lies on the water mesh
+    wz = water_z(np.where(good, X, 0), np.where(good, Y, 0))
+    gz = L.ground(np.where(good, X, 0), np.where(good, Y, 0))
+    on_water = good & np.isfinite(wz) & (np.abs(Z - wz) < 0.06) & (wz > gz + 0.02)   # mesh under the bank = dry
+    lab[on_water] = 7
+    lab = lab.reshape(h, w)
     return lab, hag.reshape(h, w), D
 
 

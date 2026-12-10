@@ -153,6 +153,8 @@ def load(path):
     for r in rows:              # sample time of each joint state: a replay that shifts r[0] to a receipt time (timing
         if r[1] == 'js':        # model) keeps it, and the Degrader closes encoder windows on it, as the Teensy does
             r[2]['ts'] = r[0]
+        elif r[1] == 'ekf' and len(r[2]) == 3:      # EKF twist: its time of validity = header stamp
+            r[2] = list(r[2]) + [r[0]]
     # rows without a scenario (ground truth) belong to the scenario running at that time
     cur = ''
     for r in rows:

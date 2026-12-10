@@ -131,7 +131,7 @@ def main():
     rep = {'case': os.environ.get('CASE'), 'load_start': open('/proc/loadavg').read().split()[0], 'phases': {}}
     for name, wall in phases:
         def tw(vx=0.0, vy=0.0, wz=0.0):
-            t = Twist(); t.linear.x = vx; t.linear.y = vy; t.angular.z = wz; return t
+            t = Twist(); t.linear.x = float(vx); t.linear.y = float(vy); t.angular.z = float(wz); return t
         cmd['t'] = {'straight': tw(0.3), 'arc': tw(0.3, 0, 0.4), 'slalom': tw(0.3, 0.15)}.get(name, tw())
         pmap.update(procs())
         s0, r0 = stats(); c0, th0 = cpu_snapshot(pmap); w0 = time.time()

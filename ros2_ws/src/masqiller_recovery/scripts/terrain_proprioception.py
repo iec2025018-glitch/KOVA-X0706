@@ -32,6 +32,7 @@ Topics in : /joint_states, /odometry/filtered, imu_topic (/imu/data; /imu/data_f
 Topics out: /terrain/wheel_states (String JSON, per wheel + body), /terrain/stuck (Bool: any wheel STUCK or HANGING,
             `stuck_states`), /terrain/slip (Float64MultiArray FL FR RL RR, for plotting), /diagnostics
 """
+import collections
 import json
 import math
 
@@ -354,6 +355,7 @@ class Detector:
         dt = 0.0 if s.t is None else max(0.0, min(t - s.t, 0.1))
         s.t = t
         w, steer, xy = inp['w'], inp['steer'], inp['xy']
+        we = inp.get('w_ekf') or w          # wheel speeds time-aligned with the EKF twist (Core.w_for_ekf)
         (lvx, lvy, lwz), rms = s.lsq_twist(w, steer, xy, r)
         ekf = inp.get('ekf')
         imu = inp.get('imu')
@@ -423,7 +425,7 @@ class Detector:
             for i in range(4):
                 x, y = xy[i]
                 el = (ekf[0] - wz * y) * math.cos(steer[i]) + (ekf[1] + wz * x) * math.sin(steer[i])   # gyro yaw rate
-                rim, rq = w[i] * r, cmd[i] * r
+                rim, rq = we[i] * r, cmd[i] * r
                 if abs(rq) > P['cmd_min_v'] and abs(el) > P['slip_v_eps'] and not s.droop[i] \
                         and abs(rq) >= abs(rim) - 0.02 and rq * el > 0:
                     ks.append(clamp(rim / el, 0.0, 1.0))
@@ -454,10 +456,11 @@ class Detector:
             ex_long = ekf[0] - ekf[2] * y, ekf[1] + ekf[2] * x
             v_long_ekf = ex_long[0] * ux + ex_long[1] * uy
             rim = w[i] * r
-            den = max(abs(rim), abs(v_long))
-            slip = (rim - v_long) / den if den > P['slip_v_eps'] else 0.0
-            den_e = max(abs(rim), abs(v_long_ekf))
-            slip_ekf = (rim - v_long_ekf) / den_e if den_e > P['slip_v_eps'] else 0.0
+            rim_e = we[i] * r                # the rim speed at the time the ground reference describes
+            den = max(abs(rim_e), abs(v_long))
+            slip = (rim_e - v_long) / den if den > P['slip_v_eps'] else 0.0
+            den_e = max(abs(rim_e), abs(v_long_ekf))
+            slip_ekf = (rim_e - v_long_ekf) / den_e if den_e > P['slip_v_eps'] else 0.0
             s.slip_f[i] += a_slip * (slip - s.slip_f[i])
             ratio, tau, tsrc, sat, per = s.torque(inp, i)
             if ratio is not None:
@@ -814,16 +817,22 @@ class Core:
                     tof=tof if any(x is not None for x in tof) else None, tof_exp=s.tof_exp,
                     motor=s.motor[1] if fresh(s.motor, s.P['motor_timeout']) else None,
                     current=s.current[1] if fresh(s.current) else None, degraded=s.deg is not None,
-                    w_ekf=s.w_at(s.ekf[2]) if s.ekf is not None else None,
+                    w_ekf=s.w_for_ekf(),
                     cmd_steady=t - s.t_cmd_change >= s.P['cmd_steady_s'])
 
-    def w_at(s, ts):
-        """wheel speeds as sampled at time ts (newest sample not after ts): what the EKF twist stamped ts was built
-        from. Comparing the EKF with these instead of the newest wheel speeds removes its latency from the slip."""
-        if not s.w_hist:
+    def w_for_ekf(s):
+        """Wheel speeds to hold against the EKF twist. The EKF reaches us d_ekf = receipt - header stamp late; the
+        wheel speeds it was built from are that much older than the ones we hold. So take the newest wheel sample
+        not after (receipt of the newest joint state - d_ekf). With no known EKF delay (stamp = receipt) that is the
+        newest sample, as before; slip is then not inflated by the EKF lag while the robot accelerates."""
+        if s.ekf is None or s.js is None or not s.w_hist:
             return None
+        d_ekf = s.ekf[0] - s.ekf[2]
+        if d_ekf <= 1e-6:
+            return s.js['w']
+        target = s.js['t'] - d_ekf
         for tw, w in reversed(s.w_hist):
-            if tw <= ts + 1e-6:
+            if tw <= target + 1e-6:
                 return w
         return s.w_hist[0][1]
 
@@ -876,7 +885,8 @@ def main():
                                                     list(m.effort), m.header.stamp.sec + m.header.stamp.nanosec * 1e-9),
                                   50)
             s.create_subscription(Odometry, '/odometry/filtered', lambda m: c.on_ekf(
-                s.now(), m.twist.twist.linear.x, m.twist.twist.linear.y, m.twist.twist.angular.z), 20)
+                s.now(), m.twist.twist.linear.x, m.twist.twist.linear.y, m.twist.twist.angular.z,
+                m.header.stamp.sec + m.header.stamp.nanosec * 1e-9), 20)
             s.create_subscription(Odometry, '/odom', lambda m: c.on_odom(s.now()), 20)
             s.create_subscription(Imu, imu_topic, lambda m: c.on_imu(
                 s.now(), (m.orientation.x, m.orientation.y, m.orientation.z, m.orientation.w),
