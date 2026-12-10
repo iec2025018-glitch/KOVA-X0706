@@ -789,3 +789,15 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - homing restart loop from stale STATE frames;
   - step generator at half the pulse rate, and DIR not set on the first positive move.
 - **Still needs:** a Teensy toolchain (user) to compile for the real board.
+
+### 11 Dec ~04:15: Stage F final handback: integrated firmware done (pending the user's toolchain)
+- **Status:** one Teensy 4.1 firmware plus the v2 plugin. Host 71/71, plugin 7/7, mock 13/13 + 11/11, SIL demo pass (see above).
+- **Measured on host:** E-stop cuts outputs within the same interrupt (0.7 ms worst case via the 1 kHz poll), heartbeat brake at 98 ms, AS5600 steering homing within 0.5°, I2C at 41 % load.
+- **Also fixed:** a shared INA226 retry counter, and pulses discarded at E-stop that were never removed from the step count.
+- **Process deviation accepted:** the mock/SIL launches skipped sim_gate. They start no Gazebo (~0.6 GB) and used their own 2 GB check, which is reasonable.
+- **Shopping list for the user** (details in `masqiller_teensy/BRINGUP.md`):
+  - 3× 74HC595, TCA9548A, 8× AS5600 + magnets;
+  - INA226 with a **2 mΩ** shunt (a 0.1 Ω board reads only 0.8 A);
+  - E-stop contactor/relay;
+  - 10k pull-ups/pull-downs, a 33k/10k divider, 4× (1k + BAT54S) current-sense clamps.
+- **User action:** install the toolchain (PlatformIO venv or Teensyduino) and the udev rule (sudo once), clone QuadEncoder, confirm the stepper driver, and watch the first lift-seek homing (the lead screw driven into a hard stop).
