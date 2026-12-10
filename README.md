@@ -29,6 +29,9 @@ colcon build --symlink-install && source install/setup.bash
 
 - `swerve_sim_env/models/yosemite_real`, `swerve_sim_env/data`: generated from public USGS/USDA data by
   `scripts/yosemite_real/fetch_yosemite_terrain.py` (`./fetch_assets.sh yosemite`).
+- `yosemite_core` (the fast cropped world: the 1.2 x 1.2 km box with meadows, forest and the Merced river) is generated
+  from it by `scripts/yosemite_real/build_yosemite_core.py`; `./fetch_assets.sh yosemite` runs both. The world file
+  `worlds/yosemite_real/yosemite_core.sdf` is in git; its collision meshes are rebuilt locally.
 - `models/roboterrain/rubicon/meshes/rubicon.dae`: Gazebo Fuel asset (`./fetch_assets.sh rubicon`).
 
 ## Licences
