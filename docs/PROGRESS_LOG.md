@@ -32,7 +32,8 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 
 - GitHub: done. Ask iec2025005-hue to accept the invitation (email or github.com/notifications).
 - Motors: answered (JGB37-520 12 V 330 rpm; NEMA 17 PR42HS40-1504-D). Still useful: the battery voltage, and if possible a quick bench test of one drive motor (stall current and torque) with `tests/masqiller_tests/a5/fit_motor.py`.
-- Which IMU chip is on the robot? (Noise model assumes a BMI055; the real driver slot assumes a BNO055.)
+- IMU: answered (11 Dec): **3 × BMI088**, cross-checked. Still needed: how they connect (SPI/I2C to which board).
+- **Which 2D lidar model?** (RPLIDAR A1/A2/C1, LD19/LD06, YDLIDAR …). The sim uses RPLIDAR A1-class placeholder specs until then.
 - Sensor mounting decisions (from the audit, details in `masqiller_bringup/docs/SENSOR_MOUNTS.md`):
   1. The camera cradle blocks the L2 lidar straight ahead (±18° wide). Raise the L2 by ≥ 62 mm or move the camera.
   2. The L2 cannot see the ground closer than 4.5 m (its lowest beam is 37 cm high at 1 m). Tilt or invert it before Nav2?
@@ -212,9 +213,32 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   - the EKF re-test with a noisy IMU.
 - **Yosemite GUI sim launched for the user** (ROS domain 42, partition `user_yosemite`): the robot spawned fine, but it ran at 0.5 % real time because 5 test sims were running (load 20, 8 GB swap). Waiting for the user to choose: pause the tests, or close Yosemite until later.
 
+- **Sensor suite changed by the user:**
+  - 3 × BMI088 IMUs (cross-checked, vibration-robust);
+  - a **2D lidar** instead of the Unitree L2;
+  - the D435i RealSense for vision.
+  
+  The mount-study agent was redirected: a 2D lidar mount height that clears the body at every width and lift, the scan plane against pitch, three IMU mounts rotated against each other, and D435i ground coverage (now the only long-range kerb sensor). Each change lands as a sim option.
+- **Triple-IMU fusion node** `masqiller_description/scripts/imu_fusion.py`:
+  - rotates each unit into the body frame and corrects accel for lever arms;
+  - votes per axis (a median gate removes a faulty or spiking unit), marks a unit faulty if it is out more than half the time, and lets it recover;
+  - learns gyro biases and relative accel offsets while standing still;
+  - publishes `/imu/data_fused` and `/imu/consistency`.
+
+  Self-test on simulated BMI088 data passes:
+  - gyro noise 0.14°/s fused against 0.24°/s for one unit;
+  - learnt biases within 0.004°/s of the true ±1°/s offsets;
+  - a 5°/s step fault on B flagged 95 % of the time, and B recovered after it;
+  - shock spikes on C rejected;
+  - accel within 0.13 m/s² (the shared offset).
+
+  Next: wire it into the launch once the three sim IMUs exist.
+- **Yosemite crop requested:** keep only the detailed core (the yosemite_terrain box: meadow, forest, river), drop the backdrop and horizon, and aim for RTF ≥ 0.9. Given to the Yosemite agent as a new world `world:=yosemite_core` (the full world stays).
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|
+| Fusion test: a healthy IMU voted out permanently | Accel offsets (±0.2 m/s² each) exceeded the vote gate; excluded units could never re-qualify | Learn relative accel offsets at rest, gate 0.45 m/s², re-check excluded units against the fused value |
 | Motor model stalled on 5° | `effort_scale 2.0` (from an acceleration test) doubled static loads | Scale only the inertial term (0.5); re-running |
 | Local repo copy was in a temporary folder | Built there for the first upload | Moved to `~/KOVA-X0706` |
 
