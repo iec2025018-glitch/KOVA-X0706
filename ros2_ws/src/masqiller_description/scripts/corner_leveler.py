@@ -315,9 +315,11 @@ class CornerLeveler(Node):
             c, s_ = math.cos(-self.wz_meas * dt), math.sin(-self.wz_meas * dt)
             gx, gy = math.tan(self.theta), -math.tan(self.phi)
             gx, gy = c * gx - s_ * gy, s_ * gx + c * gy
-            th_n, ph_n = math.atan(gx), -math.atan(gy)
-            if max(self.lifts(self.T, th_n, ph_n)) - min(self.lifts(self.T, th_n, ph_n)) <= LIFT_MAX - self.base + 1e-9:
-                self.theta, self.phi = th_n, ph_n
+            spread = lambda k: (lambda l: max(l) - min(l))(self.lifts(self.T, math.atan(k * gx), -math.atan(k * gy)))
+            k = 1.0
+            while k > 0.05 and spread(k) > LIFT_MAX - self.base + 1e-9:
+                k *= 0.95                               # diagonal leans need more travel: shrink, keep the direction
+            self.theta, self.phi = math.atan(k * gx), -math.atan(k * gy)
             mode += '+yaw_ff'
         N = self.ext_update(now, dt) if self.pub_loads is not None else None
         twist_only = False

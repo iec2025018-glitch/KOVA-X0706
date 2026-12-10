@@ -97,6 +97,7 @@ DEFAULTS = dict(
     a_slide_flat=0.3,         # ... and at least this minus g sin(tilt): a flat slide needs mu > 0.03
     skid_window=0.1,          # s: wheel-speed drop measured over this window ...
     skid_margin=0.04,         # m/s: ... must exceed a_lim * window + this (encoder quantization)
+    skid_cmd_window=0.25,     # s: and the wheel command must have dropped > a_lim * this + margin within it
     skid_max_s=3.0,           # s
     acc_tau=0.05,             # s: low-pass on the IMU accel used for the slide deceleration
     brake_hold=0.5,           # s: the limit stays armed this long after the motors last braked (wheels stop first)
@@ -268,6 +269,7 @@ class Detector:
         s.t_brake = None
         s.skid_t = None
         s.ve_hist = []
+        s.cm_hist = []
         s.load_f = [None] * 4
         s.state = ['OK'] * 4
         s.since = [0.0] * 4
@@ -375,6 +377,8 @@ class Detector:
             s.ve_hist = [h for h in s.ve_hist if h[0] >= t - P['skid_window']] + [(t, ve, ex, ey, cm)]
             h0 = s.ve_hist[0]
             ve_m = sorted(h[1] for h in s.ve_hist[-3:])[len(s.ve_hist[-3:]) // 2]     # one-sample glitches out
+            s.cm_hist = [h for h in s.cm_hist if h[0] >= t - P['skid_cmd_window']] + [(t, cm)]
+            cm_drop = max(h[1] for h in s.cm_hist) - cm
             if s.vref is None or dt <= 0 or impact:
                 s.skid_t = None
             elif s.skid_t is None:
@@ -382,7 +386,7 @@ class Detector:
                 # ... and the command itself dropped that fast (hard stop / ramp bypass): a ramp stop the wheels
                 # follow is not a skid trigger, whatever the encoders do
                 if braking and tw > 0.5 * P['skid_window'] and h0[1] - ve_m > a_lim * tw + P['skid_margin'] \
-                        and h0[4] - cm > a_lim * tw + P['skid_margin'] and h0[1] > 2 * P['still_v']:
+                        and cm_drop > a_lim * P['skid_cmd_window'] + P['skid_margin'] and h0[1] > 2 * P['still_v']:
                     s.skid_t = t                # wheels dropped faster than the body can: the body slowed <= a_lim
                     k = max(h0[1] - a_lim * tw, 0.0) / h0[1]
                     s.vref = [h0[2] * k, h0[3] * k]

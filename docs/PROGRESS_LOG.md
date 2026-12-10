@@ -573,8 +573,9 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
 
 ### 11 Dec ~02:30: B4 elevation map: climb-10 result + 2 shortcomings fixed
 - **elev_steps (flat ground, 60 and 75 mm steps):** off-edge RMSE 2.0 mm, bias 0.1 mm, 100 % of cells within 2 cm. Both steps detected 2.6 m ahead.
-- **elev_climb10 (robot drives up the 10° board):** off-edge RMSE 15 mm. While the robot is pitched about 12°, the floor reads about 12 mm high, and the error grows with range (0-1 m: 2 mm; 1-2 m: 7.5 mm; 2-3 m: 11.5 mm). That is a tilt error of about 0.26° in the map registration while pitched.
-  - Minor: slope cost thresholds (4° / 7.5°) are unaffected.
-  - Logged for B1/B3 (fused attitude) to remove.
+- **elev_climb10 (robot drives up the 10° board):** off-edge RMSE 15 mm. While the robot is pitched about 12°, the floor reads about 12 mm high, and the error grows with range (0-1 m: 2 mm; 1-2 m: 7.5 mm; 2-3 m: 11.5 mm). **Root cause (planning agent, corrected):** the mapper integrated base z with body pitch (12.3°, including suspension tilt) instead of the surface grade (10°), so base z ended 2.3 cm high. It was not an attitude error.
+  - Board cells: 88 % within 2 cm; slope reads 11.1° for a 10° board.
+  - Fix in elevation_mapper.py: z follows the map's own median gradient under the robot, with IMU pitch as the fallback.
+  - elev_climb10b re-run is queued. I asked for a check on the map→z feedback loop and an elev_steps regression check.
 - **Shortcoming 1:** elev_slopes never ran (01:59). My own non-atomic sim_gate.sh edit killed it. queue_main.sh re-runs it first, so no action needed.
 - **Shortcoming 2:** all planning runs use spawn's default `motor_model:=false`, i.e. ideal unlimited torque, so the climb-10 success and the nav gates are only an upper bound. Fix: `planning/queue_gates3.sh` repeats the gentle Yosemite gate and the Rubicon gate with `motor_model:=true` (the fixed 330 rpm + VNH5019 model). It runs after queue_gates2. Ideal vs real-motor can then be compared side by side.

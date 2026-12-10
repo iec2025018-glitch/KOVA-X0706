@@ -437,7 +437,7 @@ def setup(context):
     lev_p = {'level_body': arg('level_body') == 'true'}
     if arg('leveler_profile') == 'load_balance':
         lev_p.update({'load_mode': 'load', 'lean_mode': 'centre', 'traction_mode': True, 'width_hint': True,
-                      'tilt_source': 'auto'})
+                      'tilt_source': 'auto', 'yaw_feedforward': True})
     if arg('leveler_imu'):
         lev_p.update({'imu_topic': arg('leveler_imu'), 'tilt_source': 'auto'})
     leveler = [Node(package=PKG, executable='corner_leveler.py', output='screen',

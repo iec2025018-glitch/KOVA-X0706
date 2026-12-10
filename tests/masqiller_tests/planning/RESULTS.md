@@ -29,6 +29,16 @@ from 01:35 on.
 - Re-computed on the recorded elev_steps map: false lethal floor cells 31 -> 0. The kerb band is 2 cells on top
   (74 / 72 cells on the 60 / 75 mm steps). A synthetic 20 deg ramp gives at most 18 mm of step (below the 20 mm free level).
 
+### elev_climb10 (drive up the C1 10 deg board): z drift found and fixed
+- Re-scored with a slope-aware edge mask (analyze_elev.py): 10 deg board 508 cells, 88 % within 2 cm,
+  RMSE 1.1 cm, map slope 11.1 deg (GT 10). The 5 deg board's free top edge (106 mm drop) is lethal (correct).
+  The 15 deg board cells read the floor under the free-standing plank (an overhang; GT counts the top surface).
+- Bug: the integrated base z ended +2.3 cm high after 0.6 m of climb (+22 %). It used body pitch (12.3 deg, which
+  includes the suspension tilt) instead of the 10 deg surface grade. Floor cells mapped afterwards were +1.2 cm
+  (68 % within 2 cm).
+- Fix: z now integrates the elevation map's median gradient under the robot (independent of any z offset), with
+  the IMU pitch as fallback. The re-run elev_climb10b is queued.
+
 ## Step 2: Traversability layer (C2): built, unit-tested, not yet run in Nav2
 - New package `masqiller_terrain_layer`: C++ `nav2_costmap_2d::CostmapLayer` plugin
   `masqiller_terrain_layer::TraversabilityLayer`. It subscribes to `/elevation_map/cells` and `/joint_states`,
