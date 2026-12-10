@@ -26,7 +26,7 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 | Sensor mount audit (lidar, IMU, camera, ToF) | Done; IMU exact (0.0 mm); **5 lidar/ToF mounting problems need your decision** |
 | Literature and novelty check | Done (`research/LIT_CHECK.md`); plan PDF and roadmap updated |
 | Research PDFs | Plan at draft 2 (literature check folded in); status report draft 1 |
-| GitHub upload (KOVA-X0706) | **Done.** Private repo https://github.com/iec2025018-glitch/KOVA-X0706 (675 files); iec2025005-hue invited with write access (must accept the invite) |
+| GitHub upload (KOVA-X0706) | **Done, PUBLIC since 11 Dec** (Apache-2.0): https://github.com/iec2025018-glitch/KOVA-X0706 (675 files); iec2025005-hue invited with write access (must accept the invite) |
 
 ## Waiting on you
 
@@ -302,9 +302,20 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
   Fixed: the test now records the climb speed over the last second (`v_end_mps`) and has a third outcome, `slow` (still climbing at > 0.03 m/s). The VNH5019 ladder uses the fixed test. Earlier "stall" results above 5° may partly be "slow".
 - Agent progress: `yosemite_core.sdf` exists (crop agent working); `MOUNT_STUDY.md` started.
 
+- **Repo made public (user request)**, Apache-2.0 LICENSE added (the package.xml files already declared it).
+  - `terrain_costmap` comes from Janmesh Patel's public project nav2-terrain-aware-sim, which the user asked us to build on (9 Dec). It keeps his licence and maintainer entry, and the README credits him.
+  - The vision agent had wrongly copied his name into our new `masqiller_perception` package; corrected to "Masqiller team".
+  - Before going public: no tokens or passwords in any commit.
+- **RQ5 paper draft done** (`research/rq5_paper/`): JOSS paper (1,716 words, every number sourced), ROSCon proposal, submission checklist.
+  - JOSS expects about 3 months of public history.
+  - Disclose AI-written code per JOSS policy.
+  - Still missing: authors, unit tests, a DOI release and CONTRIBUTING.
+  - 8 references to verify.
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|
+| Third-party author's name found in our repo | `terrain_costmap` copied from his public repo (as requested); the vision agent reused his name as maintainer of our new package | Kept his credit on his code, fixed our package, credited him in the README. A history rewrite was started and abandoned: removing credit would break the licence; GitHub never received it |
 | Slope test scored slow climbing as "stall" | Fixed 6 s window; outcome only looked at distance | Added end-of-climb speed and a `slow` outcome |
 | Fusion test: a healthy IMU voted out permanently | Accel offsets (±0.2 m/s² each) exceeded the vote gate; excluded units could never re-qualify | Learn relative accel offsets at rest, gate 0.45 m/s², re-check excluded units against the fused value |
 | Motor model stalled on 5° | `effort_scale 2.0` (from an acceleration test) doubled static loads | Scale only the inertial term (0.5); re-running |
