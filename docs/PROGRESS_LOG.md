@@ -665,7 +665,8 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - **Offline check** with a synthetic rigid-servo fight plus scrub plant:
     - old: the arc collapses to 0.3-0.6 rad/s on every wheel (0.02-0.04 m/s);
     - new: holds the arc at 0.276 m/s;
-    - genuine overload: old gives fractions 1.0 / 0.54 (curvature changes), new gives 0.54 on all four (same arc, slower).
+    - genuine overload: old gives fractions 1.0 / 0.54 (curvature changes), new gives 0.54 on all four (same arc, slower). Correction from the regression agent: at 12 V, 0.085 N m gives 1.0 / 0.967 (old) vs 0.967 on all four (new), and 0.095 N m gives 1.0 / 0.512 vs 0.512. My 0.54 was at 11.1 V. Same conclusion.
+- **Regression locks this in:** offline tier 111 PASS. Equal requests are bit-identical to the old code (pinned, 1500 steps × 10 seeds), and in arcs all wheels reach the same fraction. Mutation tests confirm both checks bite. The agent also fixed a bug in its own baseline acceptance (59 baselines had the default 10 % tolerance); they were re-accepted with the correct modes.
   - Backup: `masqiller_tests/results/motor_model.py.pre_ratio`. Live re-check in the slip agent's v330L / v06 runs.
 - **IMU under-reads decelerations driven by the wheel servos: CONFIRMED, assigned to the sensor agent.**
   - GT deceleration −0.60 m/s²; the gz IMU reads −0.26 to −0.38 (expected −0.785 including the 1.08° nose-down pitch). That is about 30 % of the true deceleration.

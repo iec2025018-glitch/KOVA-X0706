@@ -43,8 +43,8 @@
 #include <gz/sim/components/Imu.hh>
 #include <gz/sim/components/LinearAcceleration.hh>
 #include <gz/sim/components/Name.hh>
-#include <gz/sim/components/WorldLinearVelocity.hh>
-#include <gz/sim/components/WorldPose.hh>
+#include <gz/sim/components/LinearVelocity.hh>
+#include <gz/sim/components/Pose.hh>
 #include <sdf/Element.hh>
 
 namespace masqiller
