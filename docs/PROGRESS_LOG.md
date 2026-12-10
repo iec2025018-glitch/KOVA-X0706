@@ -879,3 +879,22 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - Default runs are unaffected; I re-ran the offline driver tests and the results are identical.
   - Effect on the naive (not fault-aware) stuck case: the stuck module sits 0.35 rad off, so the wheels wait 1.5 s, then the driver falls back to per-module gating. The 3-wheel analysis will note this.
   - Backup: stab101/swerve_driver.py.pre_cg_stuck.
+
+## 11 Dec ~03:30 — timing model (offline results); new shortcoming handed to the slip agent
+**Done (timing agent, domain 107; offline only, both sims still queued)**
+- Opt-in timing layer: `timing:=off|passthrough|realistic|stress`, default off. New files: teensy_emulator.py, timing_relay.py, timing_common.py and timing_model.yaml. Default launch output is checked identical.
+- Lidar skew model: within 6 mm of an exact raycast.
+- Wheel loop:
+  - 20 ms encoder window + 2–5 ms link: overshoot 1.9 → 2.1 %, +4 ms dead time.
+  - 40 ms window: 10 % overshoot, +45 ms settling.
+  - So the encoder window is the dominant timing factor. Firmware requirement: ≤ 20 ms.
+
+**Problem found → assigned**
+- Replaying the slip data through realistic timing gives **4 false alarms in normal driving** (0 with ideal timing). Stuck latency rises by 30–70 ms, still under the gate.
+- The real robot will have this timing, so it must be fixed.
+- Sent to the slip agent (it owns the detector):
+  - find which state fires, and whether the window, the delay or the jitter triggers it;
+  - fix the root cause, e.g. align samples by timestamp or match the filter to the encoder window, instead of just raising thresholds;
+  - gates: 0 false alarms under both ideal and realistic timing, latency < 0.5 s, the timing-off matrix bit-identical, regress offline all PASS.
+
+**Gate:** the Yosemite vision capture (~54 min in, ~10 min left) is still the only sim running. Available memory is 6.5 GB, and 21+ runs are queued.
