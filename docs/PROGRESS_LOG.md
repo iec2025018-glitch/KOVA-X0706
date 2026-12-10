@@ -26,12 +26,12 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 | Sensor mount audit (lidar, IMU, camera, ToF) | Done; IMU exact (0.0 mm); **5 lidar/ToF mounting problems need your decision** |
 | Literature and novelty check | Done (`research/LIT_CHECK.md`); plan PDF and roadmap updated |
 | Research PDFs | Plan at draft 2 (literature check folded in); status report draft 1 |
-| GitHub upload (KOVA-X0706) | Two login codes expired unapproved. Waiting for you to run `gh auth login` yourself |
+| GitHub upload (KOVA-X0706) | **Done.** Private repo https://github.com/iec2025018-glitch/KOVA-X0706 (675 files); iec2025005-hue invited with write access (must accept the invite) |
 
 ## Waiting on you
 
-- GitHub: in your terminal run `gh auth login --web -h github.com -p https` (approve the code it shows in Firefox), then `gh auth setup-git`, then tell me. Two codes I issued expired.
-- **Most important now: which JGB37 motor (rpm / gear ratio) and supply voltage?** With the 200 rpm 1:30 datasheet numbers each wheel gives only 0.18 N·m at stall, enough to hold about 7° of slope (about 14° if the gearbox is more efficient than the datasheet implies). The sim so far assumed 1.5 N·m. A slower/higher-ratio variant (e.g. 107 rpm 1:56, 66 rpm 1:90) trades top speed for climbing.
+- GitHub: done. Ask iec2025005-hue to accept the invitation (email or github.com/notifications).
+- Motors: answered (JGB37-520 12 V 330 rpm; NEMA 17 PR42HS40-1504-D). Still useful: the battery voltage, and if possible a quick bench test of one drive motor (stall current and torque) with `tests/masqiller_tests/a5/fit_motor.py`.
 - Which IMU chip is on the robot? (Noise model assumes a BMI055; the real driver slot assumes a BNO055.)
 - Sensor mounting decisions (from the audit, details in `masqiller_bringup/docs/SENSOR_MOUNTS.md`):
   1. The camera cradle blocks the L2 lidar straight ahead (±18° wide). Raise the L2 by ≥ 62 mm or move the camera.
@@ -42,7 +42,7 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 - Real-robot measurements M1–M13 (template in `SENSOR_MOUNTS.md` §7), the JGB37 encoder counts, and the width-belt scale.
 - `sudo apt install ros-lyrical-pointcloud-to-laserscan` (for /scan).
 - The JGB37 motor variant (voltage, gear ratio, rpm).
-- Optional, for large Yosemite files on GitHub: `sudo apt install git-lfs && git lfs install`.
+- Optional: Yosemite assets are not in the repo (1.6 GB); rebuild with `./fetch_assets.sh yosemite`.
 
 ---
 
@@ -131,6 +131,9 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 - **Wind re-test (force now really applied):** 83 N sideways (30 m/s wind) at rest: 0 mm drift, no measurable roll. Driving at 0.3 m/s with 37 N (20 m/s): no drift or heading change. Valid, and consistent with hand checks (grip limit about 140 N, tip needs about 2× the force). The sim tyres have no sideways give, so real drift will be slightly higher.
 - **Speed benchmark (A4):** Rubicon runs at the same speed on Bullet as on ODE (0.37 vs 0.35× real time), so the sinking fix costs nothing. A 2 ms step with simple width stages gives 1.04× real time at rest and 0.51× while driving.
 
+- **GitHub upload done:** https://github.com/iec2025018-glitch/KOVA-X0706 (private). Contains the 7 ROS packages, tests + REPORT, research PDFs, this log. Left out (too big for GitHub, all restorable with `fetch_assets.sh`): Yosemite generated data and meshes (1.6 GB), the Fuel Rubicon mesh (188 MB, byte-identical to Fuel's copy). iec2025005-hue invited with write access. Snapshot of 10 Dec 23:40; later fixes will be pushed as new commits.
+- **Your motors noted:** drive = JGB37-520 12 V 330 rpm; NEMA 17 = Pro-Range PR42HS40-1504-D (lifts / steering). Model update in progress.
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|
@@ -159,6 +162,25 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 | DoF demo log could not explain the tip-over | It only recorded joint ranges | New `tip_repro.py` logs tilt, width, springs and steering at 20 Hz; 4 cases queued (`tip_runs.sh`) |
 | Wind re-test still showed exactly zero effect | Suspected the force was still not applied | Checked: a test box moves under the same command, and `base_footprint` exists after conversion; the force is applied and the grip simply holds. Result accepted |
 | Motor-model robot climbs worse than the hand estimate | Wheel fight + rolling resistance not in the estimate (suspected) | Logged as an open item for the A5 bench calibration |
+| GitHub: user saw no code on the device page | The code only appears after `gh auth login` runs on this computer | Started the login myself and gave the code in chat; it worked |
+| Repo too big for GitHub (2.1 GB; one 188 MB file over the 100 MB limit; no git-lfs installed) | Generated terrain data and a Fuel mesh | Left them out and added `fetch_assets.sh` to restore them |
+
+## 11 Dec 2026
+
+### Done
+- **Drive motor set to the robot's real one** (JGB37-520 12 V 330 rpm, ratio 1:18.8, datasheet stall about 0.11 N·m) as the motor-model default, plus a realistic-gearbox variant (about 0.22 N·m). Slope ladder for both is running.
+- **RQ1 analysis** (`research/rq1_analysis/`): the safe side slope is either the tip limit (minus a 10° reserve) or the slide limit atan(μ), whichever comes first.
+  - Narrow is tip-limited at 18.7 / 16.3 / 14.2° (lift 0 / 40 / 80 mm).
+  - Past a surface-dependent track (436 mm asphalt, 348 mm dirt, 262 mm grass) the wheels slide before the robot tips, so the wide setting never raises the side-slope limit.
+  - Widening costs about 10 J (like driving 0.36 m); the real cost of being wide is footprint.
+  - So RQ1 becomes "how narrow can it safely be for this surface?", and the controller needs a μ estimate.
+- **RQ2 pilot started** (agent): escape strategies for a wheel stuck in the C8 pit and C5 ditch (reverse, push-pull, lift-only, lift + steer the other three wheels so they pull it out), with ideal and real motors.
+- **GitHub kept in sync:** `~/swerve_metrics/sync_github.sh "message"` copies the latest work to `~/KOVA-X0706`, refuses files over 95 MB or anything that looks like a secret, then commits and pushes. Run after every result.
+
+### Problems and fixes
+| Problem | Cause | Fix |
+|---|---|---|
+| Local repo copy was in a temporary folder | Built there for the first upload | Moved to `~/KOVA-X0706` |
 
 ### Running / queued
 - Finished: wheel sinking, tip-over, slow-drive levelling, speed benchmark, slope ladder, wind re-test; agents A5–A8, hardware, literature.

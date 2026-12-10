@@ -91,11 +91,15 @@ tof_vl53l1x:
     (0.15-1 % of d: 1.5-10 mm at 1 m, 6-40 mm at 4 m). gz applies a constant sigma: 12.5 mm is right near 1-1.5 m,
     pessimistic for the cliff beams (~0.22 m) and optimistic beyond ~2.5 m in long mode.
   not_modelled: >-
-    Sunlight max-range collapse (long mode 3.6 m -> 0.73 m at 200 kcps), the single-distance output over the 27 deg
-    cone (sim returns 25 independent rays), signal/sigma status flags, crosstalk from the cover glass.
+    Sunlight max-range collapse (long mode 3.6 m -> 0.73 m at 200 kcps), signal/sigma status flags, crosstalk from
+    the cover glass. The single-distance output over the 27 deg cone IS modelled by tof_cone_min.py (spawn arg
+    tof_output:=cone_min, default): min over the 5x5 rays >= min_range; this noise is then added once to that
+    single value by tof_cone_min.py (not per ray by gz, which would bias the minimum low by ~2 sigma).
+    tof_output:=middle_row restores the old ros_gz_bridge middle-row LaserScan with per-ray gz noise.
 
 d435i:
-  sdf_sensor: d435i                    # rgbd_camera, ROS /camera/image_raw, /camera/depth/image_raw, /camera/points
+  sdf_sensor: d435i                    # rgbd_camera (depth, 87 deg), ROS /camera/depth/image_raw, /camera/points
+                                       # (colour /camera/image_raw is the separate 69 deg sensor d435i_color, no noise)
   model: Intel RealSense D435i
   sources:
     - "Intel RealSense D400 Series datasheet, Depth quality specification - RMS error <= 2 % at 2 m (80 % ROI),
@@ -113,4 +117,36 @@ d435i:
     gz-sensors rgbd_camera reads <camera><noise> and attaches it to its depth camera: constant sigma in metres on the
     depth image (measured in sim: 10.6 mm in every range bin 0.3-3 m). There is no separate RGB noise; the depth pass
     leaks a tiny ~0.5/255 gray-level jitter into the RGB image. Range-dependent sigma (k z^2), edge flying pixels,
-    IR-pattern dropouts and holes need a8/depth_noise.py (not wired in).
+    IR-pattern dropouts and holes: depth_noise.py (below), started with sensor_noise != off.
+  # depth_noise.py (spawn arg depth_noise:=auto -> on when sensor_noise != off): /camera/depth/image_raw ->
+  # /camera/depth/image_noisy with sigma(z) = hypot(sigma0, depth_sigma_k * z^2) (scaled by the level), random
+  # dropouts and max_range. With native_depth_noise: true the input already carries depth_sigma_native, so the node
+  # adds only the remainder (output sigma = max(native, sigma(z))). /camera/depth/image_raw itself is unchanged.
+  depth_noise:
+    out_topic: /camera/depth/image_noisy
+    sigma0: 0.0                        # m, range-independent part
+    dropout_p: 0.0                     # fraction of valid pixels set invalid (holes); 0 until measured
+    max_range: 10.0                    # m
+
+# sensor_delay.py (spawn arg sensor_delay:=auto -> on when sensor_noise != off): republishes each topic on
+# <topic><suffix> after the delay (sim time, header stamp kept), + uniform jitter [0, jitter] s, drop_p dropped.
+# The original topics stay as they are: remap a consumer to the *_delayed topic to give it real latency.
+# Delays are datasheet/interface estimates (uncalibrated): measure them with a8/CAPTURE_PROCEDURE.md.
+sensor_delay:
+  suffix: /delayed
+  jitter: 0.005                        # s
+  drop_p: 0.0
+  topics:                              # <topic>:<delay s>:<type>
+    - /lidar/points:0.05:sensor_msgs/msg/PointCloud2           # Ethernet/UART transfer + driver (~10-30 ms) + sweep
+    - /imu/data:0.004:sensor_msgs/msg/Imu
+    - /camera/image_raw:0.045:sensor_msgs/msg/Image            # D435i USB 30-60 ms
+    - /camera/depth/image_raw:0.045:sensor_msgs/msg/Image
+    # /camera/points (~10 MB/frame at 30 Hz) is left out: too heavy for a Python relay; add it if needed
+    - /tof/fl_obstacle:0.04:sensor_msgs/msg/LaserScan          # VL53L1X I2C read-out after the timing budget
+    - /tof/fr_obstacle:0.04:sensor_msgs/msg/LaserScan
+    - /tof/bl_obstacle:0.04:sensor_msgs/msg/LaserScan
+    - /tof/br_obstacle:0.04:sensor_msgs/msg/LaserScan
+    - /tof/fl_cliff:0.03:sensor_msgs/msg/LaserScan
+    - /tof/fr_cliff:0.03:sensor_msgs/msg/LaserScan
+    - /tof/bl_cliff:0.03:sensor_msgs/msg/LaserScan
+    - /tof/br_cliff:0.03:sensor_msgs/msg/LaserScan

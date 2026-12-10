@@ -16,6 +16,14 @@ at max_steer_rate (NEMA17 through 3:1), so a step on /cmd_vel never becomes an i
 A wheel is held until its module is within steer_gate (0.3 rad) of the target angle, then driven at
 cos(steering error) x its speed, so a module only
 drives in the direction it actually points (no sideways/forward lurch when the direction changes).
+Safety stops bypass the acceleration ramp (the body velocity and wheel commands go to zero in the same cycle):
+  /hard_stop (std_msgs/Bool)         True latches a hard stop until False is received (e.g. a cliff detector);
+  /collision_monitor_state           (nav2_msgs/CollisionMonitorState, if nav2_msgs is installed) while the Nav2
+                                     collision monitor reports STOP or APPROACH and its output /cmd_vel is zero:
+                                     the ToF cliff / obstacle stop of masqiller_navigation is applied at once
+                                     instead of decelerating at max_accel (0.6 m/s^2 = 0.5 s / 7.5 cm from 0.3 m/s).
+  parameters hard_stop_topic, monitor_state_topic ('' disables either), monitor_hard_stop (default true).
+Ordinary stops (zero /cmd_vel, /cmd_vel timeout) still use the ramp.
 """
 import math
 import rclpy
@@ -23,7 +31,11 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64, Float64MultiArray
+from std_msgs.msg import Bool, Float64, Float64MultiArray
+try:
+    from nav2_msgs.msg import CollisionMonitorState
+except ImportError:                              # no Nav2 installed: only /hard_stop
+    CollisionMonitorState = None
 
 NAMES = ['front_left', 'front_right', 'rear_left', 'rear_right']
 SIGNS = [(1, 1), (1, -1), (-1, 1), (-1, -1)]   # (x sign, y sign)
@@ -44,6 +56,12 @@ class SwerveDriver(Node):
         self.a_lin = self.declare_parameter('max_accel', 0.6).value              # m/s^2
         self.a_ang = self.declare_parameter('max_alpha', 2.0).value              # rad/s^2
         self.steer_rate = self.declare_parameter('max_steer_rate', 2.7).value    # rad/s: 10 % under the 3 rad/s limit (position loop overshoots)
+        hs_topic = self.declare_parameter('hard_stop_topic', '/hard_stop').value
+        cm_topic = self.declare_parameter('monitor_state_topic', '/collision_monitor_state').value
+        self.declare_parameter('monitor_hard_stop', True)     # read every cycle: can be changed at runtime
+        self.hard_stop = False                    # latched by /hard_stop
+        self.monitor_action = 0                   # last CollisionMonitorState.action_type (0 = DO_NOTHING)
+        self.stopped_hard = False                 # for the log line
         self.v = [0.0, 0.0, 0.0]                  # ramped body velocity actually commanded
         self.t_prev = None
         self.width = 0.0
@@ -60,10 +78,27 @@ class SwerveDriver(Node):
         self.create_subscription(JointState, '/joint_states', self.on_js, 10)
         self.create_subscription(Float64, '/ride_height', self.on_height, 10)
         self.create_subscription(Float64, '/track_width_offset', self.on_width, 10)
+        if hs_topic:
+            self.create_subscription(Bool, hs_topic, self.on_hard_stop, 10)
+        if cm_topic and CollisionMonitorState is not None:
+            self.create_subscription(CollisionMonitorState, cm_topic, self.on_monitor, 10)
         self.create_timer(0.02, self.step)
 
     def on_cmd(self, m):
         self.cmd = m; self.last = self.get_clock().now()
+
+    def on_hard_stop(self, m):
+        self.hard_stop = bool(m.data)
+
+    def on_monitor(self, m):
+        self.monitor_action = m.action_type
+
+    def hard_stop_active(self, tx, ty, tw):
+        if self.hard_stop:
+            return True
+        # collision monitor STOP (1) / APPROACH (3) with a zero output = the monitor is stopping the robot
+        return (self.monitor_action in (1, 3) and max(abs(tx), abs(ty), abs(tw)) < 1e-3
+                and self.get_parameter('monitor_hard_stop').value)
 
     def on_js(self, m):
         if 'width_left_joint' in m.name:
@@ -89,6 +124,15 @@ class SwerveDriver(Node):
         now = self.get_clock().now().nanoseconds * 1e-9
         dt = min(max(now - self.t_prev, 0.0), 0.1) if self.t_prev is not None else 0.02
         self.t_prev = now
+        hard = self.hard_stop_active(tx, ty, tw)
+        if hard != self.stopped_hard and (not hard or any(abs(c) > 1e-4 for c in self.v)):
+            self.get_logger().warning('hard stop (ramp bypassed)' if hard else 'hard stop released')
+            self.stopped_hard = hard
+        if hard:
+            self.v = [0.0, 0.0, 0.0]              # safety stop: no deceleration ramp
+            self.pub_s.publish(Float64MultiArray(data=list(self.angles)))   # steering held where it is
+            self.pub_w.publish(Float64MultiArray(data=[0.0] * 4))
+            return
         # acceleration ramp (the linear part as a vector, so the direction of travel is kept)
         dx, dy = tx - self.v[0], ty - self.v[1]
         dn = math.hypot(dx, dy); lim = self.a_lin * dt

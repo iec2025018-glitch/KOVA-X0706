@@ -55,7 +55,8 @@ def resolve(uri, share):
 
 
 def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload=0.0, payload_xyz=(0.0, 0.0, 0.08),
-             preload_shift=0.0, surface='default', sensor_noise='off', notes=None, wheel_collision='cylinder'):
+             preload_shift=0.0, surface='default', sensor_noise='off', notes=None, wheel_collision='cylinder',
+             noise_skip=()):
     root = ET.fromstring(xml)
     notes = notes if notes is not None else []
     cfg_dir = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models')
@@ -186,7 +187,7 @@ def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload
                         g = col.find('geometry'); g.remove(cyl); ET.SubElement(g, 'sphere', {'radius': cyl.get('radius')})
         notes.append('wheel collision: sphere')
     notes.append(masq_grip.apply(root, surface, cfg_dir))
-    notes.append(masq_sensor_noise.apply(root, sensor_noise, cfg_dir))
+    notes.append(masq_sensor_noise.apply(root, sensor_noise, cfg_dir, skip=noise_skip))
     return ET.tostring(root, encoding='unicode'), used, missing, followers
 
 
@@ -207,9 +208,11 @@ def setup(context):
     OUT.mkdir(parents=True, exist_ok=True)
     ctrl = OUT / 'controllers.yaml'
     ctrl.write_text(yaml.safe_dump(controller_yaml(share), sort_keys=False))
-    bridge_src = yaml.safe_load(open(os.path.join(share, 'config', 'gz_bridge.yaml')))
+    bridge_src = [b for b in yaml.safe_load(open(os.path.join(share, 'config', 'gz_bridge.yaml')))
+                  if b.get('ros_topic_name') != '/clock']
     bridge = OUT / 'bridge.yaml'
-    bridge.write_text(yaml.safe_dump([b for b in bridge_src if b.get('ros_topic_name') != '/clock'], sort_keys=False))
+    tof_cone = arg('tof_output') == 'cone_min'
+    cfg_dir = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models')
 
     doc = xacro.process_file(os.path.join(share, 'urdf', 'masqiller.urdf.xacro'),
                              mappings={'sim': 'true', 'rigid_suspension': arg('rigid_suspension')})
@@ -221,7 +224,19 @@ def setup(context):
                                               payload_xyz=tuple(float(v) for v in arg('payload_xyz').split()),
                                               preload_shift=float(arg('spring_preload_shift')),
                                               surface=arg('surface'), sensor_noise=arg('sensor_noise'), notes=notes,
-                                              wheel_collision=arg('wheel_collision'))
+                                              wheel_collision=arg('wheel_collision'),
+                                              noise_skip=('tof',) if tof_cone else ())
+    present = {e.get('name') for e in ET.fromstring(urdf).iter('sensor')}
+    tofs = sorted(n[len('tof_'):] for n in present if n and n.startswith('tof_'))
+    if tof_cone and tofs:
+        # ros_gz_bridge keeps only the middle row of a gz LaserScan grid: bridge each ToF's full point grid instead,
+        # tof_cone_min.py publishes /tof/<name> with the cone minimum (one value in all 5 ranges, as the firmware)
+        bridge_src = [b for b in bridge_src if not str(b.get('ros_topic_name', '')).startswith('/tof/')] + [
+            {'ros_topic_name': f'/tof/{n}/points', 'gz_topic_name': f'/tof/{n}/points',
+             'ros_type_name': 'sensor_msgs/msg/PointCloud2', 'gz_type_name': 'gz.msgs.PointCloudPacked',
+             'direction': 'GZ_TO_ROS'} for n in tofs]
+        notes.append(f'ToF: cone minimum of the 5x5 grid ({len(tofs)} sensors, tof_cone_min.py)')
+    bridge.write_text(yaml.safe_dump(bridge_src, sort_keys=False))
     if followers:
         cy = yaml.safe_load(ctrl.read_text())
         cy['controller_manager']['ros__parameters']['follower_controller'] = {
@@ -286,7 +301,23 @@ def setup(context):
                     parameters=[sim, {'level_body': arg('level_body') == 'true'}])] if arg('leveler') == 'true' else []
     guard = [Node(package=PKG, executable='stability_guard.py', output='screen', parameters=[sim],
                   remappings=[('/imu/data', '/imu/data_filtered')] if filt else [])] if guard_on else []
-    return [LogInfo(msg=msg), rsp, spawn, br, jsb,
+    # sensor realism extras
+    tof_relay = [Node(package='swerve_sim_env', executable='tof_cone_min.py', output='screen',
+                      parameters=[sim, {'sensors': tofs}, {f'noise_{k}': v for k, v in
+                                                          masq_sensor_noise.tof_relay_noise(arg('sensor_noise'), cfg_dir).items()}])
+                 ] if tof_cone and tofs else []
+    noise_on = not masq_sensor_noise.is_off(arg('sensor_noise'))
+    want = lambda n: arg(n) == 'true' or (arg(n) == 'auto' and noise_on)  # noqa: E731
+    extras = []
+    dn = masq_sensor_noise.depth_noise_params(arg('sensor_noise') if noise_on else 'datasheet', cfg_dir)
+    if want('depth_noise') and 'd435i' in present and dn:
+        extras.append(Node(package='swerve_sim_env', executable='depth_noise.py', output='screen', parameters=[sim, dn]))
+        msg += f"; depth_noise.py -> {dn['out_topic']} (k {dn['k']:.5f} 1/m)"
+    sd = masq_sensor_noise.sensor_delay_params(arg('sensor_noise') if noise_on else 'datasheet', cfg_dir)
+    if want('sensor_delay') and present and sd:
+        extras.append(Node(package='swerve_sim_env', executable='sensor_delay.py', output='screen', parameters=[sim, sd]))
+        msg += f"; sensor_delay.py: {len(sd['topics'])} topics -> *{sd['suffix']}"
+    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + tof_relay + extras + [
             RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + motor))]
 
 
@@ -313,6 +344,13 @@ def generate_launch_description():
                               description='A6 wheel-ground preset from config/masqiller_models/grip_presets.yaml (default = mu 1.0, no slip model)'),
         DeclareLaunchArgument('sensor_noise', default_value='off',
                               description='A8 sensor noise level: off | datasheet | x2 (config/masqiller_models/sensor_noise.yaml)'),
+        DeclareLaunchArgument('tof_output', default_value='cone_min',
+                              description='ToF LaserScans: cone_min = min over the 5x5 grid in all 5 ranges (VL53L1X / firmware, '
+                                          'tof_cone_min.py) | middle_row = old ros_gz_bridge output (middle row of the grid)'),
+        DeclareLaunchArgument('depth_noise', default_value='auto',
+                              description='A8 depth_noise.py (k z^2 depth sigma -> /camera/depth/image_noisy): auto (on with sensor_noise) | true | false'),
+        DeclareLaunchArgument('sensor_delay', default_value='auto',
+                              description='A8 sensor_delay.py (latency copies <topic>/delayed): auto (on with sensor_noise) | true | false'),
         DeclareLaunchArgument('wheel_collision', default_value='cylinder',
                               description='wheel contact shape: cylinder (CAD) | sphere (robust on heightmaps/meshes)'),
         DeclareLaunchArgument('motor_variant', default_value='',

@@ -11,6 +11,9 @@ Elements written (SDFormat 1.12 schema, gz-sensors 10):
   gpu_lidar   <lidar><noise><type>gaussian</type><mean/><stddev/></noise>   (replaces an existing <noise>)
   rgbd_camera <camera><noise><type>gaussian</type><mean/><stddev/></noise>  (gz applies it to depth only)
 Sensors missing from the URDF (sensors:=false, drop_sensors) are skipped and listed in the note.
+apply(..., skip=('tof',)) leaves the ToF lidars without gz noise: tof_cone_min.py then adds it to its single output
+(tof_relay_noise()). depth_noise_params() / sensor_delay_params() give the parameters of the optional
+depth_noise.py / sensor_delay.py nodes the spawn launch starts when sensor noise is on.
 """
 import math
 import os
@@ -98,9 +101,69 @@ def load(cfg_dir):
         return yaml.safe_load(f)
 
 
-def apply(root, level, cfg_dir):
+def is_off(level):
+    return (level or 'off').strip().lower() in ('', 'off', 'none', 'false')
+
+
+def _scale(level, cfg):
+    lv = cfg.get('levels', {}).get((level or 'off').strip().lower())
+    return None if not lv or lv.get('scale') is None else float(lv['scale'])
+
+
+def tof_relay_noise(level, cfg_dir):
+    """{'obstacle': [mean, sd], 'cliff': [mean, sd]} (m) for tof_cone_min.py; zeros when off / unreadable."""
+    out = {'obstacle': [0.0, 0.0], 'cliff': [0.0, 0.0]}
+    if is_off(level):
+        return out
+    try:
+        cfg = load(cfg_dir)
+    except Exception:  # noqa: BLE001
+        return out
+    scale = _scale(level, cfg)
+    if scale is None:
+        return out
+    for gname, gr in (cfg.get('tof_vl53l1x') or {}).get('groups', {}).items():
+        if gname in out:
+            out[gname] = [_v(gr.get('range_mean', 0.0)), scale * _v(gr['range_sigma'])]
+    return out
+
+
+def depth_noise_params(level, cfg_dir):
+    """ROS parameters for depth_noise.py (None when off / unreadable)."""
+    if is_off(level):
+        return None
+    try:
+        cfg = load(cfg_dir)
+    except Exception:  # noqa: BLE001
+        return None
+    scale, c = _scale(level, cfg), cfg.get('d435i')
+    if scale is None or not c:
+        return None
+    dn = c.get('depth_noise') or {}
+    native = c.get('native_depth_noise', True)
+    return {'in_topic': '/camera/depth/image_raw', 'out_topic': dn.get('out_topic', '/camera/depth/image_noisy'),
+            'k': scale * _v(c['depth_sigma_k']), 'sigma0': scale * _v(dn.get('sigma0', 0.0)),
+            'sigma_in': scale * _v(c['depth_sigma_native']) if native else 0.0,
+            'dropout_p': _v(dn.get('dropout_p', 0.0)), 'max_range': _v(dn.get('max_range', 10.0))}
+
+
+def sensor_delay_params(level, cfg_dir):
+    """ROS parameters for sensor_delay.py (None when off / unreadable / no topics)."""
+    if is_off(level):
+        return None
+    try:
+        c = load(cfg_dir).get('sensor_delay') or {}
+    except Exception:  # noqa: BLE001
+        return None
+    if not c.get('topics'):
+        return None
+    return {'topics': [str(t) for t in c['topics']], 'suffix': str(c.get('suffix', '/delayed')),
+            'jitter': float(c.get('jitter', 0.0)), 'drop_p': float(c.get('drop_p', 0.0))}
+
+
+def apply(root, level, cfg_dir, skip=()):
     level = (level or 'off').strip().lower()
-    if level in ('', 'off', 'none', 'false'):
+    if is_off(level):
         return ''
     try:
         cfg = load(cfg_dir)
@@ -143,7 +206,9 @@ def apply(root, level, cfg_dir):
             done.append(f'l2 {sd * 1e3:.1f} mm')
 
     c = cfg.get('tof_vl53l1x')
-    if c:
+    if c and 'tof' in skip:
+        done.append('tof: noise added by tof_cone_min.py')
+    elif c:
         for gname, gr in c.get('groups', {}).items():
             names = sorted(n for n in sensors if n and re.match(gr['match'], n))
             if not names:

@@ -28,4 +28,7 @@ install(PROGRAMS
   scripts/roboterrain/lift_actuator.py
   scripts/roboterrain/imu_complementary.py
   scripts/roboterrain/motor_model.py
+  scripts/roboterrain/tof_cone_min.py
+  scripts/roboterrain/depth_noise.py
+  scripts/roboterrain/sensor_delay.py
   DESTINATION lib/${PROJECT_NAME})

@@ -69,6 +69,7 @@ class TofConeMin(Node):
         with np.errstate(invalid='ignore'):
             r = np.linalg.norm(xyz, axis=1)
             r = np.where(xyz[:, 0] < 0, -r, r)        # gz -inf (below its min range) -> -inf, not +inf
+            r = np.where(np.isinf(xyz[:, 0]), xyz[:, 0], r)   # +-inf * 0 = nan in y/z of the centre ray
         valid = np.isfinite(r) & (r >= self.rmin) & (r <= self.rmax)
         if valid.any():
             return float(r[valid].min())
