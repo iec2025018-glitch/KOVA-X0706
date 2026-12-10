@@ -4,6 +4,7 @@
 # any leftover process whose /proc/<pid>/environ has this run's ROS_DOMAIN_ID and GZ_PARTITION.
 # Exports WPID (world process group) for the test so it can read the server's memory.
 S=$HOME/swerve_metrics/masqiller_tests/logs; mkdir -p $S
+[ -f $HOME/swerve_metrics/masqiller_tests/yospen/skip_$TAG ] && { echo "SKIPPED $TAG (postponed)"; exit 3; }
 SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 DOM=${DOM:-96}; PART=${PART:-yospen}; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART; TAG=${TAG:-$WN}

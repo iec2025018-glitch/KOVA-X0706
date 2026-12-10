@@ -258,6 +258,20 @@ Full details live in `masqiller_tests/REPORT.md` (test results) and `ros2_ws/src
 
   The slope ladder is queued for 330 rpm (vendor torque and η 0.6) against 107 rpm (both versions) on this power chain. Mount agent: make its v2 mount the default, add a rear camera, and reserve space for the Pi 5, ESP32, 2 × L298N and the LiPo (low and central).
 
+- **Path planning (Stage C) and image processing (Stage E) started in parallel (agents):**
+  - Planning:
+    - elevation map from D435i depth (B4);
+    - traversability costmap layer (slope, step and roughness, with the stability and motor limits) (C2);
+    - dynamic footprint from the measured width (C3);
+    - the kerb failure fixed and the 10 goals re-run, then the Rubicon gate.
+  - Vision:
+    - a surface classifier from D435i RGB, trained on Yosemite's ground-truth surface map with OpenCV (no PyTorch on this laptop);
+    - `/perception/mu_ahead` (friction ahead, which the RQ1 analysis needs);
+    - a logger for self-supervised labels;
+    - sized for a Raspberry Pi 5.
+
+    A pretrained deep model (RUGD/RELLIS) would need the user to approve the install and download.
+
 ### Problems and fixes
 | Problem | Cause | Fix |
 |---|---|---|
