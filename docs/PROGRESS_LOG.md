@@ -801,3 +801,32 @@ Review every result against the roadmap pass criteria (gate by gate), list what 
   - E-stop contactor/relay;
   - 10k pull-ups/pull-downs, a 33k/10k divider, 4× (1k + BAT54S) current-sense clamps.
 - **User action:** install the toolchain (PlatformIO venv or Teensyduino) and the udev rule (sudo once), clone QuadEncoder, confirm the stepper driver, and watch the first lift-seek homing (the lead screw driven into a hard stop).
+
+## 11 Dec ~03:00 — sysid toolkit handed back; second time-limit bug fixed in the 101 scripts; gate congestion
+**Done**
+- **Sysid toolkit (agent finished).**
+  - All 6 parameter groups have bench procedures, CSV templates, fitters with uncertainties, and an opt-in exporter.
+  - Monte-Carlo test on synthetic bench days: 52/52 rows pass, mean 2σ coverage 0.97.
+  - End-to-end test (CSV → fit → export, checked against the known truth): 38/38 values within 2σ.
+  - The pulley test settles the slope limit (4.2° vendor label vs 8.5° at η 0.6) to about ±0.3°.
+  - New bench row 1.8: a motor load-step test (cut the string holding a water bottle). The fitter recovers τ 0.1564 ± 0.0018 s against a true 0.1557 s.
+  - Damping fit corrected for the tyre in series: 83.9 ± 3.7 against a true 84.
+  - Report: `sysid/results/validation/VALIDATION.md`.
+- **`effort_filter_s: 0.3` documented** in motor_model.yaml as numerical smoothing, not motor dynamics. The real open-loop τ is about 0.156 s; closed loop it is tens of ms.
+  - The value is unchanged: lowering it lets the 2.3 Hz speed staircase back in.
+  - Effect today: a sudden load reaches the current and battery sag about 0.3 s late. Slope-hold and steady-state results are unaffected.
+  - The opt-in `current_filter_s` is postponed until the bench load-step data exists.
+  - Backup: `results/motor_model.yaml.pre_filtnote`.
+
+**Problem → fix**
+- **Same time-limit bug as sysid's, in the 101 stability scripts.**
+  - Problem: `run_tilt.sh` and `run_task1.sh` wrapped `stab101/harness.sh` in `timeout 2400/1800`, but the harness itself waits in sim_gate. The time limit therefore counted the queue wait, and the 101 D1 replay died in the gate at 02:56 without ever starting.
+  - Fix: the harness now applies `timeout ${HARNESS_TIMEOUT:-2400}` to the test only, after the gate and after the world is up. The run scripts pass HARNESS_TIMEOUT. Atomic edits; backups in `results/stab101_*.pre_timeout`.
+  - The 101 agent killed its old chain by PID and re-queued: `stab101/queue_all.sh` runs D1 replay → tilt → 3-wheel → slope → guard dynamic-limits.
+- **Audit of the other scripts.**
+  - lanes/slope_*/yos_queue/slope_keepalive/pen/tip/guard all wait for memory *before* their timeout, so they are OK.
+  - nav/run.sh is OK for the time limit. It has its own private memory loop, so it bypasses the shared lock; it is left alone because it is not in use now.
+- **Gate congestion (no change made).**
+  - Only one sim is running: the vision capture on Yosemite (3.6 GB, about 9 s per frame, roughly 30 min left). About 25 harnesses are queued behind it.
+  - The waiters that started before the light-world rule keep their old 7.5 GB request, so they will drain one at a time.
+  - I decided not to kill and re-queue them: they belong to about 12 agents that are parked waiting for those exact processes.

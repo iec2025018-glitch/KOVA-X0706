@@ -8,12 +8,12 @@ DROP="drop_sensors:=tof,d435i,lidar,camera_rear,imu_"
 export ROBOT_ENV="MASQILLER_ELECTRONICS=true"
 if [ -z "$ONLY" ] || [ "$ONLY" = d1 ]; then
 OUT=$S/d1_guard_monitor.json SIDECAR=$S/guard_monitor.py TAG=d1full CASE=full LAUNCH_EXTRA="$DROP stability_guard:=true" \
-  timeout 2400 $S/harness.sh $RUB $S/tip_repro.py > $S/d1_full.txt 2>&1
+  HARNESS_TIMEOUT=2400 $S/harness.sh $RUB $S/tip_repro.py > $S/d1_full.txt 2>&1
 echo "d1: $(grep REPORT $S/d1_full.txt)"
 fi
 if [ -z "$ONLY" ] || [ "$ONLY" = phys ]; then
 OUT=$S/phys_guard_monitor.json SIDECAR=$S/guard_monitor.py TAG=d1phys LAUNCH_EXTRA="$DROP stability_guard:=true" \
-  timeout 1800 $S/harness.sh $RUB physics_check.py > $S/d1_phys.txt 2>&1
+  HARNESS_TIMEOUT=1800 $S/harness.sh $RUB physics_check.py > $S/d1_phys.txt 2>&1
 echo "phys: $(grep -c REPORT $S/d1_phys.txt)"
 fi
 echo TASK1_SIMS_DONE

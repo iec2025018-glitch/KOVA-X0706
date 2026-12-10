@@ -53,6 +53,9 @@ DEFAULTS = dict(
     still_wz=0.06,            # rad/s
     cmd_min_v=0.03,           # m/s: |requested wheel speed * r| above this = the wheel is being driven
     min_driven=3,             # STUCK / BLOCKED need at least this many driven modules
+    steer_moving=0.5,         # rad/s: a module steering faster than this is still aligning ...
+    steer_settle=0.3,         # s: ... and STUCK / BLOCKED are not raised until all modules have been settled this
+                              # long (a wheel driven while its module still swings fights the others: spin start)
     # STUCK / BLOCKED
     stuck_slip=0.60,
     stuck_load=0.25,          # torque ratio (|tau| / tau_max) needed for STUCK when torque is known
@@ -274,6 +277,8 @@ class Detector:
         s.ve_hist = []
         s.cm_prev = None
         s.t_cmd_step = None
+        s.steer_prev = None
+        s.t_steer_moving = None
         s.load_f = [None] * 4
         s.state = ['OK'] * 4
         s.since = [0.0] * 4
@@ -431,6 +436,11 @@ class Detector:
             vx, vy, src_v = s.obs.v[0], s.obs.v[1], 'observer'
         body_v = math.hypot(vx, vy)
         n_driven = sum(1 for c in cmd if abs(c) * r > P['cmd_min_v']) if cmd is not None else 4
+        if s.steer_prev is not None and dt > 0 and \
+                max(abs(a - b) for a, b in zip(steer, s.steer_prev)) / dt > P['steer_moving']:
+            s.t_steer_moving = t
+        s.steer_prev = list(steer)
+        steer_settled = s.t_steer_moving is None or t - s.t_steer_moving > P['steer_settle']
         a_slip = 1.0 - math.exp(-dt / P['slip_tau']) if dt > 0 else 1.0
         a_load = 1.0 - math.exp(-dt / P['torque_tau']) if dt > 0 else 1.0
         wheels = []
@@ -475,6 +485,7 @@ class Detector:
             rq = cmd[i] * r if cmd is not None else None
             driven = abs(rq) > P['cmd_min_v'] if rq is not None else abs(rim) > P['cmd_min_v']
             driven = driven and n_driven >= P['min_driven']
+            driven_new = driven and steer_settled           # raising STUCK / BLOCKED also needs settled steering
             # body still: the wheel-based EKF OR the IMU observer says stopped (a body moving while the wheels
             # stand still is a skid, which BLOCKED/STUCK do not need to cover)
             corner_v = math.hypot(cx, cy)
@@ -484,10 +495,12 @@ class Detector:
             hanging = s.droop[i] and (tof_long if P['hanging_needs_tof'] else (tof_long is not False)) \
                 and (not per or load is None or load < P['hanging_load'])
             not_turning = rq is not None and abs(rim) < max(P['blocked_frac'] * abs(rq), P['blocked_v'])
-            blocked = driven and rq is not None and not_turning and still and (load is None or load > P['blocked_load'])
+            blocked = driven_new and rq is not None and not_turning and still and \
+                (load is None or load > P['blocked_load'])
             spin = sf * (1.0 if rim >= 0 else -1.0)          # > 0: the rim runs ahead of the ground
-            stuck_t = driven and spin > P['stuck_slip'] and still and (load is not None and (load > P['stuck_load'] or sat))
-            stuck_s = driven and spin > (P['stuck_slip'] if load is None else P['stuck_slip_notorque']) and still
+            stuck_t = driven_new and spin > P['stuck_slip'] and still and \
+                (load is not None and (load > P['stuck_load'] or sat))
+            stuck_s = driven_new and spin > (P['stuck_slip'] if load is None else P['stuck_slip_notorque']) and still
             stuck = stuck_t or stuck_s
             cur = s.state[i]
             slipping = abs(sf) > (P['slip_off'] if cur == 'SLIPPING' else P['slip_on'])

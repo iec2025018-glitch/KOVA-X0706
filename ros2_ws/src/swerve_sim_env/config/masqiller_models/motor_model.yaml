@@ -41,7 +41,9 @@ motor_model:
   # low-pass on the measured effort and (identically) on the commanded acceleration it contains. Slow on purpose:
   # the 4-wheel effort sum is a small difference of fight-saturated (+-1.4 N m) wheel efforts and is only right
   # on average; 0.08 s let a 2.3 Hz speed staircase through with payload_kg:=6 (a5_on_raw_p6 first run).
-  effort_filter_s: 0.3
+  effort_filter_s: 0.3           # NUMERICAL smoothing of the fight-saturated effort sum, NOT a motor time constant:
+                                # real JGB37-520 open-loop tau ~0.156 s (sysid, 11 Dec), closed-loop tens of ms. Kept at 0.3
+                                # because lower values leak the 2.3 Hz staircase; do not read it as motor dynamics.
   ratio_preserving_limit: true  # 11 Dec: unequal requests (arc/spin) are limited by one common fraction so swerve speed
                                 # ratios survive the limit (per-wheel clipping broke them -> servo fight -> stall on flat)
   effort_delay_steps: 2          # model steps the commanded acceleration is delayed before the inertial correction

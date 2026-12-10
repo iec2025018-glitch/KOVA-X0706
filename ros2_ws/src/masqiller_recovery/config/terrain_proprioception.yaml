@@ -18,6 +18,8 @@ terrain_proprioception:
     still_wz: 0.06                          # rad/s
     cmd_min_v: 0.03                         # m/s: |requested wheel speed * r| above this = the wheel is being driven
     min_driven: 3                           # STUCK / BLOCKED need at least this many driven modules
+    steer_moving: 0.5                       # rad/s: a module steering faster than this is still aligning ...
+    steer_settle: 0.3                       # s: ... STUCK / BLOCKED are raised only after all modules settled this long
     stuck_slip: 0.6
     stuck_load: 0.25                        # torque ratio (|tau| / tau_max) needed for STUCK when torque is known
     stuck_slip_notorque: 0.85               # ... or this slip alone, held t_on STUCK_SLIP (torque lags or is absent)

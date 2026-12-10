@@ -4,5 +4,5 @@ S=$HOME/swerve_metrics/masqiller_tests/stab101; SH=$HOME/ros2_ws/install/swerve_
 cd $S
 TAG=dyn ROBOT_ENV="MASQILLER_ELECTRONICS=true" SENSORS=true \
   LAUNCH_EXTRA="motor_model:=true leveler:=true leveler_profile:=load_balance drop_sensors:=tof,d435i,lidar,camera_rear,imu_" \
-  timeout ${TMO:-3600} $S/harness.sh $SH/worlds/validation/validation_courses.sdf validation_courses -5 0 0.15 0 $S/dyn_test.py > $S/run_dyn.txt 2>&1
+  HARNESS_TIMEOUT=${TMO:-3600} $S/harness.sh $SH/worlds/validation/validation_courses.sdf validation_courses -5 0 0.15 0 $S/dyn_test.py > $S/run_dyn.txt 2>&1
 echo "dyn rc $?"

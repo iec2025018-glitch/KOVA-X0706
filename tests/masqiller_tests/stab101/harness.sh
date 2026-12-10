@@ -33,5 +33,5 @@ NC=6; case " ${LAUNCH_EXTRA:-} " in *" cascade:=false "*) NC=5;; esac
 end=$((SECONDS+300)); until [ $(grep -c "Configured and activated" $S/spawn_$TAG.log) -ge $NC ] || [ $SECONDS -gt $end ]; do sleep 2; done
 echo "controllers active: $(grep -c 'Configured and activated' $S/spawn_$TAG.log)/$NC"
 SC=; [ -n "${SIDECAR:-}" ] && { setsid python3 $SIDECAR > $S/sidecar_$TAG.log 2>&1 & SC=$!; }
-WORLD=$WN python3 "$@"; rc=$?
+WORLD=$WN timeout ${HARNESS_TIMEOUT:-2400} python3 "$@"; rc=$?   # time limit counts from here, not from the sim_gate wait
 exit $rc
