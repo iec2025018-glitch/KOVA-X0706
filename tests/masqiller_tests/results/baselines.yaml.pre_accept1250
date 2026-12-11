@@ -1,0 +1,2163 @@
+# masqiller regression baselines (regress/run_regress.sh). Edit by hand or with run_regress.sh --accept.
+# Each check: baseline, mode (tol|rel|eq|max|min|range), tol, tiers, source (result file / hand formula),
+# pinned (never rewritten by --accept), warn_only, accepted (dated note of the last --accept).
+created: 2026-12-11 02:03 by hand from PROGRESS_LOG / result files (sources per check)
+updated: '2026-12-11 03:04 (41 changed, from reports/20261211_030411.json): 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu
+  SLIPPING is a known miss'
+checks:
+  offline.compile.failures:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    source: every .py in ~/ros2_ws/src and masqiller_tests compiles
+    pinned: true
+  offline.compile.files:
+    baseline: 160
+    mode: info
+    tiers:
+    - offline
+    source: count on 11 Dec (info)
+  offline.imu_fusion.b_fault_flagged_fraction:
+    baseline: 0.95
+    mode: tol
+    tol: 0.03
+    tiers:
+    - offline
+    source: 'imu_fusion.py --selftest output; PROGRESS_LOG: 5 deg/s step fault on B flagged 95 % of the time'
+  offline.imu_fusion.fused_gyro_err_dps_rms:
+    baseline: 0.1436
+    mode: tol
+    tol: 0.02
+    tiers:
+    - offline
+    unit: deg/s
+    source: imu_fusion.py --selftest output 11 Dec 01:50 (seeded)
+  offline.imu_fusion.selftest:
+    baseline: PASS
+    mode: eq
+    tiers:
+    - offline
+    source: 'imu_fusion.py --selftest (PROGRESS_LOG 11 Dec: fusion node passes self-test)'
+    pinned: true
+  offline.lint.cmd_vel_starvation:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    pinned: true
+    source: 'pitfall 11 Dec (coordinator): gz model -p / gz service (~0.5 s wall at load 14) inside the /cmd_vel loop starve swerve_driver cmd_timeout 0.5 s (yos_rock_test
+      0.54 m in 10 s; slope_test dropout per pose read). Fix: cmd_keepalive.CmdKeepAlive'
+  offline.lint.get_logger_warn:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    source: 'bug 11 Dec: rclpy here has no .warn(); it killed swerve_odometry on the first joint_states gap'
+    pinned: true
+  offline.mesh.collision_obj_bad:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    source: 'bug 11 Dec: yosemite_core rock collision meshes without normals -> CustomMeshShape submesh ignored, ODE abort'
+    pinned: true
+  offline.mesh.collision_obj_count:
+    baseline: 544
+    mode: info
+    tiers:
+    - offline
+    source: count on 11 Dec (info)
+  offline.mesh.collision_obj_missing:
+    baseline: 0
+    mode: max
+    tiers:
+    - offline
+    source: every <collision> mesh uri resolves to a file
+    pinned: true
+  offline.motor.cfg.default_driver:
+    baseline: vnh5019
+    mode: eq
+    tiers:
+    - offline
+    source: 'motor_model.yaml: 2 x Pololu VNH5019 (user approved 11 Dec)'
+  offline.motor.cfg.default_variant:
+    baseline: jgb37_520_12v_330rpm
+    mode: eq
+    tiers:
+    - offline
+    source: 'motor_model.yaml: the real drive motor (user, 10 Dec)'
+  offline.motor.cfg.effort_scale:
+    baseline: 1.0
+    mode: eq
+    tiers:
+    - offline
+    source: 'fix of 11 Dec (PROGRESS_LOG problems table): effort_scale 2.0 doubled static loads, 5 deg stalled'
+    pinned: true
+  offline.motor.cfg.inertial_effort_ratio:
+    baseline: 0.5
+    mode: eq
+    tiers:
+    - offline
+    source: 'fix of 11 Dec: only the inertial part is ~0.5x in the sim effort (a5 data 0.43-0.54)'
+    pinned: true
+  offline.motor.cfg.ratio_preserving_limit:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: coordinator fix 11 Dec (flat-arc stall found by the slip agent)
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.motor.hold_slope.107rpm.vnh5019:
+    baseline: 11.503
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.107rpm_enc.vnh5019:
+    baseline: 18.603
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.330rpm.l298n:
+    baseline: 3.267
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.330rpm.nodriver:
+    baseline: 4.215
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.330rpm.vnh5019:
+    baseline: 4.193
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.hold_slope.330rpm_eta06.vnh5019:
+    baseline: 8.489
+    mode: tol
+    tol: 0.05
+    tiers:
+    - offline
+    unit: deg
+    source: hand formula asin(4 tau_stall / (m g r)), m 14.96 kg, g 9.81, r 0.040 (m g r / 4 = 1.467 N m)
+    pinned: true
+  offline.motor.preset.l298n:
+    baseline: drop 1.9 V, R 0.65 ohm, I_lim 2.0 A
+    mode: eq
+    tiers:
+    - offline
+    source: 'PROGRESS_LOG 11 Dec: L298N 1.9 V + 0.65 ohm I, 2 A per channel'
+  offline.motor.preset.vnh5019:
+    baseline: drop 0.0 V, R 0.05 ohm, I_lim 12.0 A
+    mode: eq
+    tiers:
+    - offline
+    source: 'PROGRESS_LOG 11 Dec: VNH5019 ~0.05 ohm, 12 A continuous; motor_model.yaml drivers:'
+  offline.motor.ratio.arc_085.fraction:
+    baseline: 0.966958
+    mode: tol
+    tol: 0.01
+    tiers:
+    - offline
+    source: motor_model.py 03:10 (ratio_caps), hand-checked against the old code's slowest wheel
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.motor.ratio.arc_085.spread:
+    baseline: 0.005
+    mode: max
+    tiers:
+    - offline
+    source: 'coordinator spec 11 Dec: every wheel the same fraction of its request (+-0.005)'
+    pinned: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.motor.ratio.arc_085.vs_old_slowest:
+    baseline: 0.005
+    mode: max
+    tiers:
+    - offline
+    source: coordinator spec 11 Dec
+    pinned: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.motor.ratio.arc_095.fraction:
+    baseline: 0.512499
+    mode: tol
+    tol: 0.01
+    tiers:
+    - offline
+    source: motor_model.py 03:10 (ratio_caps), hand-checked against the old code's slowest wheel
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.motor.ratio.arc_095.spread:
+    baseline: 0.005
+    mode: max
+    tiers:
+    - offline
+    source: 'coordinator spec 11 Dec: every wheel the same fraction of its request (+-0.005)'
+    pinned: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.motor.ratio.arc_095.vs_old_slowest:
+    baseline: 0.005
+    mode: max
+    tiers:
+    - offline
+    source: coordinator spec 11 Dec
+    pinned: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.motor.ratio.equal_requests_identical:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: straight driving must be bit-identical to results/motor_model.py.pre_ratio
+    pinned: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.motor.stall_torque.107rpm.vnh5019:
+    baseline: 0.292659
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.107rpm_enc.vnh5019:
+    baseline: 0.468164
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.330rpm.l298n:
+    baseline: 0.083636
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.330rpm.nodriver:
+    baseline: 0.107873
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.330rpm.vnh5019:
+    baseline: 0.107297
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.stall_torque.330rpm_eta06.vnh5019:
+    baseline: 0.216632
+    mode: rel
+    tol: 0.005
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula tau = Kt N eta ((V - drop) / (R + R_drv) - I0), datasheet values in motor_model.yaml variants/drivers (12 V); PROGRESS_LOG 11 Dec: 0.108
+      N m / 4.2 deg, eta 0.6: 8.5 deg, 107 rpm 0.294 N m / 11.6 deg'
+    pinned: true
+  offline.motor.static_load.10deg:
+    baseline: 0.254842
+    mode: rel
+    tol: 0.02
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula m g r sin(10 deg) / 4 (a held static load must reach the model in full; effort_scale 2.0 gave 2x). Measured in sim: 0.128 N m at 5 deg (results/motor_diag_fixed.txt)'
+    pinned: true
+  offline.motor.static_load.5deg:
+    baseline: 0.127908
+    mode: rel
+    tol: 0.02
+    tiers:
+    - offline
+    unit: N m
+    source: 'hand formula m g r sin(5 deg) / 4 (a held static load must reach the model in full; effort_scale 2.0 gave 2x). Measured in sim: 0.128 N m at 5 deg (results/motor_diag_fixed.txt)'
+    pinned: true
+  offline.slip.v06.data_fingerprint:
+    baseline: ae67b3da1a39
+    mode: eq
+    tiers:
+    - offline
+    source: slip/data/v06.jsonl as recorded by the slip agent
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.gt_event_scenarios:
+    baseline: 0
+    mode: info
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.mu05_flat.detect_s:
+    baseline: 10.819
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.mu05_flat.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.replay_wall_s:
+    baseline: 3.716549
+    mode: info
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.scenarios_gt_late:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.scenarios_without_gt:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.slope_10.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.slope_15.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v06.slope_5.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330.data_fingerprint:
+    baseline: 4a2b8daedb42
+    mode: eq
+    tiers:
+    - offline
+    source: slip/data/v330.jsonl as recorded by the slip agent
+    warn_only: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.ditch_250.detect_s:
+    baseline: 5.733
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.ditch_250.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.ditch_250.latency_s:
+    baseline: 0.152
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.ditch_axle_in.detect_s:
+    baseline: 0.899
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.ditch_axle_in.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.ditch_axle_in.latency_s:
+    baseline: 0.113
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.gt_event_scenarios:
+    baseline: 4
+    mode: info
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330.low_mu.detected:
+    baseline: false
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.low_mu_centre.detected:
+    baseline: false
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.max_latency_s:
+    baseline: 0.5
+    mode: max
+    tiers:
+    - offline
+    unit: s
+    source: 'slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s'
+    pinned: true
+  offline.slip.v330.replay_wall_s:
+    baseline: 8.932738
+    mode: info
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.scenarios_gt_late:
+    baseline: 1
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.scenarios_without_gt:
+    baseline: 1
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.side_15.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.slope_10.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.slope_15.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.slope_5.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.step_60.detect_s:
+    baseline: 4.565
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.step_60.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.step_60.latency_s:
+    baseline: 0.208
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.step_75.detect_s:
+    baseline: 4.535
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.step_75.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330.step_75.latency_s:
+    baseline: 0.156
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330L.data_fingerprint:
+    baseline: 1288e68381e8
+    mode: eq
+    tiers:
+    - offline
+    source: slip/data/v330L.jsonl as recorded by the slip agent
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.ditch_250.detect_s:
+    baseline: 5.78
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.ditch_250.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.ditch_250.latency_s:
+    baseline: 0.173
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.gt_event_scenarios:
+    baseline: 4
+    mode: info
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.max_latency_s:
+    baseline: 0.5
+    mode: max
+    tiers:
+    - offline
+    source: 'slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s'
+    pinned: true
+    unit: s
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu05_flat.detect_s:
+    baseline: 10.823
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu05_flat.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu05_spin.detect_s:
+    baseline: 2.813
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu05_spin.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu06_slope3.detect_s:
+    baseline: 9.349
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu06_slope3.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu10_flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu10_slope5.detect_s:
+    baseline: 0.173
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu10_slope5.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.mu10_slope5.latency_s:
+    baseline: -0.134
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.pit_wheel_in.detect_s:
+    baseline: -0.489
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.pit_wheel_in.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.pit_wheel_in.latency_s:
+    baseline: -0.489
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.replay_wall_s:
+    baseline: 6.424124
+    mode: info
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.scenarios_gt_late:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.scenarios_without_gt:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.slope_5.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.split_mu.detected:
+    baseline: false
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.step_60.detect_s:
+    baseline: 4.579
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.step_60.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330L.step_60.latency_s:
+    baseline: 0.225
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330s.data_fingerprint:
+    baseline: 3b8043e51bcf
+    mode: eq
+    tiers:
+    - offline
+    source: slip/data/v330s.jsonl as recorded by the slip agent
+    warn_only: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.ditch_axle_in.detect_s:
+    baseline: 0.967
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.ditch_axle_in.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.ditch_axle_in.latency_s:
+    baseline: 0.126
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.gt_event_scenarios:
+    baseline: 5
+    mode: info
+    tiers:
+    - offline
+    source: first measured in reports/20261211_030411.json
+    accepted: '2026-12-11 03:04 added from reports/20261211_030411.json: 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu SLIPPING
+      is a known miss'
+  offline.slip.v330s.max_latency_s:
+    baseline: 0.5
+    mode: max
+    tiers:
+    - offline
+    source: 'slip/stuck gate (PROGRESS_LOG): flag a stuck wheel in < 0.5 s'
+    pinned: true
+    unit: s
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu05_flat.detect_s:
+    baseline: 10.829
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu05_flat.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu05_spin.detect_s:
+    baseline: 2.795
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu05_spin.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu06_slope3.detect_s:
+    baseline: 9.327
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu06_slope3.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu10_flat.false_alarms:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu10_slope5.detect_s:
+    baseline: 0.182
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu10_slope5.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.mu10_slope5.latency_s:
+    baseline: -0.127
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.pit_drive_in.detect_s:
+    baseline: 4.501
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.pit_drive_in.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.pit_drive_in.latency_s:
+    baseline: 0.345
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.replay_wall_s:
+    baseline: 5.135783
+    mode: info
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.scenarios_gt_late:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.scenarios_without_gt:
+    baseline: 0
+    mode: eq
+    tiers:
+    - offline
+    source: recording quality of the slip data file
+    warn_only: true
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.split_mu.detected:
+    baseline: false
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.step_60.detect_s:
+    baseline: 4.554
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.step_60.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.step_60.latency_s:
+    baseline: 0.179
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.step_75.detect_s:
+    baseline: 4.603
+    mode: tol
+    tol: 0.15
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.step_75.detected:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slip.v330s.step_75.latency_s:
+    baseline: 0.236
+    mode: tol
+    tol: 0.1
+    tiers:
+    - offline
+    unit: s
+    source: first measured in reports/20261211_023712.json
+    accepted: '2026-12-11 02:38 added from reports/20261211_023712.json: (1) slip replay on the final detector (terrain_proprioception.py 02:22:55), matches slip/results/ideal_v330.json
+      (02:25) on all 23 scenarios; v330 pit_drive_in/pit_wheel_in skipped (gt missing / starts after the drive start, confirmed by the slip agent; pit_wheel_in to
+      come from v330L); low_mu_centre no alarm confirmed intended by the slip agent, low_mu and split_mu are known misses. (2) ratio-preserving limit (coordinator
+      motor_model.py 03:10): equal requests bit-identical to results/motor_model.py.pre_ratio; arc 3.3/6.9 at 0.085 / 0.095 N m gives one fraction equal to the old
+      slowest wheel (old 1.0/0.967, 1.0/0.512)'
+  offline.slope_classifier.rocking:
+    baseline: stall
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.slope_classifier.slide:
+    baseline: slide
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.slope_classifier.stall:
+    baseline: stall
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.slope_classifier.steady_climb:
+    baseline: slow
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.slope_classifier.success:
+    baseline: success
+    mode: eq
+    tiers:
+    - offline
+    source: 'slope_test.py rules (PROGRESS_LOG 11 Dec): success >= 0.70 m; slow = v_end over 2 s > 0.03 m/s AND each of the last four 0.5 s steps gains ground; rocking
+      in place (107 rpm at 25 deg) is not slow'
+    pinned: true
+  offline.xacro.v1.joints:
+    baseline: 49
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v1) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v1.links:
+    baseline: 50
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v1) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v1.mass_kg:
+    baseline: 14.957046
+    mode: tol
+    tol: 0.001
+    tiers:
+    - offline
+    unit: kg
+    source: xacro masqiller.urdf.xacro sim:=true (v1) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v1.ok:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: URDF parses, one root, every joint parent/child exists
+    pinned: true
+  offline.xacro.v1.sensors:
+    baseline: 12
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v1) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v1_matches_masqiller_urdf:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: 'PROGRESS_LOG mount study: sensor_mount:=v1 restores the old URDF byte for byte'
+    pinned: true
+  offline.xacro.v2.joints:
+    baseline: 55
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v2.links:
+    baseline: 56
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v2.mass_kg:
+    baseline: 14.957046
+    mode: tol
+    tol: 0.001
+    tiers:
+    - offline
+    unit: kg
+    source: xacro masqiller.urdf.xacro sim:=true (v2) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v2.ok:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: URDF parses, one root, every joint parent/child exists
+    pinned: true
+  offline.xacro.v2.sensors:
+    baseline: 16
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount study)
+  offline.xacro.v2_electronics.joints:
+    baseline: 60
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2_electronics) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount
+      study)
+  offline.xacro.v2_electronics.links:
+    baseline: 61
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2_electronics) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount
+      study)
+  offline.xacro.v2_electronics.mass_kg:
+    baseline: 15.377046
+    mode: tol
+    tol: 0.001
+    tiers:
+    - offline
+    unit: kg
+    source: xacro masqiller.urdf.xacro sim:=true (v2_electronics) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount
+      study)
+  offline.xacro.v2_electronics.ok:
+    baseline: true
+    mode: eq
+    tiers:
+    - offline
+    source: URDF parses, one root, every joint parent/child exists
+    pinned: true
+  offline.xacro.v2_electronics.sensors:
+    baseline: 16
+    mode: eq
+    tiers:
+    - offline
+    source: xacro masqiller.urdf.xacro sim:=true (v2_electronics) on 11 Dec; A1 mass 14.957 kg (a7/RESULTS.md); electronics:=true adds 0.42 kg (PROGRESS_LOG mount
+      study)
+  rubicon.controllers_active:
+    baseline: 6
+    mode: eq
+    tiers:
+    - full
+    source: robot spawned on rt_rubicon
+    pinned: true
+  rubicon.log.process_died:
+    baseline: 0
+    mode: max
+    tiers:
+    - full
+    source: clean world load
+    pinned: true
+  rubicon.log.traceback:
+    baseline: 0
+    mode: max
+    tiers:
+    - full
+    source: clean world load
+    pinned: true
+  rubicon.log.world_custommeshshape:
+    baseline: 0
+    mode: max
+    tiers:
+    - full
+    source: clean world load
+    pinned: true
+  rubicon.log.world_submesh_ignored:
+    baseline: 0
+    mode: max
+    tiers:
+    - full
+    source: clean world load
+    pinned: true
+  rubicon.settle_dz_mm:
+    baseline: 5.0
+    mode: max
+    tiers:
+    - full
+    unit: mm
+    source: robot settled
+    pinned: true
+  tip.narrow_h0_roll_right_deg:
+    baseline: 31.249
+    mode: tol
+    tol: 1.0
+    tiers:
+    - full
+    unit: deg
+    source: a7/a7_results.json sim nw roll_right lift 0 (31.25 deg); analytic with springs 31.7 deg
+  tip.narrow_h0_vs_analytic_deg:
+    baseline:
+    - -2.0
+    - 2.0
+    mode: range
+    tiers:
+    - full
+    unit: deg
+    source: 'A7 gate: sim within 2 deg of the spring-aware model (a7/RESULTS.md)'
+    pinned: true
+  vc.controllers_active:
+    baseline: 6
+    mode: eq
+    tiers:
+    - quick
+    source: 'spawn_masqiller.launch.py: jsb, width, steering, follower, lift, wheel (harness logs "controllers active: 6/6")'
+    pinned: true
+  vc.effort_rest.10deg.joint_effort_nm:
+    baseline: 0.254842
+    mode: rel
+    tol: 0.1
+    tiers:
+    - quick
+    unit: N m
+    source: 'hand formula m g r sin(10 deg) / 4 (m 14.96, r 0.040: 1.467 sin a); sim at 5 deg: 0.128 N m (results/motor_diag_fixed.txt, PROGRESS_LOG 11 Dec)'
+    pinned: true
+  vc.effort_rest.10deg.motor_tau_load_nm:
+    baseline: 0.254842
+    mode: rel
+    tol: 0.1
+    tiers:
+    - quick
+    unit: N m
+    source: 'hand formula m g r sin(10 deg) / 4 (m 14.96, r 0.040: 1.467 sin a); sim at 5 deg: 0.128 N m (results/motor_diag_fixed.txt, PROGRESS_LOG 11 Dec); the
+      motor model load (bug 1: effort_scale 2.0 read 0.255 at 5 deg)'
+    pinned: true
+  vc.effort_rest.10deg.pitch_deg:
+    baseline: 12.405
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'first measured, regress quick run 11 Dec 03:4x (work/20261211_020444): body pitch on the 10 deg board is 12.405 deg, more than the board because the
+      suspension compresses unevenly. The board angle is confirmed by the wheel effort matching m g r sin(a) / 4 to 0.1 %. No logged static value exists (slope_vnh_330rpm
+      max_pitch is a climb-attempt maximum and saturates at ~12.2 deg). The old +-1 deg band around the board angle was wrong'
+    pinned: true
+    previous: 10.0
+  vc.effort_rest.5deg.joint_effort_nm:
+    baseline: 0.127908
+    mode: rel
+    tol: 0.1
+    tiers:
+    - quick
+    unit: N m
+    source: 'hand formula m g r sin(5 deg) / 4 (m 14.96, r 0.040: 1.467 sin a); sim at 5 deg: 0.128 N m (results/motor_diag_fixed.txt, PROGRESS_LOG 11 Dec)'
+    pinned: true
+  vc.effort_rest.5deg.motor_tau_load_nm:
+    baseline: 0.127908
+    mode: rel
+    tol: 0.1
+    tiers:
+    - quick
+    unit: N m
+    source: 'hand formula m g r sin(5 deg) / 4 (m 14.96, r 0.040: 1.467 sin a); sim at 5 deg: 0.128 N m (results/motor_diag_fixed.txt, PROGRESS_LOG 11 Dec); the motor
+      model load (bug 1: effort_scale 2.0 read 0.255 at 5 deg)'
+    pinned: true
+  vc.effort_rest.5deg.pitch_deg:
+    baseline: 6.144
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'first measured, regress quick run 11 Dec 03:4x (work/20261211_020444): body pitch on the 5 deg board is 6.144 deg, more than the board because the suspension
+      compresses unevenly. The board angle is confirmed by the wheel effort matching m g r sin(a) / 4 to 0.1 %. No logged static value exists (slope_vnh_330rpm max_pitch
+      is a climb-attempt maximum and saturates at ~12.2 deg). The old +-1 deg band around the board angle was wrong'
+    pinned: true
+    previous: 5.0
+  vc.ekf.drift_20s_m:
+    baseline: 0.01
+    mode: max
+    tiers:
+    - quick
+    unit: m
+    source: 'regression-suite spec (11 Dec): EKF drift at rest < 1 cm in 20 s (bug: dead odometry -> EKF drifted -0.4 m/s)'
+    pinned: true
+  vc.ekf.wheel_odom_drift_20s_m:
+    baseline: 0.01
+    mode: max
+    tiers:
+    - quick
+    unit: m
+    source: wheel odometry at rest
+    pinned: true
+  vc.log.attributeerror:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: regression-suite spec (11 Dec) (bugs 4 and 5)
+    pinned: true
+  vc.log.process_died:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: regression-suite spec (11 Dec) (bugs 4 and 5)
+    pinned: true
+  vc.log.traceback:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: regression-suite spec (11 Dec) (bugs 4 and 5)
+    pinned: true
+  vc.log.world_custommeshshape:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: regression-suite spec (11 Dec) (bugs 4 and 5)
+    pinned: true
+  vc.odom_gap.gap_warning_logged:
+    baseline: true
+    mode: eq
+    tiers:
+    - quick
+    source: the gap branch (logger .warning) really ran
+    pinned: true
+  vc.odom_gap.nodes_lost:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: no node may die on a joint_states gap
+    pinned: true
+  vc.odom_gap.odom_resumed:
+    baseline: true
+    mode: eq
+    tiers:
+    - quick
+    source: 'bug 11 Dec: .warn() crashed swerve_odometry on the first joint_states gap'
+    pinned: true
+  vc.odom_gap.switch_ok:
+    baseline: true
+    mode: eq
+    tiers:
+    - quick
+    source: joint_state_broadcaster deactivated / reactivated through controller_manager
+    pinned: true
+  vc.rate.camera.depth.image_raw:
+    baseline: 0.15
+    mode: min
+    tiers:
+    - quick
+    source: 'rendered cameras drop frames in sim time when the gz rendering thread is CPU-starved: PROGRESS_LOG 11 Dec "RTF 0.23 with 3 other sims, cameras rendered
+      at only 6-10 Hz"; first regress quick run 11 Dec 03:36 (3 sims, RTF 0.22): 13.5 / 8.7 / 5.8 Hz. Floor 0.15 catches a dead camera only; a rate check needs an
+      idle machine (sim_gate MAX_SIMS=1). Non-rendered sensors (lidar, IMU, ToF, joint_states) keep min 0.8'
+    pinned: true
+  vc.rate.camera.image_raw:
+    baseline: 0.15
+    mode: min
+    tiers:
+    - quick
+    source: 'rendered cameras drop frames in sim time when the gz rendering thread is CPU-starved: PROGRESS_LOG 11 Dec "RTF 0.23 with 3 other sims, cameras rendered
+      at only 6-10 Hz"; first regress quick run 11 Dec 03:36 (3 sims, RTF 0.22): 13.5 / 8.7 / 5.8 Hz. Floor 0.15 catches a dead camera only; a rate check needs an
+      idle machine (sim_gate MAX_SIMS=1). Non-rendered sensors (lidar, IMU, ToF, joint_states) keep min 0.8'
+    pinned: true
+  vc.rate.camera_rear.image_raw:
+    baseline: 0.15
+    mode: min
+    tiers:
+    - quick
+    source: 'rendered cameras drop frames in sim time when the gz rendering thread is CPU-starved: PROGRESS_LOG 11 Dec "RTF 0.23 with 3 other sims, cameras rendered
+      at only 6-10 Hz"; first regress quick run 11 Dec 03:36 (3 sims, RTF 0.22): 13.5 / 8.7 / 5.8 Hz. Floor 0.15 catches a dead camera only; a rate check needs an
+      idle machine (sim_gate MAX_SIMS=1). Non-rendered sensors (lidar, IMU, ToF, joint_states) keep min 0.8'
+    pinned: true
+  vc.rate.imu.a.data:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.imu.b.data:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.imu.c.data:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.imu.data:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.joint_states:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.scan:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.bl_cliff:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.bl_obstacle:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.br_cliff:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.br_obstacle:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.fl_cliff:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.fl_obstacle:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.fr_cliff:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rate.tof.fr_obstacle:
+    baseline: 0.8
+    mode: min
+    tiers:
+    - quick
+    source: 'regression-suite spec (11 Dec): >= 80 % of the nominal URDF <update_rate> in sim time'
+    pinned: true
+  vc.rtf_at_rest_with_sensors:
+    mode: info
+    tiers:
+    - quick
+    source: info
+  vc.rtf_mean:
+    mode: info
+    tiers:
+    - quick
+    source: info
+  vc.sim_s:
+    mode: info
+    tiers:
+    - quick
+    source: info
+  vc.slope.10.max_pitch_deg:
+    baseline: 12.2
+    mode: tol
+    tol: 1.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.10.mean_batt_a:
+    baseline: 5.78
+    mode: tol
+    tol: 1.0
+    tiers:
+    - quick
+    unit: A
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.10.outcome:
+    baseline: stall
+    mode: eq
+    tiers:
+    - quick
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.10.progress_m:
+    baseline: 0.199
+    mode: tol
+    tol: 0.06
+    tiers:
+    - quick
+    unit: m
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.10.v_end_mps:
+    baseline: 0.0
+    mode: tol
+    tol: 0.04
+    tiers:
+    - quick
+    unit: m/s
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.15.max_pitch_deg:
+    baseline: 12.3
+    mode: tol
+    tol: 1.5
+    tiers:
+    - full
+    unit: deg
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.15.mean_batt_a:
+    baseline: 5.79
+    mode: tol
+    tol: 1.0
+    tiers:
+    - full
+    unit: A
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.15.outcome:
+    baseline: stall
+    mode: eq
+    tiers:
+    - full
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.15.progress_m:
+    baseline: 0.056
+    mode: tol
+    tol: 0.06
+    tiers:
+    - full
+    unit: m
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.15.v_end_mps:
+    baseline: 0.0
+    mode: tol
+    tol: 0.04
+    tiers:
+    - full
+    unit: m/s
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.20.max_pitch_deg:
+    baseline: 12.2
+    mode: tol
+    tol: 1.5
+    tiers:
+    - full
+    unit: deg
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.20.mean_batt_a:
+    baseline: 5.84
+    mode: tol
+    tol: 1.0
+    tiers:
+    - full
+    unit: A
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.20.outcome:
+    baseline: stall
+    mode: eq
+    tiers:
+    - full
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.20.progress_m:
+    baseline: 0.0
+    mode: tol
+    tol: 0.06
+    tiers:
+    - full
+    unit: m
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.20.v_end_mps:
+    baseline: 0.0
+    mode: tol
+    tol: 0.04
+    tiers:
+    - full
+    unit: m/s
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.5.max_pitch_deg:
+    baseline: 6.4
+    mode: tol
+    tol: 1.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.5.mean_batt_a:
+    baseline: 5.65
+    mode: tol
+    tol: 1.0
+    tiers:
+    - quick
+    unit: A
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.5.outcome:
+    baseline: slow
+    mode: eq
+    tiers:
+    - quick
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.5.progress_m:
+    baseline: 0.434
+    mode: tol
+    tol: 0.06
+    tiers:
+    - quick
+    unit: m
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.slope.5.v_end_mps:
+    baseline: 0.118
+    mode: tol
+    tol: 0.04
+    tiers:
+    - quick
+    unit: m/s
+    source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.step75.outcome:
+    baseline: stall
+    mode: eq
+    tiers:
+    - quick
+    source: 'slip/data/v330.jsonl step_75 (330 rpm + VNH5019, analyze.py gt_x_end 0.82, BLOCKED): a 75 mm step is taller than the 40 mm wheel radius (PROGRESS_LOG:
+      no climbing by rolling)'
+  vc.step75.x_end_m:
+    baseline: 0.82
+    mode: tol
+    tol: 0.03
+    tiers:
+    - quick
+    unit: m
+    source: 'slip/data/v330.jsonl step_75 (330 rpm + VNH5019, analyze.py gt_x_end 0.82, BLOCKED): a 75 mm step is taller than the 40 mm wheel radius (PROGRESS_LOG:
+      no climbing by rolling)'
+  vc.wind.drive_20ms.forward_m:
+    baseline: 0.92
+    mode: tol
+    tol: 0.08
+    tiers:
+    - quick
+    unit: m
+    source: 'results_wind2.log: 0.92 m in 4 s (ideal wheels then; motor model on here)'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.wind.drive_20ms.heading_change_deg:
+    baseline: 0.0
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results_wind2.log: 0 deg heading change'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.wind.drive_20ms.side_drift_mm:
+    baseline: 0.0
+    mode: tol
+    tol: 5.0
+    tiers:
+    - quick
+    unit: mm
+    source: 'results_wind2.log: drive 0.3 m/s with 37 N: 0 mm side drift'
+    note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
+      is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+  vc.wind.rest_10ms.drift_mm:
+    baseline: 0.0
+    mode: tol
+    tol: 2.0
+    tiers:
+    - quick
+    unit: mm
+    source: 'results_wind2.log (wind.py, force on base_footprint, 11 Dec): 0 mm drift at rest'
+  vc.wind.rest_10ms.max_roll_deg:
+    baseline: 0.0
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results_wind2.log: no measurable roll'
+  vc.wind.rest_20ms.drift_mm:
+    baseline: 0.0
+    mode: tol
+    tol: 2.0
+    tiers:
+    - quick
+    unit: mm
+    source: 'results_wind2.log (wind.py, force on base_footprint, 11 Dec): 0 mm drift at rest'
+  vc.wind.rest_20ms.max_roll_deg:
+    baseline: 0.0
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results_wind2.log: no measurable roll'
+  vc.wind.rest_30ms.drift_mm:
+    baseline: 0.0
+    mode: tol
+    tol: 2.0
+    tiers:
+    - quick
+    unit: mm
+    source: 'results_wind2.log (wind.py, force on base_footprint, 11 Dec): 0 mm drift at rest'
+  vc.wind.rest_30ms.max_roll_deg:
+    baseline: 0.0
+    mode: tol
+    tol: 0.5
+    tiers:
+    - quick
+    unit: deg
+    source: 'results_wind2.log: no measurable roll'
+  vc.wrench.lowmu_accel_mps2:
+    baseline: 1.637
+    mode: rel
+    tol: 0.35
+    tiers:
+    - quick
+    unit: m/s^2
+    source: hand formula (F - mu m g) / m = (83.2 - 0.4 x 14.96 x 9.81) / 14.96
+    pinned: true
+  vc.wrench.lowmu_disp_mm:
+    baseline: 20.0
+    mode: min
+    tiers:
+    - quick
+    unit: mm
+    source: 'regression-suite spec (11 Dec): prove the wrench is applied (bug 2: wind looked like pushing on nothing); 83.2 N > mu m g = 58.7 N on the C7 mu 0.4 patch'
+    pinned: true
+  yos.controllers_active:
+    baseline: 6
+    mode: eq
+    tiers:
+    - quick
+    source: robot spawned on yosemite_core, all controllers up
+    pinned: true
+  yos.log.process_died:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: 'bug 11 Dec: rock collision tiles without normals (PROGRESS_LOG: a fresh load shows 0 errors)'
+    pinned: true
+  yos.log.traceback:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: 'bug 11 Dec: rock collision tiles without normals (PROGRESS_LOG: a fresh load shows 0 errors)'
+    pinned: true
+  yos.log.world_custommeshshape:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: 'bug 11 Dec: rock collision tiles without normals (PROGRESS_LOG: a fresh load shows 0 errors)'
+    pinned: true
+  yos.log.world_submesh_ignored:
+    baseline: 0
+    mode: max
+    tiers:
+    - quick
+    source: 'bug 11 Dec: rock collision tiles without normals (PROGRESS_LOG: a fresh load shows 0 errors)'
+    pinned: true
+  yos.settle_dz_mm:
+    baseline: 5.0
+    mode: max
+    tiers:
+    - quick
+    unit: mm
+    source: 'robot settled: < 5 mm height change over 2 s after 6 s at rest'
+    pinned: true

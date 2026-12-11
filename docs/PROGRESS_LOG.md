@@ -1646,3 +1646,13 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
      - merged tilt results;
      - LB drive missing-case re-run;
      - wrapper rc fix.
+
+## 11 Dec 13:02 — Scope trimmed (user approved); deferred list created; correction on the Yosemite road gates
+- **Skipped for now** (full list with risks in `DEFERRED.md`):
+  - spring-load parts 1 and 2 (part 3 still applied after group 3, then soil A–C re-run);
+  - Gazebo RTF profiling trimmed from 22 runs to 6 (X_nosens, X_sens, X_s1, X_bullet, X_core, X_corefast; the full list is kept in rtf_opt/listX_full.txt);
+  - no further meadow or steep Yosemite route re-runs;
+  - the dead `ekf_time_align` option is left alone.
+- **Correction:** I told you the Yosemite road gates were still queued. They had already **finished at 11:23 and 11:48**; I missed them.
+  - **Both passed 7/7 goals** (ideal motor and JGB37-520 η0.297), about 15.8 s per goal, stability margin ≥ 33.7°.
+  - Final position error averages 0.17–0.18 m (none within 10 cm). This tracks the EKF drift found in the localisation review; that fix is being prepared.

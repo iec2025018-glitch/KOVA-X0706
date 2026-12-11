@@ -41,6 +41,8 @@ DRIVE_WALL = float(os.environ.get('DRIVE_WALL', 600))
 CMD_VX = float(os.environ.get('CMD_VX', 0.2))
 GT_EVERY = float(os.environ.get('GT_EVERY', 15))
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..'))
+from cmd_keepalive import CmdKeepAlive  # noqa: E402  /cmd_vel from a 50 Hz wall thread (gt() blocks on `gz model -p`)
 LOGS = os.path.join(HERE, 'logs')
 TCK = os.sysconf('SC_CLK_TCK')
 ME = os.getpid()
@@ -314,10 +316,13 @@ def main():
             res = None
             o0, c0, s0 = None, math.cos(g0['yaw']), math.sin(g0['yaw'])
         t_sim0 = n.now()
+        # NAV=0: drive /cmd_vel from CmdKeepAlive's 50 Hz wall thread. Publishing from this loop (every 0.5 s wall, plus
+        # gt()'s blocking `gz model -p`) starved swerve_driver's 0.5 s cmd_timeout. NAV=1: nav2 owns /cmd_vel.
+        ka = None
+        if not NAV:
+            ka = CmdKeepAlive(n.pub)
+            ka.set(vx=CMD_VX)
         while time.time() - w0 < DRIVE_WALL and not (res is not None and res.done()):
-            if not NAV:
-                t = Twist(); t.linear.x = CMD_VX
-                n.pub.publish(t)
             time.sleep(0.5)
             with lock:
                 rec = dict(wall=round(time.time() - w0, 1), sim=round(n.now() - t_sim0, 2))
@@ -339,8 +344,8 @@ def main():
                 rec['gt'] = [round(g['x'], 3), round(g['y'], 3), round(g['z'], 3), round(math.degrees(g['roll']), 1),
                              round(math.degrees(g['pitch']), 1)]
             traj.append(rec)
-        if not NAV:
-            n.pub.publish(Twist())
+        if ka is not None:
+            ka.set()
         rep['drive'] = win.stop()
         if res is not None:
             if res.done():
