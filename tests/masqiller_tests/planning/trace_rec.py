@@ -3,7 +3,7 @@
 
 Records (sim time t): ground truth (gz model pose, ~1 Hz wall), EKF pose (2 Hz), /cmd_vel_nav (2 Hz), the global plan
 (/plan, <= 1 Hz, every 4th pose), /motor_model/state (2 Hz: cmd, w_meas, tau_load, tau_avail, limited, temp_c,
-rollback) and, from /global_costmap/costmap, the max cost within 0.35 m of every gate goal (GOALS env, map frame from
+rollback; req = swerve_driver wheel request, steer = measured steering angles FL FR RL RR) and, from /global_costmap/costmap, the max cost within 0.35 m of every gate goal (GOALS env, map frame from
 the start pose X0 Y0 YAW0 env). Diagnosis only: no effect on the run.
 """
 import json
@@ -19,7 +19,7 @@ from nav_msgs.msg import OccupancyGrid, Odometry, Path
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
-from sensor_msgs.msg import PointCloud2
+from sensor_msgs.msg import JointState, PointCloud2
 from std_msgs.msg import String
 import numpy as np
 
@@ -52,6 +52,8 @@ class Rec(Node):
         s.create_subscription(Twist, '/cmd_vel_nav', s.on_cmd, 20)
         s.create_subscription(Path, '/plan', s.on_plan, 5)
         s.create_subscription(String, '/motor_model/state', s.on_motor, 20)
+        s.steer = None
+        s.create_subscription(JointState, '/joint_states', s.on_js, 20)
         q = QoSProfile(depth=1, reliability=QoSReliabilityPolicy.RELIABLE,
                        durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
         s.create_subscription(OccupancyGrid, '/global_costmap/costmap', s.on_cm, q)
@@ -91,6 +93,12 @@ class Rec(Node):
             pts.append((round(m.poses[-1].pose.position.x, 2), round(m.poses[-1].pose.position.y, 2)))
             s.w(dict(k='plan', t=t, n=len(m.poses), pts=pts))
 
+    def on_js(s, m):
+        d = dict(zip(m.name, m.position))
+        st = [d.get(n + '_steer_joint') for n in ('front_left', 'front_right', 'rear_left', 'rear_right')]
+        if None not in st:
+            s.steer = [round(a, 3) for a in st]
+
     def on_motor(s, m):
         t = s.due('motor', 0.5)
         if t is None:
@@ -100,8 +108,8 @@ class Rec(Node):
         except ValueError:
             return
         keep = {k: d.get(k) for k in ('cmd', 'w_meas', 'tau_load', 'tau_avail', 'grav', 'limited', 'temp_c',
-                                      'rollback', 'v_batt', 'att_src')}
-        s.w(dict(k='motor', t=t, **keep))
+                                      'rollback', 'v_batt', 'att_src', 'req')}
+        s.w(dict(k='motor', t=t, steer=s.steer, **keep))
 
     def on_cm(s, m):
         t = s.due('cm', 0.9)
