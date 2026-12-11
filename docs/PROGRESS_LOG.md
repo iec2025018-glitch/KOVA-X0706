@@ -1674,3 +1674,31 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - Likely cause: the load loop chases short rock-contact load spikes.
   - This goes on the controller-tuning list (load filter/deadband, speed-scheduled gains), not a blocker.
 - **Wrapper exit codes** fixed in 4 scripts. loc/chain_rerun3.sh is still running, so it is not touched yet.
+
+## 11 Dec 13:08 — Motor-aware slope limits for Nav2 (agent; verified: launch compiles, overlays parse); Rubicon motor gates re-queued
+- **Slope limits (grade along the direction of travel) for the JGB37-520 12 V 330 rpm**, at 11.1 V with rolling resistance 0.015:
+
+  | | η 0.297 | η 0.6 |
+  |---|---|---|
+  | Hold at standstill | 2.9° | 6.7° |
+  | Climb at 0.1 m/s | 2.6° | 6.1° |
+  | Climb at 0.3 m/s | 2.0° | 4.9° |
+  | Thermal continuous | 0.9° | 2.7° |
+  | Cap in any direction | 5.2° | 12.1° |
+
+- **Downhill:** reverse-drive braking holds about 15.6°. In the board's BRAKE/DISABLE modes only friction holds, about 1–2°.
+- **Validated against the sim:**
+  - the model predicts holds of 4.0° and 8.1° at sim conditions;
+  - the slope ladders agree (η0.297 fails at 5° and stalls at 10°; η0.6 climbs 5° and fails at 10°);
+  - every gate failure (14°, 6° dip, 10° ramp) is above these limits.
+- **Real-robot implication:** at η 0.297 the robot climbs only about 1.7° on packed dirt. The bench efficiency test decides which band is real.
+- **Why the planner took a 14° slope:** the layer scored "uphill" along the line from the robot to the cell when it was first seen, so a slope first seen side-on got almost no cost.
+  - The overlay now also caps the slope term in every direction. This gives up crossing steep slopes sideways.
+  - A proper direction-aware limit needs an MPPI critic that reads the elevation map; that is noted for later.
+- **Mechanism:**
+  - opt-in with `nav.launch.py motor_variant:=<variant>`, which merges `config/terrain_motor_<variant>.yaml` over the params file;
+  - runs without the argument are unchanged;
+  - the generator is `planning/slope_limits/motor_slope_limits.py`.
+- **Queued (`planning/rerun4/queue_prio.sh`, group-0 priority):** Rubicon gate with η0.6, then with η0.297, both with the overlay.
+  - η0.6: goal 4 should detour or fail quickly instead of rolling back.
+  - η0.297: expect fast "no path" failures wherever the grade exceeds about 2–3°.
