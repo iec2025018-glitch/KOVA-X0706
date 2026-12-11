@@ -2,3 +2,35 @@
 06:14:51 sim_gate: go (mem 10363 MB, sims running 2)
 06:14:51 gate go
 world up after 8s
+controllers active: 6/6
+--- probe
+probe skipped (run96: offset fix verification)
+--- wind_new
+wind: ApplyLinkWrench connected after 0.13 s
+wind diag rest_10ms: roll -0.000 -> -0.030 deg, z 0.0000 -> 0.0000 m, dy 0.00 mm
+wind diag rest_20ms: roll -0.000 -> -1.304 deg, z 0.0000 -> 0.0005 m, dy 0.04 mm
+wind diag rest_30ms: roll -0.000 -> -2.870 deg, z 0.0000 -> 0.0032 m, dy 0.28 mm
+wind diag drive: roll -1.332 deg at the end
+REPORT {"rest_10ms": {"force_N": 9.2, "drift_mm": 0.0, "roll_deg": -0.03, "max_roll_deg": 0.04}, "rest_20ms": {"force_N": 37.0, "drift_mm": 0.0, "roll_deg": -1.3, "max_roll_deg": 1.67}, "rest_30ms": {"force_N": 83.2, "drift_mm": 0.3, "roll_deg": -2.87, "max_roll_deg": 3.52}, "drive_0.3_wind_20ms": {"force_N": 37.0, "forward_m": 1.116, "side_drift_mm": 0.1, "heading_change_deg": -0.0}}
+./run96.sh: line 41: 121587 Segmentation fault         (core dumped) WORLD=$WN PYTHONPATH=$P:$PYTHONPATH timeout 1500 python3 $WF/wind_new.py 2>&1
+wind_new rc 139
+--- world log: ApplyLinkWrench lines
+(2026-12-11 06:14:54.229) [info] [ApplyLinkWrench.cc:209] Listening to instantaneous wrench commands in [/world/masqiller_test/wrench]
+(2026-12-11 06:14:54.229) [info] [ApplyLinkWrench.cc:220] Listening to persistent wrench commands in [/world/masqiller_test/wrench/persistent]
+(2026-12-11 06:14:54.229) [info] [ApplyLinkWrench.cc:231] Listening to wrench clear commands in [/world/masqiller_test/wrench/clear]
+(2026-12-11 06:14:54.229) [debug] [SystemManager.cc:80] Loaded system [gz::sim::systems::ApplyLinkWrench] for entity [1]
+(2026-12-11 06:15:17.871) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 06:15:35.740) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+(2026-12-11 06:15:38.666) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 06:15:57.285) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+(2026-12-11 06:16:00.399) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 06:16:19.112) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+(2026-12-11 06:16:22.358) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 06:16:38.059) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+applying-lines: 0
+cleanup: 120630 120631 120667 120764 120780 120782 120985 120988 120989 120990
+RUN96_DONE

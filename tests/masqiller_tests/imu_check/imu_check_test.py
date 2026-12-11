@@ -286,7 +286,6 @@ def gt_on_grid(gt, tg, off):
     r_off = np.array(off['xyz']); R_off = np.array(off['R'])
     p = gt[:, 1:4] + R @ r_off
     tm = 0.5 * (t[1:] + t[:-1]); v = np.diff(p, axis=0) / np.diff(t)[:, None]
-    ta = 0.5 * (tm[1:] + tm[:-1]); acc = np.diff(v, axis=0) / np.diff(tm)[:, None]
     # body rate: q_k^-1 q_k+1
     q0, q1 = q[:-1], q[1:]
     x0, y0, z0, w0 = -q0[:, 0], -q0[:, 1], -q0[:, 2], q0[:, 3]
@@ -298,7 +297,12 @@ def gt_on_grid(gt, tg, off):
     w_imu = w_body @ R_off                                   # R_off^T w per row
     qg = interp(tg, t, q); qg /= np.linalg.norm(qg, axis=1, keepdims=True)
     Rg = quat_to_mat(qg) @ R_off
-    a_w = interp(tg, ta, acc) + np.array([0, 0, G])
+    # anti-aliased GT acceleration: mean acceleration over each grid cell = (v(t+h) - v(t-h)) / 2h from the GT
+    # velocity (position differences between the ~1-8 ms gz pose stamps). Interpolating the raw second difference
+    # instead would sample the 50 Hz wheel-command impulse train phase-locked to the grid, i.e. alias exactly like
+    # the bug under test (found 11 Dec: it read -0.42 instead of -0.9 m/s^2 in the flat stop).
+    h = 0.5 * float(np.median(np.diff(tg)))
+    a_w = (interp(tg + h, tm, v) - interp(tg - h, tm, v)) / (2 * h) + np.array([0, 0, G])
     f = np.einsum('nji,nj->ni', Rg, a_w)
     return f, interp(tg, tm, w_imu), Rg, interp(tg, t, gt[:, 1:4])
 

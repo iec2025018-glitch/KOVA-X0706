@@ -1055,3 +1055,14 @@ RL then starts without asking again (memory: rl-start-condition).
 - Posts mapped accurately: centroid errors 0.4 cm and 1.2 cm. **0 phantom obstacles** (no occupied cells > 0.2 m from a real object).
 - **The 60 mm kerb and the 250 mm platform do not appear in the map at all** (0 cells). Both are below the A1M8 scan plane. That is why plain Nav2 drove onto the kerb (nav_base1); the depth-camera terrain layer is required for low obstacles.
 - Honest caveat: on flat ground wheel odometry is nearly perfect here (≤ 0.8 cm), so this run checks the mapping, not SLAM's ability to correct drift. The walled map (running since 06:14) and the Rubicon/Yosemite gates with motor model test that harder.
+
+## 11 Dec 06:45 — wind test FIXED and verified (A-group wind check)
+| wind | force | roll measured (peak) | hand estimate | drift |
+|---|---|---|---|---|
+| 10 m/s | 9.2 N | 0.03° (0.04°) | 0.36° | 0 mm |
+| 20 m/s | 37 N | 1.30° (1.67°) | 1.45° | 0 mm |
+| 30 m/s | 83.2 N | 2.87° (3.52°) | 3.27° | 0.3 mm |
+| driving 0.3 m/s + 20 m/s | 37 N | — | — | 0.1 mm side, 0° heading |
+- Within 10–12 % of the estimate at 20/30 m/s. At 10 m/s the suspension does not deflect (joint friction / spring preload hold small moments): plausible.
+- Fix 1: the wind acts at the body's centre of pressure, 0.28 m up (it was at ground level). Fix 2: reliable gz-transport publisher (`masqiller_tests/gz_wrench.py`) instead of one-shot `gz topic -p`. Fix 3: the script segfaulted at exit (rc 139, gz-transport + rclpy teardown) → clean shutdown then hard exit. Installed as `masqiller_tests/wind.py` (backups `results/wind.py.pre_windfix`, `.pre_offsetfix`).
+- Same reliable publisher now in `sysid/sim/gz_susp_grip.py` (queued in group 3), so its bench-day pull/drawbar forces can't be silently dropped. The old `a6/grip_test.py` slope emulation also pushed at ground level (no front/rear load transfer); it is superseded by the real tilted-slope ladders, so not re-run.

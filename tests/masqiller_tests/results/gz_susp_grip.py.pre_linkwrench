@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Gazebo "bench day" for the sysid validation (flat_grip world, robot heading +x). Runs the same procedures as
+PROCEDURES.md and writes the same CSV files the user fills in / records, into OUT (env, a folder):
+
+  susp_static.csv   S1 per-corner load steps: persistent -z force on the root link (= weights on the deck);
+                    corner load from the lift-joint axial force (the 'kitchen scale'), travel from the suspension
+                    joint (the 'ruler')
+  drop_<k>.csv      S2 drop tests: robot lifted 30 mm (set_pose) and released; /imu/a/data at 200 Hz
+  scrub.csv         G0 steering scrub: modules swept +-0.6 rad at standstill, steer joint effort (sim scrub torque)
+  pull_static.csv   G1 pull test, wheels held (velocity servo at 0): horizontal force ramped until the body slides
+  pull_kinetic.csv  G2 steady force levels above the breakaway force: body acceleration (F = mu_k W + m a)
+  drawbar.csv       G3 drive 0.3 m/s against a backward force k W: slip = 1 - v / (omega r)
+Env: WORLD, OUT."""
+import csv, json, math, os, subprocess, threading, time
+import rclpy
+from rclpy.node import Node
+from rclpy.parameter import Parameter
+from geometry_msgs.msg import Twist
+from sensor_msgs.msg import JointState, Imu
+from gz.transport import Node as GzNode
+from gz.msgs.pose_v_pb2 import Pose_V
+
+W_ = os.environ['WORLD']; OUT = os.environ['OUT']; os.makedirs(OUT, exist_ok=True)
+C = ['front_left', 'front_right', 'rear_left', 'rear_right']
+R = 0.040
+pose = {}; lock = threading.Lock()
+
+
+def on_pose(msg):
+    for p in msg.pose:
+        if p.name == 'masqiller':
+            q = p.orientation
+            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            t = msg.header.stamp.sec + msg.header.stamp.nsec * 1e-9
+            with lock:
+                pose.update(t=t, x=p.position.x, y=p.position.y, z=p.position.z, yaw=yaw, q=(q.w, q.x, q.y, q.z))
+            return
+
+
+gzn = GzNode(); gzn.subscribe(Pose_V, f'/world/{W_}/pose/info', on_pose)
+
+
+def wrench(fx=0.0, fy=0.0, fz=0.0):
+    subprocess.run(['gz', 'topic', '-t', f'/world/{W_}/wrench/clear', '-m', 'gz.msgs.Entity', '-p',
+                    'name: "masqiller::base_footprint" type: LINK'], timeout=10)
+    if fx or fy or fz:
+        subprocess.run(['gz', 'topic', '-t', f'/world/{W_}/wrench/persistent', '-m', 'gz.msgs.EntityWrench', '-p',
+                        f'entity {{name: "masqiller::base_footprint" type: LINK}} wrench {{force {{x: {fx} y: {fy} z: {fz}}}}}'],
+                       timeout=10)
+
+
+def set_pose(x, y, z, q):
+    w, qx, qy, qz = q
+    subprocess.run(['gz', 'service', '-s', f'/world/{W_}/set_pose', '--reqtype', 'gz.msgs.Pose', '--reptype', 'gz.msgs.Boolean',
+                    '--timeout', '3000', '--req',
+                    f'name: "masqiller", position: {{x: {x}, y: {y}, z: {z}}}, orientation: {{w: {w}, x: {qx}, y: {qy}, z: {qz}}}'],
+                   capture_output=True, timeout=10)
+
+
+rclpy.init()
+n = Node('sysid_gz', parameter_overrides=[Parameter('use_sim_time', value=True)])
+pub = n.create_publisher(Twist, '/cmd_vel', 10)
+js = {}; imu_log = []; imu_on = [False]
+
+
+def on_js(m):
+    t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+    for k, nm in enumerate(m.name):
+        js[nm] = (m.position[k] if k < len(m.position) else float('nan'), m.velocity[k] if k < len(m.velocity) else float('nan'),
+                  m.effort[k] if k < len(m.effort) else float('nan'))
+    js['_t'] = t
+
+
+def on_imu(m):
+    if imu_on[0]:
+        a, g = m.linear_acceleration, m.angular_velocity
+        imu_log.append((m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, a.x, a.y, a.z, g.x, g.y, g.z))
+
+
+n.create_subscription(JointState, '/joint_states', on_js, 50)
+n.create_subscription(Imu, '/imu/a/data', on_imu, 200)
+now = lambda: n.get_clock().now().nanoseconds * 1e-9
+end = time.time() + 120
+while (n.count_subscribers('/cmd_vel') == 0 or not js or not pose) and time.time() < end:
+    rclpy.spin_once(n, timeout_sec=0.1)
+snap = lambda: dict(pose)
+
+
+def run(sim_s, vx=0.0, cb=None, twist=True):
+    t = Twist(); t.linear.x = float(vx); t0 = now()
+    while now() - t0 < sim_s:
+        if twist: pub.publish(t)
+        rclpy.spin_once(n, timeout_sec=0.005)
+        if cb is not None and cb():
+            return True
+    return False
+
+
+def avg_js(sim_s, names, field):
+    acc = {k: [] for k in names}; t0 = now()
+    while now() - t0 < sim_s:
+        pub.publish(Twist()); rclpy.spin_once(n, timeout_sec=0.005)
+        for k in names:
+            acc[k].append(js[k][field])
+    return {k: sum(v) / len(v) for k, v in acc.items()}
+
+
+def write(name, rows):
+    with open(os.path.join(OUT, name), 'w') as f:
+        w = csv.writer(f); w.writerow(list(rows[0])); [w.writerow(list(r.values())) for r in rows]
+
+
+rep = {}
+run(3.0)
+start = snap(); rep['start'] = {k: round(v, 4) for k, v in start.items() if k != 'q'}
+# ---------------- S1 static load steps (deck weights)
+rows = []
+for F in (0, 20, 40, 60, 80, 100, 0):
+    wrench(fz=-float(F)); run(3.0)
+    s = avg_js(1.0, [f'{c}_suspension_joint' for c in C], 0); l = avg_js(1.0, [f'{c}_lift_joint' for c in C], 2)
+    for c in C:
+        rows.append(dict(added_n=F, corner=c, lift_effort_n=round(l[f'{c}_lift_joint'], 3),
+                         travel_m=round(s[f'{c}_suspension_joint'], 6)))
+wrench(); run(2.0)
+write('susp_static_raw.csv', rows); rep['static_rows'] = len(rows)
+# ---------------- S2 drop tests (30 mm), IMU 200 Hz
+for k in range(3):
+    p = snap(); imu_log.clear(); imu_on[0] = True
+    run(0.5); set_pose(p['x'], p['y'], p['z'] + 0.030, p['q']); run(3.0); imu_on[0] = False
+    with open(os.path.join(OUT, f'drop_{k}.csv'), 'w') as f:
+        f.write('# drop test: robot lifted 30 mm and released (set_pose); /imu/a/data (imu_a_link = base axes)\n')
+        f.write('time_s,ax,ay,az,gx,gy,gz\n')
+        for r in imu_log: f.write(','.join(f'{v:.6f}' for v in r) + '\n')
+    run(1.0)
+rep['drops'] = 3
+# ---------------- G0 steering scrub at standstill (sim scrub torque for the stepper effort_scale)
+# The driver steers every module along the commanded velocity; a 0.3 mm/s twist (wheel 0.0075 rad/s, standstill)
+# swept in direction 0 -> +0.6 -> -0.6 -> 0 rad at 0.6 rad/s turns the modules on the spot.
+rows = []
+for k in range(80):
+    ph = k / 80 * 4.0; a = 0.6 * (ph if ph < 1 else (2 - ph if ph < 3 else ph - 4))
+    tw = Twist(); tw.linear.x = 3e-4 * math.cos(a); tw.linear.y = 3e-4 * math.sin(a)
+    t0 = now()
+    while now() - t0 < 0.05:
+        pub.publish(tw); rclpy.spin_once(n, timeout_sec=0.005)
+    rows.append(dict(t=round(now(), 3), cmd=round(a, 4), **{f'{c}_pos': round(js[f'{c}_steer_joint'][0], 5) for c in C},
+                     **{f'{c}_vel': round(js[f'{c}_steer_joint'][1], 5) for c in C},
+                     **{f'{c}_eff': round(js[f'{c}_steer_joint'][2], 4) for c in C}))
+tw = Twist(); tw.linear.x = 3e-4; run(2.0, 3e-4); run(1.0)
+write('scrub.csv', rows)
+# ---------------- G1 pull test, wheels held: ramp until the body slides (3 pulls)
+Wt = None
+rows = []
+for k in range(3):
+    p0 = snap(); run(1.0)
+    F = 0.0; slid = False; t_last = now(); x_hist = []
+    while F < 200:
+        F += 2.0; wrench(fx=F)
+        a = snap(); run(0.25); b = snap()
+        v = (b['x'] - a['x']) / max(b['t'] - a['t'], 1e-6)
+        x_hist.append((F, v))
+        if v > 0.004 and len(x_hist) > 2 and x_hist[-2][1] > 0.002:
+            slid = True; break
+    wrench(); run(1.5)
+    rows.append(dict(pull=k, peak_n=round(x_hist[-2][0], 2), slid=slid))
+    set_pose(p0['x'], p0['y'], p0['z'] + 0.002, p0['q']); run(2.0)
+write('pull_static_raw.csv', rows)
+# ---------------- G2 kinetic: force levels above breakaway, acceleration from the pose
+Fb = sum(r['peak_n'] for r in rows) / len(rows); rows = []
+for f in (1.05, 1.15, 1.25, 1.35):
+    p0 = snap(); wrench(fx=f * Fb); ts, xs = [], []
+    t0 = now()
+    while now() - t0 < 1.2:
+        run(0.05); s = snap(); ts.append(s['t']); xs.append(s['x'])
+    wrench(); run(1.5)
+    # x(t) = x0 + v0 t + a t^2 / 2 over the last 0.8 s
+    import numpy as np
+    tt = np.array(ts[-16:]) - ts[-16]; xx = np.array(xs[-16:])
+    c2 = np.polyfit(tt, xx, 2)
+    rows.append(dict(force_n=round(f * Fb, 2), accel_mps2=round(2 * c2[0], 4)))
+    set_pose(p0['x'], p0['y'], p0['z'] + 0.002, p0['q']); run(2.0)
+write('pull_kinetic_raw.csv', rows)
+# ---------------- G3 drawbar pull vs slip, 0.3 m/s
+rows = []
+Wn = 14.96 * 9.81
+for k in (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60):
+    wrench(fx=-k * Wn); run(1.5, 0.3)
+    a = snap(); om = []; t0 = now()
+    while now() - t0 < 2.0:
+        run(0.02, 0.3); om.append(sum(js[f'{c}_wheel_joint'][1] for c in C) / 4)
+    b = snap(); v = (b['x'] - a['x']) / max(b['t'] - a['t'], 1e-6); w = sum(om) / len(om)
+    rows.append(dict(pull_n=round(k * Wn, 2), body_speed_mps=round(v, 5), wheel_speed_rads=round(w, 4)))
+    if v < -0.02:
+        break
+wrench(); run(1.0, 0.0)
+write('drawbar_raw.csv', rows)
+print('REPORT ' + json.dumps(rep), flush=True)
+os._exit(0)

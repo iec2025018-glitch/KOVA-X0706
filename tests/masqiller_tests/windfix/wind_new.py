@@ -90,3 +90,11 @@ try:
 finally:
     WR.clear(); ka.set()      # never leave a wind or a drive command on: sim_vc runs further tests in the same world
 print('REPORT ' + json.dumps(rep))
+# Teardown: gz-transport (python) + rclpy segfault together at interpreter exit (rc 139, seen 11 Dec run96) even with
+# every gz subscription closed. The REPORT is complete, so close what we opened and leave without interpreter teardown.
+sys.stdout.flush(); sys.stderr.flush()
+try:
+    WR.close(); n.destroy_node(); rclpy.shutdown()
+except Exception:
+    pass
+os._exit(0)
