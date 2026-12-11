@@ -16,6 +16,23 @@ re-aligned to 0 deg (the driver's width feed-forward leaves them at +-90 deg, ho
 10 mm clearance, (3) a placement check after the settle (on the board, roll within 5 deg of the slope, no wheel at
 floor level) prints PLACE and fails the row instead of driving, (4) a per-trial trace in traces/probe_<TAG>_<motor>_
 <trial>.csv (pose, wheel heights, width, lifts, steering, wheel speeds, guard) so a non-moving row can be diagnosed.
+
+11 Dec (probe4) fixes after the probe3 review:
+ - BMS latch: in probe3 the spawn's motor model cut its battery (phantom wheel load, fixed in motor_model.py) between
+   side20_narrow_h80 and side20_home_h0; every later m330 row had no drive (x 0.0 / 0.002 / 0.0) while the fresh
+   eta06 node drove the same rows. Now a cut found before a trial restarts the motor model (same variant, fresh
+   battery) and a cut DURING a trial makes the row outcome 'bms_cut' (invalid, never ok). Column 'outcome' added.
+ - side placement: narrow + 80 mm on the 20 deg board rests STATIC at body roll 26.4 deg (probe3, both motors, 3 s
+   unchanged; 15 deg board: 19.8). That is the sprung suspension leaning ~0.32 x slope on the downhill springs, not a
+   bad placement and not a tip (URDF tip model, sprung: narrow + 80 mm tips at 23.5 deg SLOPE). The old check
+   (|roll - slope| < 5) failed it. Placement is now: on the board, no wheel at floor level, roll settled (< 0.3 deg
+   change over the last 1 s of the settle), roll - slope in [-3, +10] (lean) and roll < 45. If the stability guard
+   already says 'stop' at rest (its body-roll margin was -2.9 deg here) the row is driven anyway (the guard holds it)
+   and its outcome is 'guard_stop': an expected stop beyond the guard limit, not a placement failure.
+ - tip / fall / off-course: a row is ok only if peak |pitch| < 35 and peak |roll| < max(35, slope + 15) deg and the
+   robot stays on the course. slope5 eta06 in probe3 drove over the free top edge of the 5 deg board (x 2.215),
+   pitched to 90 deg and still counted (x > 1.7). Slope rows now stop driving once x >= 1.85 (front wheels ~0.2 m
+   short of the edge); x_end must stay < 2.215.
 """
 import csv
 import json
@@ -27,7 +44,7 @@ import time
 import rclpy
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from rig import Rig, spin_bg, start, stop, ours, C  # noqa: E402
+from rig import Rig, spin_bg, stop, C, motor_pids, restart_motor_model  # noqa: E402
 
 BOARD_W = 1.22                                   # C2 board width (validation_courses generator)
 TRACE_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'traces')
@@ -52,36 +69,14 @@ MOTORS = [m for m in os.environ.get('MOTORS', 'spawn,jgb37_520_12v_330rpm_eta06'
 LABEL = {'spawn': 'm330', 'jgb37_520_12v_330rpm_eta06': 'm330_eta06'}
 
 
-def motor_pids():
-    out = []
-    for d in os.listdir('/proc'):
-        if d.isdigit():
-            try:
-                cl = open(f'/proc/{d}/cmdline', 'rb').read()
-            except OSError:
-                continue
-            if b'motor_model.py' in cl and b'ros2' not in cl.split(b'\0')[0] and ours(int(d)):
-                out.append(int(d))
-    return out
+def swap_motor(variant, name=None):
+    """stop the running motor_model (verified PIDs, our domain + partition) and start one with `variant`
+    ('' = the yaml default, as the spawn's node)"""
+    return restart_motor_model(variant, name or f'motor_{LABEL.get(variant, variant or "m330")}')
 
 
-def swap_motor(variant):
-    import signal
-    for q in motor_pids():                     # the spawn's motor_model (our domain + partition only)
-        try:
-            os.kill(q, signal.SIGINT)
-        except OSError:
-            pass
-    t0 = time.time()
-    while motor_pids() and time.time() - t0 < 5:
-        time.sleep(0.2)
-    for q in motor_pids():
-        try:
-            os.kill(q, signal.SIGKILL)
-        except OSError:
-            pass
-    return start(['ros2', 'run', 'swerve_sim_env', 'motor_model.py', '--ros-args', '-p', 'use_sim_time:=true',
-                  '-p', f'variant:={variant}'], f'motor_{LABEL.get(variant, variant)}')
+SLOPE_EDGE = 1.0 + 1.22 * math.cos(math.radians(5.0))   # C1 slope boards: low edge x 1.0, free top edge (drop)
+SLOPE_STOP_X = 1.85                                       # stop driving here: front wheels ~0.2 m short of the edge
 # name: (start x, y, z, width, lift, vx, seconds, kind, param)
 TRIALS = {
     'step30_h0': (0.0, -2.5, 0.12, 0.0, 0.0, 0.2, 14, 'step', 0.030),
@@ -121,7 +116,8 @@ def main():
     w = csv.writer(f)
     if new:
         w.writerow(['motor', 'trial', 'kind', 'param', 'width', 'lift', 'x_end', 'y_drift', 'progress_ok', 'peak_roll_deg',
-                    'peak_pitch_deg', 'min_margin_deg', 'guard_states', 'max_front_wheel_z', 'min_wheel_z', 'wall_s'])
+                    'peak_pitch_deg', 'min_margin_deg', 'guard_states', 'max_front_wheel_z', 'min_wheel_z', 'wall_s',
+                    'outcome'])
     own = None
     for mv in MOTORS:
       MOTOR = LABEL.get(mv, mv)
@@ -134,6 +130,15 @@ def main():
           x, y, z, wd, h, vx, sec, kind, prm = TRIALS[n]
           w0 = time.time()
           rig.cmd()
+          if rig.battery()[2]:                       # latched BMS cut (11 Dec probe3): fresh motor model, same variant
+              print('BMS CUT before', MOTOR, n, rig.battery(), '-> motor model restarted', flush=True)
+              stop(own)
+              rig.ms = {}
+              own = swap_motor('' if mv == 'spawn' else mv)
+              t_w = time.time()
+              while not rig.ms and time.time() - t_w < 60:
+                  time.sleep(0.2)
+              rig.sleep(3.0, lambda _: rig.cmd())
           rig.set_pose(-3.0, y, 0.15 + max(rig.lifts()), 0.0)          # park off the course while reconfiguring (flat floor)
           rig.sleep(1.0)
           rig.set_config(wd, h)
@@ -145,14 +150,23 @@ def main():
               rig.set_pose(x, y, z + h, 0.0)             # base_footprint is the lift-0 contact plane
           rig.sleep(4.0, lambda _: rig.cmd())
           g0 = rig.gt()
-          st = dict(roll=0.0, pitch=0.0, margin=90.0, states=set(), fz=-9.0, minz=9.0)
+          st = dict(roll=0.0, pitch=0.0, margin=90.0, states=set(), fz=-9.0, minz=9.0, bms=False, stopped_at=None)
           placed = True
+          guard0 = None
           if kind == 'side':
+              rig.sleep(1.0, lambda _: rig.cmd())
+              g1 = rig.gt()
               wh0 = rig.wheels() or [(0, 0, 0)] * 4
-              r0 = math.degrees(g0['rpy'][0])
-              placed = abs(r0 - prm) < 5.0 and min(p[2] for p in wh0) > 0.06 and abs(g0['y'] - y) < 0.10
-              print('PLACE', MOTOR, n, 'ok' if placed else 'FAILED', f'roll {r0:.1f} (slope {prm})',
-                    f'y {g0["y"] - y:+.3f}', 'wheel z', [round(p[2], 3) for p in wh0], flush=True)
+              r0, r1 = math.degrees(g0['rpy'][0]), math.degrees(g1['rpy'][0])
+              lean = r1 - prm
+              settled = abs(r1 - r0) < 0.3
+              placed = (settled and -3.0 <= lean <= 10.0 and abs(r1) < 45.0 and min(p[2] for p in wh0) > 0.06
+                        and abs(g1['y'] - y) < 0.10)
+              guard0 = rig.guard_state
+              g0 = g1
+              print('PLACE', MOTOR, n, 'ok' if placed else 'FAILED', f'roll {r1:.1f} (slope {prm}, lean {lean:+.1f},',
+                    f'settled {settled})', f'y {g1["y"] - y:+.3f}', 'wheel z', [round(p[2], 3) for p in wh0],
+                    f'guard {guard0} margin {rig.margin}', flush=True)
           os.makedirs(TRACE_DIR, exist_ok=True)
           tf_ = open(os.path.join(TRACE_DIR, f"probe_{os.environ.get('TAG', 'x')}_{MOTOR}_{n}.csv"), 'w', newline='')
           tw = csv.writer(tf_)
@@ -179,8 +193,14 @@ def main():
                              sum(1 for v in (MS.get('limited') or []) if v)])
 
           def cb(_):
-              rig.cmd(vx)
               g = rig.gt()
+              if kind == 'slope' and g and (st['stopped_at'] is not None or g['x'] >= SLOPE_STOP_X):
+                  st['stopped_at'] = st['stopped_at'] or round(g['x'], 3)
+                  rig.cmd()                              # crest: do not drive over the free top edge
+              else:
+                  rig.cmd(vx)
+              if rig.battery()[2]:
+                  st['bms'] = True
               if g:
                   st['roll'] = max(st['roll'], abs(math.degrees(g['rpy'][0])))
                   st['pitch'] = max(st['pitch'], abs(math.degrees(g['rpy'][1])))
@@ -206,17 +226,37 @@ def main():
           g = rig.gt()
           # side: the robot must stay ON the board (no wheel down at floor level, small downhill drift); before
           # 11 Dec 10:20 a robot that slid off the board onto the floor and drove 1.2 m along it counted as a pass
-          ok = {'step': g['x'] > 2.2, 'ditch': g['x'] > 1.6,
-                'side': placed and g['x'] - g0['x'] > 1.2 and st['minz'] > 0.06 and abs(g['y'] - y) < 0.25,
-                'gap': g['x'] > 2.2, 'slope': g['x'] > 1.7}[kind]
+          reached = {'step': g['x'] > 2.2, 'ditch': g['x'] > 1.6,
+                     'side': placed and g['x'] - g0['x'] > 1.2 and st['minz'] > 0.06 and abs(g['y'] - y) < 0.25,
+                     'gap': g['x'] > 2.2, 'slope': 1.7 < g['x'] < SLOPE_EDGE}[kind]
+          # a tip / fall is never a pass (probe3 slope5 eta06: over the edge, pitch 90 deg, counted ok)
+          roll_lim = max(35.0, (prm if kind == 'side' else 0.0) + 15.0)
+          tipped = st['pitch'] >= 35.0 or st['roll'] >= roll_lim
+          if rig.battery()[2]:
+              st['bms'] = True
+          ok = reached and not tipped and not st['bms']
+          if st['bms']:
+              outcome = 'bms_cut'                        # no drive power: invalid row
+          elif not placed:
+              outcome = 'place_failed'
+          elif tipped:
+              outcome = 'tip'
+          elif ok:
+              outcome = 'ok'
+          elif guard0 == 'stop' or (kind == 'side' and 'stop' in st['states'] and g['x'] - g0['x'] < 0.05):
+              outcome = 'guard_stop'                     # beyond the guard's limit at rest: expected stop
+          else:
+              outcome = 'fail'
           row = [MOTOR, n, kind, prm, wd, h, round(g['x'], 3), round(g['y'] - y, 3), int(ok), round(st['roll'], 1),
                  round(st['pitch'], 1), round(st['margin'], 1), '|'.join(sorted(st['states'])), round(st['fz'], 3),
-                 round(st['minz'], 3), round(time.time() - w0, 1)]
+                 round(st['minz'], 3), round(time.time() - w0, 1), outcome]
           w.writerow(row); f.flush()
           print('ROW', row, flush=True)
     rig.cmd()
     stop(own)
-    rclpy.try_shutdown()
+    f.close()
+    sys.stdout.flush(); sys.stderr.flush()
+    os._exit(0)                                          # no interpreter teardown (gz.transport / rclpy exit crashes)
 
 
 if __name__ == '__main__':

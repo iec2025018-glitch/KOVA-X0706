@@ -8,7 +8,14 @@ corner_leveler + lift_arbiter, mission_bt with waypoints to the finish) and reco
 the goal, the mission fails, the robot tips / falls, or the budget runs out.
 Modes: anticipatory | reactive | fixed_home (w 0, h 0) | fixed_narrow_high (w -0.10, h 0.08). In fixed modes the
 BT still runs (navigation, margin-critical stop-and-lower, recovery): "fixed configuration + safety layer".
-Env: RUNS "mode:rep,mode:rep,..." (default one of each), BUDGET (sim s, 300), OUT (csv)
+Env: RUNS "mode:rep,mode:rep,..." (default one of each), BUDGET (sim s, 300), OUT (csv), FRESH_BATTERY (1)
+
+11 Dec (mix2 INVALID): the drive died 8.7 s into the first run and stayed dead for the whole campaign. Cause: the
+motor model's battery BMS cut (latched for the node's life; V = 0 to every motor) after a phantom wheel load
+(motor_model.py current not bounded by the supply voltage, fixed there). Now (1) every run starts on a fresh motor
+model (FRESH_BATTERY=1: same SoC for every mode, no latch carried over), (2) battery voltage / SoC / BMS cut are in
+the trace, (3) a BMS cut ends the run with outcome 'bms_cut' (invalid, never a success), (4) the process ends with
+os._exit after the CSV is flushed (the gz.transport pybind callback aborted the interpreter at exit: rc 134).
 """
 import csv
 import json
@@ -23,7 +30,7 @@ from geometry_msgs.msg import Twist
 from std_msgs.msg import Float64MultiArray, String
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from rig import Rig, spin_bg, start, stop, qrot  # noqa: E402
+from rig import Rig, spin_bg, start, stop, qrot, restart_motor_model  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 OUT = os.environ.get('OUT', os.path.join(HERE, 'results', 'mixed.csv'))
@@ -84,6 +91,14 @@ def run(rig, watch, mode, rep, writer, tracedir):
     dx, dy, dyaw = rnd.uniform(-0.01, 0.01), rnd.uniform(-0.01, 0.01), math.radians(rnd.uniform(-1, 1))
     w0, h0 = START_CFG[mode]
     w_wall = time.time()
+    rig.cmd()
+    if os.environ.get('FRESH_BATTERY', '1') == '1':
+        rig.ms = {}
+        restart_motor_model(name='motor_restart', tag=f'{tag}_{os.environ.get("TAG", "x")}')
+        t_w = time.time()
+        while not rig.ms and time.time() - t_w < 60:
+            rig.cmd(); time.sleep(0.2)
+        print('motor model restarted' if rig.ms else 'MOTOR MODEL RESTART: no /motor_model/state', rig.battery(), flush=True)
     # 1) park behind the start and set the start configuration (fixed policy, no BT)
     rig.cmd()
     rig.set_pose(-0.9, 0.0, DECK + 0.14 + max(rig.lifts()), 0.0)
@@ -112,8 +127,9 @@ def run(rig, watch, mode, rep, writer, tracedir):
     tw = csv.writer(tr)
     tw.writerow(['t', 'x', 'y', 'z', 'roll', 'pitch', 'yaw', 'wl', 'wr', 'l_fl', 'l_fr', 'l_rl', 'l_rr', 'margin', 'guard',
                  'tgt_w', 'tgt_h', 'v_lim', 'flags', 'caps', 'branch', 'states', 'slip_max', 'vx_cmd', 'vy_cmd',
-                 'belly_rock', 'gap_clear'])
-    S = dict(done=None, branch=None, min_belly=9.0, min_gap=9.0, last_x=0.0, t_finish=None)
+                 'belly_rock', 'gap_clear', 'v_batt', 'soc', 'bms_cut'])
+    S = dict(done=None, branch=None, min_belly=9.0, min_gap=9.0, last_x=0.0, t_finish=None, vmin=None,
+             soc0=rig.battery()[1], bms=0)
 
     def cb(_):
         t = rig.now() - t0
@@ -156,7 +172,13 @@ def run(rig, watch, mode, rep, writer, tracedir):
                        rs.get('height'), rs.get('speed_limit'), '|'.join(rs.get('flags') or []),
                        '|'.join(rs.get('caps') or []), S['branch'], '|'.join(ws.get('states') or []),
                        round(max(slips), 3) if slips else None, round(watch.cmd[0], 3), round(watch.cmd[1], 3),
-                       None if belly is None else round(belly, 4), None if gapc is None else round(gapc, 4)])
+                       None if belly is None else round(belly, 4), None if gapc is None else round(gapc, 4)]
+                    + list(rig.battery()))
+        vb, _, cut = rig.battery()
+        if vb is not None:
+            S['vmin'] = vb if S['vmin'] is None else min(S['vmin'], vb)
+        if cut:
+            S['bms'] = 1; S['done'] = 'bms_cut'; return False      # drive has no power: the run is invalid
         if abs(math.degrees(r)) > 50 or abs(math.degrees(pch)) > 50:
             S['done'] = 'tip'; return False
         if g['z'] < 0.12:
@@ -203,7 +225,8 @@ def run(rig, watch, mode, rep, writer, tracedir):
     bt_events = [e['event'] for (_, k, e) in ev if k == 'bt' and isinstance(e, dict) and 'event' in e]
     n = lambda kind: sum(1 for e in bt_events if e.get('e') == kind)  # noqa: E731
     wait_total = sum((e.get('d') or {}).get('waited', 0) for e in bt_events if e.get('e') == 'config_done')
-    row = dict(mode=mode, rep=rep, outcome=S['done'], success=int(S['done'] == 'goal' or (S['t_finish'] is not None and S['done'] != 'tip')),
+    row = dict(mode=mode, rep=rep, outcome=S['done'],
+               success=int(S['done'] == 'goal' or (S['t_finish'] is not None and S['done'] not in ('tip', 'fell', 'bms_cut'))),
                t_finish=None if S['t_finish'] is None else round(S['t_finish'], 1),
                x_end=round(f(rows[-1]['x']), 2) if rows else None,
                min_margin=round(min(margins), 1) if margins else None,
@@ -216,7 +239,9 @@ def run(rig, watch, mode, rep, writer, tracedir):
                margin_crit=n('margin_critical'), impassable=n('impassable'),
                guard_slow_s=round(0.1 * sum(1 for r in rows if r['guard'] in ('slow', 'no_swing', 'no_spin')), 1),
                guard_stop_s=round(0.1 * sum(1 for r in rows if r['guard'] in ('stop', 'back_out')), 1),
-               wall_s=round(time.time() - w_wall, 1))
+               wall_s=round(time.time() - w_wall, 1),
+               bms_cut=S['bms'], v_batt_min=None if S['vmin'] is None else round(S['vmin'], 3),
+               soc_start=None if S['soc0'] is None else round(S['soc0'], 4))
     for k, (a, b) in WINDOWS.items():
         sel = lambda r, a=a, b=b: f(r['x']) is not None and a - 0.35 <= f(r['x']) <= b + 0.35
         row[f'{k}_roll'] = peak('roll', sel)
@@ -257,7 +282,10 @@ def main():
         except Exception as e:  # noqa: BLE001
             print('RUN FAILED', mode, rep, repr(e), flush=True)
     rig.cmd()
-    rclpy.try_shutdown()
+    fh.close()
+    sys.stdout.flush(); sys.stderr.flush()
+    # no interpreter teardown: the gz.transport pose callback raised inside pybind11 during it and aborted (rc 134)
+    os._exit(0)
 
 
 if __name__ == '__main__':

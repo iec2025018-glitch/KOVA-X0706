@@ -1711,3 +1711,22 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **slope_gff.sh** replaced by a stub (full version in slope_gff_full.sh).
 - **sysid tooling check passed:** postprocess ran offline on the sysid_truth run, A 52 rows, B 38/38 within 2σ, C 1 row.
 - **Already done:** spin_gate (finished 10:01), rock_hit2, ode_meadow. The keep-alive slope run has its 330 rpm case done (12:40); the η0.6 case is queued.
+
+## 11 Dec 13:16 — Reconfig fixes (agent; verified test_board_mode 19/19, re-run queued): a motor-model bug that silently cut all motor power
+- **mix2 / probe3 m330 cause: the battery model's BMS cut-off latched and removed power from all 4 motors for the rest of the sim.** It was not the board-mode code.
+  - motor_model allowed currents far above what a 12.3 V supply can drive when a wheel turned against its request or its joint speed spiked: up to 190 W per wheel against about 16 W that is physically possible.
+  - About 400 W for 1 s tripped the 3.3 V/cell cut-off, and the cut was silent (no log line).
+  - **Fix (13:12):** current is clamped to what the supply can drive at the real wheel speed.
+  - rc 134 was a separate gz.transport abort at Python exit, fixed with `os._exit`.
+- **Harness fixes:**
+  - mix gets a fresh motor model per run, battery fields in its traces, and a cut ends the run as invalid;
+  - probe restarts the motor model if a cut is found before a row.
+- **side20_narrow_h80:** not a placement failure. The suspension leans about 0.32 × slope (26.4° roll on the 20° board) and the guard reads "stop" at rest, so the row is relabelled `guard_stop`, an expected stop.
+- **slope5:** a row now passes only if peak pitch < 35° and the robot stays on the course. Driving stops before the board's top edge.
+- **Queued:** reconfig_bt/rerun4.sh (probe4 = 5 rows × 2 motors, then mix3).
+- **Open question, audit agent dispatched:** the cut was silent, so **other motor-model runs today may also have been hit.** Under suspicion:
+  - Rubicon η0.297 3/10 (stuck in the dip);
+  - loc ramp1 stall;
+  - slope ladders, RQ2, LB, encoders.
+
+  The agent is also reviewing the clamp physics and adding a warning log for cuts.

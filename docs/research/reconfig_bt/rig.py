@@ -102,6 +102,43 @@ def children(pid):
     return out
 
 
+def motor_pids():
+    """PIDs of motor_model.py nodes in our ROS domain + GZ partition (the python process, not a `ros2 run` wrapper)."""
+    out = []
+    for d in os.listdir('/proc'):
+        if d.isdigit():
+            try:
+                cl = open(f'/proc/{d}/cmdline', 'rb').read()
+            except OSError:
+                continue
+            if b'motor_model.py' in cl and b'ros2' not in cl.split(b'\0')[0] and ours(int(d)):
+                out.append(int(d))
+    return out
+
+
+def restart_motor_model(variant='', name='motor_restart', tag=None):
+    """Fresh battery / motor state (11 Dec, mix2): stop the running motor_model (our domain + partition only, verified
+    PIDs: SIGINT, then SIGKILL) and start a new one with the yaml default config (variant '' = the yaml default, as
+    the spawn's node). The motor model's BMS cut latches for the node's life, so without this one cut silently kills
+    the drive for every later run of a campaign. Returns the new process (stop() it at the end)."""
+    for sig, wait in ((signal.SIGINT, 5.0), (signal.SIGKILL, 2.0)):
+        pids = motor_pids()
+        if not pids:
+            break
+        for q in pids:
+            try:
+                os.kill(q, sig)
+            except OSError:
+                pass
+        t0 = time.time()
+        while motor_pids() and time.time() - t0 < wait:
+            time.sleep(0.2)
+    cmd = ['ros2', 'run', 'swerve_sim_env', 'motor_model.py', '--ros-args', '-p', 'use_sim_time:=true']
+    if variant:
+        cmd += ['-p', f'variant:={variant}']
+    return start(cmd, name, tag)
+
+
 class Rig(Node):
     def __init__(self, name='reconf_rig', gt_odom=False):
         super().__init__(name, parameter_overrides=[Parameter('use_sim_time', value=True)])
@@ -127,6 +164,8 @@ class Rig(Node):
         self.create_subscription(String, '/terrain/wheel_states', self.on_ws, 10)
         self.create_subscription(String, '/reconfig/status', lambda m: self._set('reconf', m.data, True), 10)
         self.create_subscription(String, '/bt/status', lambda m: self._set('bt', m.data, True), 10)
+        self.ms = {}                           # latest /motor_model/state (battery, BMS cut, temperatures, limits)
+        self.create_subscription(String, '/motor_model/state', self.on_ms, 10)
         self.gz = GzNode()
         self.gz.subscribe(Pose_V, f'/world/{WORLD}/pose/info', self.on_pose)
         self.gt_odom = gt_odom
@@ -156,6 +195,17 @@ class Rig(Node):
         q = m.orientation
         r, p, _ = q2rpy(q.w, q.x, q.y, q.z)
         self.imu = (r, p, m.angular_velocity.x, m.angular_velocity.y)
+
+    def on_ms(self, m):
+        try:
+            self.ms = json.loads(m.data)
+        except ValueError:
+            pass
+
+    def battery(self):
+        """(v_batt, soc, bms_cut) from the motor model; (None, None, None) without one"""
+        ms = self.ms
+        return ms.get('v_batt'), ms.get('soc'), ms.get('bms_cut')
 
     def on_ws(self, m):
         try:
