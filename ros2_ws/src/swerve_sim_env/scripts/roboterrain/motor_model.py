@@ -18,6 +18,24 @@ Parameters: config (path of motor_model.yaml), variant (overrides the yaml `vari
               locked  gearbox jam / shorted motor: the wheel is held at 0 rad/s (servo effort cap 1.5 N m = the
                       sliding torque mu N r, i.e. it skids); the driver still pushes stall current into it
             Faulted wheels are left out of the common load share (3 motors carry the traction load).
+            board_mode_topic ('/board/output_mode', '' = off), board_mode_timeout (0.25 s): see below.
+
+Board output stage (11 Dec 2026). in /board/output_mode std_msgs/String, published by masqiller_safety teensy_sim.py
+(the Teensy drive board's own SafetyCore + host-link mirror): 'DRIVE' | 'BRAKE' | 'DISABLE' for all four wheels, or
+four comma-separated tokens FL,FR,RL,RR. No message, or none for board_mode_timeout -> DRIVE for every wheel: the
+DRIVE path is the unchanged model below (bit-identical to the model without this input), so every campaign that runs
+without the safety stack is unaffected.
+  DRIVE    the VNH5019 is driven by the board's speed PI (a 0 target = active reverse-voltage braking): Motor.step.
+  BRAKE    INA = INB = 0, low sides on (teensy_drive main.cpp vnh_brake): terminals shorted. Motor.passive: only the
+           back-EMF current I = -Ko w / R flows (nothing from the battery: the short returns no power), the wheel is
+           slowed by Ko (Ko w / R) + Coulomb friction Ko I0 (+ the viscous cv term) + the load, and the velocity
+           servo is commanded the resulting decaying speed (not 0). A stopped shorted motor makes no torque: at
+           standstill only friction (Ko I0) holds a load; a larger one turns the wheel.
+  DISABLE  VNH EN/DIAG low (DIAG fault) or motor power cut (hardware E-stop contactor): terminals open, I = 0, the
+           wheel coasts against friction and load only.
+The friction in BRAKE / DISABLE uses fr()'s I0 and cv as exact Coulomb friction with stiction (fr()'s tanh smoothing
+through 0 is for the driven case; without a drive it would let any load creep the wheel). Like step()'s reverse-drive
+torque, the back-driven gearbox loss (1/eta) is NOT added to the brake torque (conservative: weakest braking).
 
 Model (per wheel, gearbox-output quantities; N ratio, eta gearbox efficiency, T winding temperature)
   R(T)  = R25 (1 + a_cu (T - 25)) + R_driver         Kt(T) = Kt25 (1 + a_mag (T - 25)),  Ko = Kt N
@@ -49,11 +67,12 @@ import yaml
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import BatteryState, Imu, JointState
-from std_msgs.msg import Bool, Float64MultiArray, String
+from std_msgs.msg import Float64MultiArray, String
 from rclpy.qos import QoSProfile, DurabilityPolicy
 
 KGCM = 0.0980665          # N m per kg.cm
 RPM = 2 * math.pi / 60
+DRIVE, BRAKE, DISABLE = 'DRIVE', 'BRAKE', 'DISABLE'     # board output modes (teensy_drive safety_core.h OutMode)
 
 
 def _interp(x, xs, ys):
@@ -138,6 +157,37 @@ class Motor:
         w = self.w_c if self.w_c is not None else 0.0
         return 1.0 if req > 1e-6 else -1.0 if req < -1e-6 else (1.0 if w >= 0 else -1.0)
 
+    def fr(self, w):
+        """friction current: Coulomb (I0, direction smooth through zero) + (opt-in) viscous"""
+        return self.I0 * math.tanh(w / 0.5) + self.cv * w
+
+    def _load(self, s, eff_dir):
+        """tau_L (joint frame) from the filtered effort in direction s (eff_dir None = this wheel's own)."""
+        if eff_dir is None: eff_dir = s * (self.eff_f + self.grav)
+        self.eff_used = s * eff_dir
+        # load = effort minus the vehicle's inertial share of the acceleration the servo just made
+        # the sim effort carries only part (inertial_effort_ratio) of the vehicle's inertial torque, but static
+        # loads (slope, kerb at rest) in full: remove just the part that is really in the effort
+        self.tau_L = s * eff_dir - self.c.get('inertial_effort_ratio', 1.0) * self.Jveh * self.acc_f
+
+    def _lag(self, dt):
+        """electrical lag of the output, commanded acceleration (for the inertial correction in _load)"""
+        prev = self.w_out
+        self.w_out += dt / (self.te + dt) * (self.w_c - self.w_out)
+        self.acc = (self.w_out - prev) / dt
+        self.acc_hist.append(self.acc)
+
+    def _power_heat(self, dt, w_meas, Rm, R, Ko):
+        """battery-side power of self.i at the wheel's real speed, winding heating"""
+        c = self.c
+        p = (Ko * w_meas + self.i * R) * self.i              # electrical power into motor + driver
+        eta_d = c.get('driver_efficiency', 0.95)
+        self.p_batt = p / eta_d if p > 0 else (p * eta_d if c.get('regen', False) else 0.0)
+        self.p_cu = self.i ** 2 * Rm
+        Ta = c.get('ambient_c', 25.0)
+        self.T += dt * (self.p_cu - (self.T - Ta) / c.get('thermal_resistance_k_per_w', 15.0)) \
+            / c.get('thermal_capacitance_j_per_k', 15.0)
+
     def step(self, dt, req, w_meas, V, eff_dir=None, cap=None):
         """eff_dir: filtered effort in the request direction (+ = opposing the request) to use as this wheel's
         load; None = this wheel's own filtered effort (load_sharing: wheel)."""
@@ -147,15 +197,9 @@ class Motor:
         if self.w_c is None: self.w_c = self.w_out = w_meas
         # ---- direction frame: + = direction of the request
         s = self.direction(req)
-        if eff_dir is None: eff_dir = s * (self.eff_f + self.grav)
-        self.eff_used = s * eff_dir
-        # load = effort minus the vehicle's inertial share of the acceleration the servo just made
-        # the sim effort carries only part (inertial_effort_ratio) of the vehicle's inertial torque, but static
-        # loads (slope, kerb at rest) in full: remove just the part that is really in the effort
-        self.tau_L = s * eff_dir - self.c.get('inertial_effort_ratio', 1.0) * self.Jveh * self.acc_f
+        self._load(s, eff_dir)
         wc, tl, rq = s * self.w_c, s * self.tau_L, abs(req)
-        fs = lambda w: math.tanh(w / 0.5)                    # friction (I0) direction, smooth through zero
-        fr = lambda w: self.I0 * fs(w) + self.cv * w         # friction current: Coulomb + (opt-in) viscous
+        fr = self.fr
         i_f = max(-self.ilim, min(self.ilim, (V - Ko * wc) / R))
         tau_av = Ko * self.eta * (i_f - fr(wc))              # full forward drive at speed wc
         i_r = max(-self.ilim, min(self.ilim, (-V - Ko * wc) / R))
@@ -190,10 +234,7 @@ class Motor:
         self.limited = rq > 0 and wc < rq - 0.05
         self.tau_av = s * tau_av; self.w_line = s * w_line
         # ---- electrical lag, commanded acceleration (for the inertial correction above)
-        prev = self.w_out
-        self.w_out += dt / (self.te + dt) * (self.w_c - self.w_out)
-        self.acc = (self.w_out - prev) / dt
-        self.acc_hist.append(self.acc)
+        self._lag(dt)
         # ---- current, electrical power, heating (joint frame, actual wheel speed)
         # torque the motor makes in this model: external load + everything it accelerates (vehicle share from the
         # URDF mass, wheel, rotor). Taken from the model rather than the raw effort, which in this sim is ~0.4-0.5x
@@ -208,30 +249,36 @@ class Motor:
         drive = tau_m * w_meas >= 0 or abs(w_meas) < 0.3    # stalled / creeping: motoring (stall current)
         i = fr(w_meas) + (tau_m / (Ko * self.eta) if drive else tau_m * self.eta / Ko)
         self.i = max(-self.ilim, min(self.ilim, i))
-        p = (Ko * w_meas + self.i * R) * self.i              # electrical power into motor + driver
-        eta_d = c.get('driver_efficiency', 0.95)
-        self.p_batt = p / eta_d if p > 0 else (p * eta_d if c.get('regen', False) else 0.0)
-        self.p_cu = self.i ** 2 * Rm
-        Ta = c.get('ambient_c', 25.0)
-        self.T += dt * (self.p_cu - (self.T - Ta) / c.get('thermal_resistance_k_per_w', 15.0)) \
-            / c.get('thermal_capacitance_j_per_k', 15.0)
+        self._power_heat(dt, w_meas, Rm, R, Ko)
         return self.w_out
 
-    def brake(self, dt, w_meas):
-        """Board in BRAKE (VNH5019 INA = INB = 0, low-side switches on: terminals shorted) after a hard stop / latched
-        fault, as teensy_drive main.cpp does. Only the back-EMF current flows (0 at standstill), nothing from the
-        battery; the winding still heats with it. 11 Dec: before this the speed PI kept running under a hard stop and
-        reported ~stall current against the wall preload, so the I2t latch could never decay (safety T4)."""
-        c = self.c
+    def passive(self, dt, mode, w_meas, eff_dir=None):
+        """Board output not driving (see the module doc): mode BRAKE = terminals shorted, DISABLE = open (coast).
+        Integrates the model's wheel-speed state w_c (joint frame) with
+            J_tot dw/dt = -kb w - Ko cv w - tau_L - Ko I0 sgn(w)   (stiction: |.| <= Ko I0 holds w = 0)
+            kb = Ko^2 / R in BRAKE (back-EMF current through the short), 0 in DISABLE
+        (linear part implicit: stable for any dt), keeps it in the track window of the real wheel speed and returns
+        the electrically lagged speed for the velocity servo, as step() does. eff_dir: the load as in step(), taken in
+        the direction of the wheel's own motion."""
         Rm, R, Ko = self.consts()
-        self.i = max(-self.ilim, min(self.ilim, -Ko * w_meas / R))
-        self.w_c = self.w_out = 0.0; self.limited = False; self.tau_L = 0.0
+        if self.w_c is None: self.w_c = self.w_out = w_meas
+        self._load(self.direction(0.0), eff_dir)             # direction(0): the sign of the wheel's own motion
+        kb = Ko * Ko / R if mode == BRAKE else 0.0
+        J = self.Jtot
+        w = (self.w_c - dt * self.tau_L / J) / (1.0 + dt * (kb + Ko * self.cv) / J)
+        f = dt * Ko * self.I0 / J                             # Coulomb friction impulse of this step
+        w = 0.0 if abs(w) <= f else w - math.copysign(f, w)
+        win = self.c.get('track_window', 3.0)
+        self.w_c = max(w_meas - win, min(w_meas + win, w))
+        self.limited = False
+        self.tau_av = -kb * self.w_c; self.w_line = 0.0      # diag: motor torque now (brake), no driven line
+        self._lag(dt)
+        # back-EMF current through the shorted bridge (0 when open): it heats the winding, but the terminal voltage
+        # Ko w + I R is 0, so nothing flows to or from the battery (regen or not; set exactly, not via rounding)
+        self.i = max(-self.ilim, min(self.ilim, -Ko * w_meas / R)) if mode == BRAKE else 0.0
+        self._power_heat(dt, w_meas, Rm, R, Ko)
         self.p_batt = 0.0
-        self.p_cu = self.i ** 2 * Rm
-        Ta = c.get('ambient_c', 25.0)
-        self.T += dt * (self.p_cu - (self.T - Ta) / c.get('thermal_resistance_k_per_w', 15.0)) \
-            / c.get('thermal_capacitance_j_per_k', 15.0)
-        return 0.0
+        return self.w_out
 
 
 class Battery:
@@ -284,9 +331,12 @@ class MotorModel(Node):
         self.pub_s = self.create_publisher(String, '/motor_model/state', 10)
         self.create_subscription(Float64MultiArray, '/wheel_controller/commands', self.on_cmd, 10)
         self.create_subscription(JointState, '/joint_states', self.on_js, 20)
-        # board output stage: /hard_stop (safety_supervisor, 50 Hz) -> drivers in BRAKE. Absent without the supervisor.
-        self.hs, self.hs_t = False, None
-        self.create_subscription(Bool, '/hard_stop', self.on_hs, 10)
+        # board output stage (DRIVE / BRAKE / DISABLE) from teensy_sim.py; absent without the safety stack -> DRIVE
+        bm_topic = self.declare_parameter('board_mode_topic', '/board/output_mode').value
+        self.bm_timeout = float(self.declare_parameter('board_mode_timeout', 0.25).value)
+        self.bm, self.bm_t, self.bm_log, self.bm_now = None, None, None, None
+        if bm_topic:
+            self.create_subscription(String, bm_topic, self.on_board_mode, 10)
         if fault_topic:      # opt-in fault injection (off by default: nothing below runs without it)
             self.create_subscription(String, fault_topic, self.on_fault, 10)
             self.get_logger().info(f'fault injection input on {fault_topic}')
@@ -318,8 +368,25 @@ class MotorModel(Node):
             for mo in self.m: mo.set_vehicle_mass(tot)
             self.get_logger().info(f'vehicle mass from robot_description: {tot:.2f} kg -> J_tot {self.m[0].Jtot:.5f}')
 
-    def on_hs(self, m):
-        self.hs, self.hs_t = bool(m.data), self.get_clock().now().nanoseconds * 1e-9
+    def on_board_mode(self, m):
+        tok = [t.strip().upper() for t in m.data.split(',')]
+        if len(tok) == 1: tok = tok * 4
+        if len(tok) != 4 or any(t not in (DRIVE, BRAKE, DISABLE) for t in tok):
+            self.get_logger().warning(f'board output mode not understood: {m.data!r}', throttle_duration_sec=5.0)
+            return
+        self.bm, self.bm_t = tok, self.get_clock().now().nanoseconds * 1e-9
+
+    def board_modes(self, now):
+        """per-wheel board output mode; None (= DRIVE everywhere, the unchanged path) without a fresh message"""
+        bm = self.bm if self.bm is not None and now - self.bm_t <= self.bm_timeout else None
+        key = ','.join(bm) if bm is not None else ('stale' if self.bm is not None else None)
+        if key != self.bm_log:
+            if key == 'stale':
+                self.get_logger().warning(f'board output mode older than {self.bm_timeout} s: DRIVE assumed')
+            elif key is not None:
+                self.get_logger().info(f'board output mode: {key}')
+            self.bm_log = key
+        return bm
 
     def on_cmd(self, m):
         if len(m.data) == 4: self.req = list(m.data)
@@ -407,6 +474,21 @@ class MotorModel(Node):
         f = min(fr)
         return [f if k in dict(mv) else None for k in range(4)] if f < 1.0 - 1e-9 else [None] * 4
 
+    def step_board(self, dt, V, sg, bm):
+        """Some wheel's board output is not DRIVE: those wheels run Motor.passive, the others Motor.step (no ratio
+        caps: the speed ratios of a partly braked chassis mean nothing). The load is formed as in the DRIVE path, each
+        passive wheel's in the direction of its own motion."""
+        sp = [m.direction(0.0) if md != DRIVE else s for m, s, md in zip(self.m, sg, bm)]
+        cm = None
+        if self.share == 'common':
+            ok = [k for k in range(4) if k not in self.faults] or [0]
+            cm = sum(sp[k] * (self.m[k].eff_f + self.m[k].grav) for k in ok) / len(ok)
+        out = []
+        for m, r, w, md in zip(self.m, self.req, self.W, bm):
+            wm = self.g(w)[0]
+            out.append(m.step(dt, r, wm, V, cm) if md == DRIVE else m.passive(dt, md, wm, cm))
+        return out
+
     def step(self):
         now = self.get_clock().now().nanoseconds * 1e-9
         if self.t_prev is None: self.t_prev = now; return
@@ -421,7 +503,10 @@ class MotorModel(Node):
                     for m, gt in zip(self.m, self.gravity_torques(now)): m.grav = gt
                 for m, w in zip(self.m, self.W): m.filt(dt, self.g(w)[1])
                 sg = [m.direction(r) for m, r in zip(self.m, self.req)]
-                if self.share == 'common':
+                bm = self.bm_now = self.board_modes(now)
+                if bm is not None and any(md != DRIVE for md in bm):
+                    out = self.step_board(dt, V, sg, bm)       # board BRAKE / DISABLE (teensy_sim)
+                elif self.share == 'common':
                     # rigid velocity servos make the wheels of one rigid chassis fight (front +1.4 / rear -1.4 N m
                     # seen in sim); the fight cancels in the sum, which is the real traction load
                     if self.faults:      # injected drive fault: the healthy motors share the load
@@ -437,8 +522,8 @@ class MotorModel(Node):
                     out = [m.step(dt, r, self.g(w)[0], V) for m, r, w in zip(self.m, self.req, self.W)]
                 if self.faults:
                     out = self.apply_faults(out, V)
-                if self.hs and self.hs_t is not None and now - self.hs_t < 0.2:
-                    out = [m.brake(dt, self.g(w)[0]) for m, w in zip(self.m, self.W)]
+                    for k in self.faults:                      # a faulted wheel on a non-driving board: no current
+                        if bm is not None and bm[k] != DRIVE: self.m[k].i = 0.0; self.m[k].p_batt = 0.0
             else:
                 out = list(self.req)
                 for m, w in zip(self.m, self.W): m.i = 0.0; m.p_batt = 0.0
@@ -483,6 +568,8 @@ class MotorModel(Node):
                   tau_load=[round(m.tau_L, 4) for m in self.m], grav=[round(m.grav, 4) for m in self.m], tau_avail=[round(m.tau_av, 4) for m in self.m],
                   w_max=[round(m.w_line, 3) for m in self.m], limited=[m.limited for m in self.m],
                   overtemp=[m.T > mx for m in self.m])
+        if self.bm_now is not None:
+            st['board_mode'] = self.bm_now                    # only with a live board model (teensy_sim)
         self.pub_s.publish(String(data=json.dumps(st)))
 
 

@@ -84,6 +84,7 @@ private:
     float max_vel = 15.0f;      // rad/s (CONFIG)
     float w = 0, cps = 0, duty = 0, cs_a = 0, i_a = 0;
     uint32_t pol_ms = 0;
+    bool brake = true;          // not actively driven: INA = INB = 0 with PWM HIGH (VNH5019 brake to GND)
   };
   struct StepAxis
   {

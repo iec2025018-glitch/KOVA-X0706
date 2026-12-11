@@ -119,8 +119,16 @@ void SimHal::advance_plant(double dt)
     const bool inb = oe_ && bit(sr_, fw::srbit::INA0 + 2 * k + 1);
     double i = 0, v = 0;
     if (power) {
-      if (ina && !inb) {v = pwm_[k] * vbat_;} else if (!ina && inb) {v = -pwm_[k] * vbat_;}
-      i = (v - KO * w_[k]) / R;      // brake (ina == inb): v = 0, the motor is shorted through the low sides
+      if (ina && !inb) {
+        v = pwm_[k] * vbat_; i = (v - KO * w_[k]) / R;
+      } else if (!ina && inb) {
+        v = -pwm_[k] * vbat_; i = (v - KO * w_[k]) / R;
+      } else if (ina && inb) {
+        i = -KO * w_[k] / R;           // brake to VCC through the high sides (not PWM-gated)
+      } else {
+        // INA = INB = 0: brake to GND only while PWM gates the low sides on (VNH5019); PWM 0 = outputs float, coast
+        i = -pwm_[k] * KO * w_[k] / R;
+      }
     }
     const double tm = KO * i * ((i * w_[k] >= 0) ? ETA : 1.0 / ETA);
     const double load = TAU_LOAD;

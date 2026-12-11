@@ -4,3 +4,237 @@ masqiller regression, tier quick, run 20261211_102739 (logs /home/asus_kash/swer
 10:43:29 stage vc: start (validation_courses)
 10:59:51 stage vc: rc 0, 1811 s world up after 7s
 10:59:52 stage yos: waiting for the sim gate
+11:23:33 stage yos: start (yosemite_core)
+11:31:30 stage yos: rc 0, 1898 s world up after 7s
+[1;31mFAIL offline.lint.cmd_vel_starvation = 1 (baseline 0 <= 0) - planning/yosgate_probe/probe.py:317 | allowed by keepalive-ok: a6/grip_test.py:71 (pose co[0m
+[1;31mFAIL vc.slope.10.v_end_mps = 0.101 m/s (baseline 0 +-0.04) - climb speed over the last 2 s[0m
+[1;31mFAIL vc.slope.5.v_end_mps = 0.199 m/s (baseline 0.118 +-0.04) - climb speed over the last 2 s[0m
+[1;31mFAIL vc.wind.drive_20ms.forward_m = 1.101 m (baseline 0.92 +-0.08) - distance in 4 s at 0.3 m/s (motor model on)[0m
+[1;31mFAIL vc.wind.rest_20ms.max_roll_deg = 1.67 deg (baseline 0 +-0.5)[0m
+[1;31mFAIL vc.wind.rest_30ms.max_roll_deg = 3.52 deg (baseline 0 +-0.5)[0m
+[36mNEW  vc.step75.max_pitch_deg = 1.607 deg[0m
+[36mNEW  vc.step75.max_roll_deg = 0.000203 deg[0m
+[36mNEW  yos.rtf_drive = 0.113[0m
+[36mNEW  yos.rtf_rest = 0.131[0m
+[36mNEW  yos.rtf_settle = 0.1364[0m
+[36mNEW  yos.server_mem_mb = 2178 MB[0m
+[36mNEW  yos.settle_tilt_deg = 0.7453 deg[0m
+[36mNEW  yos.settle_z_m = 3.867 m[0m
+[36mNEW  yos.sink.drive_max_mm = 0.2 mm[0m
+[36mNEW  yos.sink.mean_mm = 0 mm[0m
+[36mNEW  yos.sink.rest_max_mm = 0.1 mm[0m
+[32mPASS offline.compile.failures = 0 (baseline 0 <= 0)[0m
+[32mPASS offline.compile.files = 249 (baseline 160 info)[0m
+[32mPASS offline.imu_fusion.b_fault_flagged_fraction = 0.95 (baseline 0.95 +-0.03)[0m
+[32mPASS offline.imu_fusion.fused_gyro_err_dps_rms = 0.1436 deg/s (baseline 0.1436 +-0.02)[0m
+[32mPASS offline.imu_fusion.selftest = PASS (baseline PASS eq)[0m
+[32mPASS offline.lint.get_logger_warn = 0 (baseline 0 <= 0)[0m
+[32mPASS offline.mesh.collision_obj_bad = 0 (baseline 0 <= 0)[0m
+[32mPASS offline.mesh.collision_obj_count = 544 (baseline 544 info)[0m
+[32mPASS offline.mesh.collision_obj_missing = 0 (baseline 0 <= 0)[0m
+[32mPASS offline.motor.cfg.default_driver = vnh5019 (baseline vnh5019 eq)[0m
+[32mPASS offline.motor.cfg.default_variant = jgb37_520_12v_330rpm (baseline jgb37_520_12v_330rpm eq)[0m
+[32mPASS offline.motor.cfg.effort_scale = 1 (baseline 1 eq)[0m
+[32mPASS offline.motor.cfg.inertial_effort_ratio = 0.5 (baseline 0.5 eq)[0m
+[32mPASS offline.motor.cfg.ratio_preserving_limit = True (baseline True eq)[0m
+[32mPASS offline.motor.hold_slope.107rpm.vnh5019 = 11.5 deg (baseline 11.5 +-0.05)[0m
+[32mPASS offline.motor.hold_slope.107rpm_enc.vnh5019 = 18.6 deg (baseline 18.6 +-0.05)[0m
+[32mPASS offline.motor.hold_slope.330rpm.l298n = 3.267 deg (baseline 3.267 +-0.05)[0m
+[32mPASS offline.motor.hold_slope.330rpm.nodriver = 4.215 deg (baseline 4.215 +-0.05)[0m
+[32mPASS offline.motor.hold_slope.330rpm.vnh5019 = 4.193 deg (baseline 4.193 +-0.05)[0m
+[32mPASS offline.motor.hold_slope.330rpm_eta06.vnh5019 = 8.489 deg (baseline 8.489 +-0.05)[0m
+[32mPASS offline.motor.preset.l298n = drop 1.9 V, R 0.65 ohm, I_lim 2.0 A (baseline drop 1.9 V, R 0.65 ohm, I_lim 2.0 A eq)[0m
+[32mPASS offline.motor.preset.vnh5019 = drop 0.0 V, R 0.05 ohm, I_lim 12.0 A (baseline drop 0.0 V, R 0.05 ohm, I_lim 12.0 A eq)[0m
+[32mPASS offline.motor.ratio.arc_085.fraction = 0.967 (baseline 0.967 +-0.01)[0m
+[32mPASS offline.motor.ratio.arc_085.spread = 0 (baseline 0.005 <= 0.005)[0m
+[32mPASS offline.motor.ratio.arc_085.vs_old_slowest = 0 (baseline 0.005 <= 0.005)[0m
+[32mPASS offline.motor.ratio.arc_095.fraction = 0.5125 (baseline 0.5125 +-0.01)[0m
+[32mPASS offline.motor.ratio.arc_095.spread = 0 (baseline 0.005 <= 0.005)[0m
+[32mPASS offline.motor.ratio.arc_095.vs_old_slowest = 0 (baseline 0.005 <= 0.005)[0m
+[32mPASS offline.motor.ratio.equal_requests_identical = True (baseline True eq)[0m
+[32mPASS offline.motor.stall_torque.107rpm.vnh5019 = 0.2927 N m (baseline 0.2927 +-0.5 %)[0m
+[32mPASS offline.motor.stall_torque.107rpm_enc.vnh5019 = 0.4682 N m (baseline 0.4682 +-0.5 %)[0m
+[32mPASS offline.motor.stall_torque.330rpm.l298n = 0.08364 N m (baseline 0.08364 +-0.5 %)[0m
+[32mPASS offline.motor.stall_torque.330rpm.nodriver = 0.1079 N m (baseline 0.1079 +-0.5 %)[0m
+[32mPASS offline.motor.stall_torque.330rpm.vnh5019 = 0.1073 N m (baseline 0.1073 +-0.5 %)[0m
+[32mPASS offline.motor.stall_torque.330rpm_eta06.vnh5019 = 0.2166 N m (baseline 0.2166 +-0.5 %)[0m
+[32mPASS offline.motor.static_load.10deg = 0.2548 N m (baseline 0.2548 +-2 %)[0m
+[32mPASS offline.motor.static_load.5deg = 0.1279 N m (baseline 0.1279 +-2 %)[0m
+[32mPASS offline.slip.v06.data_fingerprint = ae67b3da1a39 (baseline ae67b3da1a39 eq)[0m
+[32mPASS offline.slip.v06.flat.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v06.gt_event_scenarios = 0 (baseline 0 info)[0m
+[32mPASS offline.slip.v06.mu05_flat.detect_s = 10.82 s (baseline 10.82 +-0.15)[0m
+[32mPASS offline.slip.v06.mu05_flat.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v06.replay_wall_s = 9.122 s (baseline 3.717 info)[0m
+[32mPASS offline.slip.v06.scenarios_gt_late = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v06.scenarios_without_gt = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v06.slope_10.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v06.slope_15.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v06.slope_5.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330.data_fingerprint = 4a2b8daedb42 (baseline 4a2b8daedb42 eq)[0m
+[32mPASS offline.slip.v330.ditch_250.detect_s = 5.733 s (baseline 5.733 +-0.15)[0m
+[32mPASS offline.slip.v330.ditch_250.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330.ditch_250.latency_s = 0.152 s (baseline 0.152 +-0.1)[0m
+[32mPASS offline.slip.v330.ditch_axle_in.detect_s = 0.899 s (baseline 0.899 +-0.15)[0m
+[32mPASS offline.slip.v330.ditch_axle_in.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330.ditch_axle_in.latency_s = 0.113 s (baseline 0.113 +-0.1)[0m
+[32mPASS offline.slip.v330.flat.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330.gt_event_scenarios = 4 (baseline 4 info)[0m
+[32mPASS offline.slip.v330.low_mu.detected = False (baseline False eq)[0m
+[32mPASS offline.slip.v330.low_mu_centre.detected = False (baseline False eq)[0m
+[32mPASS offline.slip.v330.max_latency_s = 0.208 s (baseline 0.5 <= 0.5)[0m
+[32mPASS offline.slip.v330.replay_wall_s = 15.61 s (baseline 8.933 info)[0m
+[32mPASS offline.slip.v330.scenarios_gt_late = 1 (baseline 1 eq)[0m
+[32mPASS offline.slip.v330.scenarios_without_gt = 1 (baseline 1 eq)[0m
+[32mPASS offline.slip.v330.side_15.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330.slope_10.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330.slope_15.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330.slope_5.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330.step_60.detect_s = 4.565 s (baseline 4.565 +-0.15)[0m
+[32mPASS offline.slip.v330.step_60.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330.step_60.latency_s = 0.208 s (baseline 0.208 +-0.1)[0m
+[32mPASS offline.slip.v330.step_75.detect_s = 4.535 s (baseline 4.535 +-0.15)[0m
+[32mPASS offline.slip.v330.step_75.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330.step_75.latency_s = 0.156 s (baseline 0.156 +-0.1)[0m
+[32mPASS offline.slip.v330L.data_fingerprint = 1288e68381e8 (baseline 1288e68381e8 eq)[0m
+[32mPASS offline.slip.v330L.ditch_250.detect_s = 5.78 s (baseline 5.78 +-0.15)[0m
+[32mPASS offline.slip.v330L.ditch_250.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330L.ditch_250.latency_s = 0.173 s (baseline 0.173 +-0.1)[0m
+[32mPASS offline.slip.v330L.flat.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330L.gt_event_scenarios = 4 (baseline 4 info)[0m
+[32mPASS offline.slip.v330L.max_latency_s = 0.225 s (baseline 0.5 <= 0.5)[0m
+[32mPASS offline.slip.v330L.mu05_flat.detect_s = 10.82 s (baseline 10.82 +-0.15)[0m
+[32mPASS offline.slip.v330L.mu05_flat.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330L.mu05_spin.detect_s = 2.813 s (baseline 2.813 +-0.15)[0m
+[32mPASS offline.slip.v330L.mu05_spin.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330L.mu06_slope3.detect_s = 9.349 s (baseline 9.349 +-0.15)[0m
+[32mPASS offline.slip.v330L.mu06_slope3.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330L.mu10_flat.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330L.mu10_slope5.detect_s = 0.173 s (baseline 0.173 +-0.15)[0m
+[32mPASS offline.slip.v330L.mu10_slope5.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330L.mu10_slope5.latency_s = -0.134 s (baseline -0.134 +-0.1)[0m
+[32mPASS offline.slip.v330L.pit_wheel_in.detect_s = -0.489 s (baseline -0.489 +-0.15)[0m
+[32mPASS offline.slip.v330L.pit_wheel_in.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330L.pit_wheel_in.latency_s = -0.489 s (baseline -0.489 +-0.1)[0m
+[32mPASS offline.slip.v330L.replay_wall_s = 17.13 s (baseline 6.424 info)[0m
+[32mPASS offline.slip.v330L.scenarios_gt_late = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330L.scenarios_without_gt = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330L.slope_5.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330L.split_mu.detected = False (baseline False eq)[0m
+[32mPASS offline.slip.v330L.step_60.detect_s = 4.579 s (baseline 4.579 +-0.15)[0m
+[32mPASS offline.slip.v330L.step_60.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330L.step_60.latency_s = 0.225 s (baseline 0.225 +-0.1)[0m
+[32mPASS offline.slip.v330s.data_fingerprint = 3b8043e51bcf (baseline 3b8043e51bcf eq)[0m
+[32mPASS offline.slip.v330s.ditch_axle_in.detect_s = 0.967 s (baseline 0.967 +-0.15)[0m
+[32mPASS offline.slip.v330s.ditch_axle_in.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330s.ditch_axle_in.latency_s = 0.126 s (baseline 0.126 +-0.1)[0m
+[32mPASS offline.slip.v330s.gt_event_scenarios = 5 (baseline 5 info)[0m
+[32mPASS offline.slip.v330s.max_latency_s = 0.345 s (baseline 0.5 <= 0.5)[0m
+[32mPASS offline.slip.v330s.mu05_flat.detect_s = 10.83 s (baseline 10.83 +-0.15)[0m
+[32mPASS offline.slip.v330s.mu05_flat.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330s.mu05_spin.detect_s = 2.795 s (baseline 2.795 +-0.15)[0m
+[32mPASS offline.slip.v330s.mu05_spin.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330s.mu06_slope3.detect_s = 9.327 s (baseline 9.327 +-0.15)[0m
+[32mPASS offline.slip.v330s.mu06_slope3.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330s.mu10_flat.false_alarms = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330s.mu10_slope5.detect_s = 0.182 s (baseline 0.182 +-0.15)[0m
+[32mPASS offline.slip.v330s.mu10_slope5.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330s.mu10_slope5.latency_s = -0.127 s (baseline -0.127 +-0.1)[0m
+[32mPASS offline.slip.v330s.pit_drive_in.detect_s = 4.501 s (baseline 4.501 +-0.15)[0m
+[32mPASS offline.slip.v330s.pit_drive_in.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330s.pit_drive_in.latency_s = 0.345 s (baseline 0.345 +-0.1)[0m
+[32mPASS offline.slip.v330s.replay_wall_s = 9.71 s (baseline 5.136 info)[0m
+[32mPASS offline.slip.v330s.scenarios_gt_late = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330s.scenarios_without_gt = 0 (baseline 0 eq)[0m
+[32mPASS offline.slip.v330s.split_mu.detected = False (baseline False eq)[0m
+[32mPASS offline.slip.v330s.step_60.detect_s = 4.554 s (baseline 4.554 +-0.15)[0m
+[32mPASS offline.slip.v330s.step_60.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330s.step_60.latency_s = 0.179 s (baseline 0.179 +-0.1)[0m
+[32mPASS offline.slip.v330s.step_75.detect_s = 4.603 s (baseline 4.603 +-0.15)[0m
+[32mPASS offline.slip.v330s.step_75.detected = True (baseline True eq)[0m
+[32mPASS offline.slip.v330s.step_75.latency_s = 0.236 s (baseline 0.236 +-0.1)[0m
+[32mPASS offline.slope_classifier.rocking = stall (baseline stall eq)[0m
+[32mPASS offline.slope_classifier.slide = slide (baseline slide eq)[0m
+[32mPASS offline.slope_classifier.stall = stall (baseline stall eq)[0m
+[32mPASS offline.slope_classifier.steady_climb = slow (baseline slow eq)[0m
+[32mPASS offline.slope_classifier.success = success (baseline success eq)[0m
+[32mPASS offline.xacro.v1.joints = 49 (baseline 49 eq)[0m
+[32mPASS offline.xacro.v1.links = 50 (baseline 50 eq)[0m
+[32mPASS offline.xacro.v1.mass_kg = 14.96 kg (baseline 14.96 +-0.001)[0m
+[32mPASS offline.xacro.v1.ok = True (baseline True eq)[0m
+[32mPASS offline.xacro.v1.sensors = 12 (baseline 12 eq)[0m
+[32mPASS offline.xacro.v1_matches_masqiller_urdf = True (baseline True eq)[0m
+[32mPASS offline.xacro.v2.joints = 55 (baseline 55 eq)[0m
+[32mPASS offline.xacro.v2.links = 56 (baseline 56 eq)[0m
+[32mPASS offline.xacro.v2.mass_kg = 14.96 kg (baseline 14.96 +-0.001)[0m
+[32mPASS offline.xacro.v2.ok = True (baseline True eq)[0m
+[32mPASS offline.xacro.v2.sensors = 16 (baseline 16 eq)[0m
+[32mPASS offline.xacro.v2_electronics.joints = 60 (baseline 60 eq)[0m
+[32mPASS offline.xacro.v2_electronics.links = 61 (baseline 61 eq)[0m
+[32mPASS offline.xacro.v2_electronics.mass_kg = 15.38 kg (baseline 15.38 +-0.001)[0m
+[32mPASS offline.xacro.v2_electronics.ok = True (baseline True eq)[0m
+[32mPASS offline.xacro.v2_electronics.sensors = 16 (baseline 16 eq)[0m
+[32mPASS vc.controllers_active = 6 (baseline 6 eq)[0m
+[32mPASS vc.effort_rest.10deg.joint_effort_nm = 0.2545 N m (baseline 0.2548 +-10 %)[0m
+[32mPASS vc.effort_rest.10deg.motor_tau_load_nm = 0.2545 N m (baseline 0.2548 +-10 %)[0m
+[32mPASS vc.effort_rest.10deg.pitch_deg = 12.41 deg (baseline 12.4 +-0.5)[0m
+[32mPASS vc.effort_rest.5deg.joint_effort_nm = 0.1278 N m (baseline 0.1279 +-10 %)[0m
+[32mPASS vc.effort_rest.5deg.motor_tau_load_nm = 0.1278 N m (baseline 0.1279 +-10 %)[0m
+[32mPASS vc.effort_rest.5deg.pitch_deg = 6.144 deg (baseline 6.144 +-0.5)[0m
+[32mPASS vc.ekf.drift_20s_m = 0 m (baseline 0.01 <= 0.01)[0m
+[32mPASS vc.ekf.wheel_odom_drift_20s_m = 0 m (baseline 0.01 <= 0.01)[0m
+[32mPASS vc.log.attributeerror = 0 (baseline 0 <= 0)[0m
+[32mPASS vc.log.process_died = 0 (baseline 0 <= 0)[0m
+[32mPASS vc.log.traceback = 0 (baseline 0 <= 0)[0m
+[32mPASS vc.log.world_custommeshshape = 0 (baseline 0 <= 0)[0m
+[32mPASS vc.odom_gap.gap_warning_logged = True (baseline True eq)[0m
+[32mPASS vc.odom_gap.nodes_lost = 0 (baseline 0 <= 0)[0m
+[32mPASS vc.odom_gap.odom_resumed = True (baseline True eq)[0m
+[32mPASS vc.odom_gap.switch_ok = True (baseline True eq)[0m
+[32mPASS vc.rate.camera.depth.image_raw = 0.2599 (baseline 0.15 >= 0.15)[0m
+[32mPASS vc.rate.camera.image_raw = 0.3266 (baseline 0.15 >= 0.15)[0m
+[32mPASS vc.rate.camera_rear.image_raw = 0.3266 (baseline 0.15 >= 0.15)[0m
+[32mPASS vc.rate.imu.a.data = 0.9972 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.imu.b.data = 0.9972 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.imu.c.data = 0.9967 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.imu.data = 0.9987 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.joint_states = 0.9997 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.scan = 0.9997 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.tof.bl_cliff = 0.9997 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.tof.bl_obstacle = 0.9997 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.tof.br_cliff = 0.9997 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.tof.br_obstacle = 0.9964 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.tof.fl_cliff = 0.9997 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.tof.fl_obstacle = 0.9964 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.tof.fr_cliff = 0.9964 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rate.tof.fr_obstacle = 0.9964 (baseline 0.8 >= 0.8)[0m
+[32mPASS vc.rtf_at_rest_with_sensors = 0.1785 (baseline None info)[0m
+[32mPASS vc.rtf_mean = 0.1678 (baseline None info)[0m
+[32mPASS vc.sim_s = 157.3 s (baseline None info)[0m
+[32mPASS vc.slope.10.max_pitch_deg = 12.2 deg (baseline 12.2 +-1.5)[0m
+[32mPASS vc.slope.10.mean_batt_a = 5.73 A (baseline 5.78 +-1.0)[0m
+[32mPASS vc.slope.10.outcome = stall (baseline stall eq)[0m
+[32mPASS vc.slope.10.progress_m = 0.183 m (baseline 0.199 +-0.06)[0m
+[32mPASS vc.slope.5.max_pitch_deg = 5.9 deg (baseline 6.4 +-1.5)[0m
+[32mPASS vc.slope.5.mean_batt_a = 5.59 A (baseline 5.65 +-1.0)[0m
+[32mPASS vc.slope.5.outcome = slow (baseline slow eq)[0m
+[32mPASS vc.slope.5.progress_m = 0.394 m (baseline 0.434 +-0.06)[0m
+[32mPASS vc.step75.outcome = stall (baseline stall eq)[0m
+[32mPASS vc.step75.x_end_m = 0.8205 m (baseline 0.82 +-0.03)[0m
+[32mPASS vc.wind.drive_20ms.heading_change_deg = -0 deg (baseline 0 +-0.5)[0m
+[32mPASS vc.wind.drive_20ms.side_drift_mm = 0.1 mm (baseline 0 +-5.0)[0m
+[32mPASS vc.wind.rest_10ms.drift_mm = 0 mm (baseline 0 +-2.0)[0m
+[32mPASS vc.wind.rest_10ms.max_roll_deg = 0.04 deg (baseline 0 +-0.5)[0m
+[32mPASS vc.wind.rest_20ms.drift_mm = 0 mm (baseline 0 +-2.0)[0m
+[32mPASS vc.wind.rest_30ms.drift_mm = 0.3 mm (baseline 0 +-2.0)[0m
+[32mPASS vc.wrench.lowmu_accel_mps2 = 1.542 m/s^2 (baseline 1.637 +-35 %)[0m
+[32mPASS vc.wrench.lowmu_disp_mm = 214.3 mm (baseline 20 >= 20.0)[0m
+[32mPASS yos.controllers_active = 6 (baseline 6 eq)[0m
+[32mPASS yos.log.process_died = 0 (baseline 0 <= 0)[0m
+[32mPASS yos.log.traceback = 0 (baseline 0 <= 0)[0m
+[32mPASS yos.log.world_custommeshshape = 0 (baseline 0 <= 0)[0m
+[32mPASS yos.log.world_submesh_ignored = 0 (baseline 0 <= 0)[0m
+[32mPASS yos.settle_dz_mm = 0.05 mm (baseline 5 <= 5.0)[0m
+[1;31m== FAILED: 212 PASS, 6 FAIL, 11 NEW. Report: /home/asus_kash/swerve_metrics/masqiller_tests/regress/reports/20261211_102739.md[0m
+[36m   11 check(s) have no baseline yet: review, then run_regress.sh --accept --new-only[0m
+REGRESS2_DONE

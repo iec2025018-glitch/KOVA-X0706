@@ -138,9 +138,10 @@ static void test_powerup_safe()
   // no CMD yet: 300 ms of firmware time
   r.host = false;
   r.run(300);
-  bool pwm0 = true;
-  for (int k = 0; k < 4; ++k) {pwm0 = pwm0 && r.h.pwm_duty(k) == 0.0;}
-  CHECK(pwm0, "PWM 0 on every wheel before the first CMD");
+  // VNH5019 brake to GND = INA = INB = 0 with PWM HIGH (PWM gates the low sides; PWM 0 would float = coast)
+  bool pwm_brake = true;
+  for (int k = 0; k < 4; ++k) {pwm_brake = pwm_brake && r.h.pwm_duty(k) == 1.0;}
+  CHECK(pwm_brake, "PWM high (low sides on) on every wheel before the first CMD");
   CHECK((r.h.shift_bits() & drive_bits) == 0, "INA = INB = 0 (brake) before the first CMD");
   CHECK(!r.h.stepper_en(), "stepper drivers disabled before the first CMD");
   CHECK(r.h.steps_total() == 0, "no STEP pulses before the first CMD (%llu)", (unsigned long long)r.h.steps_total());
@@ -249,7 +250,7 @@ static void test_wheel_drive_and_heartbeat()
   uint32_t t_brake = 0;
   for (uint32_t i = 1; i <= 500; ++i) {
     sim::run_us(r.h, r.f, 1000);
-    if (!t_brake && r.f.wheel_duty(0) == 0.0f && r.h.pwm_duty(0) == 0.0) {t_brake = i;}
+    if (!t_brake && r.f.wheel_duty(0) == 0.0f && r.h.pwm_duty(0) == 1.0) {t_brake = i;}   // VNH brake: INA = INB = 0, PWM HIGH
   }
   std::printf("  heartbeat: outputs braked %u ms after the last CMD (+ up to 10 ms CMD period)\n", t_brake);
   CHECK(t_brake > 0 && t_brake <= fw::HEARTBEAT_MS + 2, "brake within heartbeat 100 ms + 1 tick (%u ms)", t_brake);
@@ -328,7 +329,7 @@ static void test_polarity_and_battery()
     for (; t < 5000 && !(r.st.status & P::STATUS_UNDERVOLT); t += 10) {r.run(10);}
     r.run(300);
     std::printf("  battery 9.6 V: LV_STOP latched after %.2f s (sag filter + 0.5 s confirm)\n", t / 1000.0);
-    CHECK((r.st.status & P::STATUS_LATCHED) && r.h.pwm_duty(0) == 0.0 && !r.h.stepper_en(),
+    CHECK((r.st.status & P::STATUS_LATCHED) && r.h.pwm_duty(0) == 1.0 && (r.h.shift_bits() & (0x3u << fw::srbit::INA0)) == 0 && !r.h.stepper_en(),
       "battery stop latched: wheels braked, steppers off");
     CHECK(std::fabs(r.st.vbat_mv - 9600) < 50, "vbat from the INA226 %u mV", r.st.vbat_mv);
   }

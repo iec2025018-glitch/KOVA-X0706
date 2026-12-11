@@ -281,13 +281,19 @@ void Firmware::wheels_tick(float dt, uint32_t now_us)
     } else {
       w.pol_ms = 0;
     }
-    if (duty > 0) {bits |= ina_bit(k);} else if (duty < 0) {bits |= inb_bit(k);}   // 0: INA = INB = 0, brake
+    if (duty > 0) {bits |= ina_bit(k);} else if (duty < 0) {bits |= inb_bit(k);}   // 0: INA = INB = 0
+    // VNH5019: PWM gates the low-side switches. INA = INB = 0 with PWM LOW floats the outputs (coast); a real brake
+    // to GND needs PWM HIGH. 11 Dec 2026: every safety "brake" used to coast (sim: 1.9 s / 29 cm vs 0.9 s / 10 cm
+    // from 7.5 rad/s). Brake = the wheel is not actively driven (board BRAKE, or the wheel disarmed to MODE_STOP).
+    w.brake = !(drive && (w.mode == MODE_VELOCITY || w.mode == proto::MODE_DUTY));
   }
   // direction bits first, then the PWM magnitude
   uint32_t mask = 0;
   for (int k = 0; k < N_WHEEL; ++k) {mask |= ina_bit(k) | inb_bit(k);}
   sr_set(mask, bits);
-  for (int k = 0; k < N_WHEEL; ++k) {hal_.pwm(k, vnh_disabled_ ? 0.0f : fabsf(wheel_[k].duty));}
+  for (int k = 0; k < N_WHEEL; ++k) {
+    hal_.pwm(k, vnh_disabled_ ? 0.0f : (wheel_[k].brake ? 1.0f : fabsf(wheel_[k].duty)));
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ steppers

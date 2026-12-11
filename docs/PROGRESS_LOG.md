@@ -1421,3 +1421,43 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
     - Hardware E-stop and DIAG: DISABLE (coast, friction only).
   - So the earlier T2b/T5 numbers (about 0.15 s, active braking) were also optimistic for real hardware.
 - **Next:** an agent is implementing the board output mode, mirrored in `teensy_sim`, with BRAKE/DISABLE dynamics in `motor_model` and unit tests; DRIVE stays bit-identical without the topic. Then I re-run the safety suite. This run is saved as `results/run_tests.instantbrake.out`.
+
+## 11 Dec 11:45 — Board output-mode model in sim; real firmware bug found and fixed (safety "brake" was coasting)
+**Board output modes, modelled from the firmware** (agent; `teensy_sim.py` BoardModel at 1 kHz → `/board/output_mode`; `motor_model.py` `Motor.passive()`; my `/hard_stop` hook removed).
+
+| Stop cause | Board mode |
+|---|---|
+| Jetson-only stops (cmd watchdog, input_stale) | DRIVE, target 0 (active reverse braking) |
+| Heartbeat lost / no host | BRAKE after 100 ms |
+| Software E-stop | BRAKE |
+| Wheel disarmed (MODE_STOP) | BRAKE for that wheel |
+| I²t / peak / over-temperature / LV latch | BRAKE |
+| Hardware E-stop, DIAG | DISABLE (coast) |
+
+- Stops from 7.5 rad/s, all within 1 % of hand calculations:
+
+  | Mode | Time | Distance |
+  |---|---|---|
+  | DRIVE, target 0 | 0.11 s | 1.6 cm |
+  | BRAKE | 0.89 s | 10.4 cm |
+  | DISABLE | 1.93 s | 29.0 cm |
+
+- I²t after a trip in BRAKE: 1.57 s to re-arm.
+- With the topic absent, output is bit-identical to the pre-brake motor model (1797 messages compared).
+- I re-verified: `test_board_mode.py` OK, `test_safety_core` 9/9, exec bits intact. Backups `results/*.pre_boardmode`.
+
+**Real firmware bug: the Stage F (robot) firmware coasted when it meant to brake.**
+- `masqiller_teensy firmware.cpp` wrote INA = INB = 0 with PWM 0 whenever duty was 0. On the VNH5019, PWM gates the low-side switches, so PWM 0 floats the outputs: coast. Pololu's library uses the same convention: setBrake(0) = coast.
+- So every safety "brake" (heartbeat loss, software E-stop, over-current, LV stop) would have coasted on the real robot: about 1.9 s / 29 cm instead of 0.9 s / 10 cm from 7.5 rad/s.
+- The bench firmware `teensy_drive` already did it right (PWM high).
+- The SIL HAL treated INA = INB as shorted regardless of PWM, which hid the bug.
+- **Fix (mine):**
+  - per-wheel `brake` flag (not actively driven) → INA = INB = 0 with PWM 1.0; DISABLE unchanged;
+  - SIL low sides are now PWM-gated;
+  - the 2 host-test expectations that encoded "coast = brake" were corrected.
+  - Host tests: Stage F 71/71, teensy_drive safety core 44/44, link 223/223. Backups `results/stageF_*.pre_vnhbrake`.
+  - This is firmware source only: it has not been compiled for or flashed to the Teensy (no toolchain yet).
+- **Open (agent, in progress):**
+  - The supervisor ignores board-reported faults (AX_OVERCURRENT etc.); if the board trips first, the supervisor may never latch.
+  - LIMITED speed may compound on hardware (supervisor 0.5 × board 0.5 = 0.25×).
+- Safety re-run after these fixes.
