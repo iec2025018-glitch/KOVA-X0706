@@ -1916,3 +1916,33 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - **Crab:** steering stuck on rock contact, which lite doesn't model.
 - RL stays on hold (user). Lite's rough-terrain validation is a precondition anyway.
 - **Housekeeping:** the domain watcher's running-check was fixed (it now checks the script file bash holds open). Its first edit, on run_rough_set2.sh, was harmless: atomic replace, and the running bash keeps the old file.
+
+## 11 Dec 16:21 — Fix bundle staged and tested (agent): ready for a one-step apply after group 3
+- **Location:** `~/swerve_metrics/bundle/` (apply_bundle.sh, revalidate_queue.sh, README.md, bundle.diff of 2,656 lines, 45 files). Live ~/ros2_ws was never touched.
+- **Contents:**
+  - **a–b:** IMU 01–04 + EKF 05. Two `.warn(` calls were corrected to `.warning(`.
+  - **c:** Fast DDS large-data profile in all sim launches; `MASQ_FASTDDS_PROFILE=off|path` overrides it.
+  - **d:** spring part 3 (explicit spring-damper).
+    - soil_contact spring_ref becomes −0.016426.
+    - tip_model, the spawn preload and lb_tilt_test were patched so they don't silently treat the robot as rigid.
+  - **e:** plugging current, with test_board_mode D/H updated and a new plugging test.
+  - **f:** 5000 mAh pack default.
+    - r0 0.04 Ω / r1 0.015 Ω (sourced from published cell-resistance figures);
+    - mass 15.587 kg;
+    - tip angles shift −0.46° to +0.76°.
+  - **g:** masqiller_slope_critic package. This is the only build step.
+  - **h:** terrain layer `unseen_cost` (default off, 60 in the _dir/_critic overlays), with a unit test.
+- **Tests:**
+  - 19/19 offline checks pass on the bundle;
+  - an apply test on a scratch copy applied 45 files, both builds rc 0, and is idempotent;
+  - a dry run against live was correctly refused while sims run.
+- **Re-validation queue:** 4 parallel lanes, about 3.5–4.5 h:
+  - LB + A7 tilt;
+  - soil A/B/C + regression;
+  - loc dev4/ramp4/fused + safety + slip;
+  - Rubicon gates (incl. the critic/_dir gates) + Yosemite road.
+- **Follow-ups dispatched to an agent:**
+  - fastsim gen_mjcf.py must read the explicit spring (the URDF damping becomes 0);
+  - motor_slope_limits.py must emit unseen_cost;
+  - hardcoded 15.38 kg constants;
+  - planning/run.sh rc logging.

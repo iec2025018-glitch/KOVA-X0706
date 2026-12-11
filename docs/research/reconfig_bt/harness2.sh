@@ -8,7 +8,7 @@ SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 [ -n "$TAG" ] || { echo "TAG required"; exit 2; }
 # RECONF_DOMAIN (11 Dec, mix3): default 111 as before. 111 puts the Fast DDS ports at 35150+, inside the Linux
 # ephemeral range (32768-60999; ROS docs: use 0-101 on Linux); mix4 uses an unused safe domain.
-DOM=${RECONF_DOMAIN:-111}; PART=reconf_$TAG; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART
+DOM=${RECONF_DOMAIN:-34}; PART=reconf_$TAG; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART
 ours() {
   for d in /proc/[0-9]*; do p=${d#/proc/}
     [ "$p" = "$$" ] && continue; [ "$p" = "$BASHPID" ] && continue

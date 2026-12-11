@@ -11,7 +11,7 @@ SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 set +u; source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash; set -u   # ROS setup scripts read unset vars (AMENT_TRACE_SETUP_FILES)
 # LB_DOMAIN (11 Dec harness3): default 108 as before; 108 puts the Fast DDS ports (34400+) inside the Linux ephemeral
 # range (ROS docs: 0-101 on Linux). chain4 uses an unused safe domain.
-DOMID=${LB_DOMAIN:-108}
+DOMID=${LB_DOMAIN:-29}
 export ROS_DOMAIN_ID=$DOMID GZ_PARTITION=lean_$TAG MASQILLER_ELECTRONICS=true
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share

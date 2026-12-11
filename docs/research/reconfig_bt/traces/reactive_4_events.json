@@ -1,0 +1,483 @@
+[
+{
+"t": 25.1,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.04
+],
+"measured": [
+0.0,
+-0.0
+],
+"reasons": [
+"rough"
+]
+}
+},
+{
+"t": 28.5,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 3.4
+}
+},
+{
+"t": 29.5,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+-0.095,
+0.04
+],
+"measured": [
+0.0,
+0.04
+],
+"reasons": [
+"gap",
+"rough",
+"step_down"
+]
+}
+},
+{
+"t": 31.5,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 2.0
+}
+},
+{
+"t": 48.3,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.04
+],
+"measured": [
+-0.0,
+0.0257
+],
+"reasons": [
+"rough"
+]
+}
+},
+{
+"t": 49.7,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 1.4
+}
+},
+{
+"t": 60.5,
+"e": "impassable",
+"d": [
+"climb_limited"
+]
+},
+{
+"t": 62.6,
+"e": "attempt",
+"d": [
+"climb_limited"
+]
+},
+{
+"t": 63.7,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.0097
+],
+"measured": [
+0.0,
+-0.0
+],
+"reasons": [
+"grade",
+"rough",
+"step_up"
+]
+}
+},
+{
+"t": 63.9,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 0.2
+}
+},
+{
+"t": 74.6,
+"e": "impassable",
+"d": [
+"climb_limited"
+]
+},
+{
+"t": 76.7,
+"e": "attempt",
+"d": [
+"climb_limited"
+]
+},
+{
+"t": 94.0,
+"e": "stuck",
+"d": {
+"trigger": "detector",
+"states": [
+"HANGING",
+"OK",
+"OK",
+"OK"
+]
+}
+},
+{
+"t": 94.6,
+"e": "classify",
+"d": {
+"cls": "corner_in_hole",
+"corners": [
+"front_left"
+],
+"states": [
+"HANGING",
+"OK",
+"OK",
+"OK"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 94.6,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 96.3,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.7,
+"moved": 0.295
+}
+},
+{
+"t": 96.3,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 112.7,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.0429
+],
+"measured": [
+0.0,
+-0.0
+],
+"reasons": [
+"rough",
+"step_up"
+]
+}
+},
+{
+"t": 119.3,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 6.6
+}
+},
+{
+"t": 120.1,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+-0.02,
+0.0765
+],
+"measured": [
+0.0,
+0.0765
+],
+"reasons": [
+"gap",
+"rough",
+"step_down"
+]
+}
+},
+{
+"t": 120.5,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 0.4
+}
+},
+{
+"t": 121.9,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+-0.02,
+0.0765
+],
+"measured": [
+-0.0007,
+0.0765
+],
+"reasons": [
+"gap",
+"rough",
+"step_down",
+"step_up"
+]
+}
+},
+{
+"t": 122.3,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 0.4
+}
+},
+{
+"t": 122.3,
+"e": "impassable",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 124.4,
+"e": "attempt",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 126.3,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+-0.02,
+0.0765
+],
+"measured": [
+-0.0007,
+0.0765
+],
+"reasons": [
+"gap",
+"rough",
+"step_down",
+"step_up"
+]
+}
+},
+{
+"t": 126.7,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 0.4
+}
+},
+{
+"t": 128.9,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+-0.02,
+0.0765
+],
+"measured": [
+-0.0,
+0.0765
+],
+"reasons": [
+"gap",
+"rough",
+"step_down",
+"step_up"
+]
+}
+},
+{
+"t": 129.1,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 0.2
+}
+},
+{
+"t": 129.5,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+-0.02,
+0.0765
+],
+"measured": [
+-0.0016,
+0.0765
+],
+"reasons": [
+"gap",
+"rough",
+"step_down",
+"step_up"
+]
+}
+},
+{
+"t": 129.7,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 0.2
+}
+},
+{
+"t": 131.2,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 131.9,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 131.9,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 137.0,
+"e": "extract_fail",
+"d": "reverse"
+},
+{
+"t": 137.0,
+"e": "extract_start",
+"d": "push_pull"
+},
+{
+"t": 147.1,
+"e": "extract_fail",
+"d": "push_pull"
+},
+{
+"t": 147.1,
+"e": "extract_start",
+"d": "unload_reverse"
+},
+{
+"t": 161.1,
+"e": "extract_fail",
+"d": "unload_reverse"
+},
+{
+"t": 161.1,
+"e": "extract_start",
+"d": "traction_vector"
+},
+{
+"t": 175.2,
+"e": "extract_fail",
+"d": "traction_vector"
+},
+{
+"t": 175.2,
+"e": "mission_failed",
+"d": "extraction_exhausted"
+},
+{
+"t": 175.2,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.0765
+],
+"measured": [
+0.0,
+-0.0
+],
+"reasons": [
+"hold",
+"gap",
+"rough",
+"step_up"
+]
+}
+}
+]
