@@ -1800,3 +1800,6 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - **Fix bundle staging** in a separate copy (`~/ros2_ws_bundle`). It applies IMU 01–04, EKF 05, the DDS profile, spring part 3 and the plugging patch, builds, runs the offline tests, and writes `bundle/apply_bundle.sh` + `revalidate_queue.sh`.
 
   The live workspace is untouched until group 3 ends, so applying the bundle is then one quick step.
+
+## 11 Dec 15:29 — User: do NOT start RL yet
+- RL (Stage G) stays on hold until you explicitly say start. It will not auto-start after group 3, the bundle or re-validation. (The earlier "start without asking" is superseded; memory updated.)

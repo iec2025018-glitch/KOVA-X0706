@@ -291,6 +291,11 @@ RUNS = [tuple(x.split('|')) for x in os.environ.get('RUNS', '').split(',') if x]
 for c, cf in RUNS:
     r = run(c, cf)
     allr[f'{c}|{cf}'] = r
-    json.dump(allr, open(OUT, 'w'), indent=1)
+    with open(OUT, 'w') as fh:
+        json.dump(allr, fh, indent=1)
     print('REPORT', json.dumps(r), flush=True)
-print('DONE')
+print('DONE', flush=True)
+# 11 Dec: no interpreter teardown. drive2 printed DONE with all 11 REPORTs and the json written, then segfaulted at
+# exit (rc 139, gz.transport pose subscription torn down under rclpy), the same exit-time crash as reconfig
+# eval_mixed (rc 134). Results are flushed above, so skip the teardown.
+os._exit(0)
