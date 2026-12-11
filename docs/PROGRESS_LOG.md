@@ -1291,3 +1291,29 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
 **Re-runs queued:**
 - `research/reconfig_bt/rerun2.sh`: probe2, then mix2.
 - `regress run_regress.sh quick` → `quick2.out`. Then `--accept` for the 3 wind baselines (stale: from before the wind force was actually applied) and the 11 NEW checks, after review.
+
+## 11 Dec 11:55 — Spring-load overcount explained: a DART step-size artifact
+- **Finding (agent):** at rest, the suspension springs read too much load: a sum of 195 N at a 2 ms step and 172 N at 1 ms, against a 151 N robot.
+  - The conversion W = k(q − q_ref) + m_u·g is correct and matches the URDF. No joint limit is involved: q is +3.5 mm (2 ms) / +0.6 mm (1 ms), inside −25…+9.5 mm.
+  - DART integrates joint spring and damping implicitly (inertia + hD + h²K) but solves contacts and the lift servo with the plain inertia, so the spring settles over-compressed by a factor 1 + β, with β = (hD + h²K)(1/m_u + 1/m_corner).
+  - β = 0.349 at 2 ms and 0.170 at 1 ms; damping D = 67 dominates.
+  - The 3-DOF model predicts 195.4 / 172.7 N against 195.3 / 172.5 N measured. Contact forces are correct (151 N).
+  - Corrected sums: 150.2 / 150.5 / 150.6 N.
+  - The spring reference −0.0192053 was sized from the total mass including the unsprung mass; sprung only should give −0.016426.
+- **Affected results:**
+  - **Terramechanics A–C:** `soil_contact.py` used the biased load (+29 % at 2 ms, +14 % at 1 ms) in the coupling forces. This makes results step-size dependent and pessimistic on soft beds: firm at k −0.2 gives model slip 0.195 against 0.022 at the true load. `s_model` was also mis-targeted; fixed in `soil_tests.py`, and run A firm now agrees (0.199 vs 0.195).
+    - The offline no-go verdicts (`traversability.py`, true 37.7 N) stand.
+    - The A–C dp/slope/strip runs need a re-run after the coupling fix.
+  - **Load-balancing tilt (1 ms):**
+    - Per-corner spreads read 17 % too wide.
+    - The tip rule (spring < 2 N) fires with about 6.5–6.9 N still on the uphill wheel, so absolute tip angles are about 2–3° early.
+    - The off / level / lb comparisons hold.
+    - `load_effort_N`'s `abs()` is wrong below 21 N.
+    - The reports now include `load_wheel_N` and `physics_step_ms`; the tip rule is unchanged so the queued `pitch_lb` stays comparable.
+  - Corrected outputs: `terramechanics/results/springload_fix.json` and `load_balancing/sim/tilt_results_springfix.json`, via `results/springload_fix.py`.
+- **Proposed, not applied:** `results/proposed_springload.patch` (dry-run clean).
+  1. `soil_contact.py`: divide the load by 1 + β, with h read from world stats.
+  2. `corner_leveler.py`: add the unsprung weight and a `sim_spring_beta` parameter.
+  3. Model option: a spring-damper with no DART joint damping, with q_ref −0.016426.
+  - The agent's edit to `soil_contact.py` was blocked by the permission check, so I have **not** applied it; it waits for the user's go-ahead.
+  - Items 2 and 3 change controller and robot-model behaviour, so they wait for the post-group-3 bundle with the IMU/gyro switch, followed by re-validation at 1 ms and 2 ms.

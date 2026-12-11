@@ -254,6 +254,8 @@ def main():
                      drift_3s_mm=round(1e3 * drift, 3), sink_collision_mm=round(1e3 * sink, 2))
             if soil is not None and all(Ws):
                 d['z_rest_model_mm'] = [round(1e3 * tm.static_sinkage(w, soil, tm.Wheel()), 2) for w in Ws]
+            if soil is not None:      # at the true static load (W from the spring is biased, see dp below)
+                d['z_rest_model_trueW_mm'] = round(1e3 * tm.static_sinkage(WT / 4, soil, tm.Wheel()), 2)
             out[bed] = d
             print('rest', bed, d, flush=True)
         res['tests']['rest'] = out
@@ -278,8 +280,14 @@ def main():
                 st = window_stats(samp)
                 st['k'] = k
                 if soil is not None:
+                    # 11 Dec 2026 spring-load audit: the applied drawbar is k WT (true weight), so the model target is
+                    # DP = k WT / 4 per wheel. W_sum (soil_contact's spring-derived load) reads 195 N at 2 ms and
+                    # 172 N at 1 ms for a true 150.9 N (DART implicit-spring bias, masqiller_tests/results/
+                    # proposed_springload.patch). s_model: at the load the coupling used (its fidelity);
+                    # s_model_trueW: at the true load (the physical prediction). Before: DP = k W_sum / 4 (mismatched).
                     Wn = (st['W_sum'] or WT) / 4
-                    st['s_model'] = model_slip(soil, Wn, k * Wn)
+                    st['s_model'] = model_slip(soil, Wn, k * WT / 4)
+                    st['s_model_trueW'] = model_slip(soil, WT / 4, k * WT / 4)
                     st['DP_model_sum_at_sim_slip'] = round(sum(w['DP'] for w in st['per_wheel'].values()), 3) \
                         if st['per_wheel'] else None
                     st['DP_applied'] = round(k * WT, 3)

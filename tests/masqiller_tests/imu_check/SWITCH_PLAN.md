@@ -102,6 +102,7 @@ The grep covered every `linear_acceleration` / `/imu/*` user in `~/ros2_ws/src`,
 - Behaviour barely changes: the gyro still dominates, as intended on a scrubbing swerve base. What changes is that the twist and yaw covariances become realistic, so consumers and Mahalanobis gates on the other sources (`ekf_fused` odom0/1/2 at 4–6 σ) see a sane prediction variance.
 - The ekf.yaml needs no edit.
 - Not fixed by any covariance: with `sensor_noise:=datasheet`, `/imu/data` has a turn-on gyro bias of σ 1 °/s, and no bias state exists in the 15-state EKF. The default EKF then follows the biased gyro. `/imu/data_fused` (imu_fusion learns the bias at rest) is the better `imu0` for noise runs. This is the existing `e_odom_fimu` variant in `loc/eval_stack.launch.py` and is unrelated to the switch.
+  - **Correction (11 Dec, §7):** imu_fusion does *not* learn the bias in practice. Its stillness gates (|w| < 0.05 rad/s, ||a|−g| < 0.25 m/s²) are never met by the URDF's uncalibrated BMI088 offsets (unit b: ||a|−g| = 0.27), so `/imu/data_fused` keeps +0.004 rad/s. Patch 3 fixes both IMU paths.
 
 ## 4. Proposed diffs (not applied)
 
@@ -423,3 +424,69 @@ Sources for §3:
 - [Bosch BMI088 datasheet BST-BMI088-DS001 rev 1.3 (SparkFun mirror)](https://cdn.sparkfun.com/assets/c/c/e/4/7/BMI088_Datasheet.pdf)
 - [Bosch BMI088 product page](https://www.bosch-sensortec.com/products/motion-sensors/imus/bmi088/)
 - [BMI088 product flyer](https://www.bosch-sensortec.com/media/boschsensortec/downloads/product_flyer/bst-bmi088-fl000.pdf)
+
+## 7. Patch 3: gyro bias (`proposed/03_gyro_bias.patch`, prepared 11 Dec, NOT applied)
+
+**Problem (loc dev1, 05:51, `sensor_noise:=datasheet`).** Every EKF's yaw error grows linearly; the fit residual is only 0.06°, so the error is a pure constant gyro bias.
+- Default EKF (`imu0` = raw `/imu/data`): −0.01146 rad/s. That is the drawn z turn-on bias (−0.0116), entirely uncorrected. Result: 0.99 m/10 m and 20.6°/10 m.
+- Every variant on `/imu/data_fused`: +0.0040 rad/s. Result: 0.33 m/10 m and 7.1°/10 m.
+- Wheel odometry alone: 0.046 m/10 m and 0.86°/10 m.
+
+**Root causes.**
+1. robot_localization's 15-state EKF has no gyro-bias state. Whatever bias reaches `imu0` is integrated.
+2. imu_fusion's stillness test uses absolute gates sized for calibrated parts: 0.05 rad/s on |w| and 0.25 m/s² on ||a|−g|.
+   - The URDF offsets are within the BMI088 datasheet (±1 °/s, ±20 mg typ), but unit b has ||a|−g| = 0.27 m/s².
+   - So the test never passes and no bias is ever learnt.
+   - Replaying the dev1 motion through the unchanged `TripleImu` gives **+0.00402 rad/s with 0 still samples**, against +0.00396–0.00399 measured.
+
+**Design (what real robots do).**
+1. **Turn-on gyro calibration at boot while the vehicle is kept still.** This is the cumulative mean of the first `boot_calib_s` = 3 s of still samples.
+   - This is what PX4/ArduPilot and most IMU drivers do at power-up.
+   - On masqiller it runs on the Jetson side in `imu_fusion.py`. The Teensy only streams raw samples, so it needs no firmware change.
+2. **Online ZARU** (zero-angular-rate update) at every later stop: an EMA with `bias_tau_s` 5 s, to track thermal drift.
+3. **Stationarity comes from the wheels**, not from the gyro magnitude. The test requires all of:
+   - wheel odometry twist ≈ 0 (`still_twist_topic` `/odom`, |v| < 5 mm/s, |wz| < 0.01 rad/s);
+   - a bias-invariant variance test (gyro/accel std over 0.5 s below 3σ, as in ZUPT/SHOE detectors);
+   - loose magnitude gates before calibration (0.1 rad/s, 1.0 m/s²);
+   - a tight gate after calibration (`still_gyro_cal` 0.01 rad/s). This prevents a smooth slow turn from being learnt as bias; the sim has no vibration to reveal such a turn.
+4. **Until the boot calibration is done, the published gyro covariance is 1e-2**, so the EKF leans on the wheels.
+5. **The default EKF gets the same treatment.** `imu_fusion.py` now takes 1–3 inputs. `localization.launch.py` adds `gyro_bias:=true` (default):
+   - it starts `imu_bias`, which reads `/imu/data` and publishes `/imu/data_unbiased` (100 Hz, no TF);
+   - it overrides `imu0` to `/imu/data_unbiased`;
+   - `ekf.yaml` is untouched, and `gyro_bias:=false` restores the raw topic.
+6. **Files:** `masqiller_description/scripts/imu_fusion.py` (the self-test still passes), `masqiller_localization/config/localization_sources.yaml` (`still_twist_topic: /odom`) and `masqiller_navigation/launch/localization.launch.py`.
+   - The patch applies alone and on top of patches 1+2 (checked with `--dry-run` and a stacked apply on a copy).
+   - Apply it with `patch -p1 < .../proposed/03_gyro_bias.patch`, then `colcon build --packages-select masqiller_description masqiller_localization masqiller_navigation`.
+
+**Offline validation** (`gyro_bias/`, about 25 min of CPU, no sim):
+- `replay2.py a|b` replays the dev1 GT motion (from 7.2 s, stack start, to the end; 4 s of rest before driving) through the current and the patched core. It uses the URDF offsets and noise for a/b/c, and the drawn `imu` offsets for the single IMU.
+- `reint.py` dead-reckons the logged `/odom` body increments with a yaw built from GT plus a chosen residual bias and weight. `analyze.py` then gives the standard metrics.
+- The method was checked first: re-integrating with the logged EKF yaw reproduces the EKF drift (0.985 → 0.985, 0.331 → 0.332). The synthetic biases −0.0116 and +0.00402 give 1.000 and 0.335.
+
+| path | residual z bias (rad/s) | drift m/10 m | yaw °/10 m |
+|---|---|---|---|
+| default EKF now (raw `/imu/data`) | −0.0116 | 0.985 | 20.6 |
+| fused-gyro EKFs now | +0.0040 | 0.33 | 7.1 |
+| patched single (wheel-gated) | +0.00016 | **0.010** | 0.24 |
+| patched triple (wheel-gated) | +0.00012 | **0.008** | 0.16 |
+| patched, no wheel gate (IMU-only fallback) | +0.00009 / −0.00019 | ~0.01 | ~0.2 |
+| unbiased gyro (floor) | 0 | 0.007 | 0.04 |
+
+The first IMU-only version of the patch, without the tight post-calibration gate, learnt smooth turns as bias and gave +0.010 rad/s. That is why `still_gyro_cal` exists and why the launch sets the wheel gate.
+
+**EKF weighting (`imu0` vs wheel `vyaw`).** The current EKFs weight the gyro at about 0.985: the measured slope is 0.985–0.99 × the gyro bias.
+- With the bias removed, keep that. Shifting weight to the wheels makes asphalt worse:
+  - weight 0.9 → 0.009 m/10 m;
+  - weight 0.5 → 0.025 m/10 m;
+  - wheels only → 0.046 m/10 m.
+- Asphalt is also the wheels' best case; scrub, slip and spin are worse.
+- Re-weighting only pays if the residual bias stays ≥ 0.001 rad/s: at 0.003 rad/s, weight 1 → 0.249, 0.5 → 0.144, 0.2 → 0.082 m/10 m. That is the failure mode ZARU removes.
+- So **no `ekf.yaml` re-weighting**. Patch 2's realistic gyro covariance is consistent with this.
+- Watch item: the robot must stop at least once every few minutes for ZARU. Without stops, BMI088 thermal drift of ~0.015 °/s/K returns as yaw drift.
+
+**Re-validation after applying:** run the §5 step 4 loc runs and check:
+- `/imu/consistency` and `/imu/bias_consistency` show `calibrated: true` within about 4 s of the stack start;
+- every EKF's yaw-error slope is below 3e-4 rad/s;
+- drift is below 0.05 m/10 m on asphalt.
+
+`regress` `vc.ekf.*` baselines change: accept them with a note.

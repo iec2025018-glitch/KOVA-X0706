@@ -1,0 +1,253 @@
+# Proposed spring-load fixes -- NOT APPLIED (running campaigns depend on these files). 11 Dec 2026.
+# Root cause: DART treats a joint's <springStiffness>/<dynamics damping> implicitly (articulated inertia
+# + h*D + h^2*K in the free step) but the contact/servo LCP uses the plain inertia, so at rest the suspension settles
+# where K(q - q_ref) = F_sprung * (1 + beta), beta = (h*D + h^2*K) * (1/m_unsprung + 1/m_corner)
+# (m_unsprung 0.541 kg wheel+carrier, m_corner 1.625 kg steer+lift carriage; D 67, K 1910):
+#   beta = 0.349 at 2 ms, 0.170 at 1 ms.  Predicted rest sum of K(q-q_ref)+m_u g: 195.4 / 172.7 N; measured
+#   195.3 / 172.5 N (terramechanics A / C); true weight 150.9 N. Contact forces are right; the spring-derived load is not.
+# Hunk groups:
+#  1. swerve_sim_env soil_contact.py: divide the spring force by (1+beta), h from /world/<w>/stats
+#     (param spring_bias_correction, default true). Opt-in node, used only by the terramechanics campaign; apply
+#     after soil_rerun2 (C2) finishes, then rerun A/C dp (results depend on it, see the report).
+#  2. masqiller_description corner_leveler.py: wheel load = K(s-s_ref)/(1+sim_spring_beta) + unsprung_kg*g.
+#     Changes e_d/min-load in load_mode; sim launch must pass sim_spring_beta (0.170 at 1 ms); real robot 0.
+#  3. MODEL (option B, removes the artifact instead of correcting for it): suspension damping 67 -> 0 in the URDF,
+#     <springStiffness>/<springReference> replaced by an explicit spring-damper (gz JointPositionController in force
+#     mode, p=K, d=D, target q_ref; explicit force -> no augmented inertia -> no bias; stable: D h/m_u = 0.25,
+#     omega h = 0.12 at 2 ms). q_ref = -0.016426 from the SPRUNG corner load (gen.py STATIC included 4 x 0.5414 kg
+#     unsprung mass, so exact physics would sit 2.8 mm below the CAD pose; today the DART bias pushes it 0.6-3.5 mm
+#     above it instead). Validate before adoption: rest at 1 ms and 2 ms -> sum K(q-q_ref)+m_u g = 150.9 N, q ~ +0.5 mm
+#     with electronics, bump/droop travel, A7 tilt + RQ1 numbers. If adopted, set soil_contact
+#     spring_bias_correction:=false, spring_ref:=-0.016426 and corner_leveler sim_spring_beta 0.
+--- a/swerve_sim_env/scripts/roboterrain/soil_contact.py	2026-12-11 10:31:55.341659548 +0530
++++ b/swerve_sim_env/scripts/roboterrain/soil_contact.py	2026-12-11 10:31:55.520196672 +0530
+@@ -25,7 +25,15 @@
+   more resistance, less traction: a wheel spinning in place digs itself in.
+ 
+ Inputs : gz /world/<w>/pose/info (link poses -> wheel centre velocity by differentiation), /joint_states (wheel
+-         speed, suspension deflection -> wheel load W = k (q - q_ref) + unsprung weight).
++         speed, suspension deflection -> wheel load W = k (q - q_ref) / (1 + beta) + unsprung weight).
++Wheel load and DART's implicit joint spring (spring_bias_correction, default on; 11 Dec 2026, see
++~/swerve_metrics/masqiller_tests/results/proposed_springload.patch): DART integrates the joint spring/damper
++implicitly (articulated inertia + h D + h^2 K) but solves contacts with the plain inertia, so a resting suspension
++settles where k (q - q_ref) = F_sprung (1 + beta), beta = (h D + h^2 K) (1/m_unsprung + 1/m_corner) (m_corner = steer
+++ lift carriage between the lift servo and the spring). Measured at rest (15.38 kg): sum of k (q - q_ref) + m_u g =
++195.3 N at h = 2 ms, 172.5 N at 1 ms, true 150.9 N; this formula reproduces both within 0.3 N. Without the
++correction W was 29 % (2 ms) / 14 % (1 ms) high and the soil forces depended on the step size. h comes from
++/world/<w>/stats (sim_time / iterations) unless physics_step > 0.
+ Outputs: gz /world/<w>/wrench/persistent (+ /clear), WheelSlip registry, ROS /soil_contact/state (JSON, 10 Hz).
+ Wrench update: ApplyLinkWrench appends persistent wrenches and clears by entity, so each update alternates between
+ two links of the same rigid wheel module (wheel carrier / steer link, same world application point): the new
+@@ -88,6 +96,12 @@
+         self.k_spring = float(p('spring_k', 1910.0).value)  # N/m, URDF springStiffness
+         self.q_ref = float(p('spring_ref', -0.0192053).value)
+         self.m_unsprung = float(p('unsprung_kg', 0.541).value)  # wheel 0.223 + carrier 0.319
++        # DART implicit-spring bias (module docstring): beta = (h D + h^2 K) (1/m_unsprung + 1/m_corner)
++        self.bias_fix = bool(p('spring_bias_correction', True).value)
++        self.d_spring = float(p('spring_damping', 67.0).value)       # N s/m, URDF suspension <dynamics damping>
++        self.m_corner = float(p('corner_kg', 1.625).value)           # steer 0.239 (+arms) + lift carriage 1.387
++        self.h_param = float(p('physics_step', 0.0).value)           # s; 0 = from /world/<w>/stats
++        self.h_step = self.h_param if self.h_param > 0 else None
+         self.w_nom = float(p('w_nominal', tm.masqiller_load()).value)
+         self.fz_cfg = float(p('wheelslip_fz', 36.7).value)  # WheelSlip <wheel_normal_force> (grip_presets.yaml)
+         self.base_mu = float(p('rigid_mu', 1.0).value)      # launch baseline (preset) restored outside zones
+@@ -145,6 +159,9 @@
+         self.gz.subscribe(Pose_V, f'/world/{self.world}/pose/info', self.on_pose)
+         self.pub_w = self.gz.advertise(f'/world/{self.world}/wrench/persistent', EntityWrench)
+         self.pub_c = self.gz.advertise(f'/world/{self.world}/wrench/clear', Entity)
++        if self.bias_fix and self.h_step is None:
++            from gz.msgs.world_stats_pb2 import WorldStatistics
++            self.gz.subscribe(WorldStatistics, f'/world/{self.world}/stats', self.on_stats)
+         # never together with TerrainZones' own Bekker soil forces (it would double-count compaction resistance)
+         self.disabled = False
+         try:
+@@ -215,6 +232,28 @@
+             self.links.update(links)
+             self.t_pose = t
+ 
++    def on_stats(self, m):
++        it = m.iterations
++        t = m.sim_time.sec + 1e-9 * m.sim_time.nsec
++        if it > 100 and t > 0:
++            h = t / it
++            if self.h_step is None:
++                self.get_logger().info(f'soil_contact: physics step {1e3 * h:.3f} ms -> spring-load bias factor '
++                                       f'1 + beta = {1.0 + self.spring_beta(h):.4f}')
++            self.h_step = h
++
++    def spring_beta(self, h):
++        return (h * self.d_spring + h * h * self.k_spring) * (1.0 / self.m_unsprung + 1.0 / self.m_corner)
++
++    def wheel_load(self, qs):
++        """wheel normal load (N) from the suspension joint position; see the module docstring (DART spring bias)"""
++        if qs is None:
++            return self.w_nom
++        f = self.k_spring * (qs - self.q_ref)
++        if self.bias_fix and self.h_step:
++            f /= 1.0 + self.spring_beta(self.h_step)
++        return f + self.m_unsprung * tm.G
++
+     def on_js(self, m):
+         for i, nm in enumerate(m.name):
+             self.js[nm] = (m.position[i] if i < len(m.position) else 0.0, m.velocity[i] if i < len(m.velocity) else 0.0)
+@@ -337,7 +376,7 @@
+             om = self.js.get(f'{c}_wheel_joint', (0.0, 0.0))[1]
+             wr = om * self.r
+             qs = self.js.get(f'{c}_suspension_joint', (None,))[0]
+-            W = self.w_nom if qs is None else self.k_spring * (qs - self.q_ref) + self.m_unsprung * tm.G
++            W = self.wheel_load(qs)
+             W = min(max(W, 0.0), 4 * self.w_nom)
+             if zone is None:
+                 if st['zone'] is not None:            # left the soil: rigid baseline, no wrench
+--- a/masqiller_description/scripts/corner_leveler.py	2026-12-11 10:31:55.383325714 +0530
++++ b/masqiller_description/scripts/corner_leveler.py	2026-12-11 10:31:55.600961534 +0530
+@@ -115,6 +115,11 @@
+         self.s_hi = P('spring_bump', 0.0095)                   # m: bump stop
+         self.eff_load = P('lift_effort_load', True)            # use the lift-joint force when a spring is on a stop
+         self.m_below = P('mass_below_lift', 2.17)              # kg per corner below the lift screw (carriage..wheel)
++        # spring-load audit 11 Dec 2026: the spring carries only the sprung mass (+ unsprung_kg g = wheel load), and in
++        # DART sims the resting spring force is biased by 1 + sim_spring_beta (beta = (h D + h^2 K)(1/m_u + 1/m_corner):
++        # 0.170 at 1 ms, 0.349 at 2 ms; the sim launch should pass it, real robot = 0)
++        self.m_unsprung = P('unsprung_kg', 0.541)              # kg: wheel 0.223 + carrier 0.319
++        self.spring_beta = P('sim_spring_beta', 0.0)
+         self.k_twist_l = P('k_twist_load', 0.03)               # (m lift / s) per unit of e_d
+         self.dead_l = P('deadband_load', 0.04)                 # e_d deadband (rest); x2.5 in the drive band
+         self.load_tau = P('load_tau', 0.3)                     # s: low-pass of the load estimate at rest
+@@ -232,7 +237,7 @@
+         spring sits on a stop (its force is then unknown) and the lift effort is available"""
+         N = []
+         for i, s in enumerate(self.susp):
+-            n = self.k_spring * (s - self.s_ref)
++            n = self.k_spring * (s - self.s_ref) / (1.0 + self.spring_beta) + self.m_unsprung * 9.81
+             sat = s >= self.s_hi - 0.0005 or s <= self.s_ref + 0.0005
+             if sat and self.eff_load and self.lift_eff is not None:
+                 n = abs(self.lift_eff[i]) + self.m_below * 9.81
+--- a/masqiller_description/urdf/masqiller.urdf.xacro	2026-12-11 10:31:55.449697428 +0530
++++ b/masqiller_description/urdf/masqiller.urdf.xacro	2026-12-11 10:31:55.601467279 +0530
+@@ -1279,7 +1279,7 @@
+     <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+     <axis xyz="0 0 1"/>
+     <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
+-    <dynamics damping="67" friction="0"/>
++    <dynamics damping="0" friction="0"/>
+   </joint>
+   </xacro:unless>
+   <joint name="front_left_upper_arm_joint" type="revolute">
+@@ -1329,7 +1329,7 @@
+     <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+     <axis xyz="0 0 1"/>
+     <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
+-    <dynamics damping="67" friction="0"/>
++    <dynamics damping="0" friction="0"/>
+   </joint>
+   </xacro:unless>
+   <joint name="front_right_upper_arm_joint" type="revolute">
+@@ -1379,7 +1379,7 @@
+     <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+     <axis xyz="0 0 1"/>
+     <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
+-    <dynamics damping="67" friction="0"/>
++    <dynamics damping="0" friction="0"/>
+   </joint>
+   </xacro:unless>
+   <joint name="rear_left_upper_arm_joint" type="revolute">
+@@ -1429,7 +1429,7 @@
+     <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+     <axis xyz="0 0 1"/>
+     <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
+-    <dynamics damping="67" friction="0"/>
++    <dynamics damping="0" friction="0"/>
+   </joint>
+   </xacro:unless>
+   <joint name="rear_right_upper_arm_joint" type="revolute">
+--- a/masqiller_description/urdf/masqiller_gazebo.xacro	2026-12-11 10:31:55.414945287 +0530
++++ b/masqiller_description/urdf/masqiller_gazebo.xacro	2026-12-11 10:31:55.602160602 +0530
+@@ -154,21 +154,65 @@
+     </plugin>
+   </gazebo>
+   <xacro:unless value="$(arg rigid_suspension)">
+-  <gazebo reference="front_left_suspension_joint">
+-    <springStiffness>1910</springStiffness>
+-    <springReference>-0.0192053</springReference>
++  <gazebo>
++    <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position
++         q_ref = -(sprung corner load)/K = -(14.957 - 4 x 0.5414) x 9.81 / 4 / 1910 = -0.016426 m (CAD pose q = 0
++         without electronics). Replaces <springStiffness>/<springReference> + <dynamics damping="67">: DART treats
++         those implicitly and the contact solver does not, which biased the resting spring force by +35 % (2 ms)
++         / +17 % (1 ms) and lowered the ride by 5.9 / 2.9 mm. -->
++    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      <joint_name>front_left_suspension_joint</joint_name>
++      <topic>/model/masqiller/front_left_suspension_joint/spring_ref</topic>
++      <initial_position>-0.016426</initial_position>
++      <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
++      <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
++      <use_velocity_commands>false</use_velocity_commands>
++    </plugin>
+   </gazebo>
+-  <gazebo reference="front_right_suspension_joint">
+-    <springStiffness>1910</springStiffness>
+-    <springReference>-0.0192053</springReference>
++  <gazebo>
++    <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position
++         q_ref = -(sprung corner load)/K = -(14.957 - 4 x 0.5414) x 9.81 / 4 / 1910 = -0.016426 m (CAD pose q = 0
++         without electronics). Replaces <springStiffness>/<springReference> + <dynamics damping="67">: DART treats
++         those implicitly and the contact solver does not, which biased the resting spring force by +35 % (2 ms)
++         / +17 % (1 ms) and lowered the ride by 5.9 / 2.9 mm. -->
++    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      <joint_name>front_right_suspension_joint</joint_name>
++      <topic>/model/masqiller/front_right_suspension_joint/spring_ref</topic>
++      <initial_position>-0.016426</initial_position>
++      <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
++      <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
++      <use_velocity_commands>false</use_velocity_commands>
++    </plugin>
+   </gazebo>
+-  <gazebo reference="rear_left_suspension_joint">
+-    <springStiffness>1910</springStiffness>
+-    <springReference>-0.0192053</springReference>
++  <gazebo>
++    <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position
++         q_ref = -(sprung corner load)/K = -(14.957 - 4 x 0.5414) x 9.81 / 4 / 1910 = -0.016426 m (CAD pose q = 0
++         without electronics). Replaces <springStiffness>/<springReference> + <dynamics damping="67">: DART treats
++         those implicitly and the contact solver does not, which biased the resting spring force by +35 % (2 ms)
++         / +17 % (1 ms) and lowered the ride by 5.9 / 2.9 mm. -->
++    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      <joint_name>rear_left_suspension_joint</joint_name>
++      <topic>/model/masqiller/rear_left_suspension_joint/spring_ref</topic>
++      <initial_position>-0.016426</initial_position>
++      <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
++      <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
++      <use_velocity_commands>false</use_velocity_commands>
++    </plugin>
+   </gazebo>
+-  <gazebo reference="rear_right_suspension_joint">
+-    <springStiffness>1910</springStiffness>
+-    <springReference>-0.0192053</springReference>
++  <gazebo>
++    <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position
++         q_ref = -(sprung corner load)/K = -(14.957 - 4 x 0.5414) x 9.81 / 4 / 1910 = -0.016426 m (CAD pose q = 0
++         without electronics). Replaces <springStiffness>/<springReference> + <dynamics damping="67">: DART treats
++         those implicitly and the contact solver does not, which biased the resting spring force by +35 % (2 ms)
++         / +17 % (1 ms) and lowered the ride by 5.9 / 2.9 mm. -->
++    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
++      <joint_name>rear_right_suspension_joint</joint_name>
++      <topic>/model/masqiller/rear_right_suspension_joint/spring_ref</topic>
++      <initial_position>-0.016426</initial_position>
++      <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
++      <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
++      <use_velocity_commands>false</use_velocity_commands>
++    </plugin>
+   </gazebo>
+   </xacro:unless>
+   <gazebo reference="front_left_wheel">
+--- a/masqiller_description/tools/gen.py	2026-12-11 10:31:55.498770045 +0530
++++ b/masqiller_description/tools/gen.py	2026-12-11 10:31:55.602412666 +0530
+@@ -96,7 +96,7 @@
+         joint('%s_width_stage%d_joint' % (side, k), 'prismatic', parent, '%s_width_stage%d' % (side, k), ax,
+               dict(lower=W_LO * mult, upper=W_HI * mult, effort=300, velocity=0.05), mimic=('width_left_joint', mult))
+ K_WHEEL = 1910.0          # N/m : coil k = 11 N/mm, wheel/shock motion ratio 2.4 -> 11000/2.4^2
+-STATIC = 14.957 * 9.81 / 4
++STATIC = (14.957 - 4 * 0.5414) * 9.81 / 4   # the spring carries the SPRUNG corner load (wheel + carrier hang below it)
+ for L, (sx, sy) in LEGS.items():
+     n = lname[L]; side = 'left' if sx < 0 else 'right'
+     joint('%s_lift_joint' % n, 'prismatic', '%s_arm' % side, '%s_lift_carriage' % n, (0, 0, -1),

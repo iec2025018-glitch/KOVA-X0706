@@ -32,6 +32,15 @@ STEP_MAX = float(os.environ.get('STEP_MAX', '25'))
 RAMP = float(os.environ.get('RAMP', '0.3'))
 C = ['front_left', 'front_right', 'rear_left', 'rear_right']
 K, REF, M_BELOW = 1910.0, -0.0192053, 2.17
+# load_spring_N = K (s - REF) is the raw spring force, NOT the wheel load (11 Dec 2026 spring-load audit,
+# ~/swerve_metrics/masqiller_tests/results/proposed_springload.patch): (1) the spring carries only the sprung mass, the
+# wheel + carrier (M_UNSPRUNG) hang below it; (2) DART's implicit joint spring/damper biases the resting spring force by
+# 1 + beta, beta = (h D + h^2 K)(1/M_UNSPRUNG + 1/M_CORNER) (= 0.170 at h = 1 ms, 0.349 at 2 ms). At 1 ms the two
+# nearly cancel at rest (sum 151.4 vs 150.9 N), but the spread between corners is 17 % too large and K (s - REF) = 0
+# means the wheel still carries ~5.3 N. load_wheel_N = K (s - REF) / (1 + beta) + M_UNSPRUNG g is the wheel load
+# (spring off its stops). The tip criterion below still uses load_spring_N (kept: comparable with the earlier cases).
+M_UNSPRUNG, M_CORNER, D_SUSP = 0.541, 1.625, 67.0
+H_STEP = float(os.environ.get('PHYSICS_STEP', '0.001'))            # s: lb_tilt.sdf max_step_size (1 ms)
 TABLES = {'table_a': 0.0, 'table_b': 6.0}
 Z_TOP = 0.625
 LB = ['load_mode:=load', 'lean_mode:=margin', 'traction_mode:=false', 'width_hint:=true', 'tilt_source:=orientation']
@@ -109,6 +118,12 @@ def loads():
     return [K * (v - REF) for v in s], [abs(v) + M_BELOW * 9.81 for v in e], s
 
 
+def wheel_loads(s):
+    h = H_STEP
+    beta = (h * D_SUSP + h * h * K) * (1.0 / M_UNSPRUNG + 1.0 / M_CORNER)
+    return [K * (v - REF) / (1.0 + beta) + M_UNSPRUNG * 9.81 for v in s]
+
+
 def guard_margin(roll, pitch, width, lift_mean):
     """stability_guard.py formula (A7 table, 10 Dec CoG; read-only copy for evaluation)"""
     g = (math.sin(pitch), -math.sin(roll) * math.cos(pitch), -math.cos(roll) * math.cos(pitch))
@@ -132,6 +147,7 @@ def snap(t, ang):
                 roll_deg=round(math.degrees(p.get('roll', 0)), 2), pitch_deg=round(math.degrees(p.get('pitch', 0)), 2),
                 susp_mm=[round(1e3 * v, 2) for v in s], lift_mm=[round(1e3 * v, 1) for v in lifts],
                 load_spring_N=[round(v, 1) for v in ls], load_effort_N=[round(v, 1) for v in le],
+                load_wheel_N=[round(v, 1) for v in wheel_loads(s)], physics_step_ms=round(1e3 * H_STEP, 3),
                 min_load_N=round(min(max(0.0, v) for v in ls), 1),
                 guard_margin_deg=round(guard_margin(p.get('roll', 0), p.get('pitch', 0), w, sum(lifts) / 4), 2),
                 mode=misc['mode'], lev_loads=misc['loads'], width_hint=misc['hint'],
