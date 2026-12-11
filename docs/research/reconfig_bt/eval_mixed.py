@@ -110,17 +110,25 @@ def run(rig, watch, mode, rep, writer, tracedir):
         print('motor model restarted healthy' if mp is not None else 'MOTOR MODEL RESTART FAILED (run INVALID)',
               info, rig.battery(), flush=True)
     if invalid is None:
-        invalid = drive_run(rig, watch, mode, tag, w0, h0, dx, dy, dyaw)
+        rig._procs = []
+        try:
+            invalid = drive_run(rig, watch, mode, tag, w0, h0, dx, dy, dyaw, tracedir)
+        except Exception as e:  # noqa: BLE001  harness error: the run is INVALID, its processes are stopped
+            invalid = f'harness exception: {e!r}'
+            rig.recording = False
+            for q in reversed(rig._procs):
+                stop(q)
     return finish_run(rig, mode, rep, tag, writer, tracedir, w_wall, invalid)
 
 
-def drive_run(rig, watch, mode, tag, w0, h0, dx, dy, dyaw):
+def drive_run(rig, watch, mode, tag, w0, h0, dx, dy, dyaw, tracedir):
     """steps 1-3 + the recorded run; returns None (valid) or the reason the run is INVALID. Leaves rig._S / trace."""
     # 1) park behind the start and set the start configuration (fixed policy, no BT)
     rig.cmd()
     rig.set_pose(-0.9, 0.0, DECK + 0.14 + max(rig.lifts()), 0.0)
     rig.sleep(1.5, lambda _: rig.cmd())
     p = stack('fixed_' + ('narrow_high' if w0 < 0 else 'home'), f'{tag}_cfg', bt=False)
+    rig._procs = [p]
     def cfg_ok(_):
         rig.cmd()
         wl, wr = rig.width()
@@ -139,6 +147,7 @@ def drive_run(rig, watch, mode, tag, w0, h0, dx, dy, dyaw):
                     '-p', 'use_sim_time:=true', '-p', 'odom_topic:=/odom_gt'], f'mapper_{tag}'),
              start(['ros2', 'run', 'masqiller_recovery', 'terrain_proprioception.py', '--ros-args', '--params-file',
                     det_cfg(), '-p', 'use_sim_time:=true', '-r', '/odometry/filtered:=/odom'], f'detector_{tag}')]
+    rig._procs = procs
     rig.sleep(4.0, lambda _: rig.cmd())                 # mapper sees the first frames before the robot moves
     rig.reconf = rig.bt = None
     procs.append(stack(mode, tag, bt=True))
@@ -325,16 +334,18 @@ def main():
         if os.path.getsize(OUT) == 0:
             w.writeheader()
         w.writerow(row); fh.flush()
+    failed = 0
     for mode, rep in runs:
         try:
             run(rig, watch, mode, rep, writer, tracedir)
         except Exception as e:  # noqa: BLE001
+            failed += 1
             print('RUN FAILED', mode, rep, repr(e), flush=True)
     rig.cmd()
     fh.close()
     sys.stdout.flush(); sys.stderr.flush()
     # no interpreter teardown: the gz.transport pose callback raised inside pybind11 during it and aborted (rc 134)
-    os._exit(0)
+    os._exit(1 if failed else 0)                   # a run that crashed the harness (no row) is a real failure
 
 
 if __name__ == '__main__':

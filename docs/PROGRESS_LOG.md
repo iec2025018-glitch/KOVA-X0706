@@ -1837,3 +1837,22 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Using the large 3S **5000 mAh** pack (0.40 kg, side pocket; already in the xacro as `battery:=large`) with `capacity_ah: 5.0` and internal resistance reviewed for that size.
 - It goes into the post-group-3 bundle, not mid-campaign, because the battery mass and CG shift change tip angles. The bundle agent was told, and the LB tilt cases are in the re-validation.
 - Stepper motor: PR42HS40-1504-D, already used everywhere. The driver board stays TMC2209 by default; A4988/DRV8825 work with one setting change.
+
+## 11 Dec 15:49 — Harness fixes done, re-runs queued (agent); possible systemic cause found
+- **mix3 invalid runs:** after the first run, nothing new came up (no /clock, no /robot_description), and the readiness loop accepted stale state.
+  - **Fix:** `restart_motor_model_healthy` (fresh state, sim time advancing, 3 tries, otherwise INVALID) plus validity checks per run.
+  - mix4 (reactive, fixed_home) re-queued. The first attempt died on a NameError the agent introduced; it was fixed and the output renamed `*.tracedir_bug_invalid.*`.
+- **rock_hit2:** not grade or keepalive. The Yosemite soft-soil zone gives 75–80 % wheel slip.
+  - **Fix:** place the robot 0.20 m from each rock and drive up to 15 s; PASS/FAIL/INVALID per site.
+  - rock_hit3 running.
+- **spin_gate:** new motor-model-based metrics over a 5 s window. spin_gate3 queued.
+- **Exit segfaults:** os._exit added to spin_gate/yos_rock/yos_pen tests.
+- **LB:**
+  - fresh-pose placement check with a lean-aware tolerance;
+  - the leveller must prove it is running, otherwise the row is invalid.
+
+  chain4 (5 rows) queued.
+- **Possible systemic flake:** mix3 (domain 111) and LB trac_side15|lb (108) failed the same way.
+  - ROS domains ≥ 102 put DDS ports inside Linux's ephemeral port range (32768–60999), which can cause intermittent discovery failures. The ROS 2 docs recommend domains 0–101 on Linux.
+  - 15+ harness domains here are ≥ 101.
+  - **Agent dispatched:** gather evidence, then remap all of them to free IDs ≤ 100, only in scripts not currently running. Mapping goes in masqiller_tests/DOMAINS.md.

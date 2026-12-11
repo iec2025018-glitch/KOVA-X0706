@@ -9,7 +9,10 @@ TAG=${TAG:?TAG}; S=$HOME/swerve_metrics/research/load_balancing/sim/logs; mkdir 
 SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 ~/swerve_metrics/masqiller_tests/sim_gate.sh 7500 || exit 1
 set +u; source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash; set -u   # ROS setup scripts read unset vars (AMENT_TRACE_SETUP_FILES)
-export ROS_DOMAIN_ID=108 GZ_PARTITION=lean_$TAG MASQILLER_ELECTRONICS=true
+# LB_DOMAIN (11 Dec harness3): default 108 as before; 108 puts the Fast DDS ports (34400+) inside the Linux ephemeral
+# range (ROS docs: 0-101 on Linux). chain4 uses an unused safe domain.
+DOMID=${LB_DOMAIN:-108}
+export ROS_DOMAIN_ID=$DOMID GZ_PARTITION=lean_$TAG MASQILLER_ELECTRONICS=true
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
@@ -19,7 +22,7 @@ killmine() {   # $1 = signal
   for d in /proc/[0-9]*; do
     p=${d#/proc/}; [ "$p" = "$$" ] && continue
     e=$(tr '\0' '\n' 2>/dev/null < $d/environ) || continue
-    echo "$e" | grep -qx "ROS_DOMAIN_ID=108" && echo "$e" | grep -qx "GZ_PARTITION=lean_$TAG" && kill -$1 $p 2>/dev/null
+    echo "$e" | grep -qx "ROS_DOMAIN_ID=$DOMID" && echo "$e" | grep -qx "GZ_PARTITION=lean_$TAG" && kill -$1 $p 2>/dev/null
   done
 }
 trap 'killmine INT; sleep 3; killmine KILL' EXIT

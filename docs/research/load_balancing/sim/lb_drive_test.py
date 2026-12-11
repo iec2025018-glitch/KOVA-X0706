@@ -23,6 +23,18 @@ feed-forward leaves the modules at +-90 deg (held at zero speed), so the wheels 
 re-aligned to 0 deg after the width change, side / trac_side15 are placed ON the board (roll = slope, base_footprint on
 the contact plane + 10 mm), and a placement check after the settle is stored as `placed` (roll within 5 deg of the
 slope, |dy| < 0.10 m). side_*_mid rows from before this fix used the old level drop.
+
+11 Dec harness3 (drive2 review): (1) two `placed: false` rows read a STALE pose (dy -17.5 / -20.0, roll 0 = the staging
+spot) at sample 10; two more failed the 5 deg roll tolerance at roll 25.2 on 20 deg, which is the natural spring lean.
+The placement check now runs after a 2 s settle and BEFORE the leveller starts (so it checks the placement, not the
+leveller), on poses received after the teleport (gz pose callback wall-stamped; waits up to 30 s wall for a fresh pose
+on the lane), averaged over 1 s, and accepts roll in [slope - 2, slope + 0.32 slope + 2] deg (spring-lean model:
+~0.26-0.29 x slope measured, 4.3 deg at 15, 5.3 deg at 20). (2) trac_side15|lb never actuated (lifts 0, FL load = off)
+although lb levelled on the same slope in side_15/20_*|lb and level did in trac_side15|level: the leveller process
+gave no sign of life (no traceback, no output) -- it ran in the same window in which every newly started ROS process
+of the reconfig mix3 campaign got no topics at all. A started leveller now has to publish /corner_leveler/mode (it
+does so every step once it has /joint_states) within 30 s wall, else it is restarted (3 attempts) and the row is
+marked invalid (leveller_ok false); `modes` now also covers the trac rows (sample list T), and mode counts are kept.
 """
 import json, math, os, re, subprocess, threading, time
 import rclpy
@@ -51,12 +63,14 @@ WID = {'narrow': -0.12, 'mid': 0.0, 'wide': 0.108}
 
 rclpy.init()
 n = Node('lb_drive', parameter_overrides=[Parameter('use_sim_time', value=True)])
-js, misc = {}, {'mode': '', 'lcmd': None}
+js, misc = {}, {'mode': '', 'lcmd': None, 'mode_n': 0}
 def on_js(m):
     for i, nm in enumerate(m.name):
         js[nm] = (m.position[i], m.effort[i] if i < len(m.effort) else float('nan'))
 n.create_subscription(JointState, '/joint_states', on_js, 50)
-n.create_subscription(String, '/corner_leveler/mode', lambda m: misc.__setitem__('mode', m.data), 10)
+def on_mode(m):
+    misc['mode'] = m.data; misc['mode_n'] += 1
+n.create_subscription(String, '/corner_leveler/mode', on_mode, 10)
 n.create_subscription(Float64MultiArray, '/lift_controller/commands', lambda m: misc.__setitem__('lcmd', list(m.data)), 20)
 p_w = n.create_publisher(Float64, '/track_width_offset', 10)
 p_l = n.create_publisher(Float64MultiArray, '/lift_controller/commands', 10)
@@ -69,7 +83,7 @@ def on_pose(msg):
             with lock:
                 pose.update(x=p.position.x, y=p.position.y, z=p.position.z,
                             roll=math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)),
-                            pitch=math.asin(max(-1, min(1, 2 * (q.w * q.y - q.z * q.x)))))
+                            pitch=math.asin(max(-1, min(1, 2 * (q.w * q.y - q.z * q.x)))), tw=time.time())
 gz.subscribe(Pose_V, f'/world/{W}/pose/info', on_pose)
 now = lambda: n.get_clock().now().nanoseconds * 1e-9
 
@@ -102,12 +116,29 @@ def side_place(a_deg, clearance=0.010):
     return y0, p
 
 
-def placement(R, y0, a_deg):
-    """placement check on the first samples after the settle: roll within 5 deg of the slope, on the lane"""
-    q = R[min(len(R) - 1, 10)]
-    ok = abs(q['roll'] - a_deg) < 5.0 and abs(q['y'] - y0) < 0.10
-    print('PLACE', 'ok' if ok else 'FAILED', f"roll {q['roll']:.1f} (slope {a_deg})", f"dy {q['y'] - y0:+.3f}", flush=True)
-    return ok, round(q['roll'], 2), round(q['y'] - y0, 3)
+LEAN_K, LEAN_MARGIN = 0.32, 2.0                     # spring lean ~0.26-0.29 x slope (4.3 deg at 15, 5.3 at 20) + margin
+
+
+def placement(y0, a_deg, t_tp):
+    """placement check after the settle, BEFORE the leveller starts: poses received after the teleport (wall t_tp),
+    on the lane (waits up to 30 s wall for one), averaged over 1 s; roll in [a - margin, a + LEAN_K a + margin]."""
+    w0 = time.time()
+    while time.time() - w0 < 30:
+        with lock:
+            p = dict(pose)
+        if p.get('tw', 0) > t_tp + 0.2 and abs(p.get('y', 0) - y0) < 0.5:
+            break
+        spin(0.1, vx=0.0)
+    else:
+        print('PLACE FAILED: no fresh pose on the lane in 30 s wall', flush=True)
+        return False, None, None
+    Q = []; collect(1.0, 0.0, Q, every=0.05)
+    Q = [q for q in Q if q['tw'] > t_tp + 0.2] or Q
+    roll = sum(q['roll'] for q in Q) / len(Q); dy = sum(q['y'] for q in Q) / len(Q) - y0
+    ok = a_deg - LEAN_MARGIN <= roll <= a_deg * (1 + LEAN_K) + LEAN_MARGIN and abs(dy) < 0.10
+    print('PLACE', 'ok' if ok else 'FAILED', f"roll {roll:.1f} (slope {a_deg}, allowed {a_deg - LEAN_MARGIN:.1f}.."
+          f"{a_deg * (1 + LEAN_K) + LEAN_MARGIN:.1f})", f"dy {dy:+.3f}", flush=True)
+    return ok, round(roll, 2), round(dy, 3)
 
 
 def guard_margin(roll, pitch, width, lift_mean):
@@ -128,7 +159,7 @@ def sample():
     eff = [js.get(f'{c}_lift_joint', (0, float('nan')))[1] for c in C]
     w = js.get('width_left_joint', (0, 0))[0]
     ls = [max(0.0, K * (v - REF)) for v in s]
-    return dict(t=now(), x=p.get('x', 0), y=p.get('y', 0), z=p.get('z', 0), roll=math.degrees(p.get('roll', 0)),
+    return dict(t=now(), tw=p.get('tw', 0.0), x=p.get('x', 0), y=p.get('y', 0), z=p.get('z', 0), roll=math.degrees(p.get('roll', 0)),
                 pitch=math.degrees(p.get('pitch', 0)), s=s, lifts=lifts, ls=ls, le=[abs(e) + M_BELOW * 9.81 for e in eff],
                 margin=guard_margin(p.get('roll', 0), p.get('pitch', 0), w, sum(lifts) / 4), mode=misc['mode'],
                 lcmd=misc['lcmd'])
@@ -171,14 +202,32 @@ def reversals(S, thr=0.0005):
     return rev
 
 
-def start_leveller(params, tag):
+LEV = {'ok': True}
+
+
+def start_leveller(params, tag, attempts=3):
+    """start corner_leveler.py and wait until it publishes /corner_leveler/mode (proof it gets /joint_states and its
+    output is seen); restart up to `attempts` times. LEV['ok'] False = no live leveller (the row is invalid)."""
+    LEV['ok'] = True
     if params is None:
         return []
     logd = os.path.expanduser('~/swerve_metrics/research/load_balancing/sim/logs')
     args = ['ros2', 'run', 'masqiller_description', 'corner_leveler.py', '--ros-args', '-p', 'use_sim_time:=true']
     for q in params:
         args += ['-p', q]
-    return [subprocess.Popen(args, stdout=open(f'{logd}/lev_{tag}.log', 'w'), stderr=subprocess.STDOUT, start_new_session=True)]
+    for k in range(1, attempts + 1):
+        misc['mode'] = ''; misc['mode_n'] = 0
+        pr = subprocess.Popen(args, stdout=open(f'{logd}/lev_{tag}_a{k}.log', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
+        w0 = time.time()
+        while time.time() - w0 < 30 and misc['mode_n'] < 5 and pr.poll() is None:
+            spin(0.1, vx=0.0)
+        if misc['mode_n'] >= 5:
+            print(f'LEVELLER up ({tag}, attempt {k}, mode {misc["mode"]})', flush=True)
+            return [pr]
+        print(f'LEVELLER DEAD ({tag}, attempt {k}): {misc["mode_n"]} mode msgs in 30 s wall, rc {pr.poll()}', flush=True)
+        stop([pr]); time.sleep(3.0)
+    LEV['ok'] = False
+    return []
 
 
 def stop(procs):
@@ -216,10 +265,10 @@ def run(case, conf):
     rep = dict(case=case, config=conf)
     if case.startswith('side'):
         _, a, wn = case.split('_'); a = int(a)
-        prepare(WID[wn]); y0, _ = side_place(a); spin(1.0)
+        prepare(WID[wn]); t_tp = time.time(); y0, _ = side_place(a); spin(3.0)
+        rep['placed'], rep['place_roll_deg'], rep['place_dy_m'] = placement(y0, a, t_tp)
         procs = start_leveller(CONF[conf], tag)
         R = []; collect(25.0, 0.0, R); rest = R[-20:]
-        rep['placed'], rep['place_roll_deg'], rep['place_dy_m'] = placement(R, y0, a)
         D = []; collect(12.0, 0.10, D)
         A = []; collect(8.0, 0.0, A)
         rep.update(rest=summary(rest), drive=summary(D), after=summary(A[-20:]), reversals_rest_drive=reversals(R + D + A),
@@ -276,7 +325,12 @@ def run(case, conf):
         A = []; collect(5.0, 0.0, A)
         rep.update(drive=summary(D), after=summary(A), reversals=reversals(R + D + A),
                    travel_x_m=round(D[-1]['x'] - D[0]['x'], 3), end_x=round(D[-1]['x'], 3))
-    rep['modes'] = sorted({q['mode'] for q in (locals().get('D') or locals().get('R') or []) if q['mode']})
+    QS = (locals().get('R') or []) + (locals().get('D') or []) + (locals().get('T') or [])
+    rep['modes'] = sorted({q['mode'] for q in QS if q['mode']})
+    rep['mode_counts'] = {m: sum(1 for q in QS if q['mode'] == m) for m in rep['modes']}
+    rep['leveller_ok'] = LEV['ok'] if CONF.get(conf) is not None else None
+    if CONF.get(conf) is not None and not LEV['ok']:
+        rep['invalid'] = 'corner_leveler never published /corner_leveler/mode (3 attempts)'
     stop(procs)
     p_l.publish(Float64MultiArray(data=[0.0] * 4)); spin(1.0)
     return rep

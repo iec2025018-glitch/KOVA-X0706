@@ -68,4 +68,6 @@ for name, mv in [('rest', (0, 0, 0)), ('fwd', (0.2, 0, 0)), ('crab', (0, 0.2, 0)
 rep['rtf_drive'] = round(sum(drv) / len(drv), 3); rep['mem_end_mb'] = mem_mb()
 allv = [v for s in rep['stops'] for v in s['pen_mm']]
 rep['max_mm'] = max(allv); rep['mean_mm'] = round(sum(allv) / len(allv), 1)
-print('REPORT ' + json.dumps(rep))
+print('REPORT ' + json.dumps(rep), flush=True)
+sys.stdout.flush(); sys.stderr.flush()
+os._exit(0)   # 11 Dec: no interpreter teardown (gz.transport + rclpy exit segfault, rc 139, after the data was complete)
