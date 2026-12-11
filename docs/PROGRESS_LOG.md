@@ -2152,3 +2152,15 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   Staged fix (bundle/staging_imufix, swap_live.sh): sim accel calibration on by default (MASQ_IMU_ACCEL_CAL=false restores the old behaviour), and eval_stack's imu_fusion gets sim_acc_cal. Replay: filtered |mean| ≤ 0.011°, fused ≤ 0.136°.
   Real-robot gap: imu_complementary has no route for acc_bias from calibration_params.yaml (→ DEFERRED).
 - Next, once the resume queue finishes: swap live IMU fix + roll-back (+ guard calibration when ready), then re-check: slope ladders, Rubicon spots, loc ramp, dyn 3 cases, critic eta06 gate, safety, regress.
+
+## 22:39 — guard calibration: the "0.9° optimistic" item was WRONG; body-frame limits + warn 18 / stop 8 staged; apply_recheck queued
+- **Correction:** the 29.0° guard limit was the +y edge, but LB b4 tipped to −y (toward the 0.40 kg side pocket). The guard's −y limit is 27.47° < the measured 28.06°, and 28.06 is an early LB criterion (lift-off ≈ 29.6°). tip_model already includes the springs.
+- **Real issue: a frame mismatch** (ground-slope limit vs IMU body tilt = slope + suspension lean, up to 6.9° at narrow width). It makes the live guard **too conservative**: it stops with 8.0–12.7° of real slope left.
+- **Staged fix (bundle/staging_guardcal):** limit_frame body (lean at the tip posture, lean_kappa 0.3, steer envelope, a width × downhill-lift × uphill-lift table built in a background thread; ground = old behaviour, bit-identical).
+  - Over all 22 measured tips: limit 2.12–5.69° below the measured body tilt at tip.
+  - **I set warn 18 / stop 8** (agent default 15/5) to keep at least the old ≥ 8° real reserve: the measured reserve at stop is now ≥ 9.02° over 22 sweeps.
+  - Tests updated (T7 18/8; T3b pinned to the kappa band 15; new T3d reserve-at-stop): 12/12 PASS.
+- **bundle/apply_recheck.sh queued.** It waits for RESUME_DONE, then:
+  - swaps live: imufix, guardcal, roll-back (sha-checked, backups);
+  - runs the offline tests;
+  - re-check lanes: slope ladders b5, loc ramp6, stab dyn b5, critic eta06 gate b5, safety b5, regress quick b5.
