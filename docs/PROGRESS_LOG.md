@@ -1066,3 +1066,10 @@ RL then starts without asking again (memory: rl-start-condition).
 - Within 10–12 % of the estimate at 20/30 m/s. At 10 m/s the suspension does not deflect (joint friction / spring preload hold small moments): plausible.
 - Fix 1: the wind acts at the body's centre of pressure, 0.28 m up (it was at ground level). Fix 2: reliable gz-transport publisher (`masqiller_tests/gz_wrench.py`) instead of one-shot `gz topic -p`. Fix 3: the script segfaulted at exit (rc 139, gz-transport + rclpy teardown) → clean shutdown then hard exit. Installed as `masqiller_tests/wind.py` (backups `results/wind.py.pre_windfix`, `.pre_offsetfix`).
 - Same reliable publisher now in `sysid/sim/gz_susp_grip.py` (queued in group 3), so its bench-day pull/drawbar forces can't be silently dropped. The old `a6/grip_test.py` slope emulation also pushed at ground level (no front/rear load transfer); it is superseded by the real tilted-slope ladders, so not re-run.
+
+## 11 Dec 06:55 — B2 SLAM A1M8, walled map: done → B2 COMPLETE
+- Same 34 m loop in a walled arena (4 walls + 3 boxes + posts). SLAM pose error 1.3–6.3 cm, heading ≤ 0.5°. Map saved (`flat_walled_slam_a1m8`).
+- Walls mapped with 97–100 % outline coverage. Boxes 58–74 % (the loop only sees 2–3 faces of each). Posts 4 cm centroid error. **0 phantom cells.** Kerb and platform again invisible to the 2D lidar.
+- (post_a and post_b show identical stats: both lie on whole multiples of the 5 cm grid from each other, so they rasterize the same way. Checked: not a scoring bug.)
+- SLAM error (≤ 6.3 cm ≈ 1 map cell) is above the near-perfect flat-ground odometry here; the drift-correction test comes in the Rubicon/Yosemite gates with the motor model (gate_rubicon1 started 06:29).
+- **Group 1 so far:** nav_terrain1 ✔, nav_base1 ✔, SLAM flat ✔, SLAM walled ✔. Running: 5 Rubicon/Yosemite gates.
