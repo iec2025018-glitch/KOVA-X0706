@@ -1,0 +1,42 @@
+09:04:42 sim_gate: waiting (mem 7476/5000 MB, sims 4/4)
+09:05:12 sim_gate: waiting (mem 7473/5000 MB, sims 4/4)
+09:05:42 sim_gate: waiting (mem 7449/5000 MB, sims 4/4)
+09:06:12 sim_gate: waiting (mem 7425/5000 MB, sims 4/4)
+09:06:42 sim_gate: waiting (mem 7477/5000 MB, sims 4/4)
+09:07:13 sim_gate: waiting (mem 7466/5000 MB, sims 4/4)
+09:07:43 sim_gate: waiting (mem 7474/5000 MB, sims 4/4)
+09:08:13 sim_gate: waiting (mem 7448/5000 MB, sims 4/4)
+09:08:43 sim_gate: waiting (mem 7538/5000 MB, sims 4/4)
+09:09:13 sim_gate: waiting (mem 7506/5000 MB, sims 4/4)
+09:09:43 sim_gate: waiting (mem 7518/5000 MB, sims 4/4)
+09:10:13 sim_gate: waiting (mem 7478/5000 MB, sims 4/4)
+09:10:43 sim_gate: waiting (mem 7484/5000 MB, sims 4/4)
+09:11:13 sim_gate: waiting (mem 7506/5000 MB, sims 4/4)
+09:11:43 sim_gate: waiting (mem 7542/5000 MB, sims 4/4)
+09:12:13 sim_gate: waiting (mem 7511/5000 MB, sims 4/4)
+09:12:44 sim_gate: waiting (mem 7475/5000 MB, sims 4/4)
+09:13:14 sim_gate: waiting (mem 7522/5000 MB, sims 4/4)
+09:13:44 sim_gate: waiting (mem 7463/5000 MB, sims 4/4)
+09:14:14 sim_gate: waiting (mem 7367/5000 MB, sims 4/4)
+09:14:44 sim_gate: waiting (mem 7263/5000 MB, sims 4/4)
+09:15:14 sim_gate: waiting (mem 7249/5000 MB, sims 4/4)
+09:15:44 sim_gate: waiting (mem 7279/5000 MB, sims 4/4)
+09:16:14 sim_gate: waiting (mem 7236/5000 MB, sims 4/4)
+09:16:45 sim_gate: waiting (mem 7232/5000 MB, sims 4/4)
+09:17:15 sim_gate: waiting (mem 7266/5000 MB, sims 4/4)
+09:17:45 sim_gate: waiting (mem 7188/5000 MB, sims 4/4)
+09:18:15 sim_gate: waiting (mem 7208/5000 MB, sims 4/4)
+09:18:45 sim_gate: waiting (mem 7268/5000 MB, sims 4/4)
+09:19:15 sim_gate: waiting (mem 7233/5000 MB, sims 4/4)
+09:19:45 sim_gate: waiting (mem 7392/5000 MB, sims 4/4)
+09:20:15 sim_gate: waiting (mem 7588/5000 MB, sims 4/4)
+09:20:45 sim_gate: go (mem 9253 MB, sims running 3)
+world up after 1562s
+controllers active: 6
+[INFO] [1796961134.345927069] [safety_tests]: T1: {'t_event': 16.796, 'hard_stop_latency_s': 0.256, 'time_to_zero_wheel_s': 0.402, 'distance_after_event_m': 0.1001, 'state_after': 'IDLE', 'reasons': []}
+[INFO] [1796961173.807899757] [safety_tests]: T1b: {'t_event': 25.999, 'hard_stop_latency_s': 0.111, 'time_to_zero_wheel_s': 0.259, 'distance_after_event_m': 0.0566, 'state_after': 'STOPPED', 'reasons': ['heartbeat_stale', 'input_stale']}
+[INFO] [1796961222.816104763] [safety_tests]: T2: {'t_event': 36.703, 'hard_stop_latency_s': 0.008, 'time_to_zero_wheel_s': 0.155, 'distance_after_event_m': 0.0263, 'state_after': 'ESTOP', 'reasons': ['estop: topic /estop']}
+[INFO] [1796961267.983326610] [safety_tests]: T2b: {'t_event': 46.909, 'hard_stop_latency_s': 0.022, 'time_to_zero_wheel_s': 0.159, 'distance_after_event_m': 0.0276, 'state_after': 'ESTOP', 'reasons': ['estop: board E-stop loop (hardware button)']}
+[INFO] [1796961316.222177493] [safety_tests]: T5: {'t_event': 57.613, 'hard_stop_latency_s': 0.017, 'time_to_zero_wheel_s': 0.165, 'distance_after_event_m': 0.0289, 'state_after': 'FAULT', 'reasons': ['board_fault: rear_left: VNH5019 DIAG fault (thermal shutdown / short)']}
+REPORT {"initial_state": "OK", "T1_cmd_watchdog": {"speed_before_mps": 0.297, "wheel_before_rads": 7.5, "timeout_s": 0.25, "t_event": 16.796, "hard_stop_latency_s": 0.256, "time_to_zero_wheel_s": 0.402, "distance_after_event_m": 0.1001, "state_after": "IDLE", "reasons": []}, "T1b_heartbeat_loss": {"speed_before_mps": 0.301, "wheel_before_rads": 7.5, "timeout_s": 0.1, "t_event": 25.999, "hard_stop_latency_s": 0.111, "time_to_zero_wheel_s": 0.259, "distance_after_event_m": 0.0566, "state_after": "STOPPED", "reasons": ["heartbeat_stale", "input_stale"]}, "T2_estop": {"speed_before_mps": 0.299, "wheel_before_rads": 7.5, "t_event": 36.703, "hard_stop_latency_s": 0.008, "time_to_zero_wheel_s": 0.155, "distance_after_event_m": 0.0263, "state_after": "ESTOP", "reasons": ["estop: topic /estop"], "latched_while_cmd": "ESTOP", "reset_refused_with_nonzero_cmd": true, "reset_from_zero": [true, "cleared: estop"], "state_after_reset": "OK"}, "T2b_hw_estop_button": {"speed_before_mps": 0.3, "t_event": 46.909, "hard_stop_latency_s": 0.022, "time_to_zero_wheel_s": 0.159, "distance_after_event_m": 0.0276, "state_after": "ESTOP", "reasons": ["estop: board E-stop loop (hardware button)"], "reset_while_pressed": [false, "nothing cleared; still latched: estop (hardware E-stop loop still open (release the mushroom))"], "reset_after_release": [true, "cleared: estop"], "state_after_reset": "OK"}, "T5_diag_fault": {"speed_before_mps": 0.3, "t_event": 57.613, "hard_stop_latency_s": 0.017, "time_to_zero_wheel_s": 0.165, "distance_after_event_m": 0.0289, "state_after": "FAULT", "reasons": ["board_fault: rear_left: VNH5019 DIAG fault (thermal shutdown / short)"], "reset": [false, "nothing cleared; still latched: board_fault (rear_left: VNH5019 DIAG fault (thermal shutdown / short)); CLEAR_FAULTS sent to the boards, re-evaluating in 0.3 s"], "state_after_reset": "OK"}, "T4_overcurrent": {"travel_to_wall_m": 7.246, "contact_s": null, "trip_s": null, "trip_after_contact_s": null, "expected_i2t_trip_at_stall_s": 2.17, "peak_motor_current_a": 0.992, "currents_at_trip_a": [0.08, 0.08, 0.08, 0.08], "i2t_at_trip": [0.0, 0.0, 0.0, 0.0], "latched": null, "hard_stop_after": false, "wheel_after_trip_rads": 0.0, "reset_immediately": [true, "nothing latched"], "reset_after_cooldown": [true, "nothing latched"], "cooldown_s": 3.51}, "T3_battery": {"pack": "0.6 Ah, 7 % SoC, motor_model BMS cut moved to 2.9 V/cell", "killed_motor_model": [369759], "transitions": {"WARN": {"t": 13.97, "v_pack": 10.45, "v_cell": 3.483, "v_cell_filtered": 3.497, "i_batt": 3.179, "soc": 0.04361}, "LIMITED": {"t": 23.07, "v_pack": 10.148, "v_cell": 3.383, "v_cell_filtered": 3.396, "i_batt": 3.061, "soc": 0.02924}, "FAULT": {"t": 33.87, "v_pack": 9.825, "v_cell": 3.275, "v_cell_filtered": 3.295, "i_batt": 3.057, "soc": 0.01376}}, "gt_speed_by_state": {"OK": [0.29, 0.291, 0.289], "WARN": [0.289, 0.29], "LIMITED": [0.14, 0.14], "FAULT": [0.001]}, "final_state": "FAULT", "final_reasons": ["battery_stop: 3.295 V/cell < 3.30"], "wheel_after_s": 0.0, "hard_stop": true}}
+SAFETY_RERUN_DONE

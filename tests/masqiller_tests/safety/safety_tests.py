@@ -205,6 +205,16 @@ def main():
     R['T5_diag_fault'] = dict(speed_before_mps=v, **m, reset=ok, state_after_reset=S['state']['state'])
 
     # ---------------- T4 over-current: drive into the platform face (body +x = world -x)
+    # 11 Dec fix: T1-T5 all drive sideways, so by now the robot is metres off in y and drove PAST the platform
+    # (travel 7.2 m, no contact). Put it back at the spawn pose (platform face 0.9 m ahead) and let it settle.
+    spin(1.0, cmd=(0.0, 0.0, 0.0))
+    yaw0 = math.pi
+    subprocess.run(['gz', 'service', '-s', f"/world/{os.environ.get('WORLD', 'masqiller_test')}/set_pose",
+                    '--reqtype', 'gz.msgs.Pose', '--reptype', 'gz.msgs.Boolean', '--timeout', '3000', '--req',
+                    f'name: "masqiller", position: {{x: -0.6, y: 0.0, z: 0.15}}, '
+                    f'orientation: {{w: {math.cos(yaw0 / 2)}, x: 0, y: 0, z: {math.sin(yaw0 / 2)}}}'],
+                   capture_output=True, timeout=10)
+    spin(3.0, cmd=(0.0, 0.0, 0.0))
     trace = []
     t0 = now(); p0 = S['pose']
     S['t_hs_true'] = None
@@ -228,6 +238,7 @@ def main():
     st = S['state']
     peak_i = max((max(r['i']) for r in trace), default=None)
     R['T4_overcurrent'] = dict(
+        start_pose_xy=[round(p0[0], 3), round(p0[1], 3)],
         travel_to_wall_m=round(abs(S['pose'][0] - p0[0]), 3),
         contact_s=round(info['t_contact'] - t0, 2) if info['t_contact'] else None,
         trip_s=round(info['t_trip'] - t0, 2) if info['t_trip'] else None,

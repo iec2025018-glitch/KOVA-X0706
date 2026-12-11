@@ -1126,3 +1126,8 @@ RL then starts without asking again (memory: rl-start-condition).
 ## 11 Dec 09:25 — Rubicon motor gate: no data (Nav2 never came up) — second hang mode
 - gate_rubicon1_motor: Nav2's component container never finished loading ("failed to send response to load_node (timeout)": a service-response/discovery race under heavy CPU load; the same stack came up fine in 5 earlier runs). nav_test then sent the goal anyway and waited forever for acceptance, until the 50 min harness limit. No result.
 - Handed to the Yosemite-gate agent, which is already editing nav_test.py (one owner per file): relaunch Nav2 once if it isn't up, wall-clock bound on goal acceptance, audit every other unbounded wait. Re-runs of the two Rubicon gates are queued once the file is final. gate_yosemite1 (steep, 46 m) running since 09:20.
+
+## 11 Dec 09:35 — safety re-run: deadlock fix confirmed, battery test passes, T4 test bug fixed
+- T5: after the motor-driver fault the reset now clears it (state after reset: OK). The fix works.
+- **T3 battery PASS:** WARN at 3.48 V/cell (speed unchanged 0.29 m/s), LIMITED at 3.38 V/cell (speed halved to 0.14 m/s), FAULT/stop at 3.295 V/cell (< 3.30), wheels to 0.
+- **T4 over-current: test bug.** T1–T5 all drive sideways, so by T4 the robot was metres off in y and drove 7.25 m past the platform instead of stalling against it. Fix: teleport back to the spawn pose (platform face 0.9 m ahead) before T4, and record the start pose (backup `results/safety_tests.py.pre_t4pose`). Re-run queued.

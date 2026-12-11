@@ -107,14 +107,32 @@ class T(Node):
     def now(s):
         return s.get_clock().now().nanoseconds * 1e-9
 
-    def spin_for(s, sec):
-        t0 = s.now()
+    def spin_for(s, sec, wall=None):
+        """spin for sec SIM seconds, but never longer than wall seconds of wall clock (default 60 + 20 x sec, i.e.
+        an RTF floor of ~0.05): a stalled /clock must not hang the test (11 Dec). Returns False on the wall limit."""
+        t0, w0 = s.now(), time.time()
+        wall = 60.0 + 20.0 * sec if wall is None else wall
         while s.now() - t0 < sec:
+            if time.time() - w0 > wall:
+                return False
             rclpy.spin_once(s, timeout_sec=0.05)
+        return True
 
     def pose(s):
         p = s.odom.pose.pose
         return p.position.x, p.position.y, yaw_of(p.orientation)
+
+
+class NavNotUp(Exception):
+    pass
+
+
+def wall_wait(n, cond, wall):
+    """spin until cond() or wall seconds of wall clock; returns cond()."""
+    w0 = time.time()
+    while not cond() and time.time() - w0 < wall:
+        rclpy.spin_once(n, timeout_sec=0.05)
+    return cond()
 
 
 def main():
@@ -132,12 +150,30 @@ def main():
         extra = ['slam:=false', f'params_file:={rough}']
         tfp = start(['ros2', 'run', 'tf2_ros', 'static_transform_publisher', '--frame-id', 'map',
                      '--child-frame-id', 'odom', '--ros-args', '-p', 'use_sim_time:=true'], 'maptf')
-    nav = start(['ros2', 'launch', 'masqiller_navigation', 'nav.launch.py', 'sim:=true'] + extra + NAV_ARGS, 'nav')
+    nav_cmd = ['ros2', 'launch', 'masqiller_navigation', 'nav.launch.py', 'sim:=true'] + extra + NAV_ARGS
+    nav = start(nav_cmd, 'nav')
     try:
-        t_end = time.time() + 300
-        while (n.odom is None or not n.ac.server_is_ready()) and time.time() < t_end:
-            n.spin_for(0.5)
-        rep['up'] = dict(odom=n.odom is not None, action=n.ac.server_is_ready())
+        # Bring-up (11 Dec, gate_rubicon1_motor): under heavy CPU load the container's load_node response can be lost
+        # ("failed to send response to /nav2_container/_container/load_node (timeout)") and launch waits forever, so
+        # Nav2 never comes up. Wait BRINGUP_WALL wall s; if the action server is not ready, relaunch nav once
+        # (first log kept as nav_<TAG>_try1.log); still not up -> REPORT with up.action=false + 'nav2_not_up', no goals.
+        bringup = float(os.environ.get('BRINGUP_WALL', 300))
+        ready = lambda: n.odom is not None and n.ac.server_is_ready()  # noqa: E731
+        up = wall_wait(n, ready, bringup)
+        rep['up'] = dict(odom=n.odom is not None, action=n.ac.server_is_ready(), attempts=1)
+        if not up:
+            print('NAV2_NOT_UP attempt 1: relaunching nav', flush=True)
+            stop(nav)
+            lg = os.path.join(LOGS, f'nav_{TAG}.log')
+            if os.path.exists(lg):
+                os.replace(lg, os.path.join(LOGS, f'nav_{TAG}_try1.log'))
+            nav = start(nav_cmd, 'nav')
+            up = wall_wait(n, ready, bringup)
+            rep['up'] = dict(odom=n.odom is not None, action=n.ac.server_is_ready(), attempts=2)
+        if not up:
+            rep['note'] = 'nav2_not_up'
+            print('NAV2_NOT_UP ' + json.dumps(rep['up']), flush=True)
+            raise NavNotUp()
         ts0, tw0 = n.now(), time.time()
         n.spin_for(5.0)            # map, costmaps
         rep['rtf_settle'] = round((n.now() - ts0) / max(time.time() - tw0, 1e-3), 3)
@@ -150,8 +186,8 @@ def main():
         if FOOTPRINT_TEST:
             ft = dict(before=n.fp_extent())
             for w in (0.08, -0.10, 0.0):
-                t0 = n.now()
-                while n.now() - t0 < 8.0:
+                t0, wf = n.now(), time.time()
+                while n.now() - t0 < 8.0 and time.time() - wf < 200.0:
                     n.pub_w.publish(Float64(data=w))
                     n.spin_for(0.5)
                 ft[f'cmd_{w:+.2f}'] = n.fp_extent()
@@ -183,8 +219,11 @@ def main():
             wheel_min = 9.0
             t0 = n.now(); w0 = time.time()
             fut = n.ac.send_goal_async(goal)
-            while not fut.done():
-                rclpy.spin_once(n, timeout_sec=0.05)
+            if not wall_wait(n, fut.done, float(os.environ.get('ACCEPT_WALL', 60))):   # bounded (11 Dec)
+                rec = dict(goal_world=[wx, wy], accepted=False, accept_timeout=True)
+                rep['goals'].append(rec)
+                print('GOAL ' + json.dumps(rec), flush=True)
+                continue
             h = fut.result()
             rec = dict(goal_world=[wx, wy], accepted=bool(h and h.accepted))
             if not rec['accepted']:
@@ -224,7 +263,7 @@ def main():
                             wheel_min = min(wheel_min, qx + 3.5, -1.5 - qx, qy + 1.0, 1.0 - qy)
                 if n.now() - t0 > TIMEOUT:
                     h.cancel_goal_async()
-                    n.spin_for(2.0)
+                    n.spin_for(2.0, wall=15.0)
                     rec['timeout'] = True
                     break
                 if time.time() - w0 > WALL_TIMEOUT:
@@ -278,9 +317,11 @@ def main():
                               min_stability_margin_deg=min((g.get('min_stability_margin_deg', 90) for g in rep['goals']),
                                                            default=None),
                               final_ekf_err_m=rep['goals'][-1].get('ekf_err_m') if rep['goals'] else None)
+    except NavNotUp:
+        pass
     finally:
         try:
-            n.spin_for(0.5)
+            n.spin_for(0.5, wall=5.0)
         except Exception:
             pass
         stop(nav)
