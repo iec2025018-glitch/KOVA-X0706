@@ -1753,3 +1753,22 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   On ramp3 the patched EKF (0.090) is still worse than VO alone (0.033).
 - **Validation after the bundle:** dev4 + ramp4 (same as dev3/ramp3) and one `localization_mode:=fused` launch. Pass criteria are in the README.
 - ramp3 finished at 13:11; the localisation group is complete apart from this validation.
+
+## 11 Dec 13:34 — Battery-cut audit done (agent; full table in masqiller_tests/results/bms_cut_audit.md)
+- **The 13:12 current clamp is physically correct.** Reverse-driven (plugging) current up to (V + Ko|ω|)/R is still allowed, and a one-sample speed spike can't trip the 1 s cut-off.
+  - Also fixed: the L298N voltage drop was missing from battery power (L298N runs under-counted by about 15 %). The default VNH5019 is unchanged.
+- **The cut-off now logs** ("battery LV" and "BMS CUT latched", with voltage, current, SoC and wheel speeds), so it can't be silent again.
+- **Not affected, conclusions stand:**
+  - every slope ladder, so the motor slope-limit validation stands;
+  - gate_rubicon1_motor 3/10 (the robot moved uphill after the stall, which is impossible at 0 V);
+  - loc ramp1;
+  - the loc bags, slip, regression, IMU, safety, LB, mix1 and the Yosemite gates.
+- **Affected:**
+  - reconfig probe1 m330 rows gap560 and slope5 (re-run by the queued probe4);
+  - **the fastsim rough-Rubicon Gazebo comparison, which is invalid.** It must be re-run before the lite sim is trusted for RL.
+- **Unknown:** spin_gate (suspicious) and the η0.6 Rubicon roll-back (covered by the running gate_rubicon1_slope_eta06).
+- **Queued** (`masqiller_tests/rerun_bmscut.sh`): fastsim run_rough + rough_compare, then spin_gate. Old outputs kept as *.bmscut_invalid / *.bmscut_suspect.
+- **My decision on the plugging-current patch** (`results/motor_model.py.proposed_plugging`; an older torque limit under-counts reverse-drive current about 10×):
+  - **apply it in the post-group-3 bundle**, with test_board_mode D/H updated, not now;
+  - it changes no battery numbers on replays, but it alters drive behaviour, so it shouldn't change mid-campaign;
+  - safety T1 (active stop) will be re-checked after it.

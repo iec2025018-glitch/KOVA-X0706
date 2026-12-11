@@ -1,0 +1,7 @@
+world up after 8s
+controllers active: 6/6
+per_module {"param_set": true, "spin_after_arc": {"fight_s": 0.0, "sat_s": 1.481, "capped_s": 0.965, "t80_s": null, "peak_eff": 1.563}, "spin_after_crab": {"fight_s": 0.0, "sat_s": 1.459, "capped_s": 0.899, "t80_s": null, "peak_eff": 1.56}}
+common {"param_set": true, "spin_after_arc": {"fight_s": 0.0, "sat_s": 1.027, "capped_s": 0.33, "t80_s": null, "peak_eff": 1.528}, "spin_after_crab": {"fight_s": 0.0, "sat_s": 1.454, "capped_s": 0.101, "t80_s": null, "peak_eff": 1.557}}
+REPORT {"per_module": {"param_set": true, "spin_after_arc": {"fight_s": 0.0, "sat_s": 1.481, "capped_s": 0.965, "t80_s": null, "peak_eff": 1.563}, "spin_after_crab": {"fight_s": 0.0, "sat_s": 1.459, "capped_s": 0.899, "t80_s": null, "peak_eff": 1.56}}, "common": {"param_set": true, "spin_after_arc": {"fight_s": 0.0, "sat_s": 1.027, "capped_s": 0.33, "t80_s": null, "peak_eff": 1.528}, "spin_after_crab": {"fight_s": 0.0, "sat_s": 1.454, "capped_s": 0.101, "t80_s": null, "peak_eff": 1.557}}}
+./harness_w.sh: line 21: 437487 Segmentation fault         (core dumped) WORLD=$WN python3 "$@"
+./harness_w.sh: line 24: 436755 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1
