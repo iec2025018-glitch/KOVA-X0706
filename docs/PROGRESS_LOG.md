@@ -1783,3 +1783,20 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - The rest is the sim's rigid wheel contact. **My decision:** keep the solver's real-tyre model and don't change contact physics mid-campaign (DEFERRED #10).
 - **lidar z: −6.2 mm (tolerance 5).** A ~0.1° cone in the gz lidar scan surface. On the real robot, tape-measure the scan-plane height (DEFERRED #11).
 - **Calibration group: done.**
+
+## 11 Dec 15:20 — Groups 0–2 finished; group 3 nearly done; bundle staging started
+- **Finished since 13:30:**
+  - Rubicon gates with the motor slope overlay (η0.6 at 13:59, η0.297 at 15:05);
+  - fastsim rough re-run + compare (13:55);
+  - spin_gate re-run (14:16);
+  - reconfig probe4 (13:53) + mix3 (15:16);
+  - Yosemite penetration/rock queue (all 5, last at 15:11);
+  - RQ2 ideal (19/19 rows);
+  - stab101 tilt;
+  - LB drive2. It ended with a **python segfault**, being diagnosed.
+- The scheduler reports group 1 finished at 15:16. **Only group 3 remains:** RQ2 m330 (16/19) then η0.6, and stab101 fault (running), dslope and dyn. That is about 2–3 h, using 2 sim slots.
+- **Two agents:**
+  - **Review** of all the runs above (`results/rerun_review_1520.md`);
+  - **Fix bundle staging** in a separate copy (`~/ros2_ws_bundle`). It applies IMU 01–04, EKF 05, the DDS profile, spring part 3 and the plugging patch, builds, runs the offline tests, and writes `bundle/apply_bundle.sh` + `revalidate_queue.sh`.
+
+  The live workspace is untouched until group 3 ends, so applying the bundle is then one quick step.
