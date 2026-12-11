@@ -1143,7 +1143,7 @@ RL then starts without asking again (memory: rl-start-condition).
 - **nav_test.py hardened (final):** Nav2 bring-up retry (relaunch once if not up in 300 s, else REPORT `nav2_not_up`), goal acceptance bounded at 60 s wall, every wait wall-bounded, per-goal `rtf`, `rtf_settle`. Backups `results/nav_test.py.pre_yosgate*`.
 - Queue now: gate_rubicon1 re-run (running since 09:38) → gate_rubicon1_motor re-run → gate_yos_road → gate_yos_road_motor. Probe tools/world variants: `planning/yosgate_probe/`.
 
-## 11 Dec 10:20 — Rubicon gate re-run, load-balancing tilt (9/10), safety T4 fixed, two test-harness fixes
+## 11 Dec 10:06 — Rubicon gate re-run, load-balancing tilt (9/10), safety T4 fixed, two test-harness fixes
 
 **Done**
 - **gate_rubicon1 (re-run after the TAG NameError fix): 9/10 SUCCEEDED.** Goal 5 aborted at 1.4 s with Nav2 error 206 (start occupied).
@@ -1178,7 +1178,7 @@ RL then starts without asking again (memory: rl-start-condition).
   - The Yosemite road gates use the fix; earlier gate numbers stand as recorded, with this caveat.
 - **lb_harness noise.** A redirect order printed hundreds of harmless "/proc/*/environ: Permission denied" lines. Fixed (`2>/dev/null` before `<`).
 
-## 11 Dec 10:45 — Group 2 result review (localisation, steering encoders, reconfiguration, regression)
+## 11 Dec 10:16 — Group 2 result review (localisation, steering encoders, reconfiguration, regression)
 Reviewed by two parallel agents (offline only); my decisions follow each finding.
 
 **Localisation (dev1, 33.8 m square + figure-8 on asphalt).**
@@ -1232,7 +1232,7 @@ Reviewed by two parallel agents (offline only); my decisions follow each finding
 - The 3 wind FAILs are stale baselines from before the wind force was actually applied; they will be re-baselined.
 - The 2 slope v_end FAILs come from a `slope_test.py` bug: it divides by a fixed 2 s while blocking calls stretch the sampling at RTF 0.17. Being fixed; then a regress re-run and `--accept`.
 
-## 11 Dec 11:00 — Soil and timing review
+## 11 Dec 10:21 — Soil and timing review
 **Soil (terramechanics).** A and B are valid; both are no-go, consistent with SOIL_MODEL.md. B stalls even on rigid ground at k 0.2, as expected at η 0.297; η 0.6 band pending.
 - **D's rc 134 was an exit-time crash after the results were written.** gz-transport delivered a pose message after protobuf had unloaded → pybind11 terminate. D's data is complete.
   - Rigid-ground rest sinkage equals the collision offsets exactly.
@@ -1257,7 +1257,7 @@ Reviewed by two parallel agents (offline only); my decisions follow each finding
   - A 40 ms encoder window has no tracking impact.
 - The same append bug was in the slip and steer-encoder GT loggers. I checked all 8 of their GT files for sim-time resets: none, so no mixed runs and their results stand. Both loggers fixed to `'w'`.
 
-## 11 Dec 11:25 — Safety: motor-model fidelity bug found by the instrumented T4 cooldown
+## 11 Dec 10:26 — Safety: motor-model fidelity bug found by the instrumented T4 cooldown
 - **Problem:** after the over-current trip, the wheels were at 0 rad/s, yet all four motors reported about 1.1 A (stall current) for the whole 15 s cooldown. I²t rose from 2.0 to 11.5 instead of decaying, so the latch could never re-arm, and T3 started in FAULT again.
 - **Cause:** the sim had no model of the board's output stage (`teensy_sim.py`: "the board's own motor cut is not modelled"). Under a hard stop, the motor model's speed PI kept holding the wheel at 0 against the chassis preload on the wall.
 - **What real hardware does:** in `teensy_drive` (`safety_core.cpp` / `main.cpp`), any latched fault or watchdog puts the VNH5019 in BRAKE (INA = INB = 0, terminals shorted); a hardware E-stop or DIAG fault goes to DISABLE. A braked motor carries only back-EMF current Ke·ω/R, which is 0 at standstill, and draws nothing from the battery.
@@ -1271,7 +1271,7 @@ Reviewed by two parallel agents (offline only); my decisions follow each finding
 - **Safety re-run in progress.** The previous run, without the brake model: T1 0.267 s / 0.43 s / 10.7 cm; T1b 0.105 / 0.245 / 5.2 cm; T2 0.007 / 0.154 / 2.5 cm; T2b 0.017 / 0.157 / 2.7 cm; T5 0.015 / 0.154 / 2.6 cm (reset OK); T4 trip 2.59 s after contact (2.89 s expected at the measured 1.154 A stall).
 - **Also fixed this hour:** the stepper end stop, the GT logger append bug, and the C2 command (soil model on).
 
-## 11 Dec 11:40 — Reconfiguration and regression fixes applied, re-runs queued
+## 11 Dec 10:27 — Reconfiguration and regression fixes applied, re-runs queued
 All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic edits. Offline tests pass; simulation confirmation comes from the re-runs.
 1. **`slope_test.py` v_end:** pose samples now carry sim time (midpoint around the blocking `gz model -p` call), and v_end divides by the real elapsed time.
    - A synthetic stall now classifies as "stall" (v_end 0.0); the old rule gave "slow" (0.203).
@@ -1292,7 +1292,7 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
 - `research/reconfig_bt/rerun2.sh`: probe2, then mix2.
 - `regress run_regress.sh quick` → `quick2.out`. Then `--accept` for the 3 wind baselines (stale: from before the wind force was actually applied) and the 11 NEW checks, after review.
 
-## 11 Dec 11:55 — Spring-load overcount explained: a DART step-size artifact
+## 11 Dec 10:33 — Spring-load overcount explained: a DART step-size artifact
 - **Finding (agent):** at rest, the suspension springs read too much load: a sum of 195 N at a 2 ms step and 172 N at 1 ms, against a 151 N robot.
   - The conversion W = k(q − q_ref) + m_u·g is correct and matches the URDF. No joint limit is involved: q is +3.5 mm (2 ms) / +0.6 mm (1 ms), inside −25…+9.5 mm.
   - DART integrates joint spring and damping implicitly (inertia + hD + h²K) but solves contacts and the lift servo with the plain inertia, so the spring settles over-compressed by a factor 1 + β, with β = (hD + h²K)(1/m_u + 1/m_corner).
@@ -1318,7 +1318,7 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
   - The agent's edit to `soil_contact.py` was blocked by the permission check, so I have **not** applied it; it waits for the user's go-ahead.
   - Items 2 and 3 change controller and robot-model behaviour, so they wait for the post-group-3 bundle with the IMU/gyro switch, followed by re-validation at 1 ms and 2 ms.
 
-## 11 Dec 12:05 — Gyro-bias fix ready (not applied); ramp1 stall is a motor limit
+## 11 Dec 10:33 — Gyro-bias fix ready (not applied); ramp1 stall is a motor limit
 **Gyro bias.**
 - **Default EKF:** fuses raw `/imu/data` with its −0.0116 rad/s turn-on bias. robot_localization has no gyro-bias state, so nothing removes it.
 - **`/imu/data_fused` variants:** keep +0.0040 rad/s because `imu_fusion.py`'s standing-still test never passes. BMI088 unit b reads ||a|−g| = 0.27 m/s², inside the datasheet spec but above the 0.25 limit, so the bias is never learnt. Replaying dev1 through the unchanged code reproduces +0.00402 rad/s. SWITCH_PLAN §3 was wrong on this and is now corrected.
@@ -1345,3 +1345,37 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
 - 10° needs 25.5 N of drive force; the motor gives 10.8 N at η 0.297 and 21.6 N at η 0.6. Sand grip (about 50 N) was not the limit.
 - The ~0.2 m climbed before stopping matches the 0.3 s load-filter free climb.
 - The loc ramp scenario will be re-run with a climbable ramp (≤4° at η 0.297, ≤8° at η 0.6) and a stall timeout, together with the VO fix. The VO diagnostic sim is queued.
+
+## 11 Dec 10:55 — My error: lost exec bits invalidated 3 runs; calibration fixed (38/46), remaining FAILs being fixed
+**Problem (my fault).** My atomic edits (temp file + mv) of `motor_model.py` (10:31) and `stepper_model.py` / `stepper_axis.py` (10:14) dropped the executable bit, so their launches failed with "executable not found".
+- Invalid runs: safety re-run (10:33, "no data"), reconfig probe2 (10:35), encoders C_closed2 (10:19, which still logged rc=0).
+- **Fixed at 10:42:** `chmod +x` on the 3 files; the backups prove they had it before. Checked every installed lib symlink: the other non-exec files are imported modules unchanged since 02:26.
+- probe2's `probe.py` ignored SIGTERM (it was sleeping in a loop), so I SIGKILLed it, my own PID with ancestry checked; the harness trap cleaned up the sim.
+- Invalid outputs renamed `*.noexec_invalid.*`.
+- **Re-queued:** safety (running), probe3 (after mix2), C_closed3 (after B_open2). B_open2 and regress quick2 were still waiting at the gate, so they launch with the fixed files.
+- Rule saved: `chmod --reference` before mv. The log headers I had mis-timed (11:25–12:05) are corrected to the real commit times.
+
+**Calibration: root cause fixed, full session complete.**
+- **Cause:** `rosio.py spin_for()` took t0 from a stale sim clock. The node wasn't spun while `calib_lidar.py` ran as a subprocess, so the first callback jumped the clock 10+ s and recording ended with 0 truth samples. Reproduced outside the sim: 0 samples before the fix, 17 after.
+- **Fixes (agent):**
+  - `catch_up()` before t0 and before clearing buffers;
+  - `truth_pose` retries with 1, 2, then 3 s windows and fails with a clear message;
+  - the `wait_for` result is checked;
+  - truth_node is hardened;
+  - `CALIB_GZ_PARTITION`.
+  - Backups `*.pre_calibfix`.
+- **Session:** 08:59–10:11, all 9 steps rc 0; solve and validate took 21 min CPU. **38/46 within tolerance.**
+  - **Pass:**
+    - IMU bench and mounts: ≤0.16° vs 0.2°;
+    - camera intrinsics: f −0.03 %/+0.05 %, cx/cy ≤0.66 px, rms ≤0.18 px;
+    - camera extrinsics: front 0.05°, rear 0.21°, ≤2.4 mm;
+    - depth ground pitch: 0.011°;
+    - lidar roll/pitch/yaw: ≤0.07°;
+    - wheel radius: −0.02 mm;
+    - belt scale and backlash;
+    - steer common and left_right modes.
+  - **FAIL:**
+    - lidar y −17.8 mm and z −7.1 mm (tolerance 5 mm). The chassis rolled 2.33° at the wall pose, and the square solve assumes level.
+    - steer front_rear mode +3.81° vs −0.25°, so all 4 offsets are off by 3.4–4°. The solve runs before wheel_radius.yaml exists, and the twists are 2.7 % high.
+    - width belt offset +5.4 vs 3.0 mm.
+- **Next:** the agent is fixing these: attitude correction from the IMU (no truth on the real robot), the solve order with the solved wheel radius, and the rod-fixture reference. It re-solves offline where possible.

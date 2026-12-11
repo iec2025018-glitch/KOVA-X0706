@@ -1,0 +1,34 @@
+10:34:57 sim_gate: go (mem 9490 MB, sims running 3)
+10:34:57 start probe2 (mem 9508 MB)
+world up after 9s
+controllers active: 6/6 after 19s
+ROW ['m330', 'step30_h0', 'step', 0.03, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.1, 90.0, '', 0.04, 0.04, 87.0]
+ROW ['m330', 'step45_h0', 'step', 0.045, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.1, 90.0, '', 0.04, 0.04, 91.5]
+ROW ['m330', 'step45_h80', 'step', 0.045, 0.0, 0.08, 0.0, 0.0, 0, 0.0, 0.1, 90.0, '', 0.04, 0.04, 197.5]
+Exception in thread Thread-1 (spin):
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/threading.py", line 1082, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/threading.py", line 1024, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 403, in spin
+    self._spin_once_impl()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1099, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 861, in _wait_for_ready_callbacks
+    wait_set = _rclpy.WaitSet(
+        entity_count.num_subscriptions,
+    ...<4 lines>...
+        entity_count.num_events,
+        self._context.handle)
+rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:110
+cleanup (INT): 484620 484621 484660
+10:43:35 done probe2 rc=130
