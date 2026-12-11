@@ -2071,3 +2071,11 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - Hash added to FOLLOWUP_SHAS.
 - **Re-run queued:** planning/rerun_critic0fix.sh. It waits for REDO_DONE, then gate_rubicon1_slope2critic_b4fix.
 - **Later (needs a rebuild, after the queues):** score slow segments in the critic code; a direction-aware global planner (16-heading search on the elevation map) is what makes the predicted 10/10 reachable; BackUp time_allowance 4→8 s in the fail-fast BT (the motor's 2.1 s time constant).
+
+## 19:35 — Lane L2 done: quick regression 225 PASS / 4 FAIL → fixes
+- offline.compile: masqiller_tests/imu_check/accel_offset/health03.py had a SyntaxError (a comment swallowed the closing parens). Fixed (backup results/health03.py.pre_syntax).
+- offline.xacro.v1_matches_masqiller_urdf: bundle item d moved the suspension damping (67) from <dynamics> into the explicit spring controller, so the xacro has 0, but the checked-in urdf/masqiller.urdf still had 67.
+  Synced the 4 lines; it now matches xacro v1 exactly. Backup results/masqiller.urdf.pre_dampsync. Readers (calibration, stability_guard, fastsim masq_params) use geometry/mass or prefer the explicit spring.
+- vc.effort_rest 5°/10° motor tau_load +19% (0.1522/0.3044 vs 0.1279/0.2548 = m g r sinθ/4). The new standstill slope load takes the BODY attitude from the IMU (includes suspension/lift lean) and the URDF mass.
+  Also: with sensors:=false there is no IMU, so the standstill slope load = 0, which gives optimistic holds in the sensor-off slope ladders.
+  → Agent fixing in motor_model.py: terrain-plane attitude (corner heights), ground-truth attitude fallback when there is no IMU, and the regression baseline updated for the mass if physically right. It must be in before lane L5's slope ladders launch.
