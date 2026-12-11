@@ -243,7 +243,8 @@ def main():
         contact_s=round(info['t_contact'] - t0, 2) if info['t_contact'] else None,
         trip_s=round(info['t_trip'] - t0, 2) if info['t_trip'] else None,
         trip_after_contact_s=round(info['t_trip'] - info['t_contact'], 2) if info['t_trip'] and info['t_contact'] else None,
-        expected_i2t_trip_at_stall_s=round(2.0 / (1.25 ** 2 - 0.8 ** 2), 2),
+        expected_i2t_trip_at_stall_s=round(2.0 / (1.25 ** 2 - 0.8 ** 2), 2),     # nominal 12 V stall 1.25 A
+        expected_i2t_trip_at_measured_stall_s=(round(2.0 / (peak_i ** 2 - 0.8 ** 2), 2) if peak_i and peak_i > 0.8 else None),
         peak_motor_current_a=peak_i,
         currents_at_trip_a=trace[-1]['i'] if trace else None, i2t_at_trip=trace[-1]['i2t'] if trace else None,
         latched=st['latched'].get('overcurrent') if st else None, hard_stop_after=S['hs'])
@@ -251,13 +252,31 @@ def main():
     spin(1.0, cmd=(0.0, 0.0, 0.0))
     R['T4_overcurrent']['wheel_after_trip_rads'] = round(wmax(), 3)
     R['T4_overcurrent']['reset_immediately'] = reset_service()
-    spin(2.5, cmd=(0.0, 0.0, 0.0))
+    # cool down until every channel's I2t is at/below the re-arm level (0.5 * i2t_max = 1.0), bounded at 15 sim-s,
+    # tracing current + I2t so a non-decaying I2t is visible (11 Dec: a fixed 2.5 s wait left it latched)
+    cool, t_c = [], now()
+    while now() - t_c < 15.0:
+        spin(0.25, cmd=(0.0, 0.0, 0.0))
+        st = S['state']
+        if st:
+            cool.append(dict(t=round(now() - t_c, 2), i=[ch['i'] for ch in st['channels']],
+                             i2t=[ch['i2t'] for ch in st['channels']]))
+            if all(ch['i2t'] <= 1.0 for ch in st['channels']):
+                break
+    R['T4_overcurrent']['cooldown_trace'] = cool[::4] + cool[-1:]
     R['T4_overcurrent']['reset_after_cooldown'] = reset_service()
     R['T4_overcurrent']['cooldown_s'] = round(now() - t_trip_wall, 2)
     with open(os.path.join(RES, 'overcurrent_trace.json'), 'w') as f:
         json.dump(trace, f)
     spin(2.5, cmd=(-0.3, 0.0, 0.0))             # back off the wall
     spin(1.0, cmd=(0.0, 0.0, 0.0))
+    # T3 must start from a clean supervisor: retry the reset (bounded) and record the state it starts from
+    for _ in range(20):
+        if S['state'] and not S['state']['latched']:
+            break
+        reset_service(); spin(0.5, cmd=(0.0, 0.0, 0.0))
+    R['T3_start_state'] = dict(state=S['state']['state'] if S['state'] else None,
+                               latched=dict(S['state']['latched']) if S['state'] else None)
 
     # ---------------- T3 battery: restart motor_model with a tiny, nearly empty pack
     base = os.path.join(os.path.expanduser('~'), 'ros2_ws', 'install', 'swerve_sim_env', 'share', 'swerve_sim_env',

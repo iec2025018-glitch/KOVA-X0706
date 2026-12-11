@@ -196,14 +196,18 @@ def main():
         g0 = gt()
         o0 = n.pose()
         rep['start_gt'] = g0
-        c0, s0 = math.cos(g0['yaw']), math.sin(g0['yaw'])
+        rep['start_odom'] = [round(v, 4) for v in o0]
+        # map(=odom) <-> world anchored at the goal-phase start: EKF pose o0 <-> GT pose g0 (11 Dec: goals used to
+        # assume the EKF read exactly (0,0,0) here; any spawn-settle/footprint-test drift then shifted every goal)
+        dyaw = wrap(o0[2] - g0['yaw'])
+        c0, s0 = math.cos(dyaw), math.sin(dyaw)
 
-        def w2m(x, y):
+        def w2m(x, y):                       # world point -> map
             dx, dy = x - g0['x'], y - g0['y']
-            return c0 * dx + s0 * dy, -s0 * dx + c0 * dy
+            return o0[0] + c0 * dx - s0 * dy, o0[1] + s0 * dx + c0 * dy
 
-        def m2w(x, y):
-            return g0['x'] + c0 * x - s0 * y, g0['y'] + s0 * x + c0 * y
+        def m2w(x, y):                       # map offset from o0 -> world point
+            return g0['x'] + c0 * x + s0 * y, g0['y'] - s0 * x + c0 * y
 
         for wx, wy in goals:
             mx, my = w2m(wx, wy)
@@ -239,7 +243,7 @@ def main():
                 last = (x, y)
                 # EKF odom pose -> world (odom = start frame; EKF and SLAM agree to cm on this world)
                 wxr, wyr = m2w(x - o0[0], y - o0[1])
-                wyaw = wrap(yaw + g0['yaw'])
+                wyaw = wrap(yaw - dyaw)
                 for name, (cx, cy, r) in (POSTS.items() if FLAT else ()):
                     d = rect_dist(cx, cy, wxr, wyr, wyaw) - r
                     minclr[name] = min(minclr.get(name, 9.0), d)
@@ -288,6 +292,7 @@ def main():
             ox, oy, _ = n.pose()
             ewx, ewy = m2w(ox - o0[0], oy - o0[1])
             rec['ekf_err_m'] = round(math.hypot(ewx - gx, ewy - gy), 3)
+            rec['ekf_to_goal_m'] = round(math.hypot(ox - mx, oy - my), 3)   # what Nav2's goal checker saw (map=odom)
             rec['final_roll_pitch_deg'] = [round(math.degrees(g['roll']), 1), round(math.degrees(g['pitch']), 1)]
             if n.margin is not None:
                 rec['min_stability_margin_deg'] = round(n.margin_min, 2)

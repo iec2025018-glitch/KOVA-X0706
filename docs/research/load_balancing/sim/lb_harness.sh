@@ -18,7 +18,7 @@ export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __EGL_VENDOR
 killmine() {   # $1 = signal
   for d in /proc/[0-9]*; do
     p=${d#/proc/}; [ "$p" = "$$" ] && continue
-    e=$(tr '\0' '\n' < $d/environ 2>/dev/null) || continue
+    e=$(tr '\0' '\n' 2>/dev/null < $d/environ) || continue
     echo "$e" | grep -qx "ROS_DOMAIN_ID=108" && echo "$e" | grep -qx "GZ_PARTITION=lean_$TAG" && kill -$1 $p 2>/dev/null
   done
 }

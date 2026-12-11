@@ -1142,3 +1142,38 @@ RL then starts without asking again (memory: rl-start-condition).
 **(c) Steep route Y (gate_yosemite1): all 10 goals ABORTED** (no valid path / rejected). Its legs have 10–38° grades vs the motor's ~4–8° limit: it is a platform-limit case, relabelled "beyond the platform", not a planner failure.
 - **nav_test.py hardened (final):** Nav2 bring-up retry (relaunch once if not up in 300 s, else REPORT `nav2_not_up`), goal acceptance bounded at 60 s wall, every wait wall-bounded, per-goal `rtf`, `rtf_settle`. Backups `results/nav_test.py.pre_yosgate*`.
 - Queue now: gate_rubicon1 re-run (running since 09:38) → gate_rubicon1_motor re-run → gate_yos_road → gate_yos_road_motor. Probe tools/world variants: `planning/yosgate_probe/`.
+
+## 11 Dec 10:20 — Rubicon gate re-run, load-balancing tilt (9/10), safety T4 fixed, two test-harness fixes
+
+**Done**
+- **gate_rubicon1 (re-run after the TAG NameError fix): 9/10 SUCCEEDED.** Goal 5 aborted at 1.4 s with Nav2 error 206 (start occupied).
+  - RTF 0.19–0.25; Nav2 up on the first attempt; minimum stability margin 26.9°.
+  - Ground-truth miss on the 9 successes: 0.041–0.217 m, only 3 under 10 cm. EKF error at the end: 0.011–0.163 m.
+- **Load balancing, tilt table: 9 of 10 cases done.** The run hit its 7200 s timeout during the last case (`pitch_lb`); results merge per case, so nothing was lost.
+
+  | Case | Tip angle | Guard margin at tip |
+  |---|---|---|
+  | roll_narrow_off | 25.1° | −3.2° |
+  | roll_narrow_level | 34.7° | +4.2° |
+  | roll_narrow_lb | 34.7° | +4.1° |
+  | roll_narrow_lb_fused | 35.0° | +3.7° |
+  | roll_mid (off / level / lb) | no tip up to the table maximum | — |
+  | pitch_off | 32.2° | −2.6° |
+  | pitch_level | 34.9° | +8.4° |
+
+  - Lift reversals over 0.5 mm: lb 4, lb_fused 13 (fused IMU makes the leveller hunt more).
+  - `pitch_lb` is queued in `research/load_balancing/sim/chain2.sh`, after the drive run (now running).
+- **Safety T4 (over-current) now valid after the set_pose fix.** Travel 0.70 m to the wall, contact at 3.66 s, I²t trip 2.61 s after contact, latched, hard stop, wheels at 0.
+  - The test's "expected 2.17 s" assumed the 12 V stall current (1.25 A). The sim pack is about 11.1 V, so stall is 1.156 A, which predicts about 2.9 s at full stall. The contact detector lags up to 0.5 s, so 2.61 s is consistent.
+
+**Problems → fixes**
+- **T4 → T3 contamination.** A fixed 2.5 s cooldown left the I²t latch set, so T3 (battery) started in FAULT and was invalid in this run (T3 passed in the previous run).
+  - Fix: the cooldown now waits until every channel's I²t is at or below the re-arm level (1.0 A²s), bounded at 15 sim-s, and records the current and I²t trace. T3 now resets and records its starting state first.
+  - The test also reports the expected trip time from the measured stall current. Re-run in progress.
+  - With zero current, I²t should drop below re-arm in about 1.6 s, so if the trace shows it not decaying, that is a supervisor or motor-model finding and will be logged.
+- **nav_test goal placement.** Goals were converted world→map assuming the EKF read exactly (0, 0, 0) when the goal phase starts. The EKF pose at that moment (`o0`) was never applied or recorded.
+  - Goal 2's 0.203 m miss with only 0.024 m EKF error breaks the bound miss ≤ 0.07 (goal tolerance) + EKF error.
+  - Fix: the transform is now anchored at (EKF o0 ↔ GT g0) in position and yaw; checked with 1000 random round-trip and heading cases.
+  - Reports now include `start_odom` and `ekf_to_goal_m` (the distance Nav2's goal checker saw; map→odom is a static identity in these runs). This separates "stopped short" from "localisation off".
+  - The Yosemite road gates use the fix; earlier gate numbers stand as recorded, with this caveat.
+- **lb_harness noise.** A redirect order printed hundreds of harmless "/proc/*/environ: Permission denied" lines. Fixed (`2>/dev/null` before `<`).
