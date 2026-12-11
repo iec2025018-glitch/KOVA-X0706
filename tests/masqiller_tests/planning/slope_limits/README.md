@@ -117,3 +117,60 @@ under Inverter/reactive nodes, so it needs a custom node); rerun5 caps goals at 
   6.1 -> 6.0 (eta 0.6), hold -0.1, downhill free/max 7.6/12.0 -> 7.5/11.8, foreaft caps -0.1..-0.2 deg. The bundled
   overlays still say m 15.38; bundle/followup.patch carries the 15.587 regeneration. `rubicon_offline.py` uses the same
   constant.
+
+## planner (12 Dec): direction-aware (switchback) global planner + critic slow-segment fix (backups: results/*.pre_planner)
+Why: Smac 2D plans isotropically (straight up the fall line) and MPPI looks ~0.9 m ahead, so the eta 0.297 critic
+gate scored 1/10 (b4fix) although switchback routes exist for every leg.
+
+**Package `~/ros2_ws/src/masqiller_slope_planner`**: Nav2 `nav2_core::GlobalPlanner`
+`masqiller_slope_planner::SlopeLatticePlanner` (design notes in `include/masqiller_slope_planner/lattice_planner.hpp`).
+- Terrain: `/elevation_map/cells` grad_x/grad_y (as the critic), transformed into the costmap frame and kept in a
+  40 m persistent memory (the mapper publishes only an 8 x 8 m robot-centred window). Global costmap cells
+  >= 253 (inscribed / lethal) block; non-lethal cost adds `costmap_weight` x cost/252 per m.
+- Search: lattice 0.1 m over the start/goal box + 6 m; state = (cell, travel direction); `lattice_reach` 4 = 48
+  directions (the steepest non-contour move is 76 deg off the fall line, so a 2 deg limit switchbacks planes up to
+  8.2 deg; reach 2 = 16 directions only reaches 4.5 deg). Edge hard limits per sample point (nearest 5 cm cell,
+  like the critic's segment midpoint): along-track uphill > `uphill_max_deg`, downhill > `downhill_max_deg`,
+  lateral > `lateral_max_deg`. Soft: ramps from `uphill_soft_fraction` x limit / `downhill_free_deg` /
+  `lateral_free_deg`, `unseen_cost` per m for unknown terrain, `turn_cost` per rad + `hairpin_cost` per > 90 deg turn.
+  Heuristic: exact 2D backward Dijkstra (also detects "no route" before the 3D search). Fallback search at
+  `fallback_uphill_max_deg` if the strict limit has no route. Start zone (0.35 m) may break limits (costed), goal
+  within `tolerance`. Output: any-angle shortcuts (same hard checks, <= +2 % cost), densified to 0.05 m,
+  yaw = travel direction, hysteresis 10 % discount along the previous path for the same goal.
+- Plan time (12 cores, 4 threads for edges): Rubicon legs 20-45 ms, a whole 20 x 20 m map ~160 ms (budget 1.5 s).
+- A goal within `start_clear_radius` gets a direct segment (no lattice loop near the goal).
+- Unseen ground (`unknown_fill_radius`, overlays 1.0 m; 0 = off): before each plan, unknown memory cells with >= 5 %
+  seen cells in their 2 x 2 m box take the mean seen gradient (hard limits + grade costs; still the unseen cost). p2:
+  from the goal-3 spot the route ran straight up an unseen 9-12 deg slope (82 % of the plan unknown) and every wheel
+  stalled (motor_model: tau_load 0.41 > tau_avail 0.07 N m, windings 92-100 C).
+- Ground around the robot (`attitude_fill_radius`, overlays 0.8 m; `imu_topic` /imu/data): unseen cells within 0.8 m
+  take the plane of the robot's IMU roll / pitch at its map heading (the EKF is two_d_mode, so the start pose is flat),
+  before the box fill. p3: with the box fill alone the route from the goal-3 spot (10-11 deg) still left up the unseen
+  fall line (the camera faced away; a spin there is beyond the motor).
+- Tests: `colcon test --packages-select masqiller_slope_planner` (15 cases: switchback on a too-steep plane with max
+  along-track uphill <= limit, flat -> straight, lethal wall / impassable ridge -> failure, goal occupied, start in
+  lethal, fallback, unknown terrain, unseen band filled, attitude disc, 20 m timing, hysteresis); `test_slope_planner_plugin` by hand (pluginlib +
+  lifecycle + the real overlay file, `OVERLAY=...`); `rubicon_planner_offline.py` (Rubicon heightmap gradients like
+  the mapper, all 10 gate legs: 10/10 planned at 2.0 / 2.5 / 4.9 deg).
+
+**Overlays** (`motor_slope_limits.py --write-v2 --v2-suffixes planner`, `--write-ideal-planner`; the default
+`--v2-suffixes dir,critic,planner` regenerates all three; `_dir` / `_critic` output unchanged):
+- `terrain_motor_<variant>_planner.yaml` = `_critic` + `planner_server.GridBased` = SlopeLatticePlanner with uphill
+  = cruise@0.3 (2.0 / 4.9 deg), fallback = climb@0.1 (2.5 / 6.0), downhill free/max and lateral = the critic's;
+  `sample_step` 0.025 (0.05 skipped 5 cm cells: a sim plan showed 5.1 deg up), hysteresis 0.1.
+  Controller: `PathAngleCritic` (mode 0, weight 4) appended to the critics: the omni MPPI otherwise drove backwards
+  / crabbed and the FRONT-only D435i never saw the travel direction (gate p1: plans 100 % unknown, robot stalled).
+  BT: `bt_nav_to_pose_failfast_replan.xml` (= failfast with IsGoalNearby proximity 0.5 instead of 4.0, so the plan
+  is refreshed at 1 Hz with the terrain seen on the way; p1 goal 1 followed a stale first plan).
+  Global costmap terrain_layer: no robot->cell uphill term, slope cost from 15 deg, unseen_cost 0 (the planner
+  grades direction-aware and costs unseen terrain itself). NOTE eta06: the generator's critic block (step 5,
+  min_speed 0.005, downhill free 6.0) differs from the live hand-kept `..._eta06_critic.yaml` (step 2, 0.03, 7.5).
+- `terrain_motor_ideal_planner.yaml` (no motor model): base params + the planner with the base terrain_layer limits
+  (uphill 7.5, soft from 4.0, downhill max 22 = fore/aft stability lethal, lateral 15/20); BT
+  `bt_nav_to_pose_replan.xml` (Lyrical default replanning BT with proximity 0.5); + PathAngleCritic.
+- Use: `nav.launch.py motor_variant:=jgb37_520_12v_330rpm_planner` (spawn keeps `motor_variant:=jgb37_520_12v_330rpm`).
+
+**Critic loophole fixed** (`masqiller_slope_critic` slope_model.cpp evalSegment): segments slower than `min_speed`
+are now scored against the HOLD limit (uphill limit at 0 m/s) instead of skipped; `score_slow_segments: false`
+restores the old skip; segments shorter than `slow_min_dist` (1 mm) have no direction and are not scored.
+Applies to every critic overlay (default on). Tests 11/11.

@@ -7,6 +7,11 @@
   python3 motor_slope_limits.py --write-v2      # direction-aware + fail-fast overlays (README "v2"):
         terrain_motor_<variant>_dir.yaml     param-only (no build): 75 deg crossing cap, downhill-capped
         terrain_motor_<variant>_critic.yaml  MPPI MasqillerSlopeCritic (package masqiller_slope_critic must be built)
+        terrain_motor_<variant>_planner.yaml _critic + the direction-aware global planner SlopeLatticePlanner
+                                             (package masqiller_slope_planner must be built) as GridBased
+  python3 motor_slope_limits.py --write-v2 --v2-suffixes planner   # only the _planner overlays (12 Dec)
+  python3 motor_slope_limits.py --write-ideal-planner              # terrain_motor_ideal_planner.yaml: base
+        nav2_params (no motor model) + SlopeLatticePlanner with the base terrain_layer uphill/stability limits
 
 Motor constants mirror motor_model.py motor_constants() (datasheet form): R = V_nom / I_stall,
 Ko = Kt N = (V_nom - I0 R) / w0, eta = tau_stall / (Ko (I_stall - I0)) unless efficiency_override.
@@ -165,6 +170,101 @@ def _deep(a, b):
     return a
 
 
+# 12 Dec: direction-aware (switchback) global planner, package masqiller_slope_planner (README "planner").
+# Search settings shared by every _planner overlay; the limits come from the motor model (limits_v2) or the base
+# terrain_layer (ideal). uphill_weight 2: soft climb cost from 50 % of the limit, i.e. per metre of height a 1 deg
+# grade costs 57, 1.5 deg 76, 2 deg 86 (x length / tan): mild preference for gentle legs without the 2-5x detours
+# of weight 4 (rubicon_planner_offline.py). lattice_reach 4 = 48 travel directions (steepest non-contour move 76 deg
+# off the fall line: a 2 deg limit can switchback planes up to 8.2 deg). sample_step 0.025 = half a map cell, so every
+# 5 cm cell a segment crosses is checked (0.05 missed rock spikes: gate_rubicon1_slope2planner_p1).
+# BT: IsGoalNearby 4.0 -> 0.5 m so legs < 4 m are replanned at 1 Hz on the growing terrain memory (p1 goal 1 kept its
+# first plan, made with 26 % of the leg unseen).
+# unknown_fill_radius 1.0: unseen cells with >= 5 % seen cells in their 2 x 2 m box take the mean seen gradient
+# (hard limits + grade costs, still the unseen cost). p2 goals 4+: the route left the goal-3 spot straight up an unseen
+# 9-12 deg slope (seen ground around: 6-8 deg), 82 % of the plan unknown; every wheel stalled (motors at 92-100 C).
+# attitude_fill_radius 0.8: unseen cells within 0.8 m of the robot take the plane of its own attitude (p3: with the
+# box fill only, the route from the goal-3 spot still left up the unseen fall line; the camera faced away and a spin
+# on 10-11 deg is beyond the motor).
+BT_FAILFAST_REPLAN = os.path.join(OUT, 'bt_nav_to_pose_failfast_replan.xml')
+BT_REPLAN = os.path.join(OUT, 'bt_nav_to_pose_replan.xml')
+PLANNER_SEARCH = {
+    'plugin': 'masqiller_slope_planner::SlopeLatticePlanner',
+    'cells_topic': '/elevation_map/cells', 'grade_resolution': 0.05, 'memory_size_m': 40.0, 'max_age': 5.0,
+    'lattice_resolution': 0.1, 'lattice_reach': 4, 'sample_step': 0.025, 'grade_window': 0.45, 'search_margin': 6.0,
+    'threads': 4, 'uphill_weight': 2.0, 'downhill_weight': 1.0, 'lateral_weight': 1.0, 'unseen_cost': 0.5,
+    'min_known_fraction': 0.5, 'costmap_weight': 1.0, 'lethal_cost': 253, 'allow_unknown': True, 'turn_cost': 0.02,
+    'hairpin_cost': 0.5, 'start_clear_radius': 0.35, 'start_violation_cost': 20.0, 'tolerance': 0.25,
+    'max_planning_time': 1.5, 'max_expansions': 4000000, 'shortcut': True, 'shortcut_slack': 0.02,
+    'shortcut_window': 60, 'path_resolution': 0.05, 'hysteresis': 0.1, 'hysteresis_radius': 0.15,
+    'unknown_fill_radius': 1.0, 'unknown_fill_min_share': 0.05, 'attitude_fill_radius': 0.8, 'attitude_max_deg': 30.0}
+
+
+# MPPI PathAngleCritic (forward preference): the elevation map comes from the FRONT D435i only, but the omni MPPI crabs
+# and reverses without turning, so it drove legs it had never seen (gate_rubicon1_slope2planner_p1 goals 3-5: the
+# cloud had no cells at or behind the robot; planner and critic were optimistic on unknown terrain and the robot
+# stalled on an unseen climb). Turn the body towards the path 4 poses (0.2 m) ahead when it is > 0.6 rad off
+# (inside the +-43 deg HFOV); off within 0.5 m of the goal (GoalAngleCritic there).
+PATH_ANGLE = {'enabled': True, 'cost_power': 1, 'cost_weight': 4.0, 'offset_from_furthest': 4,
+              'threshold_to_consider': 0.5, 'max_angle_to_furthest': 0.6, 'mode': 0}
+
+
+def planner_block(up_max, up_fallback, soft_frac, down_free, down_max, lat_free, lat_max, bt):
+    gb = dict(PLANNER_SEARCH)
+    gb.update({'uphill_max_deg': float(up_max), 'fallback_uphill_max_deg': float(up_fallback),
+               'uphill_soft_fraction': float(soft_frac), 'downhill_free_deg': float(down_free),
+               'downhill_max_deg': float(down_max), 'lateral_free_deg': float(lat_free),
+               'lateral_max_deg': float(lat_max)})
+    # global costmap: the planner owns the grades (direction-aware) and the unseen cost (its own terrain memory), so
+    # the terrain layer keeps steps / roughness / stability / obstacles: no robot->cell uphill term, slope cost only
+    # near the grip limit (as the local costmap of the _critic overlay), no unseen cost (no double counting).
+    gc = {'global_costmap': {'global_costmap': {'ros__parameters': {'terrain_layer': {
+        'slope_free_deg': float(lat_free), 'uphill_cost': 0.0, 'uphill_lethal': False, 'unseen_cost': 0.0}}}}}
+    return _deep(gc, {'planner_server': {'ros__parameters': {'GridBased': gb}},
+                      'bt_navigator': {'ros__parameters': {'default_nav_to_pose_bt_xml': bt}}})
+
+
+def overlay_planner(L, V, critics):
+    """_critic overlay + SlopeLatticePlanner as GridBased. Hard uphill = cruise limit (0.3 m/s: margin for MPPI
+    heading jitter against the critic's speed-dependent limit), fallback = climb at 0.1 m/s when no route exists;
+    downhill / lateral = the critic's values."""
+    o = overlay_critic(L, V, critics)
+    fp = o['controller_server']['ros__parameters']['FollowPath']
+    fp['critics'] = fp['critics'] + ['PathAngleCritic']
+    fp['PathAngleCritic'] = dict(PATH_ANGLE)
+    crit = fp['MasqillerSlopeCritic']
+    return _deep(o, planner_block(V['up_deg'][2], V['up_deg'][1], 0.5, crit['downhill_free_deg'],
+                                  crit['downhill_max_deg'], V['lat_free'], V['lat_max'], BT_FAILFAST_REPLAN))
+
+
+def write_ideal_planner(a):
+    """terrain_motor_ideal_planner.yaml: no motor model (the ideal gate, base BT / progress checker kept); limits from
+    the base terrain_layer: uphill lethal at uphill_full_deg (soft from uphill_free_deg), downhill up to the fore/aft
+    stability lethal (foreaft_limit_deg[0] - slope_margin_deg), soft from the uphill lethal; lateral = grip 15/20."""
+    base = yaml.safe_load(open(os.path.join(a.base_dir, 'nav2_params.yaml')))
+    tl = base['global_costmap']['global_costmap']['ros__parameters']['terrain_layer']
+    up_free, up_full = float(tl['uphill_free_deg']), float(tl['uphill_full_deg'])
+    down_max = float(tl['foreaft_limit_deg'][0]) - float(tl['slope_margin_deg'])
+    ov = planner_block(up_full, 0.0, round(up_free / up_full, 3), up_full, down_max, 15.0, 20.0, BT_REPLAN)
+    ov['controller_server'] = {'ros__parameters': {'FollowPath': {
+        'critics': base['controller_server']['ros__parameters']['FollowPath']['critics'] + ['PathAngleCritic'],
+        'PathAngleCritic': dict(PATH_ANGLE)}}}
+    p = os.path.join(a.out_dir, 'terrain_motor_ideal_planner.yaml')
+    hdr = ("# overlay motor_variant ideal_planner (nav.launch.py motor_variant:=ideal_planner; NO motor model at spawn).\n"
+           "# GENERATED by ~/swerve_metrics/masqiller_tests/planning/slope_limits/motor_slope_limits.py "
+           "--write-ideal-planner (README.md there).\n# Base nav2_params + the direction-aware global planner "
+           "SlopeLatticePlanner (package masqiller_slope_planner MUST be built and sourced, else\n# planner_server "
+           f"fails to configure) as GridBased. Limits from the base terrain_layer: uphill {up_full} (soft from "
+           f"{up_free}), downhill max {down_max}\n# (fore/aft stability lethal), lateral 15/20 (grip). Base progress checker; "
+           f"BT = the base BT with IsGoalNearby 0.5 m\n# ({BT_REPLAN}: replans legs < 4 m at 1 Hz). MPPI + "
+           "PathAngleCritic (face the travel direction: the front D435i must see the leg).\n")
+    tmp = p + '.tmp'
+    with open(tmp, 'w') as f:
+        f.write(hdr)
+        yaml.safe_dump(ov, f, sort_keys=False, default_flow_style=None)
+    os.replace(tmp, p)
+    print('  wrote', p)
+
+
 def write_v2(name, L, V, a):
     base = yaml.safe_load(open(os.path.join(a.base_dir, 'nav2_params.yaml')))
     critics = base['controller_server']['ros__parameters']['FollowPath']['critics']
@@ -177,13 +277,23 @@ def write_v2(name, L, V, a):
               f"# bundle (h): global terrain_layer unseen_cost {UNSEEN_COST_GLOBAL:g} = cells the D435i has not seen cost "
               f"{UNSEEN_COST_GLOBAL:g} instead of free (Smac 2D\n# travel x{1 + 2 * UNSEEN_COST_GLOBAL / 252:.2f} at "
               f"cost_travel_multiplier 2), so plans prefer seen terrain but can still explore; default 0 = off.\n")
+    sufs = [x for x in a.v2_suffixes.split(',') if x]
     for suf, ov, what in (
             ('dir', overlay_dir(L, V), f"param-only (no build). Isotropic slope lethal {V['iso_dir']} deg = climb "
              f"crossed >= 75 deg off the fall line ({V['iso75']:.1f}), capped by the downhill max; uphill (robot->cell "
              f"sightline) lethal at the climb limit."),
             ('critic', overlay_critic(L, V, critics), "MPPI MasqillerSlopeCritic (package masqiller_slope_critic "
              "MUST be built and sourced, else controller_server fails to configure). Costmap lethal only at the "
-             "stability limit (base tables); along-track grades are judged per trajectory by the critic.")):
+             "stability limit (base tables); along-track grades are judged per trajectory by the critic."),
+            ('planner', overlay_planner(L, V, critics), "_critic + direction-aware (switchback) global planner "
+             "SlopeLatticePlanner as GridBased (package masqiller_slope_planner MUST\n# be built and sourced, else "
+             f"planner_server fails to configure). Planner uphill {V['up_deg'][2]} (cruise) / fallback "
+             f"{V['up_deg'][1]} (climb@{a.v_crawl}); global costmap without the uphill /\n# unseen terms (the "
+             f"planner grades direction-aware on its own terrain memory). BT: {BT_FAILFAST_REPLAN}\n# (fail fast "
+             "+ IsGoalNearby 0.5 m: 1 Hz replans on legs < 4 m). MPPI + PathAngleCritic (face the travel direction: "
+             "the front D435i must see the leg).")):
+        if suf not in sufs:
+            continue
         p = os.path.join(a.out_dir, f'terrain_motor_{name}_{suf}.yaml')
         hdr = (f"# slope2 overlay motor_variant {name}_{suf} (nav.launch.py motor_variant:={name}_{suf}; spawn keeps "
                f"motor_variant:={name}).\n# GENERATED by ~/swerve_metrics/masqiller_tests/planning/slope_limits/"
@@ -208,11 +318,16 @@ def main():
     ap.add_argument('--v-crawl', type=float, default=0.1)
     ap.add_argument('--cross', type=float, default=60.0)        # deg off the fall line for the isotropic cap
     ap.add_argument('--write', action='store_true')
-    ap.add_argument('--write-v2', action='store_true', help='also write the _dir / _critic overlays (slope2)')
+    ap.add_argument('--write-v2', action='store_true', help='also write the _dir / _critic / _planner overlays (slope2)')
+    ap.add_argument('--v2-suffixes', default='dir,critic,planner', help='which --write-v2 overlays (comma list)')
+    ap.add_argument('--write-ideal-planner', action='store_true',
+                    help='write terrain_motor_ideal_planner.yaml (no motor model; base limits + SlopeLatticePlanner)')
     ap.add_argument('--out-dir', default=OUT, help='where --write / --write-v2 put the overlays (default: live config)')
     ap.add_argument('--base-dir', default=OUT, help='config dir holding the nav2_params.yaml the _critic critics come from')
     a = ap.parse_args()
     var = yaml.safe_load(open(MM))['variants']
+    if a.write_ideal_planner:
+        write_ideal_planner(a)
     for name in a.variants.split(','):
         c = constants(var[name])
         L = limits(c, a.mass, a.r, a.v_batt, a.r_drv, a.crr, a.v_cruise, a.v_crawl, a.cross)

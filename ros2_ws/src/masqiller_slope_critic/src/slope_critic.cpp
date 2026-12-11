@@ -23,6 +23,8 @@ void MasqillerSlopeCritic::initialize()
   getParam(resolution_, "resolution", 0.05, ParameterType::Static);
   getParam(max_age_, "max_age", 2.0);
   getParam(lim_.min_speed, "min_speed", 0.03);
+  getParam(lim_.score_slow, "score_slow_segments", true);
+  getParam(lim_.slow_min_dist, "slow_min_dist", 0.001);
   getParam(lim_.uphill_speed, "uphill_speed_mps", std::vector<double>{0.0, 0.1, 0.3}, ParameterType::Static);
   getParam(lim_.uphill_max_deg, "uphill_max_deg", std::vector<double>{2.9, 2.6, 2.0}, ParameterType::Static);
   getParam(lim_.uphill_soft_fraction, "uphill_soft_fraction", 0.5);
@@ -48,9 +50,10 @@ void MasqillerSlopeCritic::initialize()
   }
   RCLCPP_INFO(
     logger_, "%s: cells '%s'; uphill max %s deg@m/s (soft from %.0f%%), downhill %.1f/%.1f, lateral %.1f/%.1f deg; "
-    "weight %.1f, forbidden %.0f", name_.c_str(), cells_topic_.c_str(), up.c_str(),
+    "weight %.1f, forbidden %.0f; segments < %.3f m/s %s", name_.c_str(), cells_topic_.c_str(), up.c_str(),
     100.0 * lim_.uphill_soft_fraction, lim_.downhill_free_deg, lim_.downhill_max_deg, lim_.lateral_free_deg,
-    lim_.lateral_max_deg, weight_, forbidden_cost_);
+    lim_.lateral_max_deg, weight_, forbidden_cost_, lim_.min_speed,
+    lim_.score_slow ? "scored against the hold limit" : "not scored (score_slow_segments false)");
 }
 
 void MasqillerSlopeCritic::cellsCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr msg)

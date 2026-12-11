@@ -49,7 +49,12 @@ struct SlopeLimits
   double downhill_max_deg{12.0};
   double lateral_free_deg{15.0};
   double lateral_max_deg{20.0};
-  double min_speed{0.03};             // m/s: slower segments (standing, turning on the spot) are not scored
+  // m/s: slower segments (creeping, standing, turning on the spot) are scored against the HOLD limit (uphill limit
+  // at 0 m/s) when score_slow is set (12 Dec: creeping up a forbidden grade used to cost nothing), else skipped (the
+  // pre-12-Dec behaviour). Segments shorter than slow_min_dist m have no usable direction and are never scored.
+  double min_speed{0.03};
+  bool score_slow{true};
+  double slow_min_dist{0.001};
 };
 
 enum Violation : unsigned { kNone = 0, kUphill = 1, kDownhill = 2, kLateral = 4 };
@@ -79,7 +84,7 @@ struct ScoreStats
 /// Adds to costs(b) for every trajectory b of x/y (batch x time_steps, positions after each model_dt step; the
 /// robot is at (x0, y0) before step 0). Segments span `step` time steps; the gradient is taken at the midpoint.
 ///   costs(b) += weight * mean_seg(soft) + forbidden_cost * (forbidden segments / scored segments)
-/// Unknown cells and slow segments are skipped.
+/// Unknown cells are skipped; slow segments see the hold limit (or are skipped, SlopeLimits::score_slow).
 ScoreStats scoreTrajectories(
   const GradeGrid & grid, const SlopeLimits & lim, const Eigen::ArrayXXf & x, const Eigen::ArrayXXf & y,
   float x0, float y0, float model_dt, int step, float weight, float forbidden_cost, Eigen::ArrayXf & costs);

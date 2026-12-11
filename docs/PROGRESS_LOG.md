@@ -2192,3 +2192,13 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - The user said "continue" (no answer yet on the Maze/Inspection/Island gates; RL stays ON HOLD). I started the biggest remaining shortcoming found in testing: the zig-zag planner the eta0.297 motor needs on Rubicon-type terrain (critic gate 1/10).
 - Agent: a nav2_core::GlobalPlanner plugin (16-heading search on /elevation_map/cells with along-track uphill/downhill/lateral limits from the motor overlays). Plus the critic loophole: score slow segments against the hold limit. Then sim gates (eta0.297, eta06, ideal) + regress.
 - Done by me: bt_nav_to_pose_failfast.xml BackUp time_allowance 4 → 8 s (the motor's 2.1 s time constant made 0.15 m in 4 s impossible on slopes). Backup results/bt_nav_to_pose_failfast.xml.pre_backup8; XML parses; FOLLOWUP_SHAS updated.
+
+## 03:41 (12 Dec) — laptop lid closed at 03:34 → suspend → fresh boot 03:37; planner work resumed
+- Problem: logind "Lid closed. Suspending..." at 03:34; the s2idle resume failed and the machine booted fresh at 03:37 (lid-close-on-AC = suspend). This killed the planner agent during the ideal gate (5 of 10 goals done), plus the 30-min auto-sync.
+- Planner results already on disk (Rubicon gate, 10 goals; all runs valid):
+  - eta0.297 (real motor): p1 1 → p2 2 → p3 2 → **p4 3/10** (baseline critic0fix 1/10)
+  - eta06: **p4 5/10** (baseline 4/10)
+  - ideal: p4 cut off at goal 5 (3 of 5 succeeded) → rerunning as p5
+  - p2/p3 fixes found in the sims: unseen-ground fill, IMU attitude disc, PathAngleCritic (stops MPPI driving backwards out of the D435i view), replan BT with proximity 0.5. Details in planning/slope_limits/README.md "planner (12 Dec)".
+- Critic slow-segment loophole fixed (score_slow_segments, tests 11/11); planner gtests 15 cases.
+- Resumed: bundle/planner_resume.sh (ideal gate p5, then regress quick, must stay 229/0). Auto-sync restarted.

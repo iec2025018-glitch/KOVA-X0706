@@ -101,7 +101,10 @@ SegmentEval evalSegment(const SlopeLimits & lim, float gx, float gy, float dx, f
   SegmentEval e;
   const double len = std::hypot(dx, dy);
   const double speed = dt > 0.0f ? len / dt : 0.0;
-  if (len <= 1e-6 || speed < lim.min_speed || !std::isfinite(gx) || !std::isfinite(gy)) {
+  const bool slow = speed < lim.min_speed;
+  if (len <= 1e-6 || !std::isfinite(gx) || !std::isfinite(gy) ||
+    (slow && (!lim.score_slow || len < lim.slow_min_dist)))
+  {
     return e;
   }
   e.scored = true;
@@ -111,7 +114,8 @@ SegmentEval evalSegment(const SlopeLimits & lim, float gx, float gy, float dx, f
   e.along_deg = static_cast<float>(along);
   e.lateral_deg = static_cast<float>(lateral);
 
-  const double up_max = interp(speed, lim.uphill_speed, lim.uphill_max_deg);
+  // slow (creep / standing) segments: the wheel must HOLD the grade -> limit at 0 m/s
+  const double up_max = interp(slow ? 0.0 : speed, lim.uphill_speed, lim.uphill_max_deg);
   double soft = 0.0;
   if (along >= up_max) {
     e.forbidden |= kUphill;

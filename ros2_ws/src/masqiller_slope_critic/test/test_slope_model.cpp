@@ -101,10 +101,24 @@ TEST(Model, DiagonalClimbUsesAlongTrackGrade) {
   EXPECT_TRUE(f.forbidden & masqiller_slope_critic::kUphill);   // 0.3 m/s: limit 2.0
 }
 
-TEST(Model, SlowOrUnknownIsNotScored) {
+TEST(Model, UnknownIsNotScored) {
   const auto L = lim297();
-  EXPECT_FALSE(evalSegment(L, 0.5f, 0.0f, 0.004f, 0.0f, 0.2f).scored);   // 0.02 m/s < min_speed 0.03
   EXPECT_FALSE(evalSegment(L, std::nanf(""), 0.0f, 0.06f, 0.0f, 0.2f).scored);
+  EXPECT_FALSE(evalSegment(L, 0.5f, 0.0f, 0.0f, 0.0f, 0.2f).scored);       // standing: no direction
+}
+
+TEST(Model, SlowSegmentsSeeTheHoldLimit) {
+  auto L = lim297();                                                       // hold 2.9 deg at 0 m/s
+  const float g27 = static_cast<float>(tand(2.7)), g31 = static_cast<float>(tand(3.1));
+  // 0.02 m/s < min_speed 0.03: scored against the hold limit (12 Dec loophole fix), not skipped
+  auto a = evalSegment(L, g27, 0.0f, 0.004f, 0.0f, 0.2f);
+  EXPECT_TRUE(a.scored);
+  EXPECT_EQ(a.forbidden, 0u);                                              // 2.7 < hold 2.9
+  auto b = evalSegment(L, g31, 0.0f, 0.004f, 0.0f, 0.2f);
+  EXPECT_TRUE(b.forbidden & masqiller_slope_critic::kUphill);              // creeping up 3.1 > hold 2.9
+  EXPECT_FALSE(evalSegment(L, g31, 0.0f, 0.0005f, 0.0f, 0.2f).scored);     // < slow_min_dist 1 mm: no direction
+  L.score_slow = false;                                                    // old behaviour: slow = not scored
+  EXPECT_FALSE(evalSegment(L, g31, 0.0f, 0.004f, 0.0f, 0.2f).scored);
 }
 
 TEST(Grid, FromCellsAndLookup) {
