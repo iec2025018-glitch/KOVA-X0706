@@ -9,3 +9,8 @@
 [ekf_node-1] [INFO] [1796966040.845081375] [ekf_filter_node]: [ekf_filter_node]: Node Active.
 [lifecycle_activate.py-2] [INFO] [1796966040.868535325] [ekf_activate]: ekf_filter_node is active
 [INFO] [lifecycle_activate.py-2]: process has finished cleanly [pid 500063]
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [ekf_node-1]: sending signal 'SIGINT' to process[ekf_node-1]
+[ekf_node-1] [INFO] [1796966973.119628942] [rclcpp]: signal_handler(signum=2)
+[ekf_node-1] [WARN] [1796966973.184684959] [rclcpp_lifecycle]: LifecycleNode is not shut down: Node still in state(3) in destructor
+[ERROR] [ekf_node-1]: process has died [pid 500062, exit code -2, cmd '/opt/ros/lyrical/lib/robot_localization/ekf_node --ros-args -r __node:=ekf_filter_node -r __ns:=/ --params-file /home/asus_kash/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/ekf.yaml --params-file /tmp/launch_params_kb6daj4l --params-file /tmp/launch_params_p3cgwkel -r odometry/filtered:=/odometry/filtered'].

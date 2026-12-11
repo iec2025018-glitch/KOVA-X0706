@@ -1379,3 +1379,19 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
     - steer front_rear mode +3.81° vs −0.25°, so all 4 offsets are off by 3.4–4°. The solve runs before wheel_radius.yaml exists, and the twists are 2.7 % high.
     - width belt offset +5.4 vs 3.0 mm.
 - **Next:** the agent is fixing these: attitude correction from the IMU (no truth on the real robot), the solve order with the solved wheel radius, and the rod-fixture reference. It re-solves offline where possible.
+
+## 11 Dec 11:05 — Rubicon gate with motor model (η 0.297): 3/10, stuck climbing out of a dip; camera/VO partial
+**gate_rubicon1_motor (re-run).**
+- The first 3 goals succeeded (final error 0.083–0.111 m, EKF error ≤0.046 m) and took the robot downhill into a dip (z 3.95 → 3.76 m).
+- Goal 4, to (−9.5, 0), needs it to climb back west: about 0.2 m rise over 2 m (≈6° average, steeper locally). Stuck at (−6.53, 0), roll 8.6–10.5°.
+  - Goals 4–7 aborted with Nav2 error 105 (no progress): 0.26–0.4 m of travel in about 117 s each.
+  - Goals 8–10 were never attempted: the 2 h TEST_TIMEOUT (rc 124) hit first, so there is no REPORT line, but the GOAL lines are intact.
+- **Valid result: the route is beyond the motor at η 0.297.** That motor tops out around 4° (see the ramp1 analysis); the same route without the motor model reached 9/10.
+- **Design finding:** the planner happily descends into terrain the drivetrain can't climb back out of. A motor-aware slope cost or traversability limit in the costmap is needed (noted for after the campaign; the slope ladders in group 3 will give the measured limit).
+- **Queued `gate_rubicon1_motor06`** (`rerun3/`, η 0.6 band, TEST_TIMEOUT 3 h), after the Yosemite road gates.
+
+**Camera/VO (partial).** In a clean sim the cameras do publish: colour about 13 Hz, depth about 10 Hz.
+- The `a8_depth_noise` node reaches only about 5 Hz with uneven stamps.
+- `loc_run.py` keeps a colour frame only if a noisy-depth frame is stamped within 0.02 s, which only 12 % of frames manage; raw depth would give 40 %.
+- This likely starves the frame matching and VO as well. dev1 also ran with 4 sims at once.
+- Root cause and fix still pending from the VO agent.

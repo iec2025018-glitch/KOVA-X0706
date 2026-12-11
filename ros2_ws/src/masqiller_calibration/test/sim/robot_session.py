@@ -75,9 +75,10 @@ def main():
     info = {}
     if 'square' in steps:
         T = truth_pose(node); info['square_base_pose'] = dict(xyz=T[:3, 3].tolist(), rpy=R_to_rpy(T[:3, :3]).tolist())
-        # gap between the left wheel face and the +y wall (truth = 'feeler gauge')
-        info['square_gap'] = tg['room_half'] - (T[1, 3] + 0.253)
-        sh([f'{SCR}/calib_lidar.py', 'square-record', '--session', S, '--duration', '10', '--sim-time'])
+        # gap between the left wheel face and the +y wall at floor level (truth = 'feeler gauge'); the chassis attitude
+        # is NOT given to the solver: square-solve gets it from the recorded IMUs (--imu-topics) + the calibrated mounts
+        info['square_gap'] = float(tg['room_half'] - (T @ np.array([0.0, 0.253, -0.12, 1.0]))[1])
+        sh([f'{SCR}/calib_lidar.py', 'square-record', '--session', S, '--duration', '10', '--imu-topics', IMU, '--sim-time'])
     if 'camera' in steps:
         T_wb = truth_pose(node)
         for name, joint, topic, info_t, extra in (

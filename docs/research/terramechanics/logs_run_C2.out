@@ -1,0 +1,20 @@
+10:44:59 sim_gate: waiting (mem 7016/5000 MB, sims 4/4)
+10:45:29 sim_gate: waiting (mem 6991/5000 MB, sims 4/4)
+10:45:59 sim_gate: waiting (mem 7043/5000 MB, sims 4/4)
+10:46:29 sim_gate: waiting (mem 7045/5000 MB, sims 4/4)
+10:46:59 sim_gate: waiting (mem 7109/5000 MB, sims 4/4)
+10:47:29 sim_gate: waiting (mem 7104/5000 MB, sims 4/4)
+10:47:59 sim_gate: go (mem 8092 MB, sims running 3)
+world up after 874s
+controllers active: 6/6
+ready: pose True js True
+NodeShare::RecvSrvResponse(): Error removing request handler
+rest rigid {'sinkage_sim_mm': [0.0, 0.0, 0.0, 0.0], 'W': [43.0, 43.0, 43.2, 43.2], 'drift_3s_mm': 0.0, 'sink_collision_mm': 0.0}
+NodeShare::RecvSrvResponse(): Error removing request handler
+rest bed_compact {'sinkage_sim_mm': [2.19, 2.19, 2.19, 2.19], 'W': [43.05, 43.04, 43.23, 43.23], 'drift_3s_mm': 0.0, 'sink_collision_mm': 2.19, 'z_rest_model_mm': [2.42, 2.42, 2.43, 2.43], 'z_rest_model_trueW_mm': 2.19}
+rest bed_firm {'sinkage_sim_mm': [2.19, 2.19, 2.19, 2.19], 'W': [43.05, 43.04, 43.23, 43.23], 'drift_3s_mm': 0.0, 'sink_collision_mm': 2.19, 'z_rest_model_mm': [2.42, 2.42, 2.43, 2.43], 'z_rest_model_trueW_mm': 2.19}
+rest bed_clay {'sinkage_sim_mm': [2.53, 2.53, 2.53, 2.53], 'W': [43.05, 43.04, 43.23, 43.23], 'drift_3s_mm': 0.0, 'sink_collision_mm': 2.53, 'z_rest_model_mm': [2.89, 2.89, 2.91, 2.91], 'z_rest_model_trueW_mm': 2.53}
+rest bed_loose {'sinkage_sim_mm': [19.19, 19.19, 19.19, 19.19], 'W': [43.05, 43.04, 43.23, 43.23], 'drift_3s_mm': 0.0, 'sink_collision_mm': 19.19, 'z_rest_model_mm': [21.67, 21.66, 21.75, 21.75], 'z_rest_model_trueW_mm': 19.19}
+REPORT {"tag": "C2", "done": ["rest"]}
+./soil_harness.sh: line 36: 507795 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1
+./soil_harness.sh: line 36: 509188 Killed                     setsid ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN x:=$X y:=$Y z:=$Z yaw:=$YAW sensors:=${SENSORS:-false} ${LAUNCH_EXTRA:-} > $S/spawn_$TAG.log 2>&1

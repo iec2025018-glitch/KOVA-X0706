@@ -71,9 +71,12 @@ def rod_centres(arr):
         if sel.sum() < 3:
             out[side] = None; continue
         Q = P[sel]; rq = rng[sel]
-        # the rod is the nearest compact cluster
+        # the rod is the nearest compact cluster.  Its returns cover the visible half circle about evenly in the lateral
+        # coordinate, so their centroid lies pi/4 ROD_R in front of the axis (not ROD_R: that put each rod 0.21 ROD_R
+        # too far out, +2 mm on the belt offset).  Range noise (~1 cm per return) is far above the 1 cm arc depth, so a
+        # circle fit is noise-dominated; the centroid is the robust estimate.
         near = Q[rq < rq.min() + 0.03]
-        c = near.mean(0); c = c + ROD_R * c / np.linalg.norm(c)   # surface -> axis
+        c = near.mean(0); c = c + (math.pi / 4) * ROD_R * c / np.linalg.norm(c)   # arc centroid -> axis
         out[side] = (c, len(near))
     return out
 

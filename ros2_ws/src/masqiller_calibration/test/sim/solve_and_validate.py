@@ -71,8 +71,10 @@ def solve(S, truth_path, log):
     bench = os.path.join(S, 'imu_bench.yaml')
     sh([f'{SCR}/calib_imu.py', 'robot-solve', '--session', S, '--out', os.path.join(S, 'imu.yaml')]
        + (['--bench', bench] if os.path.exists(bench) else []), log)
-    sh([f'{SCR}/calib_lidar.py', 'square-solve', '--session', S, '--gap', f'{st["square_gap"]:.5f}'], log)
+    # tilt first: square-solve uses its lidar height / roll / pitch; chassis attitude at the wall from the calibrated IMUs
     sh([f'{SCR}/calib_lidar.py', 'tilt-solve', '--session', S, '--base-height', f'{bh:.5f}'], log)
+    sh([f'{SCR}/calib_lidar.py', 'square-solve', '--session', S, '--gap', f'{st["square_gap"]:.5f}',
+        '--base-height', f'{bh:.5f}', '--imu', os.path.join(S, 'imu.yaml')], log)
     sh([f'{SCR}/calib_lidar.py', 'spin-solve', '--session', S], log)
     sh([f'{SCR}/calib_lidar.py', 'solve', '--session', S, '--out', os.path.join(S, 'lidar.yaml')], log)
     r, p, _y = st['camera_base_pose']['rpy']
@@ -83,6 +85,9 @@ def solve(S, truth_path, log):
             '--incl', f'{math.degrees(r):.4f} {math.degrees(p):.4f}', '--base-height', f'{bh:.5f}'], log)
     lid = ['--lidar', os.path.join(S, 'lidar.yaml')]
     sh([f'{SCR}/calib_wheel_radius.py', 'solve', '--session', S] + lid, log)
+    # steer zero after the wheel radius: wheel surface speeds from the solved radius (speed factors ~1)
+    wr = os.path.join(S, 'wheel_radius.yaml')
+    lid = lid + (['--wheel-radius', wr] if os.path.exists(wr) else [])
     sh([f'{SCR}/calib_steer_zero.py', 'solve', '--session', S, '--out', os.path.join(S, 'steer_zero_toe0.yaml')] + lid, log)
     tr = yaml.safe_load(open(truth_path))['joints']
     toe = sum(math.degrees(tr[f'{n}_steer_joint']['rpy'][2]) * sg for n, sg in zip(NAMES, (1, -1, -1, 1))) / 4

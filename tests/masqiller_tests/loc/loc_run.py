@@ -201,6 +201,8 @@ class Run(Node):
             s.frames = os.path.join(DATA, f'{TAG}_frames')
             os.makedirs(s.frames, exist_ok=True)
             s.depth = []
+            s.color = []
+            s.flock = threading.Lock()
             s.t_frame = -1.0
             s.create_subscription(Image, os.environ.get('DEPTH', '/camera/depth/image_noisy'), s.on_depth,
                                   qos_profile_sensor_data)
@@ -263,21 +265,38 @@ class Run(Node):
             json.dump(s.ci, open(os.path.join(s.frames, 'camera_info.json'), 'w'))
 
     def on_depth(s, m):
-        s.depth.append(m)
-        s.depth = s.depth[-6:]
+        with s.flock:
+            s.depth.append(m)
+            s.depth = s.depth[-6:]
+        s.pair_frames()
 
     def on_color(s, m):
+        with s.flock:
+            s.color.append(m)
+            s.color = s.color[-6:]
+        s.pair_frames()
+
+    def pair_frames(s):
+        """Pair colour + depth with the same stamp on whichever arrives SECOND. depth_noise.py output lags the colour
+        by more than the 0.02 s tolerance, and the previous depth is a whole frame (0.033 s) older, so the old pairing
+        on colour arrival only never found a depth (dev1/ramp1 saved 0 frames)."""
         import cv2
-        t = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
-        if t - s.t_frame < 0.099:
+        st = lambda x: x.header.stamp.sec + 1e-9 * x.header.stamp.nanosec  # noqa: E731
+        pair = None
+        with s.flock:
+            for m in s.color:
+                t = st(m)
+                if t - s.t_frame < 0.099:
+                    continue
+                best = min(s.depth, key=lambda d: abs(st(d) - t), default=None)
+                if best is not None and abs(st(best) - t) <= 0.02:
+                    pair = (t, m, best)
+                    s.t_frame = t
+                    s.color = [c for c in s.color if st(c) > t]
+                    break
+        if pair is None:
             return
-        best = min(s.depth, key=lambda d: abs(d.header.stamp.sec + 1e-9 * d.header.stamp.nanosec - t), default=None)
-        if best is None:
-            return
-        td = best.header.stamp.sec + 1e-9 * best.header.stamp.nanosec
-        if abs(td - t) > 0.02:
-            return
-        s.t_frame = t
+        t, m, best = pair
         img = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width * 3].reshape(m.height, m.width, 3)
         gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
         d = np.frombuffer(best.data, np.float32).reshape(best.height, best.step // 4)[:, :best.width]

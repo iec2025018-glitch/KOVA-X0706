@@ -112,3 +112,23 @@ def rpy_list(R):
 
 def R_of(rpy):
     return rpy_to_R(rpy)
+
+
+def chassis_attitude(arr, imu_cal, units=None):
+    """chassis (roll, pitch) [rad] from the mean accelerometer of a still recording (rosio.imu_arrays layout:
+    imu_<u>_a) and a calib_imu.py robot-solve result (imu.yaml: per unit rpy = mount in base_link, acc_bias, acc_scale).
+    The calibrated IMU is the robot's own inclinometer once its mount is known.  Returns (roll, pitch, per-unit spread deg)."""
+    ups = []
+    for u, cal in imu_cal['units'].items():
+        if units and u not in units:
+            continue
+        a = np.asarray(arr.get(f'imu_{u}_a', np.zeros((0, 3))), float).reshape(-1, 3)
+        if len(a) < 10:
+            continue
+        f = correct_acc(a.mean(0), np.asarray(cal.get('acc_bias', np.zeros(3)), float), np.asarray(cal.get('acc_scale', np.ones(3)), float))
+        ups.append(rpy_to_R(cal['rpy']) @ (f / np.linalg.norm(f)))
+    if not ups:
+        raise ValueError('no IMU samples in the recording')
+    U = np.array(ups); up = U.mean(0); up /= np.linalg.norm(up)
+    spread = max(math.degrees(math.acos(max(-1.0, min(1.0, float(v @ up))))) for v in U)
+    return math.atan2(up[1], up[2]), math.atan2(-up[0], math.hypot(up[1], up[2])), spread

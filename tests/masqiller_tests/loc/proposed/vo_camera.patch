@@ -1,0 +1,60 @@
+diff -ruN a/masqiller_localization/scripts/visual_odometry.py b/masqiller_localization/scripts/visual_odometry.py
+--- a/masqiller_localization/scripts/visual_odometry.py	2026-12-11 02:02:47.608889029 +0530
++++ b/masqiller_localization/scripts/visual_odometry.py	2026-12-11 11:00:20.421218253 +0530
+@@ -359,6 +359,7 @@
+             self.core = None
+             self.K_c = self.K_d = None
+             self.depth = deque(maxlen=6)
++            self.color = deque(maxlen=6)
+             self.gyro = deque(maxlen=600)
+             self.t_last_proc = -1e9
+             self.t_prev_frame = None
+@@ -393,6 +394,7 @@
+ 
+         def on_depth(self, m):
+             self.depth.append((self.st(m), m))
++            self.try_pair()
+ 
+         def gyro_R(self, t0, t1):
+             """base rotation from t0 to t1 by integrating the gyro (body rates)."""
+@@ -420,18 +422,32 @@
+             self.get_logger().info(f'visual_odometry: camera {frame} at {np.round(T_bc[:3, 3], 3).tolist()}')
+ 
+         def on_color(self, m):
+-            t = self.st(m)
+-            if self.K_c is None or self.K_d is None:
++            self.color.append((self.st(m), m))
++            self.try_pair()
++
++        def try_pair(self):
++            """Process a colour frame once a depth within sync_tol has arrived, on whichever of the two arrives
++            SECOND. Pairing only on colour arrival never worked in sim: the depth (bridge, depth_noise.py) arrives
++            after its colour frame and the previous depth is a whole frame period (33 ms > sync_tol) older, so every
++            frame was dropped silently (no /visual_odom, no /visual_odom/info in loc dev1 / ramp1)."""
++            if self.K_c is None or self.K_d is None or not self.color:
+                 return
+             if self.core is None:
+-                self.init_core(m.header.frame_id)
++                self.init_core(self.color[-1][1].header.frame_id)
+                 if self.core is None:
+                     return
+-            if t - self.t_last_proc < 1.0 / self.core.P['max_rate'] - 1e-3:
+-                return
+-            best = min(self.depth, key=lambda d: abs(d[0] - t), default=None)
+-            if best is None or abs(best[0] - t) > self.core.P['sync_tol']:
+-                return
++            for t, m in reversed(self.color):                   # newest first
++                if t - self.t_last_proc < 1.0 / self.core.P['max_rate'] - 1e-3:
++                    return                                      # older ones are even closer to the last frame
++                best = min(self.depth, key=lambda d: abs(d[0] - t), default=None)
++                if best is not None and abs(best[0] - t) <= self.core.P['sync_tol']:
++                    while self.color and self.color[0][0] <= t:
++                        self.color.popleft()
++                    self.process(m, best)
++                    return
++
++        def process(self, m, best):
++            t = self.st(m)
+             c0 = time.thread_time()
+             self.t_last_proc = t
+             gray = decode_image(m)

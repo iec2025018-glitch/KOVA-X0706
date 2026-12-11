@@ -73,7 +73,9 @@ def model_twist(theta, omega_r, P, delta, w_lat=1.0):
 
 
 def leg(arr, lid, skip=1.5, r_nom=0.04):
-    """measured body twist over the steady part of one maneuver + the mean module state."""
+    """measured body twist over the steady part of one maneuver + the mean module state.
+    r_nom: wheel radius for the wheel surface speeds (--wheel-radius; the per-maneuver speed factor absorbs a common
+    radius error, but with the solved radius the factors stay ~1 and check the fit)."""
     t = arr['scan_t']
     if len(t) < 6:
         return None
@@ -101,10 +103,14 @@ def leg(arr, lid, skip=1.5, r_nom=0.04):
 def solve(a):
     s = Session(a.session)
     lid = results.read(a.lidar) if a.lidar else dict(xyz=sensor_joint('laser_link_joint')['xyz'], rpy=[0, 0, 0])
+    r_w = 0.04
+    if a.wheel_radius:
+        r_w = float(results.read(a.wheel_radius)['wheel_radius']) if os.path.exists(a.wheel_radius) else float(a.wheel_radius)
+    print(f'wheel radius {r_w * 1000:.2f} mm; lidar xy {np.round(np.asarray(lid["xyz"][:2], float), 4)} yaw {math.degrees(lid["rpy"][2]):+.3f} deg', flush=True)
     legs = []
     for n in s.names('steer_'):
         arr, m = s.load(n)
-        L = leg(arr, lid)
+        L = leg(arr, lid, r_nom=r_w)
         if L is None:
             print(f'{n}: not enough data'); continue
         L['name'] = n[len('steer_'):]
@@ -185,6 +191,7 @@ def main():
     ap.add_argument('--speed', type=float, default=0.15)
     ap.add_argument('--rate', type=float, default=0.3)
     ap.add_argument('--lidar', default='')
+    ap.add_argument('--wheel-radius', default='', help='wheel_radius.yaml (calib_wheel_radius.py solve) or a value in m')
     ap.add_argument('--jig', default='', help='steer_zero_jig.yaml: its toe mode replaces the unobservable one')
     ap.add_argument('--toe-deg', type=float, default=None)
     ap.add_argument('--module', default='')

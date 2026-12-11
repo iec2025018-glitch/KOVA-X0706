@@ -146,7 +146,12 @@ def camera_jig_models():
 
 
 ROOM_HALF = 4.0
-SPAWN = (0.0, ROOM_HALF - 0.253 - 0.003, 0.0)          # robot left wheel faces 3 mm from the +y wall
+# Robot left side toward the +y wall. The outermost collision on that side is the lift carriage (|y| 0.353 in base_link),
+# 0.10 m outboard of the wheel faces (0.253): the old spawn (wheel faces 3 mm from the wall) put the carriages 0.10 m
+# inside the wall, gz pushed the robot out and it stayed pressed against the wall, rolled 2.3 deg -> lidar y / steer
+# validation failures. Keep the carriages 5 mm clear; the 'feeler gauge' gap is still measured at the wheel face.
+CARRIAGE_HALF_WIDTH = 0.353
+SPAWN = (0.0, ROOM_HALF - CARRIAGE_HALF_WIDTH - 0.005, 0.0)
 FRONT_BOARD_CENTER = (SPAWN[0] + 0.85, SPAWN[1] - 0.05, 0.22)
 FRONT_LOOK = (SPAWN[0] + 0.215, SPAWN[1], 0.506)          # nominal D435i position (world)
 REAR_BOARD_CENTER = (SPAWN[0] - 0.95, SPAWN[1] - 0.05, 0.22)
