@@ -2174,3 +2174,16 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **22:57: imufix, guardcal (warn 18 / stop 8) and roll-back applied live** (sha-checked, backups). Checks run by hand afterwards: test_board_mode 42/42 OK, test_guardcal PASS, imufix already applied.
   (The script's own test step didn't run: set -u breaks the ROS setup.bash. Fix noted for future scripts.)
 - Re-check lanes started 22:57: slope ladders b5, loc ramp6, stab dyn b5, critic eta06 gate b5, safety b5, regress quick b5.
+
+## 23:42 — FINAL re-check round done (23:40). Sim validation complete. RL still ON HOLD.
+- regress quick b5 (all fixes live): **229 PASS, 0 FAIL**.
+- loc ramp6 (IMU cal on): FUSED 6 mm end error, LO 6 mm, VO 47 mm, default EKF / wheel odom 1.25 m (sand).
+  - /imu/data_filtered: roll −2.20 → +0.17°, pitch −0.30° (within the deliberate 2 mg cal residual, 1σ 0.12°, range 0.06–0.30°).
+  - /imu/attitude_fused: +0.72/−0.42 → ≤ 0.05° mean.
+  - odom+3IMU yaw drift 6.0 → 1.1°.
+- Slope ladders b5 (roll-back live): identical outcomes, creep 0, as predicted (holds are physical below ~14.7°).
+- stab dyn b5 (placement fix + guard 18/8): all 4 cases placed_ok and rest_attitude_ok, no tip (rc 139 = segfault at exit after DONE).
+  - spin 180°: peak roll guard off 19.2° → on 8.6°. arc 90°: 22.4° → 11.0°.
+- Safety b5: all verdicts unchanged (pass). Stops slightly longer from the back-drive passive gain: e-stop 9.5 → 10.2 cm, HW e-stop 24.5 → 27.1 cm, diag fault 24.8 → 27.0 cm, watchdog 11.5 → 11.7 cm.
+- Rubicon critic gate eta06 b5: **4/10** (valid: RTF 0.17–0.32, ctrl 9.85 Hz).
+**Final picture with the user's motor (JGB37-520 330 rpm, η 0.297):** flat/road navigation works (Yosemite road 7/7). It climbs ~2.5–4° and holds ~14.7° (mesh 0.6 assumed). Rubicon-type terrain needs switchback planning (critic gate 1/10, planner limit). See DEFERRED.md.
