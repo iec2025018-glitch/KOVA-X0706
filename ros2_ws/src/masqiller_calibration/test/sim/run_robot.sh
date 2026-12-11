@@ -5,7 +5,7 @@
 # GZ_PARTITION=calib_<tag>.  Runs robot_session.py <session_dir> <steps>.
 TAG=${1:-robot}; TRUTH=${2:-$(dirname "$0")/truth.yaml}; S=${3:-$HOME/swerve_metrics/calibration/sessions/robot}
 STEPS=${4:-imubench,intrinsics,square,camera,crab,tilt,steer,wheel,width}; X=${5:-0.0}; Y=${6:-3.744}; YAW=${7:-0.0}
-source "$(dirname "$0")/common.sh"; export GZ_PARTITION=calib_$TAG
+source "$(dirname "$0")/common.sh"; export GZ_PARTITION=${CALIB_GZ_PARTITION:-calib_$TAG}
 TRUTH=$(cd "$(dirname "$TRUTH")" && pwd)/$(basename "$TRUTH"); mkdir -p $S
 trap cleanup EXIT
 unset MASQILLER_LIDAR MASQILLER_IMU_CONFIG MASQILLER_SENSOR_MOUNT MASQILLER_CAMERA_REAR MASQILLER_ELECTRONICS

@@ -39,8 +39,15 @@ def sh(args):
 
 
 def truth_pose(node, dur=1.0):
-    rec = node.record(dur, keys=['truth'])
-    a = np.array(rec['truth'])
+    for attempt in range(3):
+        rec = node.record(dur * (attempt + 1), keys=['truth'])
+        a = np.array(rec['truth'], float).reshape(-1, 8)
+        if len(a):
+            break
+        node.node.get_logger().warning(f'truth_pose: no {TRUTH} samples in {dur * (attempt + 1):.1f} s (attempt {attempt + 1}/3)')
+    else:
+        raise SystemExit(f'truth_pose: no samples on {TRUTH} - is tools/truth_node.py running (truth_<tag>.log), '
+                         f'is /clock bridged, and does gz /world/<world>/pose/info carry the robot model?')
     p = a[:, 1:4].mean(0); q = a[-1, 4:8]
     T = T_from(p, quat_to_R(*q))
     return T @ T_from([0, 0, 0.12], np.eye(3))          # base_footprint -> base_link
@@ -62,7 +69,8 @@ def main():
                 f'/jig/cam_{cam}/image', '--count', str(n), '--poses', '45', '--min-move', '0.0', '--settle', '1.0',
                 '--pose-cmd', f'python3 {TOOLS}/jig_board.py {cam} {{i}}', '--sim-time'])
     node = CalibNode('calib_session', sim_time=True, imu_topics={}, scan_topic='/scan', truth_topic=TRUTH)
-    node.wait_for(['scan', 'js', 'truth'], 120)
+    if not node.wait_for(['scan', 'js', 'truth'], 120):
+        raise SystemExit('robot_session: missing /scan, /joint_states or ' + TRUTH + ' after 120 s (see warning above)')
     node.stop(3.0)
     info = {}
     if 'square' in steps:

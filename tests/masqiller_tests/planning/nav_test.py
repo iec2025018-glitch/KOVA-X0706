@@ -45,6 +45,11 @@ EDGE = '0.5,0.0;-2.5,2.5'
 MODE = os.environ.get('MODE', 'flat')
 GOALS = [tuple(map(float, g.split(','))) for g in os.environ.get('GOALS', EDGE if MODE == 'edge' else DEFAULT).split(';')]
 TIMEOUT = float(os.environ.get('GOAL_TIMEOUT', 150))   # sim seconds per goal
+# Wall-clock watchdog (11 Dec): on Yosemite the sim can crawl (RTF << 1) so the sim-time TIMEOUT never fires and a
+# goal hung for 45 min (gate_yosemite_gentle 06:46-07:33). A goal is cancelled after WALL_TIMEOUT wall seconds
+# (default 4 x TIMEOUT = RTF floor 0.25); the run then stops sending goals (the sim is too slow for valid data) and
+# the report says so. Every goal records its real-time factor 'rtf' (sim s / wall s).
+WALL_TIMEOUT = float(os.environ.get('GOAL_WALL_TIMEOUT', 4 * TIMEOUT))
 NAV_ARGS = [a for a in os.environ.get('NAV_ARGS', '').split() if a]
 FOOTPRINT_TEST = os.environ.get('FOOTPRINT_TEST', '0') == '1'
 FLAT = MODE in ('flat', 'edge')
@@ -163,7 +168,7 @@ def main():
             n.margin_min = 90.0
             n.cliff.update(msgs=0, with_points=0, max_points=0)
             wheel_min = 9.0
-            t0 = n.now()
+            t0 = n.now(); w0 = time.time()
             fut = n.ac.send_goal_async(goal)
             while not fut.done():
                 rclpy.spin_once(n, timeout_sec=0.05)
@@ -209,13 +214,21 @@ def main():
                     n.spin_for(2.0)
                     rec['timeout'] = True
                     break
+                if time.time() - w0 > WALL_TIMEOUT:
+                    h.cancel_goal_async()
+                    w1 = time.time()
+                    while time.time() - w1 < 5.0:
+                        rclpy.spin_once(n, timeout_sec=0.05)
+                    rec['wall_timeout'] = True
+                    break
             st = res.result().status if res.done() else None
             g = gt()
             gx, gy = g['x'], g['y']
             rec.update(status={GoalStatus.STATUS_SUCCEEDED: 'SUCCEEDED', GoalStatus.STATUS_ABORTED: 'ABORTED',
                                GoalStatus.STATUS_CANCELED: 'CANCELED'}.get(st, str(st)),
                        error_code=getattr(res.result().result, 'error_code', None) if res.done() else None,
-                       time_s=round(n.now() - t0, 1), path_m=round(path, 2),
+                       time_s=round(n.now() - t0, 1), wall_s=round(time.time() - w0, 1),
+                       rtf=round((n.now() - t0) / max(time.time() - w0, 1e-3), 3), path_m=round(path, 2),
                        final_gt=[round(gx, 3), round(gy, 3), round(g['z'], 3)],
                        final_err_m=round(math.hypot(gx - wx, gy - wy), 3),
                        min_clearance_m={k: round(v, 3) for k, v in minclr.items()},
@@ -234,6 +247,11 @@ def main():
                 rec['cliff_points'] = dict(n.cliff)
             rep['goals'].append(rec)
             print('GOAL ' + json.dumps(rec), flush=True)
+            if rec.get('wall_timeout'):
+                rep['stopped_slow_sim'] = dict(after_goal=len(rep['goals']), rtf=rec['rtf'],
+                                               note='sim real-time factor too low for valid navigation data')
+                print('SLOW_SIM ' + json.dumps(rep['stopped_slow_sim']), flush=True)
+                break
             n.spin_for(1.0)
         ok = [g for g in rep['goals'] if g.get('status') == 'SUCCEEDED']
         gt_ok = [g for g in ok if g['final_err_m'] < 0.10]
