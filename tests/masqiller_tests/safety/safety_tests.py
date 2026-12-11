@@ -56,6 +56,8 @@ now = lambda: n.get_clock().now().nanoseconds * 1e-9  # noqa: E731
 def on_js(m):
     if all(w in m.name for w in WHEELS) and len(m.velocity) == len(m.name):
         S['w'] = [m.velocity[m.name.index(w)] for w in WHEELS]
+        if len(m.effort) == len(m.name):
+            S['eff'] = [m.effort[m.name.index(w)] for w in WHEELS]
 
 
 def on_pose(m):          # gz.msgs.Pose_V (gz-transport thread)
@@ -249,8 +251,27 @@ def main():
         currents_at_trip_a=trace[-1]['i'] if trace else None, i2t_at_trip=trace[-1]['i2t'] if trace else None,
         latched=st['latched'].get('overcurrent') if st else None, hard_stop_after=S['hs'])
     t_trip_wall = now()
-    spin(1.0, cmd=(0.0, 0.0, 0.0))
+    # 11 Dec: post-trip trace (wheel speed / effort from /joint_states each loop, model command / load / board mode from
+    # /motor_model/state) - the braked wheels were at 11.9 rad/s 1 s after the trip (stale filtered wall preload)
+    post, mm_last = [], [None]
+
+    def post_hook(t):
+        mm = S['mm'] or {}
+        row = dict(t=round(t - t_trip_wall, 3), x=round(S['pose'][0], 4), w=[round(v, 3) for v in S['w'] or []],
+                   eff=[round(v, 3) for v in S.get('eff') or []])
+        if mm.get('t') != mm_last[0]:
+            mm_last[0] = mm.get('t')
+            row.update(mm_t=mm.get('t'), cmd=mm.get('cmd'), tau_load=mm.get('tau_load'), board_mode=mm.get('board_mode'))
+        if not post or row['t'] - post[-1]['t'] >= 0.02 or 'mm_t' in row:
+            post.append(row)
+        return False
+    spin(1.0, cmd=(0.0, 0.0, 0.0), hook=post_hook)
     R['T4_overcurrent']['wheel_after_trip_rads'] = round(wmax(), 3)
+    R['T4_overcurrent']['wheel_after_trip_peak_rads'] = round(max((max(abs(v) for v in r['w']) for r in post if r['w']),
+                                                                   default=float('nan')), 3)
+    R['T4_overcurrent']['rebound_after_trip_m'] = round(abs(post[-1]['x'] - post[0]['x']), 4) if post else None
+    with open(os.path.join(RES, 'overcurrent_post_trip.json'), 'w') as f:
+        json.dump(post, f)
     R['T4_overcurrent']['reset_immediately'] = reset_service()
     # cool down until every channel's I2t is at/below the re-arm level (0.5 * i2t_max = 1.0), bounded at 15 sim-s,
     # tracing current + I2t so a non-decaying I2t is visible (11 Dec: a fixed 2.5 s wait left it latched)

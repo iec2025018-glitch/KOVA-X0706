@@ -12,6 +12,9 @@ Paths can be overridden (to test a candidate before installing it): MM_PATH, TS_
      motor_model.py.pre_brake publishes on a scripted input sequence (straight, arc -> ratio caps, reversal, kerb).
   E  teensy_sim node: suite events -> output mode, and the heartbeat 'status' / '<wheel>.flags' bits it reports.
   F  board reference stage in motor_model: |target| capped at cap=, ramped at slew= (40 rad/s^2), 0 when not driven.
+  G  passive load path (11 Dec T4: 11.9 rad/s 1 s after the trip): a gz-like rigid velocity joint (|effort| <= 1.5 N m)
+     stalls the robot against a compliant wall, then BRAKE. The released wall preload must give only the physical
+     rebound (~x wn), not the 0.3 s filtered phantom load; a constant load (slope) settles at the hand-calc speed.
 """
 import importlib.util
 import json
@@ -123,7 +126,7 @@ class A_StopModes(unittest.TestCase):
             m = motor(); w = 0.0
             m.filt(DT, 0.0); m.step(DT, 0.0, 0.0, V_BATT)
             for _ in range(600):
-                m.eff_f = frac * hold; m.acc_f = 0.0                  # steady external load, + = against + rotation
+                m.eff_p = frac * hold; m.acc_p = 0.0                  # steady external load (passive path), + = against + rotation
                 w = m.passive(DT, mm.BRAKE, w)
             self.assertEqual(w != 0.0, moves, (frac, w))
             if moves:   # terminal speed of the short: Ko^2 w / R = load - friction
@@ -378,6 +381,61 @@ class F_BoardReference(unittest.TestCase):
         n.req = [11.0] * 4
         self.assertEqual(n.board_req(DT, [mm.DRIVE] * 4), [11.0] * 4)
         n.destroy_node()
+
+
+def wall_plant(mode=None, T=8.0, t_brake=6.0, k=1e5, cdamp=300.0, tau_ext=0.0, gz_ratio=0.5):
+    """4 equal wheels, straight. Model at 100 Hz (MotorModel.step / step_board's common load share), plant at 1 kHz:
+    rigid velocity joint limited to the URDF 1.5 N m, no slip, a wall (spring k, damper) at x = 0 and a constant
+    per-wheel load tau_ext. The effort shows gz_ratio of the vehicle's inertial torque (sim: ~0.5). Returns rows
+    (t, w, x)."""
+    cfg, c, var = yaml_cfg()
+    ms = [mm.Motor(var, c, DT) for _ in range(4)]
+    r = c.get('wheel_radius', 0.04); m = c.get('vehicle_mass_kg', 14.96); Jv = m * r * r / 4
+    Je = c.get('wheel_inertia', 1.45e-4) + Jv
+    x, w, e_rep, t, rows = -0.05, 0.0, 0.0, 0.0, []
+    while t < T - 1e-9:
+        for mo in ms: mo.filt(DT, e_rep)
+        if mode is None or t < t_brake:
+            cm = sum(mo.direction(7.5) * mo.eff_f for mo in ms) / 4
+            cmd = [mo.step(DT, 7.5, w, V_BATT, cm) for mo in ms][0]
+        else:
+            cp = sum(mo.direction(0.0) * mo.eff_p for mo in ms) / 4
+            cmd = [mo.passive(DT, mode, w, cp) for mo in ms][0]
+        es = acc = 0.0
+        for _ in range(10):
+            F = max(k * x + cdamp * w * r, 0.0) if x > 0 else 0.0
+            tw = F * r / 4 + tau_ext
+            e = max(-1.5, min(1.5, Je * (cmd - w) / 0.001 + tw)); a = (e - tw) / Je
+            w += a * 0.001; x += w * r * 0.001; es += e / 10; acc += a / 10
+        e_rep = es - (1 - gz_ratio) * Jv * acc
+        t += DT; rows.append((t, w, x))
+    return rows
+
+
+class G_PassiveLoad(unittest.TestCase):
+    def test_wall_preload_release(self):
+        for mode in (mm.BRAKE, mm.DISABLE):
+            rows = wall_plant(mode)
+            pre = [rw for rw in rows if rw[0] <= 6.0 + 1e-9]; post = [rw for rw in rows if rw[0] > 6.0 + 1e-9]
+            self.assertGreater(pre[-1][2], 0.0003)                   # stalled, wall compressed (preload held)
+            peak = max(abs(rw[1]) for rw in post)
+            w1 = abs([rw for rw in post if rw[0] <= 7.0 + 1e-9][-1][1])
+            reb = pre[-1][2] - post[-1][2]
+            print(f'  {mode}: preload x {pre[-1][2] * 1e3:.2f} mm, peak {peak:.2f} rad/s, |w| at +1 s {w1:.3f}, '
+                  f'rebound {reb * 1e3:.1f} mm')
+            self.assertLess(peak, 3.0)            # ~ the spring release x wn = 1.8 rad/s (was 20)
+            self.assertLess(w1, 0.3)              # (was 12.4: the vanished preload kept driving the wheel)
+            self.assertLess(reb, 0.04)            # (was 0.86 m)
+
+    def test_constant_load_steady_state(self):
+        m = motor(); Rm, R, Ko = m.consts(); kb = Ko * Ko / R
+        tau = 0.128                                               # 5 deg slope per wheel (motor_model.yaml note)
+        rows = wall_plant(mm.BRAKE, T=6.0, t_brake=0.0, k=0.0, tau_ext=tau)
+        w_exp = -(tau - Ko * m.I0) / (kb + Ko * m.cv)
+        print(f'  BRAKE on a 0.128 N m load: {rows[-1][1]:.3f} rad/s (hand calc {w_exp:.3f})')
+        self.assertAlmostEqual(rows[-1][1], w_exp, delta=0.02 * abs(w_exp))
+        rows = wall_plant(mm.BRAKE, T=3.0, t_brake=0.0, k=0.0, tau_ext=0.9 * Ko * m.I0)
+        self.assertEqual(rows[-1][1], 0.0)                        # below the friction: held (stiction)
 
 
 if __name__ == '__main__':

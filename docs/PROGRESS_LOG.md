@@ -1567,3 +1567,20 @@ dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and t
 - **Firmware requirements:**
   - the Teensy computes wheel speed itself, as counts over its own window;
   - IMU messages carry the Teensy sample timestamp in the header.
+
+## 11 Dec 12:55 — T4 post-trip wheel spin (11.9 rad/s): cause found and fixed in the motor model (agent, verified)
+- **Cause.**
+  - Stalled against the wall, the wheels hold a real preload of about 0.9 N·m.
+  - In BRAKE/DISABLE, `Motor.passive()` took its load from the 0.3 s low-pass filtered joint effort.
+  - The wall releases within about 1 mm (~10 ms), but the filter kept applying the vanished preload for about 0.3 s. That spun the wheels backwards to about 20 rad/s, and dynamic braking (time constant 0.64 s) left about 12 rad/s at +1 s.
+  - This was a model artifact. A real braked motor is not pushed by a load that has gone.
+- **Fix in `motor_model.py`.** Passive wheels get their own load path, with the same clipping and inertial correction, and a new key `passive_effort_filter_s` (default 0, i.e. the last step's effort).
+  - Steady state is unchanged: a braked wheel rolling under a 0.128 N·m slope load turns at −9.75 rad/s, against a hand calc of −9.77.
+  - The DRIVE path is untouched.
+- **Offline plant replica.**
+  - Old: 12.4 rad/s at +1 s and 0.86 m rebound.
+  - New: 0 rad/s at +1 s, peak 2.1 rad/s, rebound 19 mm.
+  - Flat-ground brake/coast stops change by less than 0.4 cm.
+- **Tests (re-run by me):** `test_board_mode.py` 17/17 (new wall-release test G), `test_safety_core` 15/15.
+- `safety_tests.py` T4 now also writes a 1 s post-trip trace to `results/overcurrent_post_trip.json`.
+- The safety suite has been re-queued to confirm. Previous results are kept as `*.prepassive.*`.

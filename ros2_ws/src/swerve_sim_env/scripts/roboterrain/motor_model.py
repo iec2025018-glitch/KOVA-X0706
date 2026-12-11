@@ -39,6 +39,13 @@ without the safety stack is unaffected.
 The friction in BRAKE / DISABLE uses fr()'s I0 and cv as exact Coulomb friction with stiction (fr()'s tanh smoothing
 through 0 is for the driven case; without a drive it would let any load creep the wheel). Like step()'s reverse-drive
 torque, the back-driven gearbox loss (1/eta) is NOT added to the brake torque (conservative: weakest braking).
+The load in BRAKE / DISABLE is NOT the 0.3 s effort_filter_s value the DRIVE path uses, but passive_effort_filter_s
+(default 0 = the last model step's effort, its inertial share removed with the same delay as in DRIVE). 11 Dec, T4:
+the robot stalled against a wall holds a real contact preload (0.9 N m per wheel offline); braking lets the wall push
+it back ~1 mm, which releases the preload within ~10 ms. With the 0.3 s filter the model kept applying the vanished
+preload for ~0.3 s (0.26 N m s of phantom impulse) and spun the braked wheels backwards to 20 rad/s (sim: 11.9 rad/s
+1 s after the trip, robot driven ~0.8 m off the wall). A passive wheel is moved only by the load present now, against
+dynamic braking + friction; the steady state (a slope in BRAKE) is unchanged. The DRIVE path is untouched.
 
 Model (per wheel, gearbox-output quantities; N ratio, eta gearbox efficiency, T winding temperature)
   R(T)  = R25 (1 + a_cu (T - 25)) + R_driver         Kt(T) = Kt25 (1 + a_mag (T - 25)),  Ko = Kt N
@@ -125,6 +132,8 @@ class Motor:
         self.T = c.get('ambient_c', 25.0)
         self.w_c = None; self.w_out = 0.0; self.acc = 0.0
         self.eff_f = 0.0; self.acc_f = 0.0; self.eff_used = 0.0
+        self.tfp = float(c.get('passive_effort_filter_s', 0.0))    # BRAKE / DISABLE load path (module doc)
+        self.eff_p = 0.0; self.acc_p = 0.0
         self.grav = 0.0        # gravity_feedforward: this wheel's slope torque (N m, + = wheel-forward needed), unfiltered
         self.acc_hist = deque([0.0] * max(int(c.get('effort_delay_steps', 2)), 1), maxlen=max(int(c.get('effort_delay_steps', 2)), 1))
         self.i = 0.0; self.tau_L = 0.0; self.tau_av = 0.0; self.w_line = 0.0; self.p_batt = 0.0; self.p_cu = 0.0
@@ -155,6 +164,11 @@ class Motor:
         e = self.c.get('effort_sign', 1.0) * self.c.get('effort_scale', 1.0) * eff
         self.eff_f += a * (max(-cl, min(cl, e)) - self.grav - self.eff_f)   # grav 0 unless gravity_feedforward
         self.acc_f += a * (self.acc_hist[0] - self.acc_f)
+        # the passive (BRAKE / DISABLE) load path: same input, passive_effort_filter_s (0 = unfiltered); not read by
+        # the DRIVE path
+        ap = dt / (self.tfp + dt)
+        self.eff_p += ap * (max(-cl, min(cl, e)) - self.grav - self.eff_p)
+        self.acc_p += ap * (self.acc_hist[0] - self.acc_p)
 
     def direction(self, req):
         w = self.w_c if self.w_c is not None else 0.0
@@ -164,14 +178,16 @@ class Motor:
         """friction current: Coulomb (I0, direction smooth through zero) + (opt-in) viscous"""
         return self.I0 * math.tanh(w / 0.5) + self.cv * w
 
-    def _load(self, s, eff_dir):
-        """tau_L (joint frame) from the filtered effort in direction s (eff_dir None = this wheel's own)."""
-        if eff_dir is None: eff_dir = s * (self.eff_f + self.grav)
+    def _load(self, s, eff_dir, passive=False):
+        """tau_L (joint frame) from the filtered effort in direction s (eff_dir None = this wheel's own).
+        passive: the BRAKE / DISABLE load path (eff_p / acc_p, passive_effort_filter_s) instead of eff_f / acc_f."""
+        eff, acc = (self.eff_p, self.acc_p) if passive else (self.eff_f, self.acc_f)
+        if eff_dir is None: eff_dir = s * (eff + self.grav)
         self.eff_used = s * eff_dir
         # load = effort minus the vehicle's inertial share of the acceleration the servo just made
         # the sim effort carries only part (inertial_effort_ratio) of the vehicle's inertial torque, but static
         # loads (slope, kerb at rest) in full: remove just the part that is really in the effort
-        self.tau_L = s * eff_dir - self.c.get('inertial_effort_ratio', 1.0) * self.Jveh * self.acc_f
+        self.tau_L = s * eff_dir - self.c.get('inertial_effort_ratio', 1.0) * self.Jveh * acc
 
     def _lag(self, dt):
         """electrical lag of the output, commanded acceleration (for the inertial correction in _load)"""
@@ -262,10 +278,10 @@ class Motor:
             kb = Ko^2 / R in BRAKE (back-EMF current through the short), 0 in DISABLE
         (linear part implicit: stable for any dt), keeps it in the track window of the real wheel speed and returns
         the electrically lagged speed for the velocity servo, as step() does. eff_dir: the load as in step(), taken in
-        the direction of the wheel's own motion."""
+        the direction of the wheel's own motion, from the passive load path (eff_p: module doc)."""
         Rm, R, Ko = self.consts()
         if self.w_c is None: self.w_c = self.w_out = w_meas
-        self._load(self.direction(0.0), eff_dir)             # direction(0): the sign of the wheel's own motion
+        self._load(self.direction(0.0), eff_dir, passive=True)   # direction(0): the sign of the wheel's own motion
         kb = Ko * Ko / R if mode == BRAKE else 0.0
         J = self.Jtot
         w = (self.w_c - dt * self.tau_L / J) / (1.0 + dt * (kb + Ko * self.cv) / J)
@@ -502,16 +518,18 @@ class MotorModel(Node):
     def step_board(self, dt, V, sg, bm, req):
         """Some wheel's board output is not DRIVE: those wheels run Motor.passive, the others Motor.step (no ratio
         caps: the speed ratios of a partly braked chassis mean nothing). The load is formed as in the DRIVE path, each
-        passive wheel's in the direction of its own motion."""
+        passive wheel's in the direction of its own motion and from the passive load path (eff_p, not the 0.3 s eff_f:
+        module doc)."""
         sp = [m.direction(0.0) if md != DRIVE else s for m, s, md in zip(self.m, sg, bm)]
-        cm = None
+        cm = cp = None
         if self.share == 'common':
             ok = [k for k in range(4) if k not in self.faults] or [0]
             cm = sum(sp[k] * (self.m[k].eff_f + self.m[k].grav) for k in ok) / len(ok)
+            cp = sum(sp[k] * (self.m[k].eff_p + self.m[k].grav) for k in ok) / len(ok)
         out = []
         for m, r, w, md in zip(self.m, req, self.W, bm):
             wm = self.g(w)[0]
-            out.append(m.step(dt, r, wm, V, cm) if md == DRIVE else m.passive(dt, md, wm, cm))
+            out.append(m.step(dt, r, wm, V, cm) if md == DRIVE else m.passive(dt, md, wm, cp))
         return out
 
     def step(self):

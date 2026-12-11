@@ -1,0 +1,212 @@
+{
+ "initial_state": "OK",
+ "T1_cmd_watchdog": {
+  "speed_before_mps": 0.3,
+  "wheel_before_rads": 7.5,
+  "timeout_s": 0.25,
+  "t_event": 14.347,
+  "hard_stop_latency_s": 0.263,
+  "time_to_zero_wheel_s": 0.496,
+  "distance_after_event_m": 0.1173,
+  "state_after": "IDLE",
+  "reasons": []
+ },
+ "T1b_heartbeat_loss": {
+  "speed_before_mps": 0.3,
+  "wheel_before_rads": 7.5,
+  "timeout_s": 0.1,
+  "t_event": 23.548,
+  "hard_stop_latency_s": 0.104,
+  "time_to_zero_wheel_s": 0.866,
+  "distance_after_event_m": 0.1258,
+  "state_after": "STOPPED",
+  "reasons": [
+   "heartbeat_stale",
+   "input_stale"
+  ]
+ },
+ "T2_estop": {
+  "speed_before_mps": 0.3,
+  "wheel_before_rads": 7.5,
+  "t_event": 34.249,
+  "hard_stop_latency_s": 0.025,
+  "time_to_zero_wheel_s": 0.785,
+  "distance_after_event_m": 0.1018,
+  "state_after": "ESTOP",
+  "reasons": [
+   "estop: topic /estop"
+  ],
+  "latched_while_cmd": "ESTOP",
+  "reset_refused_with_nonzero_cmd": true,
+  "reset_from_zero": [
+   true,
+   "cleared: estop; CLEAR_FAULTS sent to the boards (a board latch that persists is reported again in 0.5 s)"
+  ],
+  "state_after_reset": "OK"
+ },
+ "T2b_hw_estop_button": {
+  "speed_before_mps": 0.298,
+  "t_event": 44.45,
+  "hard_stop_latency_s": 0.024,
+  "time_to_zero_wheel_s": 1.674,
+  "distance_after_event_m": 0.2617,
+  "state_after": "ESTOP",
+  "reasons": [
+   "estop: board E-stop loop (hardware button)"
+  ],
+  "reset_while_pressed": [
+   false,
+   "nothing cleared; still latched: estop (hardware E-stop loop still open (release the mushroom))"
+  ],
+  "reset_after_release": [
+   true,
+   "cleared: estop; CLEAR_FAULTS sent to the boards (a board latch that persists is reported again in 0.5 s)"
+  ],
+  "state_after_reset": "OK"
+ },
+ "T5_diag_fault": {
+  "speed_before_mps": 0.3,
+  "t_event": 55.153,
+  "hard_stop_latency_s": 0.022,
+  "time_to_zero_wheel_s": 1.69,
+  "distance_after_event_m": 0.2632,
+  "state_after": "FAULT",
+  "reasons": [
+   "board_fault: rear_left: VNH5019 DIAG fault (thermal shutdown / short)"
+  ],
+  "reset": [
+   true,
+   "cleared: board_fault; CLEAR_FAULTS sent to the boards (a board latch that persists is reported again in 0.5 s)"
+  ],
+  "state_after_reset": "OK"
+ },
+ "T4_overcurrent": {
+  "start_pose_xy": [
+   -0.6,
+   0.0
+  ],
+  "travel_to_wall_m": 0.693,
+  "contact_s": 3.7,
+  "trip_s": 6.29,
+  "trip_after_contact_s": 2.6,
+  "expected_i2t_trip_at_stall_s": 2.17,
+  "expected_i2t_trip_at_measured_stall_s": 2.87,
+  "peak_motor_current_a": 1.156,
+  "currents_at_trip_a": [
+   1.143,
+   1.143,
+   1.143,
+   1.143
+  ],
+  "i2t_at_trip": [
+   1.854,
+   1.827,
+   1.946,
+   1.964
+  ],
+  "latched": "board latch: rear_right over-current (board I2t / peak)",
+  "hard_stop_after": true,
+  "wheel_after_trip_rads": 11.944,
+  "reset_immediately": [
+   false,
+   "nothing cleared; still latched: overcurrent (I2t still above the re-arm level, wait for it to decay)"
+  ],
+  "cooldown_trace": [
+   {
+    "t": 0.25,
+    "i": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "i2t": [
+     1.087,
+     1.06,
+     1.178,
+     1.197
+    ]
+   },
+   {
+    "t": 0.75,
+    "i": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "i2t": [
+     0.767,
+     0.74,
+     0.858,
+     0.877
+    ]
+   }
+  ],
+  "reset_after_cooldown": [
+   true,
+   "cleared: overcurrent; CLEAR_FAULTS sent to the boards (a board latch that persists is reported again in 0.5 s)"
+  ],
+  "cooldown_s": 1.75
+ },
+ "T3_start_state": {
+  "state": "OK",
+  "latched": {}
+ },
+ "T3_battery": {
+  "pack": "0.6 Ah, 7 % SoC, motor_model BMS cut moved to 2.9 V/cell",
+  "killed_motor_model": [
+   624060
+  ],
+  "transitions": {
+   "WARN": {
+    "t": 13.85,
+    "v_pack": 10.415,
+    "v_cell": 3.472,
+    "v_cell_filtered": 3.484,
+    "i_batt": 3.269,
+    "soc": 0.04227
+   },
+   "LIMITED": {
+    "t": 22.45,
+    "v_pack": 10.133,
+    "v_cell": 3.378,
+    "v_cell_filtered": 3.383,
+    "i_batt": 2.934,
+    "soc": 0.02824
+   },
+   "FAULT": {
+    "t": 31.25,
+    "v_pack": 9.812,
+    "v_cell": 3.271,
+    "v_cell_filtered": 3.296,
+    "i_batt": 3.645,
+    "soc": 0.01497
+   }
+  },
+  "gt_speed_by_state": {
+   "OK": [
+    0.298,
+    0.297,
+    0.291
+   ],
+   "WARN": [
+    0.29,
+    0.296
+   ],
+   "LIMITED": [
+    0.14,
+    0.145
+   ],
+   "FAULT": [
+    0.062
+   ]
+  },
+  "final_state": "FAULT",
+  "final_reasons": [
+   "battery_stop: 3.297 V/cell < 3.30"
+  ],
+  "wheel_after_s": 0.659,
+  "hard_stop": true
+ }
+}
