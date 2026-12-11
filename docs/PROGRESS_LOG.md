@@ -1772,3 +1772,14 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - **apply it in the post-group-3 bundle**, with test_board_mode D/H updated, not now;
   - it changes no battery numbers on replays, but it alters drive behaviour, so it shouldn't change mid-campaign;
   - safety T1 (active stop) will be re-checked after it.
+
+## 11 Dec 13:39 — Calibration 42/46 (was 38/46) (agent; verified in calibration/logs/validate_all.out)
+- **lidar y: fixed (−17.8 → +0.2 mm).**
+  - The spawn put the lift-carriage collision boxes 10 cm inside the wall, so the robot was pushed out and rolled 2.33°.
+  - Spawn and world are fixed, and the lidar square-solve now corrects for chassis attitude from the IMUs (never from truth).
+- **Width offset: fixed (+5.38 → +2.71 mm, truth 3.0).** A geometry bug in the rod centres: the arc centroid sits πR/4 from the axis, not R.
+- **Steer zero: 4 FAILs → 3** (0.40°, 0.59°, −0.60° vs tolerance 0.3°).
+  - The 3.8° errors were the lidar lever-arm error, and the steer solve now runs after the wheel-radius solve.
+  - The rest is the sim's rigid wheel contact. **My decision:** keep the solver's real-tyre model and don't change contact physics mid-campaign (DEFERRED #10).
+- **lidar z: −6.2 mm (tolerance 5).** A ~0.1° cone in the gz lidar scan surface. On the real robot, tape-measure the scan-plane height (DEFERRED #11).
+- **Calibration group: done.**
