@@ -1702,3 +1702,12 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **Queued (`planning/rerun4/queue_prio.sh`, group-0 priority):** Rubicon gate with η0.6, then with η0.297, both with the overlay.
   - η0.6: goal 4 should detour or fail quickly instead of rolling back.
   - η0.297: expect fast "no path" failures wherever the grade exceeds about 2–3°.
+
+## 11 Dec 13:14 — Group 3 trimmed (user approved); rows 7–9 added to DEFERRED.md
+- **Stopped** (my own queue processes from prio_all.sh, killed by PID):
+  - the rtf_opt batch (2nd debug run + the 6-run list);
+  - the sysid chain after its first run.
+- **Removed** the 9 rtf_*/var_* runs from yospen/queue2.txt (full list kept as queue2_full.txt). Remaining: bullet_meadow, ode_granite, bullet_granite.
+- **slope_gff.sh** replaced by a stub (full version in slope_gff_full.sh).
+- **sysid tooling check passed:** postprocess ran offline on the sysid_truth run, A 52 rows, B 38/38 within 2σ, C 1 row.
+- **Already done:** spin_gate (finished 10:01), rock_hit2, ode_meadow. The keep-alive slope run has its 330 rpm case done (12:40); the η0.6 case is queued.

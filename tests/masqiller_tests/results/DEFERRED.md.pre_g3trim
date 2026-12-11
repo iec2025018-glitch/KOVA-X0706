@@ -1,0 +1,17 @@
+# Deferred items: skipped for now with the user's OK (11 Dec 2026), to revisit later
+
+Remind the user of this list at the end of group 3 and before RL starts. Also remind them whenever a test result looks affected by one of these items.
+
+| # | Skipped item | Why skipped | Could cause a problem if… | Revisit when |
+|---|---|---|---|---|
+| 1 | Spring-load patch part 1: soil_contact.py load correction | Part 3, the explicit-spring model fix applied after group 3, removes the error at its source, so part 1 becomes redundant | Part 3 fails validation. Until then, the spring-derived wheel load in the soil runs reads 17–35 % high, which makes soil A–C drawbar pull and sinkage-vs-load figures biased | After part 3 is validated; soil A–C re-run then |
+| 2 | Spring-load patch part 2: corner_leveler.py `sim_spring_beta` | Same as 1 | Part 3 fails. The leveler's load mode then sees ~17–35 % extra load in sim; the real robot is unaffected | Same as 1 |
+| 3 | 16 of the 22 Gazebo RTF profiling runs (full list: masqiller_tests/rtf_opt/listX_full.txt) | RL trains in fastsim, not Gazebo; only the Yosemite world-fix decision needs RTF numbers | Gazebo validation runs are too slow later, or we want per-sensor cost to pick sensor rates | If any later campaign is limited by sim speed |
+| 4 | Yosemite meadow Nav2 route (gate_yosemite_gentle) re-runs | Fails because the depth camera sees tall grass and cattails as obstacles; needs vegetation-aware perception (a traversable-grass class) | **Real world:** the robot may refuse to cross tall-grass areas (it boxes itself in) | When perception work starts (vegetation class) |
+| 5 | Yosemite steep route (gate_yosemite1) re-runs | Slopes of 10–38° are beyond the JGB37-520 (hold limit ~4–8.5° depending on η) | Missions that assume steep climbs; the motor-aware slope limit will now plan around them | Only if the drivetrain changes (user's decision) |
+| 6 | `ekf_time_align` option in terrain_proprioception.py (off by default, code kept) | Harmless dead code | Nothing expected | Code cleanup |
+
+Also noted for later, not blocking:
+- `analyze.py` reports the wrong homing figure for C_closed3.
+- Elevation scoring does not score slopes or ditch floors as objects.
+- The gravity-feedforward decision.

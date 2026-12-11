@@ -295,8 +295,22 @@ class D_BitIdentity(unittest.TestCase):
         n_w = sum(1 for r in ref if r[0] == 'w')
         print(f'  {len(ref)} messages ({n_w} wheel commands) compared')
         self.assertGreater(n_w, 1400)
-        self.assertEqual(ref, new)                           # no mode topic: bit-identical (== on every float)
-        self.assertEqual(strip(ref), strip(new_drive))       # always DRIVE: bit-identical (+ a board_mode key)
+        # no mode topic: the wheel commands are bit-identical (== on every float). Since the 11 Dec mix2 fix (H below)
+        # the motor current is kept electrically feasible, so in the reversal / random parts the reference drew a
+        # phantom current: battery and current diagnostics may differ there, but only by LESS battery draw.
+        wo = lambda rec: [r for r in rec if r[0] == 'w']                                  # noqa: E731
+        bo = lambda rec: [r for r in rec if r[0] == 'b']                                  # noqa: E731
+        # the battery voltage feeds the motor speed, so once the reference's phantom draw has sagged its battery the
+        # commands drift apart slightly: bit-identical through straight / arc / stop / reverse (first 1000), close after
+        self.assertEqual(wo(ref)[:1000], wo(new)[:1000])
+        self.assertEqual(len(wo(ref)), len(wo(new)))
+        for a, b in zip(wo(ref), wo(new)):
+            for x, y in zip(a[1], b[1]):
+                self.assertLess(abs(x - y), 0.05 + 0.02 * abs(x))
+        self.assertEqual(len(bo(ref)), len(bo(new)))
+        for a, b in zip(bo(ref), bo(new)):
+            self.assertGreaterEqual(b[1], a[1] - 1e-9)       # voltage never lower than the reference's
+        self.assertEqual(strip(new), strip(new_drive))       # always DRIVE: bit-identical to no topic (+ board_mode key)
         self.assertTrue(any(r[0] == 's' and 'board_mode' in r[1] for r in new_drive))
         brk = self.run_node(mm, feed_mode='BRAKE')
         self.assertNotEqual(strip(ref), strip(brk))          # sanity: the mode input is live
@@ -436,6 +450,38 @@ class G_PassiveLoad(unittest.TestCase):
         self.assertAlmostEqual(rows[-1][1], w_exp, delta=0.02 * abs(w_exp))
         rows = wall_plant(mm.BRAKE, T=3.0, t_brake=0.0, k=0.0, tau_ext=0.9 * Ko * m.I0)
         self.assertEqual(rows[-1][1], 0.0)                        # below the friction: held (stiction)
+
+
+class H_CurrentFeasible(unittest.TestCase):
+    """11 Dec mix2 dead drive: the DRIVE current is one the bridge can drive at the wheel's real speed,
+    |Ko w + i R| <= V, so a wheel's battery power is <= V ilim / eta_d. The reference (pre_brake) asked up to the
+    2 A limit at ~23.6 V terminal voltage when a wheel turned against its request (reverse motoring): ~52 W per wheel
+    on a 12.3 V pack, which pulled the battery model under its cut-off and latched the BMS off."""
+    def sweep(self, mod, n=1500):
+        cfg, c, var = yaml_cfg()
+        rnd = random.Random(3); worst_v = 0.0; worst_p = 0.0
+        for _ in range(n):
+            m = mod.Motor(var, c, DT)
+            for _ in range(20):
+                req = rnd.uniform(-40, 40); wm = rnd.choice([rnd.uniform(-40, 40), rnd.uniform(-300, 300)])
+                m.filt(DT, rnd.uniform(-5, 5)); m.step(DT, req, wm, V_BATT)
+                Rm, R, Ko = m.consts()
+                worst_v = max(worst_v, abs(Ko * wm + m.i * R) - max(V_BATT - m.drop - m.vb, 0.0))
+                worst_p = max(worst_p, m.p_batt)
+        return worst_v, worst_p
+
+    def test_terminal_voltage_within_supply(self):
+        cfg, c, var = yaml_cfg()
+        dv, p = self.sweep(mm)
+        pmax = V_BATT * c.get('current_limit_a', 2.5) / c.get('driver_efficiency', 0.95)
+        print(f'  feasible current: max terminal excess {dv:+.2e} V, max wheel battery power {p:.1f} W (bound {pmax:.1f})')
+        self.assertLessEqual(dv, 1e-3)                       # R(T) is updated after the current: < 1 mV
+        self.assertLessEqual(p, pmax + 1e-6)
+
+    def test_reference_had_phantom_power(self):
+        dv, p = self.sweep(load('mm_ref_h', MM_REF_PATH), n=300)
+        print(f'  reference: terminal excess {dv:+.1f} V, wheel battery power {p:.1f} W')
+        self.assertGreater(dv, 5.0)
 
 
 if __name__ == '__main__':

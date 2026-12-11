@@ -267,7 +267,15 @@ class Motor:
         tau_m = s * max(t_lo, min(t_hi, s * tau_m))
         drive = tau_m * w_meas >= 0 or abs(w_meas) < 0.3    # stalled / creeping: motoring (stall current)
         i = fr(w_meas) + (tau_m / (Ko * self.eta) if drive else tau_m * self.eta / Ko)
-        self.i = max(-self.ilim, min(self.ilim, i))
+        # 11 Dec (mix2 dead drive): the current must be one the bridge can drive at the wheel's real speed, i.e. the
+        # terminal voltage Ko w + i R stays within +-V: i in [i_rm, i_fm] (direction frame). t_lo above is the
+        # no-gearbox-loss braking bound; when the wheel turns against the request it is reverse MOTORING, and
+        # tau / (Ko eta) then asked up to the driver's current limit at a terminal voltage far above the pack (offline
+        # sweep, vnh5019 preset: up to ~190 W battery power per wheel and +78 V terminal excess at wheel-speed spikes,
+        # vs <= 16 W feasible). That phantom load (~400 W for 1 s is enough) pulled the battery model under its
+        # 3.3 V/cell cut-off and the BMS latch then cut every motor for the rest of the sim (probe3 m330 rows, mix2).
+        # Wheel dynamics (w_c / w_out) are not touched: only the current (heating, battery draw).
+        self.i = s * max(i_rm, min(i_fm, s * max(-self.ilim, min(self.ilim, i))))
         self._power_heat(dt, w_meas, Rm, R, Ko)
         return self.w_out
 

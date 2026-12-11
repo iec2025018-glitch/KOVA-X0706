@@ -4,3 +4,56 @@
 world up after 8s
 controllers active: 6/6
 segment main: stack up=True topics=['/lidar_odom', '/odom', '/odom_slip', '/odometry/e_odom_fimu', '/odometry/e_slip', '/odometry/e_slip_lidar', '/odometry/e_slip_vis', '/odometry/filtered', '/odometry/fused', '/visual_odom']
+Exception in thread Thread-1 (spin):
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/threading.py", line 1082, in _bootstrap_inner
+    self._context.run(self.run)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/threading.py", line 1024, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 403, in spin
+    self._spin_once_impl()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1099, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 861, in _wait_for_ready_callbacks
+    wait_set = _rclpy.WaitSet(
+        entity_count.num_subscriptions,
+    ...<4 lines>...
+        entity_count.num_events,
+        self._context.handle)
+rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:110
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 527, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 502, in main
+    drive_pattern(drv, gt, pat, n.w, speed)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 444, in drive_pattern
+    drv.follow(densify([(gt.get()[1], -6.0), (-6.0, -6.0)]))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 390, in follow
+    s.pub(direction * v_cmd * max(0.3, math.cos(a)), wz)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 348, in pub
+    s.n.cmd.publish(t)
+    ~~~~~~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+terminate called after throwing an instance of 'pybind11::error_already_set'
+  what():  TypeError: catching classes that do not inherit from BaseException is not allowed
+
+At:
+  /opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py(116): cb_deserialize
+
+cleanup (INT): 675497 675498 675641 675749 675776 675778 675780 675967 675968 675969 675970 675971 675972 676601 676683 676684 676685 676751 676753 676813 676814 676815 676816 676817 676818 676819 676820 676821
+13:11:29 done ramp3 rc=124
