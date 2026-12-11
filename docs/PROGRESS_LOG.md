@@ -1856,3 +1856,27 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - ROS domains ≥ 102 put DDS ports inside Linux's ephemeral port range (32768–60999), which can cause intermittent discovery failures. The ROS 2 docs recommend domains 0–101 on Linux.
   - 15+ harness domains here are ≥ 101.
   - **Agent dispatched:** gather evidence, then remap all of them to free IDs ≤ 100, only in scripts not currently running. Mapping goes in masqiller_tests/DOMAINS.md.
+
+## 11 Dec 15:52 — Direction-aware slope limits + fail-fast Nav2 (agent; offline-validated, folded into the bundle)
+- **Limits along the direction of travel:**
+  - **uphill** (motor, speed-dependent): 2.9/2.6/2.0° at η0.297 and 6.7/6.1/4.9° at η0.6 (hold / 0.1 / 0.3 m/s);
+  - **downhill:** free up to 7.6°, forbidden above 12° (the steepest grade braking can still stop on). The firmware holds a stopped wheel actively, good for 15.6°;
+  - **lateral:** 15/20° (grip); tip-over stays in the costmap.
+- **Two forms:**
+  - `_critic`: new MPPI slope critic `masqiller_slope_critic`; 9 unit tests and a plugin-load test pass;
+  - `_dir`: parameter-only.
+- **Offline Rubicon check** (legs with an admissible path, out of 10):
+
+  | Overlay | η0.297 | η0.6 |
+  |---|---|---|
+  | Old | 0 | 10 |
+  | _dir | 6–10 | 10 |
+  | _critic | **10** | **10** |
+
+  Lethal area falls from 77 % to 9 % with the critic.
+- **Fail-fast:** the progress checker aborts after 8 s with less than 0.25 m of progress, and a new BT allows 2 recoveries, no spin/wait. A stuck goal should abort in about 50 s instead of 107–160 s.
+- **Goal 6's "14.5 m drift" explained:**
+  - path_m counts back-and-forth EKF jitter (the net move was only 3.9 m);
+  - the planner treated unseen terrain as free and never penalised descents, so it went down into a bowl.
+  - Fix: an unseen-terrain cost in the terrain layer (C++), sent to the bundle agent if contained.
+- **Decision (mine):** don't run rerun5's own build step. The critic package and its gates go into the single bundle apply step and the re-validation queue, so ~/ros2_ws is rebuilt only once.
