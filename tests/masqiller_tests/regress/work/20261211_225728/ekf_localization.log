@@ -1,0 +1,20 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-11-23-13-15-494240-asus-tuf-46320
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: [localization] Fast DDS profile: /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/dds/fastdds_large_data.xml
+[INFO] [ekf_node-1]: process started with pid [46354]
+[INFO] [lifecycle_activate.py-2]: process started with pid [46355]
+[INFO] [imu_fusion.py-3]: process started with pid [46356]
+[ekf_node-1] [INFO] [1797010996.788102805] [ekf_filter_node]: Lifecycle node initialized; use lifecycle transitions to configure/activate.
+[ekf_node-1] [INFO] [1797011000.670484389] [ekf_filter_node]: [ekf_filter_node]: Transitioning to 'Configured' state. Parameters loaded.
+[ekf_node-1] [INFO] [1797011000.946343120] [ekf_filter_node]: [ekf_filter_node]: Node Configured and in Inactive state.
+[ekf_node-1] [INFO] [1797011000.963050918] [ekf_filter_node]: [ekf_filter_node]: Transitioning to 'Active' state. Publishers and timers started.
+[ekf_node-1] [INFO] [1797011000.969810535] [ekf_filter_node]: [ekf_filter_node]: Node Active.
+[lifecycle_activate.py-2] [INFO] [1797011001.000723206] [ekf_activate]: ekf_filter_node is active
+[INFO] [lifecycle_activate.py-2]: process has finished cleanly [pid 46355]
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [imu_fusion.py-3]: sending signal 'SIGINT' to process[imu_fusion.py-3]
+[INFO] [ekf_node-1]: sending signal 'SIGINT' to process[ekf_node-1]
+[ekf_node-1] [INFO] [1797012090.249243586] [rclcpp]: signal_handler(signum=2)
+[ekf_node-1] [WARN] [1797012090.358685860] [rclcpp_lifecycle]: LifecycleNode is not shut down: Node still in state(3) in destructor
+[ERROR] [ekf_node-1]: process has died [pid 46354, exit code -2, cmd '/opt/ros/lyrical/lib/robot_localization/ekf_node --ros-args -r __node:=ekf_filter_node -r __ns:=/ --params-file /home/asus_kash/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/ekf.yaml --params-file /tmp/launch_params_b2ygqalf --params-file /tmp/launch_params_2b3k9tcv -r odometry/filtered:=/odometry/filtered'].
+[ERROR] [imu_fusion.py-3]: process has died [pid 46356, exit code -2, cmd '/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/imu_fusion.py --ros-args -r __node:=imu_bias --params-file /tmp/launch_params_0ydk139n --params-file /tmp/launch_params_0efazx2k -r /imu/consistency:=/imu/bias_consistency'].

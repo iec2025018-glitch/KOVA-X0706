@@ -1,13 +1,13 @@
 {
  "initial_state": "OK",
  "T1_cmd_watchdog": {
-  "speed_before_mps": 0.299,
+  "speed_before_mps": 0.298,
   "wheel_before_rads": 7.5,
   "timeout_s": 0.25,
-  "t_event": 16.723,
+  "t_event": 18.683,
   "hard_stop_latency_s": 0.257,
-  "time_to_zero_wheel_s": 0.488,
-  "distance_after_event_m": 0.115,
+  "time_to_zero_wheel_s": 0.496,
+  "distance_after_event_m": 0.1172,
   "state_after": "IDLE",
   "reasons": []
  },
@@ -15,10 +15,10 @@
   "speed_before_mps": 0.3,
   "wheel_before_rads": 7.5,
   "timeout_s": 0.1,
-  "t_event": 25.924,
-  "hard_stop_latency_s": 0.101,
-  "time_to_zero_wheel_s": 0.846,
-  "distance_after_event_m": 0.1199,
+  "t_event": 27.884,
+  "hard_stop_latency_s": 0.118,
+  "time_to_zero_wheel_s": 0.915,
+  "distance_after_event_m": 0.1288,
   "state_after": "STOPPED",
   "reasons": [
    "heartbeat_stale",
@@ -26,12 +26,12 @@
   ]
  },
  "T2_estop": {
-  "speed_before_mps": 0.301,
+  "speed_before_mps": 0.299,
   "wheel_before_rads": 7.5,
-  "t_event": 36.632,
-  "hard_stop_latency_s": 0.009,
-  "time_to_zero_wheel_s": 0.749,
-  "distance_after_event_m": 0.0946,
+  "t_event": 38.586,
+  "hard_stop_latency_s": 0.014,
+  "time_to_zero_wheel_s": 0.823,
+  "distance_after_event_m": 0.1017,
   "state_after": "ESTOP",
   "reasons": [
    "estop: topic /estop"
@@ -46,10 +46,10 @@
  },
  "T2b_hw_estop_button": {
   "speed_before_mps": 0.3,
-  "t_event": 46.84,
-  "hard_stop_latency_s": 0.021,
-  "time_to_zero_wheel_s": 1.601,
-  "distance_after_event_m": 0.245,
+  "t_event": 48.793,
+  "hard_stop_latency_s": 0.027,
+  "time_to_zero_wheel_s": 1.767,
+  "distance_after_event_m": 0.2709,
   "state_after": "ESTOP",
   "reasons": [
    "estop: board E-stop loop (hardware button)"
@@ -66,10 +66,10 @@
  },
  "T5_diag_fault": {
   "speed_before_mps": 0.3,
-  "t_event": 57.544,
-  "hard_stop_latency_s": 0.023,
-  "time_to_zero_wheel_s": 1.637,
-  "distance_after_event_m": 0.2483,
+  "t_event": 59.5,
+  "hard_stop_latency_s": 0.02,
+  "time_to_zero_wheel_s": 1.769,
+  "distance_after_event_m": 0.27,
   "state_after": "FAULT",
   "reasons": [
    "board_fault: rear_left: VNH5019 DIAG fault (thermal shutdown / short)"
@@ -85,13 +85,13 @@
    -0.6,
    0.0
   ],
-  "travel_to_wall_m": 0.699,
+  "travel_to_wall_m": 0.691,
   "contact_s": 3.67,
-  "trip_s": 6.07,
+  "trip_s": 6.08,
   "trip_after_contact_s": 2.41,
   "expected_i2t_trip_at_stall_s": 2.17,
-  "expected_i2t_trip_at_measured_stall_s": 2.67,
-  "peak_motor_current_a": 1.178,
+  "expected_i2t_trip_at_measured_stall_s": 2.54,
+  "peak_motor_current_a": 1.195,
   "currents_at_trip_a": [
    0.0,
    0.0,
@@ -99,16 +99,16 @@
    0.0
   ],
   "i2t_at_trip": [
-   1.841,
-   1.841,
-   1.974,
-   1.976
+   1.818,
+   1.796,
+   1.948,
+   1.94
   ],
-  "latched": "board latch: rear_right over-current (board I2t / peak)",
+  "latched": "rear_left: I2t 2.00 > 2.00 A^2s",
   "hard_stop_after": true,
   "wheel_after_trip_rads": 0.0,
-  "wheel_after_trip_peak_rads": 4.902,
-  "rebound_after_trip_m": 0.0246,
+  "wheel_after_trip_peak_rads": 5.635,
+  "rebound_after_trip_m": 0.0245,
   "reset_immediately": [
    false,
    "nothing cleared; still latched: overcurrent (I2t still above the re-arm level, wait for it to decay)"
@@ -123,14 +123,14 @@
      0.0
     ],
     "i2t": [
-     1.073,
-     1.073,
-     1.206,
-     1.208
+     1.05,
+     1.028,
+     1.18,
+     1.172
     ]
    },
    {
-    "t": 0.75,
+    "t": 0.5,
     "i": [
      0.0,
      0.0,
@@ -138,10 +138,10 @@
      0.0
     ],
     "i2t": [
-     0.753,
-     0.753,
-     0.886,
-     0.887
+     0.858,
+     0.836,
+     0.988,
+     0.98
     ]
    }
   ],
@@ -149,7 +149,7 @@
    true,
    "cleared: overcurrent; CLEAR_FAULTS sent to the boards (a board latch that persists is reported again in 0.5 s)"
   ],
-  "cooldown_s": 1.76
+  "cooldown_s": 1.51
  },
  "T3_start_state": {
   "state": "OK",
@@ -158,55 +158,58 @@
  "T3_battery": {
   "pack": "0.6 Ah, 7 % SoC, motor_model BMS cut moved to 2.9 V/cell",
   "killed_motor_model": [
-   927252
+   45207
   ],
   "transitions": {
    "WARN": {
-    "t": 17.34,
-    "v_pack": 10.341,
-    "v_cell": 3.447,
-    "v_cell_filtered": 3.493,
-    "i_batt": 5.181,
-    "soc": 0.03781
+    "t": 18.09,
+    "v_pack": 10.398,
+    "v_cell": 3.466,
+    "v_cell_filtered": 3.487,
+    "i_batt": 3.555,
+    "soc": 0.03743
    },
    "LIMITED": {
-    "t": 25.84,
-    "v_pack": 10.146,
-    "v_cell": 3.382,
-    "v_cell_filtered": 3.396,
-    "i_batt": 2.678,
-    "soc": 0.02367
+    "t": 26.89,
+    "v_pack": 10.128,
+    "v_cell": 3.376,
+    "v_cell_filtered": 3.39,
+    "i_batt": 3.05,
+    "soc": 0.02354
    },
    "FAULT": {
-    "t": 35.14,
-    "v_pack": 9.813,
-    "v_cell": 3.271,
-    "v_cell_filtered": 3.287,
-    "i_batt": 3.248,
-    "soc": 0.00868
+    "t": 36.89,
+    "v_pack": 9.837,
+    "v_cell": 3.279,
+    "v_cell_filtered": 3.296,
+    "i_batt": 2.894,
+    "soc": 0.00909
    }
   },
   "gt_speed_by_state": {
    "OK": [
-    0.294,
-    0.292,
-    0.293,
-    0.292
+    0.298,
+    0.297,
+    0.296,
+    0.296
    ],
    "WARN": [
-    0.293,
-    0.298
+    0.296,
+    0.296
    ],
    "LIMITED": [
-    0.147,
-    0.141
+    0.139,
+    0.146
+   ],
+   "FAULT": [
+    0.012
    ]
   },
   "final_state": "FAULT",
   "final_reasons": [
-   "battery_stop: 3.288 V/cell < 3.30"
+   "battery_stop: 3.296 V/cell < 3.30"
   ],
-  "wheel_after_s": 0.861,
+  "wheel_after_s": 1.392,
   "hard_stop": true
  }
 }
