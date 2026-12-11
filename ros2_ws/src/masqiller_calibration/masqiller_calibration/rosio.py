@@ -137,8 +137,18 @@ class CalibNode:
     def now(self):
         return self.node.get_clock().now().nanoseconds * 1e-9
 
-    def spin_for(self, dur, step=None):
+    def catch_up(self, wall=0.1):
+        """process everything queued while the node was not spun (e.g. during a subprocess).  With sim time the node
+        clock only advances when the /clock callback runs (depth-1 subscription), so after a pause now() is stale
+        until then; without this, spin_for() took t0 from the stale clock and ended after the first callback."""
+        w0 = time.time()
+        while self.rclpy.ok() and time.time() - w0 < wall:
+            self.rclpy.spin_once(self.node, timeout_sec=0.01)
+
+    def spin_for(self, dur, step=None, catch_up=True):
         """spin `dur` seconds of ROS time (sim time aware); step() is called ~50 Hz."""
+        if catch_up:
+            self.catch_up()
         t0 = self.now(); w0 = time.time()
         while self.rclpy.ok():
             self.rclpy.spin_once(self.node, timeout_sec=0.02)
@@ -166,10 +176,11 @@ class CalibNode:
     # ---- recording
     def record(self, dur, keys=None, step=None):
         keys = keys or list(self.buf)
+        self.catch_up()                      # bring the clock up to date and drop stale queued samples first
         for k in self.buf:
             self.buf[k] = []
         self.recording = True
-        self.spin_for(dur, step)
+        self.spin_for(dur, step, catch_up=False)
         self.recording = False
         return {k: list(self.buf[k]) for k in keys}
 

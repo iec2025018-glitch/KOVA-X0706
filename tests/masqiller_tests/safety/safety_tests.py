@@ -1,7 +1,8 @@
 """masqiller safety layer sim tests (run by safety_sim.sh inside one headless masqiller_test world).
 
 Robot spawned at (-0.6, 0) yaw pi (body +x = world -x, the 250 mm platform face 0.9 m ahead), motor_model:=true
-safety:=true. Ground truth pose: gz dynamic_pose bridged to /gt/poses. Times are sim time.
+safety:=true. Ground truth pose: gz dynamic_pose/info read with gz-transport (11 Dec fix: the ROS Pose_V->TFMessage bridge drops
+the pose names, so matching child_frame_id 'masqiller' never fired -> 'no data (pose False)'). Times are sim time.
 
   T1  cmd watchdog      drive sideways 0.3 m/s, stop publishing /cmd_vel -> time to hard stop / zero wheel speed
   T1b heartbeat loss    drive, mute teensy_sim -> time to zero wheel speed
@@ -18,6 +19,7 @@ import math
 import os
 import signal
 import subprocess
+import sys
 import time
 
 import rclpy
@@ -29,7 +31,8 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool, Empty, Float64, String
 from std_srvs.srv import Trigger
-from tf2_msgs.msg import TFMessage
+from gz.msgs.pose_v_pb2 import Pose_V
+from gz.transport import Node as GzNode
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, 'results')
@@ -55,10 +58,11 @@ def on_js(m):
         S['w'] = [m.velocity[m.name.index(w)] for w in WHEELS]
 
 
-def on_pose(m):
-    for tr in m.transforms:
-        if tr.child_frame_id == 'masqiller':
-            S['pose'] = (tr.transform.translation.x, tr.transform.translation.y, now())
+def on_pose(m):          # gz.msgs.Pose_V (gz-transport thread)
+    for p in m.pose:
+        if p.name == 'masqiller':
+            S['pose'] = (p.position.x, p.position.y, now())
+            return
 
 
 def on_hs(m):
@@ -68,7 +72,8 @@ def on_hs(m):
 
 
 n.create_subscription(JointState, '/joint_states', on_js, 20)
-n.create_subscription(TFMessage, '/gt/poses', on_pose, 20)
+GZN = GzNode()   # kept for the process lifetime
+GZN.subscribe(Pose_V, f"/world/{os.environ.get('WORLD', 'masqiller_test')}/dynamic_pose/info", on_pose)
 n.create_subscription(Bool, '/hard_stop', on_hs, 20)
 n.create_subscription(Float64, '/safety/speed_scale', lambda m: S.__setitem__('scale', m.data), 20)
 n.create_subscription(String, '/safety/state', lambda m: S.__setitem__('state', json.loads(m.data)), 10)
@@ -307,7 +312,10 @@ def main():
     mm.send_signal(signal.SIGINT)
     with open(os.path.join(RES, 'safety_tests.json'), 'w') as f:
         json.dump(R, f, indent=1)
-    print('REPORT ' + json.dumps(R))
+    print('REPORT ' + json.dumps(R), flush=True)
 
 
 main()
+# gz-transport (python) + rclpy can segfault at interpreter teardown; the REPORT is written, so leave cleanly.
+sys.stdout.flush(); sys.stderr.flush()
+os._exit(0)
