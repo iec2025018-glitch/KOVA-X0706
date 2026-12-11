@@ -1,4 +1,4 @@
-"""Evaluation stack (test only, domain 109): odometry sources + several EKF variants side by side, no TF.
+"""Evaluation stack (test only, domain 31): odometry sources + several EKF variants side by side, no TF.
 
 The default localization (masqiller_navigation localization.launch.py, /odometry/filtered + TF) is started by the
 test separately, unchanged. Here:

@@ -30,7 +30,7 @@ from std_msgs.msg import Float64MultiArray, String
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOM = os.environ.get('ROS_DOMAIN_ID', '')
 PART = os.environ.get('GZ_PARTITION', '')
-assert DOM == '106' and PART.startswith('enc_'), (DOM, PART)
+assert DOM == '27' and PART.startswith('enc_'), (DOM, PART)
 TAG = os.environ.get('TAG', 'enc')
 WORLD = 'validation_courses'
 

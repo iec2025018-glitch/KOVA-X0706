@@ -1,11 +1,11 @@
 #!/bin/bash
-# run.sh <tag> <test.py> [x y z yaw] : one headless flat-world sim (domain 16x) after the memory/GPU gate.
-# Env: DOM (160-169, default 163), PART, LAUNCH_EXTRA, SENSORS, WORLD_SDF, WORLD_NAME
+# run.sh <tag> <test.py> [x y z yaw] : one headless flat-world sim (domain 50-56) after the memory/GPU gate.
+# Env: DOM (50-56, default 53), PART, LAUNCH_EXTRA, SENSORS, WORLD_SDF, WORLD_NAME
 P=$HOME/swerve_metrics/masqiller_tests; N=$P/nav; mkdir -p $N/results
 TAG=$1; TEST=$2; X=${3:-0}; Y=${4:--3.5}; Z=${5:-0.12}; YAW=${6:-0}
-export DOM=${DOM:-163}; export PART=${PART:-a${DOM}} TAG SENSORS=${SENSORS:-true}
+export DOM=${DOM:-53}; export PART=${PART:-a${DOM}} TAG SENSORS=${SENSORS:-true}
 export LAUNCH_EXTRA=${LAUNCH_EXTRA:-"drop_sensors:=d435i cascade:=stages odom_tf:=false"}
-[ $DOM -ge 160 ] && [ $DOM -le 169 ] || { echo "bad DOM"; exit 2; }
+[ $DOM -ge 50 ] && [ $DOM -le 56 ] || { echo "bad DOM"; exit 2; }
 SDF=${WORLD_SDF:-$HOME/ros2_ws/install/masqiller_description/share/masqiller_description/worlds/masqiller_test.sdf}
 WN=${WORLD_NAME:-masqiller_test}
 while true; do

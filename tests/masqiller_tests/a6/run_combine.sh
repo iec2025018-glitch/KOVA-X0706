@@ -1,6 +1,6 @@
 #!/bin/bash
 # Robot-free contact check: runs a6_combine.sdf headless (partition a120) and prints model y-drift vs sim time.
-export GZ_PARTITION=${PART:-a120} ROS_DOMAIN_ID=${DOM:-120}
+export GZ_PARTITION=${PART:-a120} ROS_DOMAIN_ID=${DOM:-36}
 WORLD=${1:-a6_combine.sdf}; WN=${2:-a6_combine}; MODELS=${MODELS:-"box_a box_b box_c box_d cart_plain cart_ws"}
 setsid gz sim -s -r $WORLD > /tmp/claude-1000/s/866732605056/scratchpad/combine_$WN.log 2>&1 & W=$!
 end=$((SECONDS+60)); until timeout 5 gz service -l 2>/dev/null | grep -q "^/world/$WN/scene/info$" || [ $SECONDS -gt $end ]; do sleep 1; done

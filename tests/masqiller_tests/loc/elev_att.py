@@ -1,4 +1,4 @@
-"""elev_climb10-style check with a chosen attitude source (inside harness.sh, domain 109 / loc_*).
+"""elev_climb10-style check with a chosen attitude source (inside harness.sh, domain 31 / loc_*).
 
 Runs the planning agent's elev_test.py unchanged (localization.launch + terrain.launch, drive up the C1 10 deg
 board) with MASQILLER_ATTITUDE_SOURCE=$ELEV_ATT (gt | filtered | fused) set for that test only, so the
@@ -12,7 +12,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ELEV = os.path.expanduser('~/swerve_metrics/masqiller_tests/planning/elev_test.py')
-assert os.environ.get('ROS_DOMAIN_ID') == '109' and os.environ.get('GZ_PARTITION', '').startswith('loc_')
+assert os.environ.get('ROS_DOMAIN_ID') == '31' and os.environ.get('GZ_PARTITION', '').startswith('loc_')
 
 log = subprocess.Popen([sys.executable, os.path.join(HERE, 'att_log.py')], start_new_session=True)
 time.sleep(3)

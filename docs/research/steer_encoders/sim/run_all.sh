@@ -1,5 +1,5 @@
 #!/bin/bash
-# Steering-encoder evaluation, strictly one sim at a time on ROS domain 106 (harness.sh also holds a domain lock):
+# Steering-encoder evaluation, strictly one sim at a time on ROS domain 27 (harness.sh also holds a domain lock):
 #   A_ideal  ideal steering (no stepper model)       [run first; its kerb scenario is re-run as A_kerb]
 #   C_closed stepper model + AS5600 closed loop, auto-homing from random power-up angles 20,-35,60,-10 deg
 #   B_open   stepper model + open loop (step counter, homed by a switch)

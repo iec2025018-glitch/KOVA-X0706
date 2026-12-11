@@ -1,0 +1,138 @@
+"""Patch 05 production-mode check (inside loc/harness.sh: ROS_DOMAIN_ID 109, GZ_PARTITION loc_<TAG>).
+
+The loc eval stack (eval_stack.launch.py) does not exercise lidar_odometry's seeding path, so this starts the
+production stack: localization.launch.py localization_mode:=fused (+ terrain_proprioception for slip_odometry), drives
+SCEN (default square:1) on ground truth with loc_run's pure-pursuit driver, and checks (05_ekf_fusion_README.md):
+  1. lidar_odometry logs "lidar_odometry: start pose from /odometry/filtered"
+  2. /odometry/filtered stays within POS_TOL (0.02 m) of the /lidar_odom pose (nearest stamp, after the LO start)
+Also reported: EKF / LO end drift vs ground truth (drift10, m per 10 m), yaw_end.
+Output: data/<TAG>.jsonl (odom + gt), one REPORT line; exit 0 = pass.
+Env: SCEN, SPEED (0.35), DEPTH (/camera/depth/image_noisy), POS_TOL (0.02), LOC_ARGS (extra localization.launch args)
+"""
+import json
+import math
+import os
+import sys
+import threading
+import time
+
+LOC = os.path.expanduser('~/swerve_metrics/masqiller_tests/loc')
+sys.path.insert(0, LOC)
+import loc_run as LR  # noqa: E402  (asserts domain 109 / loc_ partition)
+import rclpy  # noqa: E402
+from geometry_msgs.msg import Twist  # noqa: E402
+from nav_msgs.msg import Odometry  # noqa: E402
+from rclpy.executors import MultiThreadedExecutor  # noqa: E402
+from rclpy.node import Node  # noqa: E402
+from rclpy.parameter import Parameter  # noqa: E402
+
+TAG = LR.TAG
+POS_TOL = float(os.environ.get('POS_TOL', 0.02))
+SEED_LINE = 'lidar_odometry: start pose from /odometry/filtered'
+
+
+class Rec(Node):
+    def __init__(s, out):
+        super().__init__('fused_prod_check', parameter_overrides=[Parameter('use_sim_time', value=True)])
+        s.out, s.lock = out, threading.Lock()
+        s.cmd = s.create_publisher(Twist, '/cmd_vel', 10)
+        s.last = {}
+        s.series = {'/odometry/filtered': [], '/lidar_odom': []}
+        for t in s.series:
+            s.create_subscription(Odometry, t, lambda m, t=t: s.on_odom(t, m), 50)
+
+    def now(s):
+        return s.get_clock().now().nanoseconds * 1e-9
+
+    def w(s, rec):
+        with s.lock:
+            s.out.write(json.dumps(rec) + '\n')
+
+    def on_odom(s, topic, m):
+        t = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
+        p, q = m.pose.pose.position, m.pose.pose.orientation
+        yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+        s.last[topic] = t
+        s.series[topic].append((t, p.x, p.y, yaw))
+        s.w(['odom', topic, round(t, 4), round(p.x, 5), round(p.y, 5), round(yaw, 5)])
+
+
+def nearest(series, t):
+    lo, hi = 0, len(series) - 1
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if series[mid][0] < t:
+            lo = mid + 1
+        else:
+            hi = mid
+    best = min((series[i] for i in (lo - 1, lo) if 0 <= i < len(series)), key=lambda r: abs(r[0] - t))
+    return best
+
+
+def main():
+    out = open(os.path.join(LR.DATA, f'{TAG}.jsonl'), 'w')
+    rclpy.init()
+    n = Rec(out)
+    ex = MultiThreadedExecutor(num_threads=3)
+    ex.add_node(n)
+    threading.Thread(target=ex.spin, daemon=True).start()
+    gt = LR.GroundTruth(LR.WORLD, n.w)
+    depth = os.environ.get('DEPTH', '/camera/depth/image_noisy')
+    procs = [LR.start(['ros2', 'launch', 'masqiller_navigation', 'localization.launch.py', 'sim:=true',
+                       'localization_mode:=fused', 'scan:=false', 'tof:=false', 'lidar:=2d',
+                       f'fused_depth_topic:={depth}'] + os.environ.get('LOC_ARGS', '').split(), 'locfused'),
+             LR.start(['ros2', 'launch', 'masqiller_recovery', 'terrain_proprioception.launch.py', 'sim:=true',
+                       f"imu_topic:={os.environ.get('PROPRIO_IMU', '/imu/data_filtered')}"], 'proprio')]
+    rep = dict(tag=TAG, ok=False)
+    try:
+        t_end = time.time() + 240
+        while time.time() < t_end and not (gt.get() and all(k in n.last for k in n.series)):
+            time.sleep(0.5)
+        rep['topics_up'] = all(k in n.last for k in n.series)
+        logf = os.path.join(LR.LOGS, f'locfused_{TAG}.log')
+        seeded = lambda: SEED_LINE in open(logf, errors='replace').read()  # noqa: E731
+        t_end = time.time() + 60
+        while time.time() < t_end and not seeded():
+            time.sleep(0.5)
+        rep['seed_line'] = seeded()
+        drv = LR.Driver(n, gt, float(os.environ.get('SPEED', 0.35)))
+        drv.hold(4.0)
+        g0 = gt.get()
+        t_drive = n.now()
+        for pat in os.environ.get('SCEN', 'square:1').split(','):
+            LR.drive_pattern(drv, gt, pat, n.w, drv.v)
+        drv.hold(4.0)
+        g1 = gt.get()
+        ekf, lo = list(n.series['/odometry/filtered']), list(n.series['/lidar_odom'])
+        lo = [r for r in lo if r[0] >= t_drive - 5.0]
+        d = [math.hypot(r[1] - e[1], r[2] - e[2]) for r in lo for e in [nearest(ekf, r[0])] if abs(e[0] - r[0]) < 0.05]
+        rep['pairs'] = len(d)
+        rep['ekf_lo_max_m'] = round(max(d), 4) if d else None
+        rep['ekf_lo_p95_m'] = round(sorted(d)[int(0.95 * (len(d) - 1))], 4) if d else None
+        dist = sum(4.0 * 4 * int(p.partition(':')[2] or 1) for p in os.environ.get('SCEN', 'square:1').split(',')
+                   if p.startswith('square'))         # nominal path length (square side 4 m); 0 = not reported
+        if g0 and g1 and ekf:
+            # end error vs GT over the drive: EKF motion from its drive-start pose against the GT motion from g0
+            e0, e1 = nearest(ekf, t_drive), ekf[-1]
+            def rel(x0, y0, h0, x1, y1):
+                c, s_ = math.cos(-h0), math.sin(-h0)
+                return c * (x1 - x0) - s_ * (y1 - y0), s_ * (x1 - x0) + c * (y1 - y0)
+            gx, gy = rel(g0[1], g0[2], g0[6], g1[1], g1[2])
+            ex_, ey_ = rel(e0[1], e0[2], e0[3], e1[1], e1[2])
+            rep['ekf_end_err_m'] = round(math.hypot(ex_ - gx, ey_ - gy), 4)
+            rep['ekf_yaw_end_deg'] = round(math.degrees(LR.wrap((e1[3] - e0[3]) - (g1[6] - g0[6]))), 3)
+            if dist:
+                rep['ekf_drift10'] = round(rep['ekf_end_err_m'] / dist * 10.0, 4)
+        rep['ok'] = bool(rep['topics_up'] and rep['seed_line'] and d and max(d) <= POS_TOL)
+    except Exception as ex_:  # noqa: BLE001
+        rep['error'] = f'{type(ex_).__name__}: {ex_}'
+    finally:
+        for p in procs:
+            LR.stop(p)
+        out.close()
+    print('REPORT ' + json.dumps(rep), flush=True)
+    os._exit(0 if rep['ok'] else 1)
+
+
+if __name__ == '__main__':
+    main()

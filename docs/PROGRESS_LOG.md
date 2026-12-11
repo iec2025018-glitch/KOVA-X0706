@@ -1880,3 +1880,14 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - the planner treated unseen terrain as free and never penalised descents, so it went down into a bowl.
   - Fix: an unseen-terrain cost in the terrain layer (C++), sent to the bundle agent if contained.
 - **Decision (mine):** don't run rerun5's own build step. The critic package and its gates go into the single bundle apply step and the re-validation queue, so ~/ros2_ws is rebuilt only once.
+
+## 11 Dec 15:59 — ROS domain remap (agent): likely contributor, not confirmed; 34 files remapped to ≤ 100
+- **Evidence:** domains ≥ 102 put DDS ports in the ephemeral range (32768–60999), and other sims' UDP sockets were seen inside the port blocks of domains 103/104/110/141.
+- **Against:** mix1/mix2/probes ran fine on 111, and the 09:25 Nav2 hang was on safe domain 88. Estimated chance of breaking discovery is about 0.4 % per sim start.
+- **Verdict:** a likely minor contributor, not the main cause of today's hangs.
+- **Remapped** (table in masqiller_tests/DOMAINS.md):
+  - 102→22, 103→23/24, 104→25, 105→26, 106→27, 107→28, 109→31;
+  - 110→32/33, 111→34, 112→35, 120→36, 121→37, 141→38;
+  - nav 160–169→50–56.
+- **4 scripts were running, so the remap is deferred:** stab101/harness.sh, run_rough_set2.sh, lb_harness.sh, reconfig harness2.sh. A watcher (`masqiller_tests/domain_pending_apply.py`, log `logs/domain_pending.log`) applies each one atomically once it is no longer executing. run_rough_set2.sh is already done.
+- **Host-level alternative (needs sudo, not applied):** `net.ipv4.ip_local_port_range = 40000 60999`.

@@ -5,7 +5,7 @@ Env:
          full  : step, then a 60 s drive (+-V alternating every 6 s) for battery sag / SoC drop
          kerb  : V forward for HOLD s (spawn the robot in front of kerb_60mm), then stop 3 s
          rawstep: a true wheel-speed step. swerve_driver (which ramps at 0.6 m/s^2 and republishes every 20 ms)
-                  is stopped first - only the one whose /proc environ carries this run's ROS_DOMAIN_ID (110-119)
+                  is stopped first - only the one whose /proc environ carries this run's ROS_DOMAIN_ID (33)
                   - then [W]*4 rad/s (default 15) is published on /wheel_controller/commands for HOLD s, then 0.
   V      body speed m/s (default 0.6 = 15 rad/s wheel cap), HOLD (default 8 s)
   TAG    file tag; raw samples go to a5/results/<TAG>.csv
@@ -78,7 +78,7 @@ WSTEP = float(os.environ.get('W', '15.0'))
 def stop_own_driver():
     import signal
     dom = os.environ.get('ROS_DOMAIN_ID', '')
-    if not dom.isdigit() or not 110 <= int(dom) <= 119: raise SystemExit(f'refusing: ROS_DOMAIN_ID={dom}')
+    if not dom.isdigit() or int(dom) != 33: raise SystemExit(f'refusing: ROS_DOMAIN_ID={dom}')
     killed = []
     for pid in os.listdir('/proc'):
         if not pid.isdigit(): continue

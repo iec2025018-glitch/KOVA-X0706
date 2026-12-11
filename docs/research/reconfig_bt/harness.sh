@@ -1,12 +1,12 @@
 #!/bin/bash
 # harness.sh <world.sdf> <world_name> <x> <y> <z> <yaw> <test.py> [args]
-# One headless world + masqiller in ROS_DOMAIN_ID 111 / GZ_PARTITION reconf_<TAG>, after the shared sim_gate.sh.
-# Cleanup only by PID: processes whose /proc/<pid>/environ holds exactly ROS_DOMAIN_ID=111 AND GZ_PARTITION=reconf_<TAG>.
+# One headless world + masqiller in ROS_DOMAIN_ID 34 / GZ_PARTITION reconf_<TAG>, after the shared sim_gate.sh.
+# Cleanup only by PID: processes whose /proc/<pid>/environ holds exactly ROS_DOMAIN_ID=34 AND GZ_PARTITION=reconf_<TAG>.
 # No pkill / pgrep -f. Env: TAG (required), SENSORS, LAUNCH_EXTRA ("arg:=v ..."), MEM_MIN (MB, default 7500)
 D=$HOME/swerve_metrics/research/reconfig_bt; S=$D/logs; mkdir -p $S $D/results
 SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 [ -n "$TAG" ] || { echo "TAG required"; exit 2; }
-DOM=111; PART=reconf_$TAG
+DOM=34; PART=reconf_$TAG
 ours() {
   for d in /proc/[0-9]*; do p=${d#/proc/}
     [ "$p" = "$$" ] && continue

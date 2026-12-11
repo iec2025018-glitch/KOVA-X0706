@@ -1,12 +1,12 @@
 #!/bin/bash
 # safety_sim.sh <tag> <x> <y> <z> <yaw> "<spawn args>" <test.py> : one headless masqiller_test world + masqiller,
-# ROS_DOMAIN_ID=104, GZ_PARTITION=safety_<tag>, gated by sim_gate.sh. Cleanup kills only processes whose environ
+# ROS_DOMAIN_ID=25, GZ_PARTITION=safety_<tag>, gated by sim_gate.sh. Cleanup kills only processes whose environ
 # carries this domain AND partition (kill_mine.sh), never by name.
 TAG=$1; X=$2; Y=$3; Z=$4; YAW=$5; SPAWN=$6; TEST=$7
 D=$HOME/swerve_metrics/masqiller_tests/safety; L=$D/logs; mkdir -p $L $D/results
 ~/swerve_metrics/masqiller_tests/sim_gate.sh 7500 || exit 1
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
-export ROS_DOMAIN_ID=104 GZ_PARTITION=safety_$TAG
+export ROS_DOMAIN_ID=25 GZ_PARTITION=safety_$TAG
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 SDF=$HOME/ros2_ws/install/masqiller_description/share/masqiller_description/worlds/masqiller_test.sdf
 WN=masqiller_test

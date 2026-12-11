@@ -1,4 +1,4 @@
-"""Shared helpers for the masqiller navigation tests (run inside harness_w.sh, ROS_DOMAIN_ID 160-169)."""
+"""Shared helpers for the masqiller navigation tests (run inside harness_w.sh, ROS_DOMAIN_ID 50-56)."""
 import math
 import os
 import re
@@ -7,7 +7,7 @@ import subprocess
 import time
 
 DOM = os.environ.get('ROS_DOMAIN_ID', '')
-assert DOM.isdigit() and 160 <= int(DOM) <= 169, f'ROS_DOMAIN_ID {DOM} outside 160-169'
+assert DOM.isdigit() and 50 <= int(DOM) <= 56, f'ROS_DOMAIN_ID {DOM} outside 50-56'
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.path.join(HERE, 'logs')
 os.makedirs(LOGS, exist_ok=True)

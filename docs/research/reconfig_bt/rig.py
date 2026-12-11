@@ -1,4 +1,4 @@
-"""Test rig shared by the reconfig/BT experiments (run inside harness.sh; ROS_DOMAIN_ID 111, GZ_PARTITION reconf_*).
+"""Test rig shared by the reconfig/BT experiments (run inside harness.sh; ROS_DOMAIN_ID 34 or RECONF_DOMAIN, GZ_PARTITION reconf_*).
 
 Ground truth from gz /world/<w>/pose/info (model 'masqiller' = base_footprint, wheel links), teleport with
 /world/<w>/set_pose, optional ground-truth odometry (planar TF odom -> base_footprint + /odom_gt), and a recorder of

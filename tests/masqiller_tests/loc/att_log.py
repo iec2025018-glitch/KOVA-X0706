@@ -1,4 +1,4 @@
-"""Attitude logger (inside harness.sh, domain 109 / loc_*): Gazebo ground-truth pose (50 Hz) + roll/pitch of
+"""Attitude logger (inside harness.sh, domain 31 / loc_*): Gazebo ground-truth pose (50 Hz) + roll/pitch of
 /imu/data (gz = ground truth), /imu/data_filtered, /imu/attitude_fused (20 Hz) + /cmd_vel -> data/<TAG>.jsonl
 rows 'gt' / 'att' / 'cmd' (same format as loc_run.py, read by analyze.py). Stops on SIGINT."""
 import json
@@ -13,7 +13,7 @@ from rclpy.qos import qos_profile_sensor_data
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault('TAG', 'att')
-import loc_run as L   # noqa: E402  (asserts domain 109 / loc_ partition)
+import loc_run as L   # noqa: E402  (asserts domain 31 / loc_ partition)
 
 
 def main():

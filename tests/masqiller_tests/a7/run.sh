@@ -23,5 +23,5 @@ PY
 )
 echo "PRED $PRED"
 while [ $(free -m | awk '/Mem:/{print $7}') -lt 7500 ]; do echo "waiting for memory"; sleep 60; done
-DOM=${DOM:-141} PART=${PART:-a141} TAG=a7_$2 SENSORS=false LAUNCH_EXTRA="cascade:=${CASCADE:-true} rigid_suspension:=${RIGID:-false}" \
+DOM=${DOM:-38} PART=${PART:-a141} TAG=a7_$2 SENSORS=false LAUNCH_EXTRA="cascade:=${CASCADE:-true} rigid_suspension:=${RIGID:-false}" \
   ../harness_w.sh $PWD/${WORLDFILE:-world_$1.sdf} a7tilt 0 0 0.01 0 $PWD/tilt_test.py

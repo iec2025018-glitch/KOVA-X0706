@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """No-sim plumbing test: fake joints/IMU/TF/elevation cells (560 mm gap 1.5 m ahead, then a 20 deg side slope);
-checks the policy, arbiter, leveler and BT outputs. ROS_DOMAIN_ID 111 only."""
+checks the policy, arbiter, leveler and BT outputs. ROS_DOMAIN_ID 34 (or RECONF_DOMAIN) only."""
 import json, math, sys, time, threading
 import numpy as np
 import rclpy

@@ -1,0 +1,9 @@
+#!/bin/bash
+# All sysid Gazebo validation runs, one after another (they share ROS_DOMAIN_ID 110, so never in parallel).
+# Each launch goes through sim_gate.sh inside harness.sh; time limits count only after the gate.
+cd $HOME/swerve_metrics/sysid/sim
+VARIANTS=sysid_truth ./run_motor_slope.sh | grep -v MOTOR_SLOPE_DONE
+TRUTH=k120 ./run_susp_grip.sh
+VARIANTS=bench_fit ./run_motor_slope.sh | grep -v MOTOR_SLOPE_DONE
+TRUTH=k080 ./run_susp_grip.sh
+echo GZ_ALL_DONE

@@ -1,5 +1,5 @@
 #!/bin/bash
-# sequential sims (same ROS domain 108: never two at once)
+# sequential sims (same ROS domain, lb_harness default 108 -> 29 pending: never two at once)
 cd ~/swerve_metrics/research/load_balancing/sim
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 TAG=tilt TEST_TIMEOUT=7200 OUT=$PWD/tilt_results.json ./lb_harness.sh $PWD/lb_tilt.sdf lb_tilt 0 0 0.66 0 $PWD/lb_tilt_test.py > run_tilt.txt 2>&1

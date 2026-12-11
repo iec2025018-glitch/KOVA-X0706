@@ -1,17 +1,17 @@
 #!/bin/bash
-# harness.sh <tag> <profile> [eval args]: one headless timing_arena sim + masqiller (domain 107, gz partition timing_<tag>)
+# harness.sh <tag> <profile> [eval args]: one headless timing_arena sim + masqiller (domain 28, gz partition timing_<tag>)
 # behind the shared memory gate. profile = spawn arg timing (off | passthrough | realistic | stress).
 # Cleanup only by PID after checking /proc/<pid>/environ for BOTH our ROS_DOMAIN_ID and GZ_PARTITION (no pkill/pgrep -f).
 # Env: SPAWN_EXTRA (more spawn args), VARIANTS, SCEN (see timing_eval.py), DROP (drop_sensors, default d435i,camera_rear,tof)
 D=$HOME/swerve_metrics/research/timing_model; S=$D/logs; mkdir -p $S $D/data $D/results
 TAG=$1; PROFILE=${2:-off}; shift 2
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
-export ROS_DOMAIN_ID=107 GZ_PARTITION=timing_$TAG TAG PROFILE
+export ROS_DOMAIN_ID=28 GZ_PARTITION=timing_$TAG TAG PROFILE
 WN=timing_arena
 export GZ_SIM_RESOURCE_PATH=$HOME/ros2_ws/install/masqiller_description/share
 export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json
 ours() { local p=$1; [ -r /proc/$p/environ ] || return 1
-  tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -qx "ROS_DOMAIN_ID=107" || return 1
+  tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -qx "ROS_DOMAIN_ID=28" || return 1
   tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -qx "GZ_PARTITION=timing_$TAG"; }
 cleanup() {
   local L=""; for p in $(ls /proc | grep -E '^[0-9]+$'); do [ $p -ne $$ ] && ours $p && L="$L $p"; done

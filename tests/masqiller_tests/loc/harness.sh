@@ -1,7 +1,7 @@
 #!/bin/bash
 # harness.sh <tag> <world.sdf> <world_name> <x> <y> <z> <yaw> <test.py> [args]
-# One headless world + masqiller in ROS_DOMAIN_ID 109 / GZ_PARTITION loc_<tag>, after the shared sim_gate.sh.
-# Cleanup only by PID: processes whose /proc/<pid>/environ has exactly ROS_DOMAIN_ID=109 AND GZ_PARTITION=loc_<tag>.
+# One headless world + masqiller in ROS_DOMAIN_ID 31 / GZ_PARTITION loc_<tag>, after the shared sim_gate.sh.
+# Cleanup only by PID: processes whose /proc/<pid>/environ has exactly ROS_DOMAIN_ID=31 AND GZ_PARTITION=loc_<tag>.
 # Env: LAUNCH_EXTRA (spawn args), MEM_MIN (MB, default 7500), TEST_TIMEOUT (s)
 L=$HOME/swerve_metrics/masqiller_tests/loc; S=$L/logs; mkdir -p $S $L/results
 TAG=$1; SDF=$2; WN=$3; X=$4; Y=$5; Z=$6; YAW=$7; shift 7
@@ -10,7 +10,7 @@ ours() {  # PIDs in our domain + partition (exact env entries), never this shell
   for p in $(ls /proc | grep -E '^[0-9]+$'); do
     [ "$p" = "$$" ] && continue
     e=$(tr '\0' '\n' 2>/dev/null < /proc/$p/environ) 2>/dev/null || continue
-    grep -qx "ROS_DOMAIN_ID=109" <<< "$e" && grep -qx "GZ_PARTITION=$PART" <<< "$e" && echo $p
+    grep -qx "ROS_DOMAIN_ID=31" <<< "$e" && grep -qx "GZ_PARTITION=$PART" <<< "$e" && echo $p
   done; }
 cleanup() {
   Lp=$(ours); [ -z "$Lp" ] && return
@@ -18,12 +18,12 @@ cleanup() {
   Lp=$(ours); [ -n "$Lp" ] && { echo "cleanup (KILL):" $Lp; kill -9 $Lp 2>/dev/null; sleep 1; }
 }
 trap 'cleanup; exit 130' INT TERM
-[ -n "$(ours)" ] && { echo "leftover processes in domain 109/$PART:"; cleanup; }
+[ -n "$(ours)" ] && { echo "leftover processes in domain 31/$PART:"; cleanup; }
 ~/swerve_metrics/masqiller_tests/sim_gate.sh ${MEM_MIN:-7500} || exit 1
 MEM=$(free -m | awk '/^Mem:/{print $7}'); SECONDS=0
 echo "$(date +%T) start $TAG (mem $MEM)"
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
-export ROS_DOMAIN_ID=109 GZ_PARTITION=$PART TAG ROS2CLI_NO_DAEMON=1
+export ROS_DOMAIN_ID=31 GZ_PARTITION=$PART TAG ROS2CLI_NO_DAEMON=1
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}

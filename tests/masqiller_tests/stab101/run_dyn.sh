@@ -1,5 +1,5 @@
 #!/bin/bash
-# guard dynamic-limits sim check (coordinator request), validation_courses C2 boards, domain 101 via harness.sh/sim_gate
+# guard dynamic-limits sim check (coordinator request), validation_courses C2 boards, domain 101 (21 after the pending harness.sh remap) via harness.sh/sim_gate
 S=$HOME/swerve_metrics/masqiller_tests/stab101; SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 cd $S
 TAG=dyn ROBOT_ENV="MASQILLER_ELECTRONICS=true" SENSORS=true \

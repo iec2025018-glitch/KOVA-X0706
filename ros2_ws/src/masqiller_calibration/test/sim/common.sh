@@ -1,6 +1,6 @@
-# common.sh: sourced by the run_*.sh harnesses. Domain 105, GZ_PARTITION=calib_<tag>; kills only what it started
+# common.sh: sourced by the run_*.sh harnesses. Domain 26, GZ_PARTITION=calib_<tag>; kills only what it started
 # (process groups by PID) plus an environ-checked sweep of this domain + partition.
-export ROS_DOMAIN_ID=105
+export ROS_DOMAIN_ID=26
 H=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 T=$H/tools
 PKG=$(cd "$H/../.." && pwd)
@@ -16,7 +16,7 @@ cleanup() {
   for p in $PIDS; do kill -9 -$p 2>/dev/null; done
   local P=""
   for p in $(ls /proc | grep -E '^[0-9]+$'); do
-    grep -qzx "ROS_DOMAIN_ID=105" /proc/$p/environ 2>/dev/null && grep -qzx "GZ_PARTITION=$GZ_PARTITION" /proc/$p/environ 2>/dev/null \
+    grep -qzx "ROS_DOMAIN_ID=26" /proc/$p/environ 2>/dev/null && grep -qzx "GZ_PARTITION=$GZ_PARTITION" /proc/$p/environ 2>/dev/null \
       && [ $p != $$ ] && [ "$(cat /proc/$p/comm 2>/dev/null)" != sleep ] && P="$P $p"
   done
   [ -n "$P" ] && { echo "cleanup sweep:$P"; for p in $P; do kill -9 $p 2>/dev/null; done; }

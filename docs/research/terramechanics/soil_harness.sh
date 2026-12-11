@@ -1,13 +1,13 @@
 #!/bin/bash
 # soil_harness.sh <world.sdf> <world_name> <x> <y> <z> <yaw> <test.py> [args]
-# Copy of research/rq2_pilot/rq2_harness.sh for the soil-model tests. ROS_DOMAIN_ID 103, GZ_PARTITION soil_<TAG>.
+# Copy of research/rq2_pilot/rq2_harness.sh for the soil-model tests. ROS_DOMAIN_ID 24, GZ_PARTITION soil_<TAG>.
 # Cleanup: no pkill / pgrep -f; processes are found by scanning /proc/<pid>/cmdline and killed only if their environ
 # has exactly our ROS_DOMAIN_ID AND GZ_PARTITION.
 # Env: TAG (required, short), SENSORS (false), LAUNCH_EXTRA, MINMEM (7500)
 S=$HOME/swerve_metrics/research/terramechanics/logs; mkdir -p $S
 SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
-DOM=103; TAG=${TAG:?set TAG}; PART=soil_$TAG; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART
+DOM=24; TAG=${TAG:?set TAG}; PART=soil_$TAG; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART
 export GZ_IP=${GZ_IP:-127.0.0.1} ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}   # survive Wi-Fi drops
 export MASQILLER_ELECTRONICS=true          # + 0.42 kg electronics (URDF option)
 MINMEM=${MINMEM:-7500}

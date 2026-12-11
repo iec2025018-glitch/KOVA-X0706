@@ -1,4 +1,4 @@
-"""Localization evaluation run (inside harness.sh, ROS_DOMAIN_ID 109, GZ_PARTITION loc_*).
+"""Localization evaluation run (inside harness.sh, ROS_DOMAIN_ID 31, GZ_PARTITION loc_*).
 
 Starts: default localization (localization.launch.py, unchanged -> /odometry/filtered), terrain_proprioception
 (read-only input of slip_odometry), eval_stack.launch.py (sources + EKF variants), optional rosbag of light topics.
@@ -38,7 +38,7 @@ from std_msgs.msg import String
 
 DOM = os.environ.get('ROS_DOMAIN_ID', '')
 PART = os.environ.get('GZ_PARTITION', '')
-assert DOM == '109' and PART.startswith('loc_'), (DOM, PART)
+assert DOM == '31' and PART.startswith('loc_'), (DOM, PART)
 HERE = os.path.dirname(os.path.abspath(__file__))
 TAG = os.environ.get('TAG', 'loc')
 WORLD = os.environ.get('WORLD', 'loc_arena')

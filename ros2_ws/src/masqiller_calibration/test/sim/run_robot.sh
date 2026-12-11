@@ -1,7 +1,7 @@
 #!/bin/bash
 # run_robot.sh <tag> <truth.yaml> <session_dir> [steps] [spawn x y yaw]
 # ONE headless calib_room world (one pass through sim_gate) holding the perturbed robot (MASQILLER_CALIBRATION=
-# <truth.yaml>) plus the bench jigs (IMU cube, pinhole + fisheye cameras, board at x = 20 m); domain 105,
+# <truth.yaml>) plus the bench jigs (IMU cube, pinhole + fisheye cameras, board at x = 20 m); domain 26,
 # GZ_PARTITION=calib_<tag>.  Runs robot_session.py <session_dir> <steps>.
 TAG=${1:-robot}; TRUTH=${2:-$(dirname "$0")/truth.yaml}; S=${3:-$HOME/swerve_metrics/calibration/sessions/robot}
 STEPS=${4:-imubench,intrinsics,square,camera,crab,tilt,steer,wheel,width}; X=${5:-0.0}; Y=${6:-}; YAW=${7:-0.0}

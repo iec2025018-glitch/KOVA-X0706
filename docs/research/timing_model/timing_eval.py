@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Timing-model evaluation driver (research/timing_model). Runs inside harness.sh (domain 107, GZ_PARTITION timing_*).
+"""Timing-model evaluation driver (research/timing_model). Runs inside harness.sh (domain 28, GZ_PARTITION timing_*).
 
 For every variant (timing profile + JSON overrides, switched at run time on /teensy_emulator and /timing_relay; the
 session started with timing:=off has the single variant 'off') it runs, on world timing_arena:
@@ -33,7 +33,7 @@ from std_msgs.msg import Float64, Float64MultiArray, String
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOM = os.environ.get('ROS_DOMAIN_ID', '')
 PART = os.environ.get('GZ_PARTITION', '')
-assert DOM == '107' and PART.startswith('timing_'), (DOM, PART)
+assert DOM == '28' and PART.startswith('timing_'), (DOM, PART)
 TAG = os.environ['TAG']
 PROFILE = os.environ.get('PROFILE', 'off')
 WORLD = 'timing_arena'
