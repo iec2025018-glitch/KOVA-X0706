@@ -18,6 +18,7 @@ floor level) prints PLACE and fails the row instead of driving, (4) a per-trial 
 <trial>.csv (pose, wheel heights, width, lifts, steering, wheel speeds, guard) so a non-moving row can be diagnosed.
 """
 import csv
+import json
 import math
 import os
 import sys
@@ -102,6 +103,15 @@ def main():
     names = [n for n in os.environ.get('TRIALS', ','.join(TRIALS)).split(',') if n]
     rclpy.init()
     rig = Rig('reconf_probe')
+    from std_msgs.msg import String as _S
+    MS = {}                                       # latest /motor_model/state (temperatures, battery, BMS, limits)
+
+    def _on_ms(m):
+        try:
+            MS.update(json.loads(m.data))
+        except ValueError:
+            pass
+    rig.create_subscription(_S, '/motor_model/state', _on_ms, 10)
     spin_bg(rig)
     t_end = time.time() + 120
     while (rig.gt() is None or not rig.js) and time.time() < t_end:
@@ -148,7 +158,7 @@ def main():
           tw = csv.writer(tf_)
           tw.writerow(['t', 'x', 'y', 'z', 'roll', 'pitch', 'wz_fl', 'wz_fr', 'wz_rl', 'wz_rr', 'wl', 'wr']
                       + [f'lift_{c}' for c in C] + [f'steer_{c}' for c in C] + [f'wvel_{c}' for c in C]
-                      + [f'weff_{c}' for c in C] + ['margin', 'guard'])
+                      + [f'weff_{c}' for c in C] + ['margin', 'guard', 'temp_c_max', 'v_batt', 'bms_cut', 'n_limited'])
           t_tr = rig.now()
 
           def trace():
@@ -164,7 +174,9 @@ def main():
                           + [round(js.get(f'{c}_steer_joint', (math.nan,))[0], 3) for c in C]
                           + [round(js.get(f'{c}_wheel_joint', (0, math.nan))[1], 3) for c in C]
                           + [round(js.get(f'{c}_wheel_joint', (0, 0, math.nan))[2], 3) for c in C]
-                          + [None if rig.margin is None else round(rig.margin, 2), rig.guard_state])
+                          + [None if rig.margin is None else round(rig.margin, 2), rig.guard_state,
+                             max(MS.get('temp_c') or [math.nan]), MS.get('v_batt'), MS.get('bms_cut'),
+                             sum(1 for v in (MS.get('limited') or []) if v)])
 
           def cb(_):
               rig.cmd(vx)

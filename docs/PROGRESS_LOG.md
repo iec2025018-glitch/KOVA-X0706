@@ -1270,3 +1270,24 @@ Reviewed by two parallel agents (offline only); my decisions follow each finding
 - **Verified with the 330 rpm variant** (R 10.05 Ω, Ko 0.324): stall 1.094 A → brake at standstill 0 A; I²t 2.0 → 0.72 in 2 s (re-arm level 1.0); dynamic braking 0.238 A at 7.5 rad/s, matching the 0.24 A hand estimate.
 - **Safety re-run in progress.** The previous run, without the brake model: T1 0.267 s / 0.43 s / 10.7 cm; T1b 0.105 / 0.245 / 5.2 cm; T2 0.007 / 0.154 / 2.5 cm; T2b 0.017 / 0.157 / 2.7 cm; T5 0.015 / 0.154 / 2.6 cm (reset OK); T4 trip 2.59 s after contact (2.89 s expected at the measured 1.154 A stall).
 - **Also fixed this hour:** the stepper end stop, the GT logger append bug, and the C2 command (soil model on).
+
+## 11 Dec 11:40 — Reconfiguration and regression fixes applied, re-runs queued
+All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic edits. Offline tests pass; simulation confirmation comes from the re-runs.
+1. **`slope_test.py` v_end:** pose samples now carry sim time (midpoint around the blocking `gz model -p` call), and v_end divides by the real elapsed time.
+   - A synthetic stall now classifies as "stall" (v_end 0.0); the old rule gave "slow" (0.203).
+   - Without timestamps, behaviour is identical, so the old offline results are unchanged.
+2. **`mission_bt.py` no_progress loop:** the progress window is cleared on `nav_resume()` and `Resume`, which also covers configuration waits.
+   - New test `test_mission_bt_progress.py`: 4/4 PASS. The old window reproduces the mix1 false trigger; a real no-progress is still caught within 4 s.
+3. **False STUCK during width change:**
+   - **Cause:** `swerve_driver` rolls the wheels with the telescoping arms (modules at ±90°, about 0.05 m/s), while the detector assumed wheel ground speed came from the body twist alone.
+   - **Fix:** the arm speed from the width joints is added to the contact speed, and STUCK/BLOCKED is held off until the width has been still for 0.4 s.
+   - `test_detector.py`: 14/14 PASS, including 3 new tests. The 89 offline slip-replay checks are identical.
+4. **probe side-slope rows:** narrow configurations tipped when dropped onto the slope from ≥120 mm, consistent with the LB side-slope rest rollovers.
+   - Side trials are now placed on the board (roll = slope, 10 mm clearance), with a placement check (`PLACE`); a bad placement fails the row without driving.
+   - Modules are realigned to 0° after width changes; the width feed-forward had left them at ±90°.
+   - Each trial now writes a trace (pose, wheel heights, steering, speed/effort, width, lift, motor temperature, battery voltage, BMS cut).
+   - Still unexplained: why the home rows slid, and why the m330 gap and 5° rows barely moved. Both followed a rollover; suspects are latched motor/BMS state or a stuck module. The traces will show which.
+
+**Re-runs queued:**
+- `research/reconfig_bt/rerun2.sh`: probe2, then mix2.
+- `regress run_regress.sh quick` → `quick2.out`. Then `--accept` for the 3 wind baselines (stale: from before the wind force was actually applied) and the 11 NEW checks, after review.
