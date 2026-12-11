@@ -2010,3 +2010,14 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - The queue's guard refused to start ("not applied"): followup.patch changes 4 overlay files that are also in the bundle manifest, so their hashes no longer match.
   Fix: the post-followup hashes are recorded in bundle/files/FOLLOWUP_SHAS, and the guard accepts them as well. Backup: results/revalidate_queue.sh.pre_followupsha.
 **RL: still ON HOLD** (waiting for the user's go-ahead).
+
+## 18:23 — re-validation progress (started 16:48)
+**Done (rc 0 unless noted)**
+- Rubicon spot A2 (motor model): **now moves** (about 0.84 m plus the commanded turn; it was 0.00 m before the self-lock fix). Spot R also finished.
+- Rubicon Nav2 gate, ideal: 9/10 (same as before; the one abort is error 105).
+- Rubicon slope-critic gate, η0.6: 2/4. One goal was refused by the critic (error 206). One goal was cancelled on the wall timeout at RTF 0.18 (SLOW_SIM: too slow for valid navigation data). → This is the deferred sim-speed item (DEFERRED #7) biting: 4 parallel sims push the RTF down to about 0.2.
+- Soil A, B, C finished (A: W_sum 150.6–150.8 N vs target 150.9). Localisation dev4 drive finished; its accuracy numbers come at the review.
+**Problems → action (3 offline agents, no sims, started 18:23)**
+- spin_gate_b3: yaw exactly 0.0 in every case, even after the self-lock fix. Suspected measurement bug or wheels fighting each other.
+- loc_ramp4: rc 124 (timeout) again, as ramp3 did. Traceback in gz transport cb_deserialize.
+- Yosemite rock_hit_b3: 2 sites INVALID "never reached". But the travel (0.18–0.21 m) ≈ the 0.20 m placement gap, so the criterion may be too strict. granite_outcrop PASS.
