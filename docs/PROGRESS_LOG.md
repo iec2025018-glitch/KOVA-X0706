@@ -1946,3 +1946,17 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - motor_slope_limits.py must emit unseen_cost;
   - hardcoded 15.38 kg constants;
   - planning/run.sh rc logging.
+
+## 11 Dec 16:23 — fastsim set2 done; Gazebo "spot A" stall looks like a motor-model self-lock (investigating)
+- **Lite2 with the new logs:** R passes 6/7 (position RMS 0.21 m); A2 4/7 (fails); A 0/7.
+- **Spot A2 trace (my reading):**
+  - At rest on about 1° ground, the 4 wheel joint efforts are 0.08–0.16 N·m. That is far above what 1° needs, which suggests an inter-wheel preload between velocity-held wheels.
+  - motor_model's load estimate tl = 0.115 N·m exceeds the available torque ta = 0.107 N·m, so wmax = 0. The current reads about 1.14 A (stall) on all wheels **even at zero command**.
+  - Commanded 0.2 m/s for 3 s: the wheel command ramps to 5 rad/s, but motor output stays 0 and the robot moves 0.00 m.
+  - **Hypothesis:** a self-locking deadlock. A stationary wheel's constraint reaction is treated as a load to overcome.
+- **Agent dispatched:**
+  - confirm the self-lock and how widespread it is (Rubicon gates, RQ2, slopes);
+  - fix it physically in the **bundle copy** of motor_model (torque-limited breakaway; ~0 A at zero command);
+  - add tests;
+  - add any affected runs to the re-validation queue.
+- If confirmed, some "stuck/stall" conclusions with the motor model on gentle ground will need re-running. The slope limits come from hand calcs, which the ladders matched.
