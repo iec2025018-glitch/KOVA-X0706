@@ -64,4 +64,19 @@ private:
   CostParams p_;
 };
 
+/// Master-grid cost of a cell the terrain layer has not seen (its own grid still NO_INFORMATION = 255), e.g. the
+/// slope beyond the D435i's view that static/scan layers call free (Rubicon goal 6: the global plan kept detouring
+/// through unseen terrain into a bowl). unseen_cost 0 = off (default). Seen cells (layer value != 255) and cells no
+/// layer knows (master 255: left to the planner's allow_unknown) are unchanged; otherwise the master cost is raised
+/// to at least unseen_cost, capped below INSCRIBED_INFLATED_OBSTACLE (253) so unseen terrain is never lethal.
+inline unsigned char unseenCost(unsigned char layer, unsigned char master, double unseen_cost)
+{
+  constexpr unsigned char kNoInformation = 255;
+  if (unseen_cost <= 0.0 || layer != kNoInformation || master == kNoInformation) {
+    return master;
+  }
+  const unsigned char u = static_cast<unsigned char>(unseen_cost >= 252.0 ? 252.0 : unseen_cost + 0.5);
+  return master < u ? u : master;
+}
+
 }  // namespace masqiller_terrain_layer

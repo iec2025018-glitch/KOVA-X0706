@@ -1,20 +1,27 @@
 """Offline unit tests (no sim) for the board output stage: teensy_sim.py BoardModel + motor_model.py Motor.passive.
 
   source /opt/ros/lyrical/setup.bash; python3 test_board_mode.py [-v]
-Paths can be overridden (to test a candidate before installing it): MM_PATH, TS_PATH, MM_REF_PATH.
+Paths can be overridden (to test a candidate before installing it): MM_PATH, TS_PATH, MM_REF_PATH, and MASQ_SRC
+(the workspace src the defaults and the motor_model.yaml / safety_core come from; default ~/ros2_ws/src).
 
   A  7.5 rad/s wheel, no load, rigid servo: stop time / distance / decel in DRIVE (target 0) vs BRAKE vs DISABLE,
      against the closed-form solutions of J dw/dt = -b w - a J (hand calcs in expected()).
   B  stall at the wall -> the board's own I2t trips -> BRAKE -> I2t below the re-arm level (1.0) within ~2 s, and
      CLEAR_FAULTS then re-arms the board.
   C  mode mapping of the board model (cause -> DRIVE / BRAKE / DISABLE), as in safety_core.cpp / main.cpp.
-  D  bit-identity: the MotorModel node without the mode topic, and with it always 'DRIVE', publishes exactly what
-     motor_model.py.pre_brake publishes on a scripted input sequence (straight, arc -> ratio caps, reversal, kerb).
+  D  identity: the MotorModel node without the mode topic, and with it always 'DRIVE', publishes exactly what
+     motor_model.py.pre_brake publishes on a scripted input sequence (straight, arc -> ratio caps, reversal, kerb)
+     until the first braking event (arc start, 3 s), close after it (currents are feasible + counted in plugging).
   E  teensy_sim node: suite events -> output mode, and the heartbeat 'status' / '<wheel>.flags' bits it reports.
   F  board reference stage in motor_model: |target| capped at cap=, ramped at slew= (40 rad/s^2), 0 when not driven.
   G  passive load path (11 Dec T4: 11.9 rad/s 1 s after the trip): a gz-like rigid velocity joint (|effort| <= 1.5 N m)
      stalls the robot against a compliant wall, then BRAKE. The released wall preload must give only the physical
      rebound (~x wn), not the 0.3 s filtered phantom load; a constant load (slope) settles at the hand-calc speed.
+  H  DRIVE current feasible at the wheel's real speed (mix2) + plugging current (post-group-3 bundle).
+  I  standstill load (self-lock fix, Rubicon A2): a wheel the rigid servo holds at 0 shows a constraint reaction with
+     4-wheel preload; zero command -> ~0 A on flat / gravity hold current on 1.16 deg (was stall current), a command
+     breaks away (was a deadlock: never moved), slope ladder climb / hold limits unchanged (<= 0.3 deg), a real stall
+     stays stalled (no creep), steer / direction change drops the stall memory, node wiring (IMU slope, URDF mass).
 """
 import importlib.util
 import json
@@ -28,11 +35,12 @@ import unittest
 import yaml
 
 HOME = os.path.expanduser('~')
-MM_PATH = os.environ.get('MM_PATH', f'{HOME}/ros2_ws/src/swerve_sim_env/scripts/roboterrain/motor_model.py')
+SRC = os.path.expanduser(os.environ.get('MASQ_SRC', f'{HOME}/ros2_ws/src'))
+MM_PATH = os.environ.get('MM_PATH', f'{SRC}/swerve_sim_env/scripts/roboterrain/motor_model.py')
 MM_REF_PATH = os.environ.get('MM_REF_PATH', f'{HOME}/swerve_metrics/masqiller_tests/results/motor_model.py.pre_brake')
-TS_PATH = os.environ.get('TS_PATH', f'{HOME}/ros2_ws/src/masqiller_safety/scripts/teensy_sim.py')
-CFG = f'{HOME}/ros2_ws/src/swerve_sim_env/config/masqiller_models/motor_model.yaml'
-sys.path.insert(0, f'{HOME}/ros2_ws/src/masqiller_safety/scripts')     # safety_core for teensy_sim
+TS_PATH = os.environ.get('TS_PATH', f'{SRC}/masqiller_safety/scripts/teensy_sim.py')
+CFG = f'{SRC}/swerve_sim_env/config/masqiller_models/motor_model.yaml'
+sys.path.insert(0, f'{SRC}/masqiller_safety/scripts')     # safety_core for teensy_sim
 
 
 def load(name, path):
@@ -243,11 +251,14 @@ class D_BitIdentity(unittest.TestCase):
             rclpy.init(args=['--ros-args', '-p', f'config:={CFG}', '--log-level', 'error'])
         cls.ref_mod = load('mm_ref', MM_REF_PATH)
 
-    def run_node(self, mod, feed_mode=None):
+    def run_node(self, mod, feed_mode=None, sl=False):
         from rclpy.time import Time
         from sensor_msgs.msg import JointState
         from std_msgs.msg import String
         n = mod.MotorModel()
+        if hasattr(n, 'sl_on'):        # standstill_load: 'reaction' for the identity (the fix is class I)
+            n.sl_on = sl
+            for mo in n.m: mo.sl_on = sl
         T = [1_000_000_000]
         clock = types.SimpleNamespace(now=lambda: Time(nanoseconds=T[0]))
         n.get_clock = lambda: clock
@@ -295,25 +306,41 @@ class D_BitIdentity(unittest.TestCase):
         n_w = sum(1 for r in ref if r[0] == 'w')
         print(f'  {len(ref)} messages ({n_w} wheel commands) compared')
         self.assertGreater(n_w, 1400)
-        # no mode topic: the wheel commands are bit-identical (== on every float). Since the 11 Dec mix2 fix (H below)
-        # the motor current is kept electrically feasible, so in the reversal / random parts the reference drew a
-        # phantom current: battery and current diagnostics may differ there, but only by LESS battery draw.
+        # no mode topic: the wheel commands are bit-identical (== on every float) until the battery paths part.
+        # The current only reaches the wheel dynamics through the battery voltage. Two current changes since the
+        # reference: the 11 Dec mix2 fix (H below) keeps the current electrically feasible, so in the reversal /
+        # random parts the reference drew a phantom current (its battery sags far more); and the plugging fix
+        # (post-group-3 bundle, bms_cut_audit.md) no longer caps braking / back-driven currents at the forward-motoring
+        # torque bound, so from the first braking event (arc start, 3 s: two wheels slow from 6 to 4 rad/s) the new
+        # model draws the plugging current the reference hid (here <= 0.11 mV of pack sag, |dw| <= 0.0011 rad/s).
         wo = lambda rec: [r for r in rec if r[0] == 'w']                                  # noqa: E731
         bo = lambda rec: [r for r in rec if r[0] == 'b']                                  # noqa: E731
-        # the battery voltage feeds the motor speed, so once the reference's phantom draw has sagged its battery the
-        # commands drift apart slightly: bit-identical through straight / arc / stop / reverse (first 1000), close after
-        self.assertEqual(wo(ref)[:1000], wo(new)[:1000])
+        self.assertEqual(wo(ref)[:300], wo(new)[:300])       # straight: bit-identical up to the first braking
         self.assertEqual(len(wo(ref)), len(wo(new)))
         for a, b in zip(wo(ref), wo(new)):
             for x, y in zip(a[1], b[1]):
                 self.assertLess(abs(x - y), 0.05 + 0.02 * abs(x))
         self.assertEqual(len(bo(ref)), len(bo(new)))
-        for a, b in zip(bo(ref), bo(new)):
-            self.assertGreaterEqual(b[1], a[1] - 1e-9)       # voltage never lower than the reference's
+        dv = [b[1] - a[1] for a, b in zip(bo(ref), bo(new))]
+        print(f'  pack voltage new - reference: min {1e3 * min(dv):+.3f} mV (plugging counted), '
+              f'max {1e3 * max(dv):+.1f} mV (reference phantom)')
+        self.assertGreaterEqual(min(dv), -1e-3)              # extra plugging draw: < 1 mV of pack sag
+        self.assertGreater(max(dv), 0.05)                    # the reference's phantom sag is still avoided
         self.assertEqual(strip(new), strip(new_drive))       # always DRIVE: bit-identical to no topic (+ board_mode key)
         self.assertTrue(any(r[0] == 's' and 'board_mode' in r[1] for r in new_drive))
         brk = self.run_node(mm, feed_mode='BRAKE')
         self.assertNotEqual(strip(ref), strip(brk))          # sanity: the mode input is live
+        # standstill_load motion (the default; its physics is class I) on the same script: it changes only what a HELD
+        # wheel uses as load, and this script's efforts are noise (no inertial share, no physics), so it is held to a
+        # sanity band only: the old path let the held noise (+0.1 N m) and the decaying commanded deceleration assist
+        # the reverse start at 7 s (up to ~1.8 rad/s faster ramp) and the random part (12-15 s) inherit the kerb load
+        sl = wo(self.run_node(mm, sl=True))
+        self.assertEqual(len(sl), len(wo(ref)))
+        dd = [max(abs(x - y) for x, y in zip(a[1], b[1])) for a, b in zip(wo(ref), sl)]
+        print(f'  standstill_load motion vs reference: max |dw| {max(dd):.2f} rad/s (straight 0-3 s: '
+              f'{max(dd[:300]):.3f}, kerb 10-12 s: {max(dd[1000:1200]):.3f})')
+        self.assertTrue(all(math.isfinite(x) and abs(x) <= 8.05 for b in sl for x in b[1]))
+        self.assertLess(max(dd[:300]), 0.3)                  # straight start: only the held first sample differs
 
 
 class E_TeensySimNode(unittest.TestCase):
@@ -457,17 +484,24 @@ class H_CurrentFeasible(unittest.TestCase):
     |Ko w + i R| <= V, so a wheel's battery power is <= V ilim / eta_d. The reference (pre_brake) asked up to the
     2 A limit at ~23.6 V terminal voltage when a wheel turned against its request (reverse motoring): ~52 W per wheel
     on a 12.3 V pack, which pulled the battery model under its cut-off and latched the BMS off."""
-    def sweep(self, mod, n=1500):
+    def sweep(self, mod, n=1500, plug=None):
+        """worst terminal-voltage excess (V) and wheel battery power (W). The bound uses the resistance the step
+        itself used (R(T) is updated after the current: with the plugging currents the heating of one 10 ms step
+        moves R by up to ~25 mV x i). plug: list that collects (stall power V^2/R, battery power) per sample."""
         cfg, c, var = yaml_cfg()
         rnd = random.Random(3); worst_v = 0.0; worst_p = 0.0
         for _ in range(n):
             m = mod.Motor(var, c, DT)
             for _ in range(20):
                 req = rnd.uniform(-40, 40); wm = rnd.choice([rnd.uniform(-40, 40), rnd.uniform(-300, 300)])
-                m.filt(DT, rnd.uniform(-5, 5)); m.step(DT, req, wm, V_BATT)
+                m.filt(DT, rnd.uniform(-5, 5))
                 Rm, R, Ko = m.consts()
-                worst_v = max(worst_v, abs(Ko * wm + m.i * R) - max(V_BATT - m.drop - m.vb, 0.0))
+                m.step(DT, req, wm, V_BATT)
+                Vd = max(V_BATT - m.drop - m.vb, 0.0)
+                worst_v = max(worst_v, abs(Ko * wm + m.i * R) - Vd)
                 worst_p = max(worst_p, m.p_batt)
+                if plug is not None:
+                    plug.append((Vd * Vd / R, m.p_batt))
         return worst_v, worst_p
 
     def test_terminal_voltage_within_supply(self):
@@ -475,13 +509,183 @@ class H_CurrentFeasible(unittest.TestCase):
         dv, p = self.sweep(mm)
         pmax = V_BATT * c.get('current_limit_a', 2.5) / c.get('driver_efficiency', 0.95)
         print(f'  feasible current: max terminal excess {dv:+.2e} V, max wheel battery power {p:.1f} W (bound {pmax:.1f})')
-        self.assertLessEqual(dv, 1e-3)                       # R(T) is updated after the current: < 1 mV
+        self.assertLessEqual(dv, 1e-9)                       # with the R the step used: exact
         self.assertLessEqual(p, pmax + 1e-6)
+
+    def test_plugging_current(self):
+        """post-group-3 bundle (bms_cut_audit.md): braking / back-driven, a real bridge drives up to the feasible
+        bound (V + Ko|w|) / R (capped at the driver limit), and the pack then supplies more than the stall power
+        V^2 / R. The former torque clip held these currents at ~eta i_rm / ~eta^2 i_fm: never above the stall power
+        (sweep: 16.0 W max). The bound itself is test_terminal_voltage_within_supply."""
+        eta_d = yaml_cfg()[1].get('driver_efficiency', 0.95)
+        plug = []
+        self.sweep(mm, n=400, plug=plug)
+        p_stall = max(p[0] for p in plug) / eta_d
+        n_above = sum(1 for p in plug if p[1] > p_stall + 1.0)
+        print(f'  plugging: {n_above} of {len(plug)} samples above the stall power {p_stall:.1f} W '
+              f'(max {max(p[1] for p in plug):.1f} W)')
+        self.assertGreater(n_above, 0)
 
     def test_reference_had_phantom_power(self):
         dv, p = self.sweep(load('mm_ref_h', MM_REF_PATH), n=300)
         print(f'  reference: terminal excess {dv:+.1f} V, wheel battery power {p:.1f} W')
         self.assertGreater(dv, 5.0)
+
+
+def held_plant(segs, grade_deg=0.0, P0=(0.0,) * 4, delta=0.002, mode='motion', imu=True, var=None, V=V_BATT,
+               gz_ratio=0.5):
+    """4 wheels, straight, the node's DRIVE common-load path (filt with w_meas / request, mean load, step), plant at
+    1 kHz: rigid velocity joint (|effort| <= 1.5 N m), no slip, slope load tg (+ = against forward) and a per-wheel
+    preload P0 that the rigid servos hold at standstill and that is released by delta (m) of travel (the wind-up of
+    four velocity-held wheels on a rigid chassis; Rubicon A2: +0.08 / 0.16 / 0.14 / 0.08 N m held, gravity -0.03).
+    The joint effort shows the external torque + gz_ratio of the vehicle's inertial torque. segs: (seconds, request
+    rad/s). Returns rows (t, req, w, x, [i], tau_L, tau_av) and the motors."""
+    cfg, c, v0 = yaml_cfg()
+    c = dict(c, standstill_load=mode)
+    ms = [mm.Motor(var or v0, c, DT) for _ in range(4)]
+    r = c.get('wheel_radius', 0.04); m = c.get('vehicle_mass_kg', 14.96); Jv = m * r * r / 4
+    Je = c.get('wheel_inertia', 1.45e-4) + Jv
+    tg = m / 4 * 9.81 * r * math.sin(math.radians(grade_deg))
+    w = x = t = 0.0; e_rep = [tg + p for p in P0]; rows = []
+    for dur, req in segs:
+        for _ in range(int(round(dur / DT))):
+            for mo, e in zip(ms, e_rep):
+                mo.g_static = tg if imu else 0.0
+                mo.filt(DT, e, w, req)
+            cm = sum(mo.direction(req) * (mo.eff_f + mo.grav) for mo in ms) / 4
+            cmd = [mo.step(DT, req, w, V, cm) for mo in ms][0]
+            es = [0.0] * 4; acc = 0.0
+            for _ in range(10):
+                rel = max(0.0, 1 - abs(x) / delta) if delta > 0 else 0.0
+                ext = [tg + p * rel for p in P0]; me = sum(ext) / 4
+                e = max(-1.5, min(1.5, Je * (cmd - w) / 0.001 + me)); a = (e - me) / Je
+                w += a * 0.001; x += w * r * 0.001; acc += a / 10
+                for k in range(4): es[k] += (e - me + ext[k]) / 10
+            e_rep = [v - (1 - gz_ratio) * Jv * acc for v in es]
+            t += DT; rows.append((t, req, w, x, [mo.i for mo in ms], ms[0].tau_L, ms[0].tau_av))
+    return rows, ms
+
+
+A2_PRELOAD = (0.13, 0.21, 0.19, 0.13)       # held reaction on -1.16 deg: mean 0.135 N m > the ~0.118 available
+
+
+class I_StandstillLoad(unittest.TestCase):
+    def test_zero_command_current(self):
+        m = motor(); Rm, R, Ko = m.consts()
+        K = m.c.get('vehicle_mass_kg', 14.96) / 4 * 9.81 * m.c.get('wheel_radius', 0.04)
+        for grade in (0.0, -1.16):
+            res = {}
+            for mode in ('reaction', 'motion'):
+                rows, _ = held_plant([(2.0, 0.0)], grade, A2_PRELOAD, mode=mode)
+                res[mode] = sum(sum(abs(i) for i in rw[4]) / 4 for rw in rows[-50:]) / 50
+            hold = K * abs(math.sin(math.radians(grade))) / (Ko * m.eta)   # gravity share, the step() convention
+            print(f'  {grade:+.2f} deg, preload {sum(A2_PRELOAD) / 4:.3f} N m, zero command: |I| reaction '
+                  f'{res["reaction"]:.3f} A, motion {res["motion"]:.3f} A (gravity hold {hold:.3f} A)')
+            self.assertGreater(res['reaction'], 1.0)                  # the bug: stall current at zero command
+            self.assertAlmostEqual(res['motion'], hold, delta=0.02)   # flat: 0 A
+            self.assertLess(res['motion'], 0.4)
+
+    def test_breakaway_with_preload(self):
+        for mode, imu in (('reaction', True), ('motion', True), ('motion', False)):
+            rows, _ = held_plant([(1.0, 0.0), (3.0, 5.0)], -1.16, A2_PRELOAD, mode=mode, imu=imu)
+            print(f'  vx 0.2 on -1.16 deg with preload, {mode} imu={imu}: {rows[-1][3]:.3f} m, w {rows[-1][2]:.2f}')
+            if mode == 'reaction':
+                self.assertLess(rows[-1][3], 0.005)                   # the deadlock (A2: 0.00 m)
+            else:
+                self.assertGreater(rows[-1][3], 0.45)                 # breaks away, cruises at the request
+                self.assertAlmostEqual(rows[-1][2], 5.0, delta=0.05)
+
+    def test_slope_limits_unchanged(self):
+        """slope ladder (start held 1 s, then 0.1 m/s uphill): the max grade that still reaches 0.1 m/s and the max
+        grade that moves at all, motion vs reaction (<= 0.3 deg) and vs the steady-line hand calc (<= 0.5 deg)"""
+        cfg, c, _ = yaml_cfg()
+
+        def limit(pred, lo=0.0, hi=15.0):
+            for _ in range(14):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if pred(mid) else (lo, mid)
+            return lo
+        for vn in ('jgb37_520_12v_330rpm', 'jgb37_520_12v_330rpm_eta06'):
+            var = cfg['variants'][vn]; m = mm.Motor(var, c, DT); Rm, R, Ko = m.consts()
+            K = c.get('vehicle_mass_kg', 14.96) / 4 * 9.81 * c.get('wheel_radius', 0.04)
+            hand = [math.degrees(math.asin(Ko * m.eta * ((V_BATT - Ko * w) / R - m.I0) / K)) for w in (2.5, 0.0)]
+            lim = {}
+            for mode, imu in (('reaction', True), ('motion', True), ('motion', False)):
+                run = lambda g: held_plant([(1.0, 0.0), (6.0, 2.5)], g, mode=mode, imu=imu, var=var)[0]  # noqa: E731
+                lim[(mode, imu)] = (limit(lambda g: sum(rw[2] for rw in run(g)[-100:]) / 100 >= 2.45),
+                                    limit(lambda g: run(g)[-1][2] > 0.05))
+            print(f'  {vn}: climb@0.1 m/s / moves  hand {hand[0]:.2f} / {hand[1]:.2f}, ' +
+                  ', '.join(f'{md}{"" if imu else " no-IMU"} {a:.2f} / {b:.2f}' for (md, imu), (a, b) in lim.items()))
+            for key in (('motion', True), ('motion', False)):
+                for j in (0, 1):
+                    self.assertAlmostEqual(lim[key][j], lim[('reaction', True)][j], delta=0.3)
+                    self.assertAlmostEqual(lim[key][j], hand[j], delta=0.5)
+
+    def test_real_stall_stays(self):
+        """too steep (hold + 0.5 deg), no IMU (worst case: the first start does not know the slope): one short lurch,
+        then the motion load keeps it stalled at stall current, no creep cycle"""
+        rows, _ = held_plant([(1.0, 0.0), (12.0, 2.5)], 4.9, mode='motion', imu=False)
+        x3 = [rw[3] for rw in rows if rw[0] <= 4.0 + 1e-9][-1]
+        print(f'  4.9 deg no IMU: lurch {x3 * 100:.1f} cm, then {(rows[-1][3] - x3) * 1e3:.2f} mm in 9 s, '
+              f'|I| {abs(rows[-1][4][0]):.2f} A')
+        self.assertLess(x3, 0.15)
+        self.assertLess(abs(rows[-1][3] - x3), 1e-3)
+        self.assertGreater(abs(rows[-1][4][0]), 1.0)
+        rows, _ = held_plant([(1.0, 0.0), (6.0, 2.5)], 4.9, mode='motion', imu=True)
+        self.assertLess(rows[-1][3], 0.002)                          # with the IMU slope: no lurch at all
+
+    def test_memory_released(self):
+        """the stall memory applies only to the same request direction and steer angle; zero request -> static"""
+        m = motor(); m.filt(DT, 0.0, 0.0, 0.0)
+        m.mv = (0.5, 0.0, 1.0, 0.0); m.g_static = 0.02
+        m.filt(DT, 0.9, 0.0, 3.0); self.assertEqual(m.eff_f, 0.5)            # same direction / steer: the stall load
+        m.filt(DT, 0.9, 0.0, -3.0); self.assertEqual(m.eff_f, 0.02)          # reversed: static (slope) only
+        m.filt(DT, 0.9, 0.0, 0.0); self.assertEqual(m.eff_f, 0.02)           # zero request: static
+        m.steer = 0.5; m.filt(DT, 0.9, 0.0, 3.0); self.assertEqual(m.eff_f, 0.02)   # steered away
+        m.steer = 0.0; m.filt(DT, 0.9, 0.0, 3.0); self.assertEqual(m.eff_f, 0.5)
+        m.filt(DT, 0.9, 1.0, 3.0); self.assertNotEqual(m.eff_f, 0.5)        # turning: the effort is a load again
+
+    def test_node_wiring(self):
+        """MotorModel node: IMU slope (URDF mass), steer from /joint_states, held reaction ignored, breakaway"""
+        import rclpy
+        from rclpy.time import Time
+        from sensor_msgs.msg import Imu, JointState
+        from std_msgs.msg import String
+        if not rclpy.ok():
+            rclpy.init(args=['--ros-args', '-p', f'config:={CFG}', '--log-level', 'error'])
+        n = mm.MotorModel()
+        self.assertTrue(n.sl_on)
+        T = [1_000_000_000]
+        clock = types.SimpleNamespace(now=lambda: Time(nanoseconds=T[0]))
+        n.get_clock = lambda: clock
+        out = [[0.0] * 4]; st = []
+        n.pub.publish = lambda msg: out.append(list(msg.data))
+        n.pub_b.publish = lambda msg: None
+        n.pub_s.publish = lambda msg: st.append(json.loads(msg.data))
+        n.on_urdf(String(data='<robot><link name="a"><inertial><mass value="15.587"/></inertial></link></robot>'))
+        self.assertAlmostEqual(n.mass, 15.587)
+        th = math.radians(1.16) / 2                     # nose down 1.16 deg (A2): gravity pulls forward
+        imu = Imu(); imu.orientation.w = math.cos(th); imu.orientation.y = math.sin(th)
+        names = n.W + n.ST + n.LI + n.WI
+        w = 0.0
+        for k in range(300):                            # 1 s zero command, then vx 0.2 (5 rad/s)
+            req = 0.0 if k < 100 else 5.0
+            n.on_cmd(types.SimpleNamespace(data=[req] * 4)); n.on_imu(imu)
+            moving = abs(w) > 0.05
+            eff = [0.0] * 4 if moving else [-0.03 + p for p in A2_PRELOAD]
+            n.on_js(JointState(name=names, position=[0.0] * len(names), velocity=[w] * 4 + [0.0] * (len(names) - 4),
+                               effort=eff + [0.0] * (len(names) - 4)))
+            T[0] += 10_000_000; n.step()
+            w = out[-1][0]                              # rigid servo: the wheel turns at the model's command
+            if k == 99:
+                i0 = st[-1]['i_motor']
+        g = 15.587 / 4 * 9.81 * 0.04 * math.sin(math.radians(1.16))
+        print(f'  node: g_static {n.m[0].g_static:+.4f} N m (URDF mass: {-g:+.4f}), zero-command I {i0}, '
+              f'cmd after 2 s {out[-1][0]:.2f} rad/s')
+        self.assertAlmostEqual(n.m[0].g_static, -g, delta=2e-4)
+        self.assertTrue(all(abs(i) < 0.4 for i in i0))
+        self.assertAlmostEqual(out[-1][0], 5.0, delta=0.05)
+        n.destroy_node()
 
 
 if __name__ == '__main__':

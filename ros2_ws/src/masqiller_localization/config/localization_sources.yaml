@@ -4,6 +4,8 @@
 imu_fusion:
   ros__parameters:
     out_topic: /imu/data_fused
+    # gyro bias (ZARU): learn only while the wheel odometry says the robot stands still (03_gyro_bias.patch)
+    still_twist_topic: /odom
 
 slip_odometry:
   ros__parameters:
@@ -19,6 +21,8 @@ slip_odometry:
 lidar_odometry:
   ros__parameters:
     out_topic: /lidar_odom
+    lidar_odom_frame: odom         # patch 05: ekf_fused.yaml fuses the LO pose absolutely, so it is published in odom
+    init_pose_topic: ''            # EKF output to start the LO pose from (fused_localization sets /odometry/filtered)
     scan_topic: /scan
     twist_topic: /odom_slip
     imu_topic: /imu/data_fused

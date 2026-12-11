@@ -2,7 +2,8 @@
 
 Port of the A7-validated model (~/swerve_metrics/masqiller_tests/a7/cog.py; sim tilt test within 0.6 deg in 18/18
 cases): FK over every link inertial (mimic joints applied when the URDF carries them, else from a second URDF),
-suspension springs read from the URDF's <gazebo> springStiffness / springReference (uphill springs at free hang,
+suspension springs read from the URDF's <gazebo> springStiffness / springReference, or the explicit spring-damper
+(JointPositionController p_gain / initial_position on the suspension joint, 11 Dec 2026) (uphill springs at free hang,
 downhill springs sharing the load, clamped to the joint limits), contact on the wheel mid-plane (a real rounded tyre;
 the conservative "springs, centre contact" column of A7). numpy only.
 
@@ -70,6 +71,21 @@ class TipModel:
             if ref.endswith('_suspension_joint') and gz.find('springStiffness') is not None:
                 self.k[ref] = float(gz.find('springStiffness').text)
                 self.s_ref[ref] = float(gz.find('springReference').text) if gz.find('springReference') is not None else 0.0
+            # explicit spring-damper (spring-load audit 11 Dec 2026): a JointPositionController in force mode on the
+            # suspension joint, p_gain = K, target = free position q_ref of the SPRUNG load. _s() takes the whole
+            # corner load, so the unsprung mass below the joint (wheel + carrier) is moved into the reference:
+            # K (s - s_ref) = load  <=>  K (s - q_ref) = load - m_u g
+            for pl in gz.findall('plugin'):
+                jn = (pl.findtext('joint_name') or '').strip()
+                if not (jn.endswith('_suspension_joint') and 'JointPositionController' in (pl.get('name') or '')):
+                    continue
+                if (pl.findtext('use_velocity_commands') or 'false').strip().lower() == 'true':
+                    continue
+                k = float(pl.findtext('p_gain') or 0.0)
+                if k <= 0.0:
+                    continue
+                self.k[jn] = k
+                self.s_ref[jn] = float(pl.findtext('initial_position') or 0.0) - self._mass_below(root, jn) * G / k
         self.sprung = all(self.joints.get(f'{c}_suspension_joint', {}).get('type') == 'prismatic' and
                           f'{c}_suspension_joint' in self.k for c in CORNERS)
         if wheel_radius is None:
@@ -80,6 +96,18 @@ class TipModel:
                     if cyl is not None:
                         wheel_radius = float(cyl.get('radius'))
         self.r_w = wheel_radius
+
+    def _mass_below(self, root, joint):
+        """mass (kg) of every link below `joint` (its child link and that link's subtree)"""
+        kids = {}
+        for j in root.findall('joint'):
+            kids.setdefault(j.find('parent').get('link'), []).append(j.find('child').get('link'))
+        stack, m = [self.joints[joint]['child']] if joint in self.joints else [], 0.0
+        while stack:
+            ln = stack.pop()
+            m += self.links.get(ln, (0.0, None))[0]
+            stack += kids.get(ln, [])
+        return m
 
     @staticmethod
     def _mimics(root):

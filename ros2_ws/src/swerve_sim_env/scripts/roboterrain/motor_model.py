@@ -47,6 +47,24 @@ preload for ~0.3 s (0.26 N m s of phantom impulse) and spun the braked wheels ba
 1 s after the trip, robot driven ~0.8 m off the wall). A passive wheel is moved only by the load present now, against
 dynamic braking + friction; the steady state (a slope in BRAKE) is unchanged. The DRIVE path is untouched.
 
+Standstill load (self-lock fix, 11 Dec 2026; yaml standstill_load: motion, default; 'reaction' = the old path). A wheel
+the model commands to ~0 and that does not turn (|w_out|, |w_meas| < hold_speed_eps) is HELD by the rigid sim velocity
+servo; its joint effort is then a constraint reaction, which on uneven ground includes the preload of four
+velocity-held wheels on one rigid chassis. The old path filtered that reaction as the load: Rubicon A2 (1.2 deg, nose
+down: gravity asks -0.03 N m per wheel) read +0.115 N m on every wheel > the 0.107 N m available at stall, so w_max 0,
+the request was never passed on (wmot 0 for 3 s of vx 0.2), the reaction stayed, and every wheel drew stall current
+(1.14 A) at ZERO command. A real motor applies its torque and the wheel turns if that beats the real resistance; the
+preload of a compliant real chassis never builds up beyond what the motors can hold. Held, the DRIVE load is now:
+  - request != 0 in the direction and at the steer angle (hold_steer_tol) of the last request-driven motion: the load
+    measured in that motion (a real stall at a kerb / too steep a slope stays stalled: no creep cycle);
+  - otherwise (zero request, first start, direction or steer changed): the static load only, the slope torque
+    (m/4) g r (slope along the wheel) from the /imu/data attitude (gravity_imu_topic; 0 without an IMU; with
+    gravity_feedforward it is in grav already). Zero command on flat ground -> 0 A; on a slope the active hold
+    current of the firmware's speed PI (gravity share, same current convention as before).
+The reaction is not used, so breakaway is decided by the motion: once the wheel turns, the measured effort is the real
+load (preload released) and the usual 0.3 s path limits it. Moving wheels, the passive (BRAKE / DISABLE) path, the
+current clamp, plugging and the battery model are unchanged; with no hold the output is bit-identical to 'reaction'.
+
 Model (per wheel, gearbox-output quantities; N ratio, eta gearbox efficiency, T winding temperature)
   R(T)  = R25 (1 + a_cu (T - 25)) + R_driver         Kt(T) = Kt25 (1 + a_mag (T - 25)),  Ko = Kt N
   steady line:   w_max(tau, V) = (V - (I0 + tau / (Ko eta)) R) / Ko  =  w0(V) (1 - tau / tau_stall(V))
@@ -135,6 +153,15 @@ class Motor:
         self.tfp = float(c.get('passive_effort_filter_s', 0.0))    # BRAKE / DISABLE load path (module doc)
         self.eff_p = 0.0; self.acc_p = 0.0
         self.grav = 0.0        # gravity_feedforward: this wheel's slope torque (N m, + = wheel-forward needed), unfiltered
+        # standstill load (self-lock fix, module doc): 'motion' (default) = a held wheel's constraint reaction is not
+        # used as load; 'reaction' = the old behaviour (the reaction is filtered like any effort)
+        self.sl_on = str(c.get('standstill_load', 'motion')) == 'motion'
+        self.hold_eps = float(c.get('hold_speed_eps', 0.05))      # rad/s: |w_meas| and |w_out| below = held
+        self.steer_tol = float(c.get('hold_steer_tol', 0.15))     # rad: steer change that makes a motion load stale
+        self.g_static = 0.0    # slope torque from the IMU attitude (node, every step; 0 without IMU)
+        self.steer = 0.0       # this module's steer angle (node, every step)
+        self.mv = None         # (eff_f, acc_f, direction, steer) of the last sample driven by a request
+        self.held = False
         self.acc_hist = deque([0.0] * max(int(c.get('effort_delay_steps', 2)), 1), maxlen=max(int(c.get('effort_delay_steps', 2)), 1))
         self.i = 0.0; self.tau_L = 0.0; self.tau_av = 0.0; self.w_line = 0.0; self.p_batt = 0.0; self.p_cu = 0.0
         self.limited = False
@@ -158,17 +185,34 @@ class Motor:
                     J_tot=round(self.Jtot, 6), J_rotor_out=round(self.Jrot, 6),
                     tau_mech_s=round(self.Jtot * w0 / ts, 3), tau_mech_noload_s=round((self.Jrot + self.Jw) * w0 / ts, 3))
 
-    def filt(self, dt, eff):
-        """Low-pass the measured joint effort and (equally) the commanded acceleration it contains."""
+    def filt(self, dt, eff, w_meas=None, req=None):
+        """Low-pass the measured joint effort and (equally) the commanded acceleration it contains.
+        w_meas / req (the node passes both; None = the old reaction path, e.g. unit tests): the standstill-load rule
+        of the module doc for the DRIVE load (eff_f / acc_f). The passive load (eff_p / acc_p) is never changed."""
         cl = self.c.get('effort_clip', 3.0); a = dt / (self.tf + dt)
         e = self.c.get('effort_sign', 1.0) * self.c.get('effort_scale', 1.0) * eff
-        self.eff_f += a * (max(-cl, min(cl, e)) - self.grav - self.eff_f)   # grav 0 unless gravity_feedforward
-        self.acc_f += a * (self.acc_hist[0] - self.acc_f)
         # the passive (BRAKE / DISABLE) load path: same input, passive_effort_filter_s (0 = unfiltered); not read by
         # the DRIVE path
         ap = dt / (self.tfp + dt)
         self.eff_p += ap * (max(-cl, min(cl, e)) - self.grav - self.eff_p)
         self.acc_p += ap * (self.acc_hist[0] - self.acc_p)
+        if self.sl_on and w_meas is not None and req is not None:
+            # held: the rigid sim servo keeps the wheel at the ~0 speed the model commanded, so its effort is a
+            # constraint reaction (incl. the preload of four velocity-held wheels on a rigid chassis), not a load
+            self.held = abs(w_meas) < self.hold_eps and abs(self.w_out) < self.hold_eps
+            if self.held:
+                s = self.direction(req); mv = self.mv
+                if abs(req) > 1e-6 and mv is not None and mv[2] == s and abs(self.steer - mv[3]) <= self.steer_tol:
+                    self.eff_f, self.acc_f = mv[0], mv[1]        # the load last measured driving this way: a real
+                    return                                       # stall stays a stall (no creep cycle)
+                # zero request, or no fresh motion load: the static load only (slope from the IMU attitude; with
+                # gravity_feedforward it is already in grav, so the filtered residual is 0)
+                self.eff_f, self.acc_f = (0.0 if self.c.get('gravity_feedforward', False) else self.g_static), 0.0
+                return
+        self.eff_f += a * (max(-cl, min(cl, e)) - self.grav - self.eff_f)   # grav 0 unless gravity_feedforward
+        self.acc_f += a * (self.acc_hist[0] - self.acc_f)
+        if self.sl_on and req is not None and abs(req) > 1e-6:
+            self.mv = (self.eff_f, self.acc_f, self.direction(req), self.steer)
 
     def direction(self, req):
         w = self.w_c if self.w_c is not None else 0.0
@@ -265,15 +309,19 @@ class Motor:
         # (acceleration of the model's own torque balance only: a jump of the state to the wheel's real speed, e.g. a
         # wheel stopped dead by the kerb, is the obstacle's doing, not motor torque)
         tau_m = self.tau_L + self.Jtot * s * acc_dyn
-        # bounded by what the motor can make at the wheel's real speed (full forward / full reverse drive)
+        # bounded by what the bridge can drive at the wheel's real speed (full forward / full reverse drive): the
+        # current clamp below. (11 Dec, bms audit: the former torque clip here, tau in [Ko (i_rm - fr), Ko eta (i_fm -
+        # fr)], used the forward-motoring conversion in every quadrant: back-driven (plugging, wheel turning against
+        # the request) it capped the current at ~eta^2 i_fm = 0.09 x the real (V + Ko|w|) / R, in regenerative braking
+        # at ~eta i_rm, and in reverse motoring it allowed 1/eta x too much (the mix2 phantom). Where it was right
+        # (forward motoring) it equals the current clamp exactly. Wheel dynamics do not use tau_m: currents only.)
         i_fm = max(-self.ilim, min(self.ilim, (V - Ko * wm) / R)); i_rm = max(-self.ilim, min(self.ilim, (-V - Ko * wm) / R))
-        t_hi = Ko * self.eta * (i_fm - fr(wm)); t_lo = -Ko * (-i_rm + fr(wm))
-        tau_m = s * max(t_lo, min(t_hi, s * tau_m))
         drive = tau_m * w_meas >= 0 or abs(w_meas) < 0.3    # stalled / creeping: motoring (stall current)
         i = fr(w_meas) + (tau_m / (Ko * self.eta) if drive else tau_m * self.eta / Ko)
         # 11 Dec (mix2 dead drive): the current must be one the bridge can drive at the wheel's real speed, i.e. the
-        # terminal voltage Ko w + i R stays within +-V: i in [i_rm, i_fm] (direction frame). t_lo above is the
-        # no-gearbox-loss braking bound; when the wheel turns against the request it is reverse MOTORING, and
+        # terminal voltage Ko w + i R stays within +-V: i in [i_rm, i_fm] (direction frame). Back-driven (plugging)
+        # that allows up to (V + Ko|w|) / R > V / R (capped at the driver limit), as a real bridge does. The old t_lo
+        # bound was the no-gearbox-loss braking bound; when the wheel turns against the request it is reverse MOTORING, and
         # tau / (Ko eta) then asked up to the driver's current limit at a terminal voltage far above the pack (offline
         # sweep, vnh5019 preset: up to ~190 W battery power per wheel and +78 V terminal excess at wheel-speed spikes,
         # vs <= 16 W feasible). That phantom load (~400 W for 1 s is enough) pulled the battery model under its
@@ -379,8 +427,11 @@ class MotorModel(Node):
         # (m/4) g r (slope along each wheel's rolling direction, from the /imu/data attitude) is added unfiltered;
         # only the residual (rolling resistance + servo fight) goes through the filter. No IMU for 0.5 s -> 0.
         self.gff = bool(c.get('gravity_feedforward', False)); self.q = None; self.q_t = None
-        if self.gff:
+        # standstill_load motion (module doc) also needs the slope torque (the static load of a held wheel)
+        self.sl_on = str(c.get('standstill_load', 'motion')) == 'motion'
+        if self.gff or self.sl_on:
             self.create_subscription(Imu, c.get('gravity_imu_topic', '/imu/data'), self.on_imu, 20)
+        if self.gff:
             self.get_logger().info('gravity feedforward on (slope load unfiltered)')
         if c.get('vehicle_mass_from_urdf', True):    # includes the payload_kg box the spawn launch adds
             self.create_subscription(String, '/robot_description', self.on_urdf,
@@ -479,9 +530,15 @@ class MotorModel(Node):
             self.q = (o.x, o.y, o.z, o.w); self.q_t = self.get_clock().now().nanoseconds * 1e-9
 
     def gravity_torques(self, now):
+        """gravity_feedforward: slope_torques, else 0"""
+        return self.slope_torques(now) if self.gff else [0.0] * 4
+
+    def slope_torques(self, now):
         """per wheel: torque the wheel must give (wheel-forward +) to hold the chassis against gravity along its
-        rolling direction u = (cos d, sin d) in base_link, d = steer joint angle (sim steer offsets are 0)."""
-        if not self.gff or self.q is None or now - self.q_t > 0.5:
+        rolling direction u = (cos d, sin d) in base_link, d = steer joint angle (sim steer offsets are 0). Mass: the
+        URDF total (vehicle_mass_from_urdf: battery, electronics and payload included), else vehicle_mass_kg.
+        No IMU for 0.5 s -> 0."""
+        if self.q is None or now - self.q_t > 0.5:
             return [0.0] * 4
         x, y, z, w = self.q
         # world -z (gravity) expressed in base_link = third row of R^T scaled: R^T [0,0,-g]
@@ -557,11 +614,17 @@ class MotorModel(Node):
             if self.enabled:
                 if self.gff:
                     for m, gt in zip(self.m, self.gravity_torques(now)): m.grav = gt
-                for m, w in zip(self.m, self.W): m.filt(dt, self.g(w)[1])
                 bm = self.bm_now = self.board_modes(now)
                 if bm is None: self.bref = None
                 # board model live: its speed cap + reference ramp shape the request (absent: the host's request)
                 req = self.req if bm is None else self.board_req(dt, bm)
+                if self.sl_on:      # standstill load (module doc): needs the wheel speed, request, steer and slope
+                    for m, gs, st in zip(self.m, self.slope_torques(now), self.ST):
+                        m.g_static = gs; m.steer = self.js.get(st + '__pos', 0.0)
+                    for m, w, r in zip(self.m, self.W, req):
+                        v, e = self.g(w); m.filt(dt, e, v, r)
+                else:
+                    for m, w in zip(self.m, self.W): m.filt(dt, self.g(w)[1])
                 sg = [m.direction(r) for m, r in zip(self.m, req)]
                 if bm is not None and any(md != DRIVE for md in bm):
                     out = self.step_board(dt, V, sg, bm, req)  # board BRAKE / DISABLE (teensy_sim)

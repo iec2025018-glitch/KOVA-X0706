@@ -12,6 +12,9 @@ Needs swerve_odometry with publish_tf false (spawn arg odom_tf:=false), robot_st
                             odometry + D435i visual odometry + triple-IMU gyro (config/ekf_fused.yaml there);
                             fused_sources:=slip,lidar,visual picks a subset, fused_depth_topic overrides the depth
                             image (sim with sensor noise: /camera/depth/image_noisy). Default mode is unchanged.
+  gyro_bias:=true           (default) the default EKF reads /imu/data_unbiased: imu_fusion.py on the single /imu/data
+                            removes the gyro turn-on bias (boot calibration + ZARU while the wheel odometry is still);
+                            false = raw /imu/data as before (its bias goes straight into the EKF yaw)
   attitude_source:=fused    (opt-in) start /imu/attitude_fused (roll/pitch for the elevation map, proprioception,
                             reconfig, leveler, guard: same arg / env MASQILLER_ATTITUDE_SOURCE in their launches)
 """
@@ -25,6 +28,19 @@ from launch_ros.actions import LifecycleNode, Node
 
 PKG = 'masqiller_navigation'
 
+
+
+def dds_profile_actions(tag):
+    """Fast DDS large-data profile, the sim default (swerve_sim_env launch/masq_dds.py; no-op without swerve_sim_env)"""
+    try:
+        import importlib.util
+        p = os.path.join(get_package_share_directory('swerve_sim_env'), 'launch', 'masq_dds.py')
+        spec = importlib.util.spec_from_file_location('masq_dds', p)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.actions(tag)
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def default_lidar():
@@ -56,6 +72,16 @@ def setup(context):
             depth_topic=arg('fused_depth_topic') or None)
     elif arg('localization_mode') != 'default':
         raise RuntimeError(f"localization_mode:={arg('localization_mode')} unknown (default | fused)")
+    if arg('localization_mode') == 'default' and arg('gyro_bias') == 'true':
+        # robot_localization has no gyro-bias state: an uncalibrated MEMS gyro (BMI088 +-1 deg/s) goes straight
+        # into the yaw (loc dev1: -0.66 deg/s, 20 deg / 10 m). imu_fusion.py with one input removes it.
+        ekf_over['imu0'] = '/imu/data_unbiased'
+        extra_nodes = extra_nodes + [Node(
+            package='masqiller_description', executable='imu_fusion.py', name='imu_bias', output='screen',
+            parameters=[sim, {'in_topics': ['/imu/data'], 'out_topic': '/imu/data_unbiased', 'rate_hz': 100.0,
+                              'use_tf': False, 'mount_rpy': [0.0, 0.0, 0.0], 'lever_arms': [0.0, 0.0, 0.0],
+                              'still_twist_topic': '/odom'}],
+            remappings=[('/imu/consistency', '/imu/bias_consistency')])]
     elif arg('attitude_source') == 'fused':
         # opt-in: /imu/attitude_fused (triple IMU + wheel-compensated tilt) for the attitude consumers
         import sys
@@ -85,7 +111,8 @@ def setup(context):
                           parameters=[os.path.join(cfg, 'sensors.yaml'), sim],
                           remappings=[('~/obstacle_points', '/tof/obstacle_points'),
                                       ('~/cliff_points', '/tof/cliff_points')]))
-    return nodes
+    # sim default: Fast DDS large-data profile (masq_dds.py) before the nodes start; robot: see the bundle README
+    return (dds_profile_actions('localization') if arg('sim') == 'true' else []) + nodes
 
 
 def generate_launch_description():
@@ -111,6 +138,8 @@ def generate_launch_description():
         DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', 'gt'),
                               description='fused: also start the /imu/attitude_fused producer (masqiller_localization) '
                                           'in the default mode (localization_mode:=fused always runs it)'),
+        DeclareLaunchArgument('gyro_bias', default_value='true',
+                              description='default mode: EKF imu0 = /imu/data_unbiased (bias-removed /imu/data); false = raw'),
         DeclareLaunchArgument('fused_depth_topic', default_value='',
                               description='with localization_mode:=fused: depth image for visual odometry (empty = yaml)'),
         OpaqueFunction(function=setup),

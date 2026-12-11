@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fast DDS profile for large camera / point-cloud messages. Default for the sim launches since the post-group-3 bundle
+     (12 Dec 2026): sim.launch.py, spawn_masqiller.launch.py, masqiller_navigation nav/localization.launch.py (sim:=true)
+     and masqiller_description gazebo.launch.py set FASTDDS_DEFAULT_PROFILES_FILE to this installed file
+     (swerve_sim_env launch/masq_dds.py) unless it is already exported. MASQ_FASTDDS_PROFILE=off disables it,
+     MASQ_FASTDDS_PROFILE=<xml path> picks another profile. Source: masqiller_tests/loc/fastdds_large_data.xml.
+     Why (loc dev2, 11 Dec): with the default transports, 640x480 rgb8 (0.9 MB) and 32FC1 depth (1.2 MB) images on
+     best-effort (sensor-data QoS) subscriptions are fragmented into ~20 UDP datagrams; the default 512 KB shared-memory
+     segment and ~208 KB socket buffers overflow under load and whole frames are lost. visual_odometry got 93 of 1089
+     colour+depth pairs (8.5 %). Bench (2 processes + depth_noise.py, load 24 on 12 cores): 1/80 pairs default,
+     80/80 with this profile. Same issue and same fix apply to realsense2_camera -> visual_odometry on the Jetson.
+     Shared memory carries same-host traffic (no fragment loss); UDP (larger buffers, capped by net.core.rmem_max /
+     wmem_max = 4 MB here) stays for discovery and other hosts. -->
+<dds xmlns="http://www.eprosima.com">
+  <profiles>
+    <transport_descriptors>
+      <transport_descriptor>
+        <transport_id>shm_large</transport_id>
+        <type>SHM</type>
+        <segment_size>33554432</segment_size>
+      </transport_descriptor>
+      <transport_descriptor>
+        <transport_id>udp_large</transport_id>
+        <type>UDPv4</type>
+        <sendBufferSize>4194304</sendBufferSize>
+        <receiveBufferSize>4194304</receiveBufferSize>
+      </transport_descriptor>
+    </transport_descriptors>
+    <participant profile_name="masq_large_data" is_default_profile="true">
+      <rtps>
+        <userTransports>
+          <transport_id>shm_large</transport_id>
+          <transport_id>udp_large</transport_id>
+        </userTransports>
+        <useBuiltinTransports>false</useBuiltinTransports>
+      </rtps>
+    </participant>
+  </profiles>
+</dds>

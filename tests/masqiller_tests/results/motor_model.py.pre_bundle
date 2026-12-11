@@ -1,0 +1,672 @@
+#!/usr/bin/env python3
+"""A5 wheel motor + battery model for masqiller: the wheel commands become what four brushed DC gear motors
+(JGB37-520, 12 V) fed from the battery can actually deliver.
+
+Topics
+  in   /wheel_controller/commands  std_msgs/Float64MultiArray  requested wheel speeds, rad/s, FL FR RL RR
+  in   /joint_states                sensor_msgs/JointState      wheel / steer / lift / width velocity + effort
+  out  /wheel_controller/motor      std_msgs/Float64MultiArray  speed the motors deliver (to the velocity servo)
+  out  /battery_state               sensor_msgs/BatteryState    pack voltage, current, SoC (motor V comes from it)
+  out  /motor_model/state           std_msgs/String (JSON)      per wheel: current, winding temp, load / available
+                                                                torque, max speed, limited flag; load breakdown
+Parameters: config (path of motor_model.yaml), variant (overrides the yaml `variant`, '' = keep),
+            fault_topic ('' = off, the default: no fault code runs). Set (e.g. /fault_injector/state, by
+            fault_injector.py) to inject per-wheel drive faults, std_msgs/String JSON
+            {"faults": {"<corner>": {"mode": "free" | "locked"}}, "free_speed": {"<corner>": rad/s}}:
+              free    open circuit: no motor torque, current 0; the wheel is commanded to the free-rolling speed the
+                      injector computes (the sim wheel joint is a velocity servo, so free rolling is emulated)
+              locked  gearbox jam / shorted motor: the wheel is held at 0 rad/s (servo effort cap 1.5 N m = the
+                      sliding torque mu N r, i.e. it skids); the driver still pushes stall current into it
+            Faulted wheels are left out of the common load share (3 motors carry the traction load).
+            board_mode_topic ('/board/output_mode', '' = off), board_mode_timeout (0.25 s): see below.
+
+Board output stage (11 Dec 2026). in /board/output_mode std_msgs/String, published by masqiller_safety teensy_sim.py
+(the Teensy drive board's own SafetyCore + host-link mirror): 'DRIVE' | 'BRAKE' | 'DISABLE' for all four wheels, or
+four comma-separated tokens FL,FR,RL,RR, optionally followed by ';cap=<rad/s>;slew=<rad/s^2>': the board caps
+|target| at cap (CONFIG max_vel x its speed_scale: 7.5 rad/s in its LV / OT limit stage) and ramps its wheel-PI
+reference at slew (CONFIG max_acc, 40 rad/s^2); the model's request is that reference (a hard stop to 0 then takes
+7.5 / 40 = 0.19 s, as on the board, not the motor's ~0.11 s). No message, or none for board_mode_timeout -> DRIVE for every wheel: the
+DRIVE path is the unchanged model below (bit-identical to the model without this input), so every campaign that runs
+without the safety stack is unaffected.
+  DRIVE    the VNH5019 is driven by the board's speed PI (a 0 target = active reverse-voltage braking): Motor.step.
+  BRAKE    INA = INB = 0, low sides on (teensy_drive main.cpp vnh_brake): terminals shorted. Motor.passive: only the
+           back-EMF current I = -Ko w / R flows (nothing from the battery: the short returns no power), the wheel is
+           slowed by Ko (Ko w / R) + Coulomb friction Ko I0 (+ the viscous cv term) + the load, and the velocity
+           servo is commanded the resulting decaying speed (not 0). A stopped shorted motor makes no torque: at
+           standstill only friction (Ko I0) holds a load; a larger one turns the wheel.
+  DISABLE  VNH EN/DIAG low (DIAG fault) or motor power cut (hardware E-stop contactor): terminals open, I = 0, the
+           wheel coasts against friction and load only.
+The friction in BRAKE / DISABLE uses fr()'s I0 and cv as exact Coulomb friction with stiction (fr()'s tanh smoothing
+through 0 is for the driven case; without a drive it would let any load creep the wheel). Like step()'s reverse-drive
+torque, the back-driven gearbox loss (1/eta) is NOT added to the brake torque (conservative: weakest braking).
+The load in BRAKE / DISABLE is NOT the 0.3 s effort_filter_s value the DRIVE path uses, but passive_effort_filter_s
+(default 0 = the last model step's effort, its inertial share removed with the same delay as in DRIVE). 11 Dec, T4:
+the robot stalled against a wall holds a real contact preload (0.9 N m per wheel offline); braking lets the wall push
+it back ~1 mm, which releases the preload within ~10 ms. With the 0.3 s filter the model kept applying the vanished
+preload for ~0.3 s (0.26 N m s of phantom impulse) and spun the braked wheels backwards to 20 rad/s (sim: 11.9 rad/s
+1 s after the trip, robot driven ~0.8 m off the wall). A passive wheel is moved only by the load present now, against
+dynamic braking + friction; the steady state (a slope in BRAKE) is unchanged. The DRIVE path is untouched.
+
+Model (per wheel, gearbox-output quantities; N ratio, eta gearbox efficiency, T winding temperature)
+  R(T)  = R25 (1 + a_cu (T - 25)) + R_driver         Kt(T) = Kt25 (1 + a_mag (T - 25)),  Ko = Kt N
+  steady line:   w_max(tau, V) = (V - (I0 + tau / (Ko eta)) R) / Ko  =  w0(V) (1 - tau / tau_stall(V))
+                 tau_stall(V)  = Ko eta (V / R - I0),   w0(V) = (V - I0 R) / Ko
+  current:       I = I0 + tau / (Ko eta)  (motoring),   I = I0 + tau eta / Ko  (braking, back-driven gearbox)
+  current limit  |I| <= I_lim  caps the available torque
+  dynamics:      J_tot dw/dt = tau_avail(w, V) - tau_load,   J_tot = J_vehicle_share + J_wheel + J_rotor N^2
+                 -> first-order mechanical lag, tau_mech = J_tot w0 / tau_stall; plus an electrical lag L/R
+  load:          tau_load = filtered joint effort - (J_vehicle_share + J_wheel) * (commanded acceleration):
+                 the sim's velocity servo already accelerates the vehicle, so its inertial torque is taken out of
+                 the measured effort and accounted for in J_tot instead (keeps the loop stable for any delay).
+                 load_sharing common (default): the effort used is the mean over the four wheels (request
+                 direction); per-wheel effort in this sim is dominated by front/rear fighting of the rigid
+                 velocity servos (+-1.35 N m), which cancels in the sum.
+  thermal:       C dT/dt = I^2 R(T) - (T - T_amb) / R_th   (derates tau_stall through R(T) and Kt(T))
+  output:        request clipped to w_max(tau_load) and approached at the torque-limited rate.
+Battery: OCV(SoC) per cell x series, R0 + one RC branch, SoC -= I dt / capacity; total current = 4 wheel
+motors (through the driver) + electronics (constant power) + steering servos (from steer effort) + lifts/width.
+"""
+import copy
+import json
+import math
+import os
+from collections import deque
+
+import rclpy
+import yaml
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from sensor_msgs.msg import BatteryState, Imu, JointState
+from std_msgs.msg import Float64MultiArray, String
+from rclpy.qos import QoSProfile, DurabilityPolicy
+
+KGCM = 0.0980665          # N m per kg.cm
+RPM = 2 * math.pi / 60
+DRIVE, BRAKE, DISABLE = 'DRIVE', 'BRAKE', 'DISABLE'     # board output modes (teensy_drive safety_core.h OutMode)
+
+
+def _interp(x, xs, ys):
+    if x <= xs[0]: return ys[0]
+    if x >= xs[-1]: return ys[-1]
+    for k in range(1, len(xs)):
+        if x <= xs[k]:
+            f = (x - xs[k - 1]) / (xs[k] - xs[k - 1]); return ys[k - 1] + f * (ys[k] - ys[k - 1])
+    return ys[-1]
+
+
+def motor_constants(v):
+    """Variant dict -> (N, R25, Kt25 motor side, I0, eta, v_nom). Accepts datasheet form (no_load_rpm,
+    stall_torque_kgcm, stall_current_a) or direct form (resistance_ohm, kt_nm_per_a, efficiency) from fit_motor.py."""
+    N = float(v['ratio']); vn = float(v.get('v_nom', 12.0)); i0 = float(v.get('no_load_current_a', 0.08))
+    if 'resistance_ohm' in v:
+        R = float(v['resistance_ohm']); kt = float(v['kt_nm_per_a']); eta = float(v.get('efficiency', 0.6))
+    else:
+        R = vn / float(v['stall_current_a'])
+        w0 = float(v['no_load_rpm']) * RPM
+        kt = (vn - i0 * R) / (w0 * N)
+        if 'efficiency_override' in v:
+            eta = float(v['efficiency_override'])
+        else:
+            eta = float(v['stall_torque_kgcm']) * KGCM / (kt * N * (float(v['stall_current_a']) - i0))
+    return N, R, kt, i0, min(max(eta, 0.05), 1.0), vn
+
+
+class Motor:
+    def __init__(self, var, c, dt):
+        self.N, self.R25, self.Kt25, self.I0, self.eta, self.vn = motor_constants(var)
+        self.rot_in = float(var.get('rotor_inertia', c.get('rotor_inertia', 1.5e-6)))
+        # opt-in variant keys from the sysid bench fit (fit_motor.py --bench); absent = 0 / the global value, so
+        # every datasheet variant behaves exactly as before
+        self.cv = float(var.get('viscous_current_a_per_rad_s', 0.0))    # no-load current per output rad/s
+        self.vb = float(var.get('brush_drop_v', 0.0))                    # brush drop, adds to the driver drop
+        r = c.get('wheel_radius', 0.04)
+        self.Jw = c.get('wheel_inertia', 1.45e-4)
+        self.Jveh = c.get('vehicle_mass_kg', 14.96) * r * r / 4 + self.Jw
+        self.Jrot = self.rot_in * self.N ** 2
+        self.Jtot = self.Jveh + self.Jrot
+        self.c = c
+        self.Rdrv = c.get('driver_resistance_ohm', 0.0); self.drop = c.get('driver_drop_v', 0.0)
+        self.ilim = c.get('current_limit_a', 2.5)
+        self.tf = c.get('effort_filter_s', 0.04)
+        self.te = float(var.get('electrical_time_constant_s', c.get('electrical_time_constant_s', 0.002)))
+        self.T = c.get('ambient_c', 25.0)
+        self.w_c = None; self.w_out = 0.0; self.acc = 0.0
+        self.eff_f = 0.0; self.acc_f = 0.0; self.eff_used = 0.0
+        self.tfp = float(c.get('passive_effort_filter_s', 0.0))    # BRAKE / DISABLE load path (module doc)
+        self.eff_p = 0.0; self.acc_p = 0.0
+        self.grav = 0.0        # gravity_feedforward: this wheel's slope torque (N m, + = wheel-forward needed), unfiltered
+        self.acc_hist = deque([0.0] * max(int(c.get('effort_delay_steps', 2)), 1), maxlen=max(int(c.get('effort_delay_steps', 2)), 1))
+        self.i = 0.0; self.tau_L = 0.0; self.tau_av = 0.0; self.w_line = 0.0; self.p_batt = 0.0; self.p_cu = 0.0
+        self.limited = False
+
+    def set_vehicle_mass(self, m):
+        r = self.c.get('wheel_radius', 0.04)
+        self.Jveh = m * r * r / 4 + self.Jw; self.Jtot = self.Jveh + self.Jrot
+
+    # ---- temperature-dependent constants
+    def consts(self):
+        dT = self.T - 25.0
+        Rm = self.R25 * (1 + self.c.get('copper_tempco', 0.00393) * dT)
+        Ko = self.Kt25 * (1 + self.c.get('magnet_tempco', -0.002) * dT) * self.N
+        return Rm, Rm + self.Rdrv, Ko
+
+    def nominal(self):
+        Rm, R, Ko = self.consts()
+        w0 = (self.vn - self.vb - self.I0 * R) / (Ko + self.cv * R); ts = Ko * self.eta * ((self.vn - self.vb) / R - self.I0)
+        return dict(R_ohm=round(R, 3), Kt_motor=round(Ko / self.N, 5), Ko_out=round(Ko, 4), eta=round(self.eta, 3),
+                    ratio=self.N, I0=self.I0, w0_nom=round(w0, 3), tau_stall_nom=round(ts, 4),
+                    J_tot=round(self.Jtot, 6), J_rotor_out=round(self.Jrot, 6),
+                    tau_mech_s=round(self.Jtot * w0 / ts, 3), tau_mech_noload_s=round((self.Jrot + self.Jw) * w0 / ts, 3))
+
+    def filt(self, dt, eff):
+        """Low-pass the measured joint effort and (equally) the commanded acceleration it contains."""
+        cl = self.c.get('effort_clip', 3.0); a = dt / (self.tf + dt)
+        e = self.c.get('effort_sign', 1.0) * self.c.get('effort_scale', 1.0) * eff
+        self.eff_f += a * (max(-cl, min(cl, e)) - self.grav - self.eff_f)   # grav 0 unless gravity_feedforward
+        self.acc_f += a * (self.acc_hist[0] - self.acc_f)
+        # the passive (BRAKE / DISABLE) load path: same input, passive_effort_filter_s (0 = unfiltered); not read by
+        # the DRIVE path
+        ap = dt / (self.tfp + dt)
+        self.eff_p += ap * (max(-cl, min(cl, e)) - self.grav - self.eff_p)
+        self.acc_p += ap * (self.acc_hist[0] - self.acc_p)
+
+    def direction(self, req):
+        w = self.w_c if self.w_c is not None else 0.0
+        return 1.0 if req > 1e-6 else -1.0 if req < -1e-6 else (1.0 if w >= 0 else -1.0)
+
+    def fr(self, w):
+        """friction current: Coulomb (I0, direction smooth through zero) + (opt-in) viscous"""
+        return self.I0 * math.tanh(w / 0.5) + self.cv * w
+
+    def _load(self, s, eff_dir, passive=False):
+        """tau_L (joint frame) from the filtered effort in direction s (eff_dir None = this wheel's own).
+        passive: the BRAKE / DISABLE load path (eff_p / acc_p, passive_effort_filter_s) instead of eff_f / acc_f."""
+        eff, acc = (self.eff_p, self.acc_p) if passive else (self.eff_f, self.acc_f)
+        if eff_dir is None: eff_dir = s * (eff + self.grav)
+        self.eff_used = s * eff_dir
+        # load = effort minus the vehicle's inertial share of the acceleration the servo just made
+        # the sim effort carries only part (inertial_effort_ratio) of the vehicle's inertial torque, but static
+        # loads (slope, kerb at rest) in full: remove just the part that is really in the effort
+        self.tau_L = s * eff_dir - self.c.get('inertial_effort_ratio', 1.0) * self.Jveh * acc
+
+    def _lag(self, dt):
+        """electrical lag of the output, commanded acceleration (for the inertial correction in _load)"""
+        prev = self.w_out
+        self.w_out += dt / (self.te + dt) * (self.w_c - self.w_out)
+        self.acc = (self.w_out - prev) / dt
+        self.acc_hist.append(self.acc)
+
+    def _power_heat(self, dt, w_meas, Rm, R, Ko):
+        """battery-side power of self.i at the wheel's real speed, winding heating"""
+        c = self.c
+        # electrical power at the bridge = battery power x eta_d (duty * V * i): the terminal voltage Ko w + i R (R
+        # includes the driver resistance) plus the fixed driver / brush drop in the current's direction (11 Dec,
+        # bms audit: the drop was left out, i.e. L298N battery draw ~1.9 V x |I| low; 0 for the vnh5019 preset and the
+        # datasheet variants, so the default model is unchanged)
+        p = (Ko * w_meas + self.i * R) * self.i + (self.drop + self.vb) * abs(self.i)
+        eta_d = c.get('driver_efficiency', 0.95)
+        self.p_batt = p / eta_d if p > 0 else (p * eta_d if c.get('regen', False) else 0.0)
+        self.p_cu = self.i ** 2 * Rm
+        Ta = c.get('ambient_c', 25.0)
+        self.T += dt * (self.p_cu - (self.T - Ta) / c.get('thermal_resistance_k_per_w', 15.0)) \
+            / c.get('thermal_capacitance_j_per_k', 15.0)
+
+    def step(self, dt, req, w_meas, V, eff_dir=None, cap=None):
+        """eff_dir: filtered effort in the request direction (+ = opposing the request) to use as this wheel's
+        load; None = this wheel's own filtered effort (load_sharing: wheel)."""
+        c = self.c
+        Rm, R, Ko = self.consts()
+        V = max(V - self.drop - self.vb, 0.0)
+        if self.w_c is None: self.w_c = self.w_out = w_meas
+        # ---- direction frame: + = direction of the request
+        s = self.direction(req)
+        self._load(s, eff_dir)
+        wc, tl, rq = s * self.w_c, s * self.tau_L, abs(req)
+        fr = self.fr
+        i_f = max(-self.ilim, min(self.ilim, (V - Ko * wc) / R))
+        tau_av = Ko * self.eta * (i_f - fr(wc))              # full forward drive at speed wc
+        i_r = max(-self.ilim, min(self.ilim, (-V - Ko * wc) / R))
+        tau_brk = Ko * (-i_r + fr(wc))                       # full reverse drive (braking) at speed wc
+        # steady max speed under load tl (motoring line, or above w0 when the load pushes)
+        i_need = self.I0 + (tl / (Ko * self.eta) if tl >= 0 else tl * self.eta / Ko)
+        if i_need > self.ilim:
+            w_line = -abs(V / Ko)                            # current limit below the load: cannot hold speed
+        else:
+            w_line = (V - i_need * R) / (Ko + self.cv * R)
+        if not c.get('allow_backdrive', False): w_line = max(w_line, 0.0)
+        wm = s * w_meas
+        if rq >= wc:
+            # speed loop asks for more than the motor turns: full forward drive, the speed follows the torque
+            # balance (the steady line w_line is where this settles; it is never jumped to)
+            wc0 = wc; wc = min(rq, wc + (tau_av - tl) / self.Jtot * dt); acc_dyn = (wc - wc0) / dt
+            # a motor at full forward drive never brakes: do not command (much) below the wheel's real speed, or
+            # the rigid sim servo would brake / reverse the wheel at its full 1.5 N m (seen at the kerb)
+            floor = wm - c.get('drive_floor_margin', 0.3)
+            if not c.get('allow_backdrive', False): floor = max(floor, min(rq, 0.0))
+            wc = min(rq, max(wc, floor)) if rq >= floor else wc
+        else:
+            # request below the speed: the driver brakes (reverse drive) as hard as the motor allows
+            dec = max((tau_brk + tl) / self.Jtot, 0.0); wc0 = wc; wc = max(rq, wc - dec * dt); acc_dyn = (wc - wc0) / dt
+        # ratio-preserving limit (common load sharing, unequal requests): no wheel is let run ahead of the most
+        # limited wheel's fraction of its request, so the swerve speed ratios of an arc / spin survive the limit
+        if cap is not None and rq > 0 and wc <= rq: wc = min(wc, rq * cap)
+        # the internal state never runs away from the wheel's real speed
+        win = c.get('track_window', 3.0)
+        wc = max(wm - win, min(wm + win, wc))
+        self.w_c = s * wc
+        self.limited = rq > 0 and wc < rq - 0.05
+        self.tau_av = s * tau_av; self.w_line = s * w_line
+        # ---- electrical lag, commanded acceleration (for the inertial correction above)
+        self._lag(dt)
+        # ---- current, electrical power, heating (joint frame, actual wheel speed)
+        # torque the motor makes in this model: external load + everything it accelerates (vehicle share from the
+        # URDF mass, wheel, rotor). Taken from the model rather than the raw effort, which in this sim is ~0.4-0.5x
+        # the physical value and noisy (wheel fight), so currents stay consistent with the speed the model allows.
+        # (acceleration of the model's own torque balance only: a jump of the state to the wheel's real speed, e.g. a
+        # wheel stopped dead by the kerb, is the obstacle's doing, not motor torque)
+        tau_m = self.tau_L + self.Jtot * s * acc_dyn
+        # bounded by what the motor can make at the wheel's real speed (full forward / full reverse drive)
+        i_fm = max(-self.ilim, min(self.ilim, (V - Ko * wm) / R)); i_rm = max(-self.ilim, min(self.ilim, (-V - Ko * wm) / R))
+        t_hi = Ko * self.eta * (i_fm - fr(wm)); t_lo = -Ko * (-i_rm + fr(wm))
+        tau_m = s * max(t_lo, min(t_hi, s * tau_m))
+        drive = tau_m * w_meas >= 0 or abs(w_meas) < 0.3    # stalled / creeping: motoring (stall current)
+        i = fr(w_meas) + (tau_m / (Ko * self.eta) if drive else tau_m * self.eta / Ko)
+        # 11 Dec (mix2 dead drive): the current must be one the bridge can drive at the wheel's real speed, i.e. the
+        # terminal voltage Ko w + i R stays within +-V: i in [i_rm, i_fm] (direction frame). t_lo above is the
+        # no-gearbox-loss braking bound; when the wheel turns against the request it is reverse MOTORING, and
+        # tau / (Ko eta) then asked up to the driver's current limit at a terminal voltage far above the pack (offline
+        # sweep, vnh5019 preset: up to ~190 W battery power per wheel and +78 V terminal excess at wheel-speed spikes,
+        # vs <= 16 W feasible). That phantom load (~400 W for 1 s is enough) pulled the battery model under its
+        # 3.3 V/cell cut-off and the BMS latch then cut every motor for the rest of the sim (probe3 m330 rows, mix2).
+        # Wheel dynamics (w_c / w_out) are not touched: only the current (heating, battery draw).
+        self.i = s * max(i_rm, min(i_fm, s * max(-self.ilim, min(self.ilim, i))))
+        self._power_heat(dt, w_meas, Rm, R, Ko)
+        return self.w_out
+
+    def passive(self, dt, mode, w_meas, eff_dir=None):
+        """Board output not driving (see the module doc): mode BRAKE = terminals shorted, DISABLE = open (coast).
+        Integrates the model's wheel-speed state w_c (joint frame) with
+            J_tot dw/dt = -kb w - Ko cv w - tau_L - Ko I0 sgn(w)   (stiction: |.| <= Ko I0 holds w = 0)
+            kb = Ko^2 / R in BRAKE (back-EMF current through the short), 0 in DISABLE
+        (linear part implicit: stable for any dt), keeps it in the track window of the real wheel speed and returns
+        the electrically lagged speed for the velocity servo, as step() does. eff_dir: the load as in step(), taken in
+        the direction of the wheel's own motion, from the passive load path (eff_p: module doc)."""
+        Rm, R, Ko = self.consts()
+        if self.w_c is None: self.w_c = self.w_out = w_meas
+        self._load(self.direction(0.0), eff_dir, passive=True)   # direction(0): the sign of the wheel's own motion
+        kb = Ko * Ko / R if mode == BRAKE else 0.0
+        J = self.Jtot
+        w = (self.w_c - dt * self.tau_L / J) / (1.0 + dt * (kb + Ko * self.cv) / J)
+        f = dt * Ko * self.I0 / J                             # Coulomb friction impulse of this step
+        w = 0.0 if abs(w) <= f else w - math.copysign(f, w)
+        win = self.c.get('track_window', 3.0)
+        self.w_c = max(w_meas - win, min(w_meas + win, w))
+        self.limited = False
+        self.tau_av = -kb * self.w_c; self.w_line = 0.0      # diag: motor torque now (brake), no driven line
+        self._lag(dt)
+        # back-EMF current through the shorted bridge (0 when open): it heats the winding, but the terminal voltage
+        # Ko w + I R is 0, so nothing flows to or from the battery (regen or not; set exactly, not via rounding)
+        self.i = max(-self.ilim, min(self.ilim, -Ko * w_meas / R)) if mode == BRAKE else 0.0
+        self._power_heat(dt, w_meas, Rm, R, Ko)
+        self.p_batt = 0.0
+        return self.w_out
+
+
+class Battery:
+    def __init__(self, b):
+        self.b = b; self.ns = int(b.get('cells_series', 3)); self.cap = float(b.get('capacity_ah', 3.0))
+        self.soc = float(b.get('initial_soc', 0.9)); self.v1 = 0.0; self.i = 0.0
+        self.v = self.ocv(); self.cut = False; self.ah_used = 0.0; self.t_low = 0.0
+
+    def ocv(self):
+        return self.ns * _interp(self.soc, self.b['ocv_soc'], self.b['ocv_v_cell'])
+
+    def step(self, dt, i):
+        b = self.b; self.i = i
+        r1, t1 = b.get('r1_ohm', 0.0), b.get('tau1_s', 20.0)
+        self.v1 += dt / (t1 + dt) * (i * r1 - self.v1)
+        self.soc = max(0.0, self.soc - i * dt / (3600 * self.cap)); self.ah_used += i * dt / 3600
+        self.v = max(self.ocv() - i * b.get('r0_ohm', 0.15) - self.v1, 0.0)
+        low = self.v < self.ns * b.get('cutoff_v_per_cell', 2.8) or self.soc <= 0
+        self.t_low = self.t_low + dt if low else 0.0
+        if self.t_low > b.get('cutoff_delay_s', 1.0): self.cut = True          # BMS latches off
+        return self.v
+
+
+class MotorModel(Node):
+    def __init__(self):
+        super().__init__('motor_model')
+        path = self.declare_parameter('config', '').value
+        var_over = self.declare_parameter('variant', '').value
+        fault_topic = self.declare_parameter('fault_topic', '').value
+        self.faults = {}; self.free_speed = {}
+        if not path or not os.path.exists(path):
+            path = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'config', 'masqiller_models',
+                                'motor_model.yaml')
+        cfg = yaml.safe_load(open(path))
+        self.c = c = cfg['motor_model']; self.var = var_over or c['variant']
+        # driver preset (drivers: in the yaml) overrides driver_drop_v / driver_resistance_ohm / current_limit_a
+        self.driver = c.get('driver', '')
+        if self.driver:
+            c.update(cfg.get('drivers', {})[self.driver])
+        variant = cfg['variants'][self.var]
+        self.enabled = bool(c.get('enabled', True)); self.share = c.get('load_sharing', 'common')
+        self.dt_nom = 1.0 / float(c.get('rate_hz', 100.0))
+        self.m = [Motor(variant, c, self.dt_nom) for _ in range(4)]
+        self.bat = Battery(cfg['battery']); self.chem = cfg['battery'].get('chemistry', 'li-ion')
+        self.W = c['wheel_joints']; self.ST = c['steer_joints']; self.LI = c['lift_joints']; self.WI = c['width_joints']
+        self.req = None; self.js = {}; self.t_prev = None; self.k = 0
+        self.warned_low = self.warned_cut = False     # one-time battery warnings (warn_battery)
+        self.loads = dict(wheels=0.0, servos=0.0, lifts=0.0, electronics=0.0)
+        self.pub = self.create_publisher(Float64MultiArray, '/wheel_controller/motor', 10)
+        self.pub_b = self.create_publisher(BatteryState, '/battery_state', 10)
+        self.pub_s = self.create_publisher(String, '/motor_model/state', 10)
+        self.create_subscription(Float64MultiArray, '/wheel_controller/commands', self.on_cmd, 10)
+        self.create_subscription(JointState, '/joint_states', self.on_js, 20)
+        # board output stage (DRIVE / BRAKE / DISABLE) from teensy_sim.py; absent without the safety stack -> DRIVE
+        bm_topic = self.declare_parameter('board_mode_topic', '/board/output_mode').value
+        self.bm_timeout = float(self.declare_parameter('board_mode_timeout', 0.25).value)
+        self.bm, self.bm_t, self.bm_log, self.bm_now = None, None, None, None
+        self.bm_cap = self.bm_slew = self.bref = None
+        if bm_topic:
+            self.create_subscription(String, bm_topic, self.on_board_mode, 10)
+        if fault_topic:      # opt-in fault injection (off by default: nothing below runs without it)
+            self.create_subscription(String, fault_topic, self.on_fault, 10)
+            self.get_logger().info(f'fault injection input on {fault_topic}')
+        self.mass = c.get('vehicle_mass_kg', 14.96)
+        # gravity_feedforward (opt-in, 11 Dec): the 0.3 s effort filter delayed slope loads 0.3-0.5 s (fastsim:
+        # 0.011/0.051/0.093 sensed vs 0.051/0.117/0.128 N m true at 5 deg -> 9-15 cm of free climb). The slope part
+        # (m/4) g r (slope along each wheel's rolling direction, from the /imu/data attitude) is added unfiltered;
+        # only the residual (rolling resistance + servo fight) goes through the filter. No IMU for 0.5 s -> 0.
+        self.gff = bool(c.get('gravity_feedforward', False)); self.q = None; self.q_t = None
+        if self.gff:
+            self.create_subscription(Imu, c.get('gravity_imu_topic', '/imu/data'), self.on_imu, 20)
+            self.get_logger().info('gravity feedforward on (slope load unfiltered)')
+        if c.get('vehicle_mass_from_urdf', True):    # includes the payload_kg box the spawn launch adds
+            self.create_subscription(String, '/robot_description', self.on_urdf,
+                                     QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.create_timer(self.dt_nom, self.step)
+        self.diag_every = max(1, int(round(float(c.get('rate_hz', 100.0)) / float(c.get('diag_rate_hz', 10.0)))))
+        self.get_logger().info(f'motor model variant {self.var} enabled={self.enabled}: {json.dumps(self.m[0].nominal())}')
+
+    def on_urdf(self, m):
+        try:
+            import xml.etree.ElementTree as ET
+            tot = sum(float(i.find('mass').get('value')) for i in ET.fromstring(m.data).iter('inertial')
+                      if i.find('mass') is not None)
+        except Exception as e:
+            self.get_logger().warning(f'robot_description mass not read: {e}'); return
+        if tot > 1.0 and abs(tot - self.mass) > 1e-3:
+            self.mass = tot
+            for mo in self.m: mo.set_vehicle_mass(tot)
+            self.get_logger().info(f'vehicle mass from robot_description: {tot:.2f} kg -> J_tot {self.m[0].Jtot:.5f}')
+
+    def on_board_mode(self, m):
+        parts = m.data.split(';')
+        tok = [t.strip().upper() for t in parts[0].split(',')]
+        if len(tok) == 1: tok = tok * 4
+        try:
+            kv = {k.strip(): float(v) for k, v in (p.split('=', 1) for p in parts[1:] if p.strip())}
+        except ValueError:
+            kv = None
+        if kv is None or len(tok) != 4 or any(t not in (DRIVE, BRAKE, DISABLE) for t in tok):
+            self.get_logger().warning(f'board output mode not understood: {m.data!r}', throttle_duration_sec=5.0)
+            return
+        self.bm, self.bm_t = tok, self.get_clock().now().nanoseconds * 1e-9
+        self.bm_cap, self.bm_slew = kv.get('cap'), kv.get('slew')
+
+    def board_req(self, dt, bm):
+        """the wheel PI's reference on the board: |target| capped at cap (CONFIG max_vel x the board's speed_scale),
+        ramped at slew (CONFIG max_acc); reset to 0 while the wheel is not driven (teensy_drive main.cpp l. 256-262,
+        Stage F wheel_ctrl.cpp ref_s_). Either key absent in the message = that stage off."""
+        if self.bref is None: self.bref = list(self.req)           # board model appeared: start where the host is
+        cap, sl = self.bm_cap, self.bm_slew
+        for k, (r, md) in enumerate(zip(self.req, bm)):
+            if md != DRIVE:
+                self.bref[k] = 0.0; continue
+            tgt = max(-cap, min(cap, r)) if cap is not None else r
+            d = tgt - self.bref[k]
+            self.bref[k] = tgt if sl is None or abs(d) <= sl * dt else self.bref[k] + math.copysign(sl * dt, d)
+        return list(self.bref)
+
+    def board_modes(self, now):
+        """per-wheel board output mode; None (= DRIVE everywhere, the unchanged path) without a fresh message"""
+        bm = self.bm if self.bm is not None and now - self.bm_t <= self.bm_timeout else None
+        key = ','.join(bm) if bm is not None else ('stale' if self.bm is not None else None)
+        if key != self.bm_log:
+            if key == 'stale':
+                self.get_logger().warning(f'board output mode older than {self.bm_timeout} s: DRIVE assumed')
+            elif key is not None:
+                self.get_logger().info(f'board output mode: {key}')
+            self.bm_log = key
+        return bm
+
+    def on_cmd(self, m):
+        if len(m.data) == 4: self.req = list(m.data)
+
+    def on_fault(self, m):
+        try:
+            d = json.loads(m.data)
+        except ValueError:
+            return
+        names = [w.replace('_wheel_joint', '') for w in self.W]
+        f = {names.index(k): v.get('mode') for k, v in d.get('faults', {}).items()
+             if k in names and v.get('mode') in ('free', 'locked')}
+        if f != self.faults:
+            self.get_logger().warning(f'drive faults now: {({names[k]: v for k, v in f.items()}) or "none"}')
+        self.faults = f
+        self.free_speed = {names.index(k): float(v) for k, v in d.get('free_speed', {}).items() if k in names}
+
+    def apply_faults(self, out, V):
+        """Override the faulted wheels' output speed and current (called only when self.faults is non-empty)."""
+        for k, mode in self.faults.items():
+            m, w_meas = self.m[k], self.g(self.W[k])[0]
+            m.w_c = m.w_out = w_meas; m.limited = False; m.p_cu = 0.0
+            if mode == 'free':
+                out[k] = self.free_speed.get(k, w_meas)
+                m.i = 0.0; m.p_batt = 0.0
+            else:          # locked: stalled motor; the wheel-speed PI saturates, so the driver applies full voltage
+                out[k] = 0.0
+                Rm, R, Ko = m.consts()
+                i_st = min(max(V - m.drop, 0.0) / R, m.ilim)
+                m.i = math.copysign(i_st, self.req[k]) if abs(self.req[k]) > 0.1 else 0.0
+                m.p_batt = m.i * m.i * R / self.c.get('driver_efficiency', 0.95)
+        return out
+
+    def on_imu(self, m):
+        o = m.orientation
+        if abs(o.x) + abs(o.y) + abs(o.z) + abs(o.w) > 0.5:
+            self.q = (o.x, o.y, o.z, o.w); self.q_t = self.get_clock().now().nanoseconds * 1e-9
+
+    def gravity_torques(self, now):
+        """per wheel: torque the wheel must give (wheel-forward +) to hold the chassis against gravity along its
+        rolling direction u = (cos d, sin d) in base_link, d = steer joint angle (sim steer offsets are 0)."""
+        if not self.gff or self.q is None or now - self.q_t > 0.5:
+            return [0.0] * 4
+        x, y, z, w = self.q
+        # world -z (gravity) expressed in base_link = third row of R^T scaled: R^T [0,0,-g]
+        gx = -9.81 * 2.0 * (x * z - w * y)
+        gy = -9.81 * 2.0 * (y * z + w * x)
+        r = self.m[0].c.get('wheel_radius', 0.04); mk = self.mass / 4.0
+        out = []
+        for j in self.ST:
+            d = self.js.get(j + "__pos", 0.0)
+            out.append(-mk * r * (gx * math.cos(d) + gy * math.sin(d)))
+        return out
+
+    def on_js(self, m):
+        n = len(m.name)
+        vel = m.velocity if len(m.velocity) == n else [0.0] * n
+        eff = m.effort if len(m.effort) == n else [0.0] * n
+        pos = m.position if len(m.position) == n else [0.0] * n
+        for k, name in enumerate(m.name):
+            self.js[name] = (vel[k], eff[k])
+            self.js[name + '__pos'] = pos[k]
+
+    def g(self, name):
+        v = self.js.get(name, (0.0, 0.0))
+        return (0.0 if math.isnan(v[0]) else v[0]), (0.0 if math.isnan(v[1]) else v[1])
+
+    def ratio_caps(self, dt, V, cm, req=None):
+        """Ratio-preserving limit (fix, 11 Dec 2026). With load_sharing common, every wheel gets the same load but
+        in an arc / spin the requests differ (outer wheels faster). Limiting each wheel separately then limits the
+        fast wheels more, breaks the swerve speed ratios, and the rigid sim velocity servos fight harder, which
+        raises the common load further: positive feedback that stalled a 0.2 m/s + 0.3 rad/s arc on flat ground
+        (slip agent, v330 GT: steering exact, lateral slip <= 0.012 m/s, yet all four limited). Real motors limit
+        independently but compliant tyres absorb the small ratio error; keeping the ratios is the closer model.
+        A trial step on copies gives each moving wheel's reachable fraction of its request; all wheels are then
+        capped at the smallest fraction. Equal requests (straight driving) return no caps: bit-identical to before."""
+        req = self.req if req is None else req
+        mv = [(k, abs(r)) for k, r in enumerate(req) if abs(r) > 0.05]
+        if len(mv) < 2 or max(a for _, a in mv) - min(a for _, a in mv) < 1e-6:
+            return [None] * 4
+        fr = []
+        for k, a in mv:
+            m = self.m[k]; t = copy.copy(m); t.acc_hist = deque(m.acc_hist, maxlen=m.acc_hist.maxlen)
+            t.step(dt, req[k], self.g(self.W[k])[0], V, cm)
+            fr.append(max(0.0, min(1.0, t.direction(req[k]) * t.w_c / a)))
+        f = min(fr)
+        return [f if k in dict(mv) else None for k in range(4)] if f < 1.0 - 1e-9 else [None] * 4
+
+    def step_board(self, dt, V, sg, bm, req):
+        """Some wheel's board output is not DRIVE: those wheels run Motor.passive, the others Motor.step (no ratio
+        caps: the speed ratios of a partly braked chassis mean nothing). The load is formed as in the DRIVE path, each
+        passive wheel's in the direction of its own motion and from the passive load path (eff_p, not the 0.3 s eff_f:
+        module doc)."""
+        sp = [m.direction(0.0) if md != DRIVE else s for m, s, md in zip(self.m, sg, bm)]
+        cm = cp = None
+        if self.share == 'common':
+            ok = [k for k in range(4) if k not in self.faults] or [0]
+            cm = sum(sp[k] * (self.m[k].eff_f + self.m[k].grav) for k in ok) / len(ok)
+            cp = sum(sp[k] * (self.m[k].eff_p + self.m[k].grav) for k in ok) / len(ok)
+        out = []
+        for m, r, w, md in zip(self.m, req, self.W, bm):
+            wm = self.g(w)[0]
+            out.append(m.step(dt, r, wm, V, cm) if md == DRIVE else m.passive(dt, md, wm, cp))
+        return out
+
+    def step(self):
+        now = self.get_clock().now().nanoseconds * 1e-9
+        if self.t_prev is None: self.t_prev = now; return
+        dt = now - self.t_prev
+        if dt <= 0: return                                   # sim paused
+        dt = min(dt, 0.05); self.t_prev = now
+        c = self.c; V = 0.0 if self.bat.cut else self.bat.v
+        out = None
+        if self.req is not None and all(w in self.js for w in self.W):
+            if self.enabled:
+                if self.gff:
+                    for m, gt in zip(self.m, self.gravity_torques(now)): m.grav = gt
+                for m, w in zip(self.m, self.W): m.filt(dt, self.g(w)[1])
+                bm = self.bm_now = self.board_modes(now)
+                if bm is None: self.bref = None
+                # board model live: its speed cap + reference ramp shape the request (absent: the host's request)
+                req = self.req if bm is None else self.board_req(dt, bm)
+                sg = [m.direction(r) for m, r in zip(self.m, req)]
+                if bm is not None and any(md != DRIVE for md in bm):
+                    out = self.step_board(dt, V, sg, bm, req)  # board BRAKE / DISABLE (teensy_sim)
+                elif self.share == 'common':
+                    # rigid velocity servos make the wheels of one rigid chassis fight (front +1.4 / rear -1.4 N m
+                    # seen in sim); the fight cancels in the sum, which is the real traction load
+                    if self.faults:      # injected drive fault: the healthy motors share the load
+                        ok = [k for k in range(4) if k not in self.faults] or [0]
+                        cm = sum(sg[k] * (self.m[k].eff_f + self.m[k].grav) for k in ok) / len(ok)
+                    else:
+                        cm = sum(s * (m.eff_f + m.grav) for s, m in zip(sg, self.m)) / 4.0
+                    caps = [None] * 4
+                    if c.get('ratio_preserving_limit', True) and not self.faults:
+                        caps = self.ratio_caps(dt, V, cm, req)
+                    out = [m.step(dt, r, self.g(w)[0], V, cm, cap) for m, r, w, cap in zip(self.m, req, self.W, caps)]
+                else:
+                    out = [m.step(dt, r, self.g(w)[0], V) for m, r, w in zip(self.m, req, self.W)]
+                if self.faults:
+                    out = self.apply_faults(out, V)
+                    for k in self.faults:                      # a faulted wheel on a non-driving board: no current
+                        if bm is not None and bm[k] != DRIVE: self.m[k].i = 0.0; self.m[k].p_batt = 0.0
+            else:
+                out = list(self.req)
+                for m, w in zip(self.m, self.W): m.i = 0.0; m.p_batt = 0.0
+            self.pub.publish(Float64MultiArray(data=out))
+        # ---- battery
+        vb = max(self.bat.v, 1.0)
+        p_w = sum(m.p_batt for m in self.m)
+        i_servo = sum(c.get('servo_idle_a', 0.01) + c.get('servo_stall_a', 2.5) * min(abs(self.g(j)[1]), c.get('servo_stall_nm', 1.2))
+                      / c.get('servo_stall_nm', 1.2) for j in self.ST)
+        p_servo = c.get('servo_supply_v', 6.0) * i_servo / c.get('servo_bec_efficiency', 0.85)
+        thr = c.get('move_threshold', 0.0005)
+        p_lift = sum(c.get('lift_moving_w', 4.0) if abs(self.g(j)[0]) > thr else c.get('lift_hold_w', 1.0) for j in self.LI)
+        p_lift += c.get('width_moving_w', 4.0) if any(abs(self.g(j)[0]) > thr for j in self.WI) else 0.0
+        p_el = c.get('electronics_w', 12.0)
+        if self.bat.cut: p_w = p_servo = p_lift = p_el = 0.0
+        self.loads = dict(wheels=p_w / vb, servos=p_servo / vb, lifts=p_lift / vb, electronics=p_el / vb)
+        self.bat.step(dt, sum(self.loads.values()))
+        self.warn_battery(now, out)
+        self.k += 1
+        if self.k % self.diag_every == 0: self.publish_diag(now, out)
+
+    def warn_battery(self, now, out):
+        """One-time log warnings (11 Dec, bms audit): the pack first under its cut-off (LV: cutoff_v_per_cell, or SoC
+        0) and the BMS latch cutting every motor for the rest of the run. Before this a cut showed only as bms_cut in
+        /motor_model/state, and a dead drive looked like a planner / terrain failure."""
+        b = self.bat
+        if (b.t_low > 0 or b.cut) and not self.warned_low:
+            self.warned_low = True
+            self.get_logger().warning(f'battery LV: pack {b.v:.2f} V < cut-off '
+                                      f'{b.ns * b.b.get("cutoff_v_per_cell", 2.8):.2f} V (or SoC 0); '
+                                      f'BMS latches in {b.b.get("cutoff_delay_s", 1.0):.1f} s if it stays. '
+                                      + self.battery_snapshot(now, out))
+        if b.cut and not self.warned_cut:
+            self.warned_cut = True
+            self.get_logger().warning('BMS CUT latched: every motor / load at 0 V for the rest of the run. '
+                                      + self.battery_snapshot(now, out))
+
+    def battery_snapshot(self, now, out):
+        b = self.bat
+        return (f't={now:.2f} V={b.v:.2f} I={b.i:.2f} A soc={b.soc:.3f} '
+                f'loads_a={json.dumps({k: round(v, 2) for k, v in self.loads.items()})} '
+                f'w_meas={[round(self.g(w)[0], 2) for w in self.W]} req={[round(v, 2) for v in (self.req or [])]} '
+                f'cmd={[round(v, 2) for v in (out or [])]} i_motor={[round(m.i, 2) for m in self.m]} '
+                f'p_batt_w={[round(m.p_batt, 1) for m in self.m]} board_mode={self.bm_now}')
+
+    def publish_diag(self, now, out):
+        b = self.bat; bs = BatteryState()
+        bs.header.stamp = self.get_clock().now().to_msg(); bs.header.frame_id = 'base_link'
+        bs.voltage = float(b.v); bs.temperature = float('nan'); bs.current = float(-b.i)   # ROS: negative = discharging
+        bs.charge = float(b.soc * b.cap); bs.capacity = float(b.cap); bs.design_capacity = float(b.cap)
+        bs.percentage = float(b.soc)
+        bs.power_supply_status = BatteryState.POWER_SUPPLY_STATUS_DISCHARGING
+        bs.power_supply_health = BatteryState.POWER_SUPPLY_HEALTH_DEAD if b.cut else BatteryState.POWER_SUPPLY_HEALTH_GOOD
+        bs.power_supply_technology = (BatteryState.POWER_SUPPLY_TECHNOLOGY_LIPO if self.chem == 'lipo'
+                                      else BatteryState.POWER_SUPPLY_TECHNOLOGY_LION)
+        bs.present = True; bs.cell_voltage = [float(b.v / b.ns)] * b.ns
+        bs.cell_temperature = [float('nan')] * b.ns; bs.location = 'masqiller (sim A5 model)'; bs.serial_number = 'sim'
+        self.pub_b.publish(bs)
+        mx = self.c.get('max_winding_c', 120.0)
+        st = dict(t=round(now, 3), variant=self.var, driver=self.driver, enabled=self.enabled,
+                  v_batt=round(b.v, 3), i_batt=round(b.i, 3), soc=round(b.soc, 5), ah_used=round(b.ah_used, 5),
+                  bms_cut=b.cut, mass_kg=round(self.mass, 3), loads_a={k: round(v, 3) for k, v in self.loads.items()},
+                  req=[round(v, 3) for v in (self.req or [0.0] * 4)],
+                  cmd=[round(v, 3) for v in (out or [0.0] * 4)],
+                  w_meas=[round(self.g(w)[0], 3) for w in self.W],
+                  i_motor=[round(m.i, 3) for m in self.m], temp_c=[round(m.T, 2) for m in self.m],
+                  tau_load=[round(m.tau_L, 4) for m in self.m], grav=[round(m.grav, 4) for m in self.m], tau_avail=[round(m.tau_av, 4) for m in self.m],
+                  w_max=[round(m.w_line, 3) for m in self.m], limited=[m.limited for m in self.m],
+                  overtemp=[m.T > mx for m in self.m])
+        if self.bm_now is not None:
+            st['board_mode'] = self.bm_now                    # only with a live board model (teensy_sim)
+            st['board_ref'] = [round(v, 3) for v in (self.bref or [0.0] * 4)]
+            st['board_cap'] = self.bm_cap
+        self.pub_s.publish(String(data=json.dumps(st)))
+
+
+def main():
+    rclpy.init(); n = MotorModel()
+    try: rclpy.spin(n)
+    except (KeyboardInterrupt, ExternalShutdownException): pass
+    except Exception:
+        if rclpy.ok(): raise
+    rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()

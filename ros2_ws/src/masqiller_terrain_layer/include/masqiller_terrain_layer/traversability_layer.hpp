@@ -54,6 +54,7 @@ private:
   double transform_tolerance_{0.3};
   bool footprint_clearing_{true};
   bool rolling_window_{false};
+  double unseen_cost_{0.0};      // master cost for cells this layer has not seen (0 = off, see unseenCost)
   TraversabilityModel model_;
 
   std::mutex mutex_;

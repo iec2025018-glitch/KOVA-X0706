@@ -29,6 +29,7 @@ Model (one rigid wheel, radius r, width b, vertical load W, slip s; SI units thr
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -339,8 +340,14 @@ SOILS = {
 }
 
 
-def masqiller_load(extra_kg: float = 0.42) -> float:
-    """Static load per wheel (N): URDF mass 14.96 kg + electronics, shared by 4 wheels."""
+ELECTRONICS_KG = {'small': 0.42, 'large': 0.63}   # electronics:=true incl. the 3S pack: 2200 mAh / 5000 mAh (URDF 15.587 kg)
+
+
+def masqiller_load(extra_kg: float | None = None) -> float:
+    """Static load per wheel (N): URDF mass 14.96 kg + electronics, shared by 4 wheels. Default electronics mass
+    follows MASQILLER_BATTERY like the xacro (unset = large, 0.63 kg; small = 0.42 kg, the pre-bundle value)."""
+    if extra_kg is None:
+        extra_kg = ELECTRONICS_KG['small' if os.environ.get('MASQILLER_BATTERY', 'large') == 'small' else 'large']
     return (14.96 + extra_kg) * G / 4.0
 
 

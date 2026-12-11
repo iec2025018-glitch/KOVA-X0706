@@ -96,7 +96,10 @@ for side, ax in (('left', (0, 1, 0)), ('right', (0, -1, 0))):
         joint('%s_width_stage%d_joint' % (side, k), 'prismatic', parent, '%s_width_stage%d' % (side, k), ax,
               dict(lower=W_LO * mult, upper=W_HI * mult, effort=300, velocity=0.05), mimic=('width_left_joint', mult))
 K_WHEEL = 1910.0          # N/m : coil k = 11 N/mm, wheel/shock motion ratio 2.4 -> 11000/2.4^2
-STATIC = 14.957 * 9.81 / 4
+D_WHEEL = 67.0            # N s/m: suspension damper, applied explicitly with K_WHEEL (gazebo xacro), not as <dynamics>
+STATIC = (14.957 - 4 * 0.5414) * 9.81 / 4   # the spring carries the SPRUNG corner load (wheel + carrier hang below it)
+Q_REF_WHEEL = -0.016426   # m, free position of the explicit spring = -STATIC / K_WHEEL as validated (spring-load patch
+                          # header; -0.0164246 exactly with 0.5414 kg: 1.4 um = 0.003 N, kept for one value everywhere)
 for L, (sx, sy) in LEGS.items():
     n = lname[L]; side = 'left' if sx < 0 else 'right'
     joint('%s_lift_joint' % n, 'prismatic', '%s_arm' % side, '%s_lift_carriage' % n, (0, 0, -1),
@@ -104,7 +107,7 @@ for L, (sx, sy) in LEGS.items():
     joint('%s_steer_joint' % n, 'revolute', '%s_lift_carriage' % n, '%s_steer' % n, (0, 0, 1),
           dict(lower=-math.pi / 2, upper=math.pi / 2, effort=1.2, velocity=3.0), dyn=dict(damping=0.05, friction=0.02))
     joint('%s_suspension_joint' % n, 'prismatic', '%s_steer' % n, '%s_wheel_carrier' % n, (0, 0, 1),
-          dict(lower=-0.025, upper=0.0095, effort=500, velocity=1.0), dyn=dict(damping=67.0, friction=0.0))
+          dict(lower=-0.025, upper=0.0095, effort=500, velocity=1.0), dyn=dict(damping=0.0, friction=0.0))  # D_WHEEL: explicit (gazebo xacro)
     arm_mult = (1.0 if sy > 0 else -1.0) / 0.055
     for part in ('upper', 'lower'):
         joint('%s_%s_arm_joint' % (n, part), 'revolute', '%s_steer' % n, '%s_%s_arm' % (n, part), (0, 1, 0),
@@ -234,14 +237,15 @@ w('       lidar: auto (2d with v2, l2 with v1) | 2d (RPLIDAR A1M8 360 deg 2D lid
 w('       imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,')
 w('                   /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)')
 w('       camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw')
-w('       electronics: false | true: 3S LiPo (battery: small = 2200 mAh 0.19 kg centre | large = 5000 mAh 0.40 kg side pocket),')
+w('       electronics: false | true: 3S LiPo (battery, env MASQILLER_BATTERY: large (default: best case per user 11 Dec, pack')
+w('                    capacity not known yet) = 5000 mAh 0.40 kg side pocket | small = 2200 mAh 0.19 kg centre),')
 w('                    Jetson Orin Nano devkit, Teensy 4.1, 2 x Pololu Dual VNH5019 as fixed boxes with mass (MOUNT_STUDY.md 8) -->')
 w('  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>')
 w('  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>')
 w('  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>')
 w('  <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>')
 w('  <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>')
-w('  <xacro:arg name="battery" default="small"/>')
+w('  <xacro:arg name="battery" default="$(optenv MASQILLER_BATTERY large)"/>')
 w('  <xacro:arg name="calibration" default="$(optenv MASQILLER_CALIBRATION)"/>')
 w('  <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with')
 w('       HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->')
@@ -500,9 +504,22 @@ a('  </gazebo>')
 a('  <xacro:unless value="$(arg rigid_suspension)">')
 for L in LEGS:
     n = lname[L]
-    a('  <gazebo reference="%s_suspension_joint">' % n)
-    a('    <springStiffness>%s</springStiffness>' % f(K_WHEEL))
-    a('    <springReference>%s</springReference>' % f(-STATIC / K_WHEEL))
+    # explicit spring-damper (spring-load audit 11 Dec 2026): DART treats <springStiffness>/<springReference> and
+    # <dynamics damping> implicitly while the contact solver does not, which biased the resting spring force
+    a('  <gazebo>')
+    a('    <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position')
+    a('         q_ref = -(sprung corner load)/K = -(14.957 - 4 x 0.5414) x 9.81 / 4 / 1910 = -0.016426 m (CAD pose q = 0')
+    a('         without electronics). Replaces <springStiffness>/<springReference> + <dynamics damping="67">: DART treats')
+    a('         those implicitly and the contact solver does not, which biased the resting spring force by +35 % (2 ms)')
+    a('         / +17 % (1 ms) and lowered the ride by 5.9 / 2.9 mm. -->')
+    a('    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">')
+    a('      <joint_name>%s_suspension_joint</joint_name>' % n)
+    a('      <topic>/model/masqiller/%s_suspension_joint/spring_ref</topic>' % n)
+    a('      <initial_position>%s</initial_position>' % f(Q_REF_WHEEL))
+    a('      <p_gain>%s</p_gain><i_gain>0</i_gain><d_gain>%s</d_gain>' % (f(K_WHEEL), f(D_WHEEL)))
+    a('      <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>')
+    a('      <use_velocity_commands>false</use_velocity_commands>')
+    a('    </plugin>')
     a('  </gazebo>')
 a('  </xacro:unless>')
 for L in LEGS:

@@ -41,6 +41,26 @@ K, REF, M_BELOW = 1910.0, -0.0192053, 2.17
 # (spring off its stops). The tip criterion below still uses load_spring_N (kept: comparable with the earlier cases).
 M_UNSPRUNG, M_CORNER, D_SUSP = 0.541, 1.625, 67.0
 H_STEP = float(os.environ.get('PHYSICS_STEP', '0.001'))            # s: lb_tilt.sdf max_step_size (1 ms)
+
+
+def _explicit_spring():
+    """True when the installed model uses the explicit spring (springload part 3, post-group-3 bundle): the
+    suspension joints are driven by gz JointPositionController plugins instead of <springStiffness>. Then there is
+    no DART bias and the target q_ref = REF + M_UNSPRUNG g / K, so K (s - REF) already IS the wheel load.
+    Override with SPRING_MODEL=explicit|implicit."""
+    m = os.environ.get('SPRING_MODEL', '')
+    if m in ('explicit', 'implicit'):
+        return m == 'explicit'
+    try:
+        from ament_index_python.packages import get_package_share_directory
+        x = open(os.path.join(get_package_share_directory('masqiller_description'), 'urdf',
+                              'masqiller_gazebo.xacro')).read()
+        return 'suspension_joint</joint_name>' in x and 'JointPositionController' in x
+    except Exception:
+        return False
+
+
+EXPLICIT_SPRING = _explicit_spring()
 TABLES = {'table_a': 0.0, 'table_b': 6.0}
 Z_TOP = 0.625
 LB = ['load_mode:=load', 'lean_mode:=margin', 'traction_mode:=false', 'width_hint:=true', 'tilt_source:=orientation']
@@ -119,6 +139,8 @@ def loads():
 
 
 def wheel_loads(s):
+    if EXPLICIT_SPRING:       # explicit spring: unbiased, and REF already includes the unsprung weight
+        return [K * (v - REF) for v in s]
     h = H_STEP
     beta = (h * D_SUSP + h * h * K) * (1.0 / M_UNSPRUNG + 1.0 / M_CORNER)
     return [K * (v - REF) / (1.0 + beta) + M_UNSPRUNG * 9.81 for v in s]
@@ -147,7 +169,7 @@ def snap(t, ang):
                 roll_deg=round(math.degrees(p.get('roll', 0)), 2), pitch_deg=round(math.degrees(p.get('pitch', 0)), 2),
                 susp_mm=[round(1e3 * v, 2) for v in s], lift_mm=[round(1e3 * v, 1) for v in lifts],
                 load_spring_N=[round(v, 1) for v in ls], load_effort_N=[round(v, 1) for v in le],
-                load_wheel_N=[round(v, 1) for v in wheel_loads(s)], physics_step_ms=round(1e3 * H_STEP, 3),
+                load_wheel_N=[round(v, 1) for v in wheel_loads(s)], physics_step_ms=round(1e3 * H_STEP, 3), spring_model='explicit' if EXPLICIT_SPRING else 'implicit',
                 min_load_N=round(min(max(0.0, v) for v in ls), 1),
                 guard_margin_deg=round(guard_margin(p.get('roll', 0), p.get('pitch', 0), w, sum(lifts) / 4), 2),
                 mode=misc['mode'], lev_loads=misc['loads'], width_hint=misc['hint'],

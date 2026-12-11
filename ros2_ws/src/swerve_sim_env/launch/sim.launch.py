@@ -23,6 +23,10 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+import sys
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import masq_dds    # noqa: E402  Fast DDS large-data profile (sim default)
+
 PKG = 'swerve_sim_env'
 SUITES = {'yosemite_real': 'config/yosemite_real/worlds.yaml',
           'roboterrain': 'config/roboterrain/worlds.yaml'}
@@ -181,7 +185,7 @@ def generate_launch_description():
         names = sorted(registry())
     except Exception:
         names = []
-    return LaunchDescription([
+    return LaunchDescription(masq_dds.actions('sim') + [
         DeclareLaunchArgument('world', default_value='yosemite',
                               description='world key: ' + (', '.join(names) or 'see config/*/worlds.yaml')),
         DeclareLaunchArgument('spawn', default_value='default',

@@ -1,0 +1,206 @@
+#!/bin/bash
+# revalidate_queue.sh: the Gazebo re-validation after apply_bundle.sh (post-group-3 bundle, README.md there).
+# NOT started by its author. Start it only after apply_bundle.sh printed "BUNDLE APPLIED OK".
+#   ./revalidate_queue.sh [L1 L2 L3 L4 L5]     (default: all five lanes, in parallel)
+#
+# Lanes run in parallel; each lane is sequential (runs of one harness family share a ROS domain and must not
+# overlap). Every run goes through ~/swerve_metrics/masqiller_tests/sim_gate.sh inside its harness (lock, 90 s
+# hold, memory check, max 4 gz-sim-main), so at most 4 sims run at once. Every result uses a new tag / OUT
+# (suffix b3); files a harness overwrites in place are copied to *.pre_reval first. Exit codes are the real
+# harness exit codes (rc=$? on its own line), collected in $R/summary.txt. Verdicts: checks/reval_summary.py
+# (spring / travel / tip) at the end, plus the per-run REPORT / acceptance lines named below.
+#
+#   L1 (LB 108, then stab101 101)  LB tilt, ALL 10 cases, large pack default (item f) + part-3 load estimate
+#                                  -> research/load_balancing/sim/tilt_results_bundle.json   (~150-180 min)
+#                                  A7/stab101 narrow tilt roll_right + pitch_back, lift 0 / 40 mm, large pack
+#                                  -> stab101/tilt_elec_large.json                            (~35-40 min)
+#   L2 (soil 103, regress 100)     spring part 3 at rest: soil A (2 ms) and C (1 ms) with MASQILLER_BATTERY=small
+#                                  (target sum W 150.9 N, comparable with the old runs), B (motor model); then
+#                                  regress quick                                    (~55 + ~60 min)
+#   L3 (loc 31, safety 104, slip 87) loc dev4 + ramp4 (= chain_rerun3 dev3/ramp3), fused_prod_check (patch 05 in
+#                                  localization_mode:=fused), safety suite, slip v330 campaign + analyze
+#                                                                                   (~15 + 33 + 15 + 12 + 12 min)
+#   L4 (planning 88)               gate_rubicon1 ideal; the rerun5 slope2 gates (folded in, item g: _dir and
+#                                  _critic overlays for eta0.297 and eta0.6, i.e. the motor_variant overlay gates);
+#                                  gate_yos_road_motor                              (~11 + 4 x 25-45 + 24 min)
+#   L5 (DOM 95)                    standstill-load (self-lock) fix in motor_model.py (README item i): Rubicon rough_set
+#                                  A2 + R + B + C (stuck phases 0.00-0.09 m: A2 vx 0.2 / +y crab, R +y crab, B +-x,
+#                                  C -y; 1.14 A at zero command) and F (flat control), the VNH slope ladder 330 / eta06 (limits must not move), RQ2 escape
+#                                  m330 / eta06 (all 38 trials failed with dx ~0)          (~5 x 15 + 2 x 25 + 2 x 40 min)
+#
+# Wall estimate with 4 parallel sims: ~3.5 h (critical lane L4 ~2.5-3.5 h, L1 ~3-3.6 h; the sim_gate memory check
+# stretches it when Rubicon/Yosemite (4.3-6 GB each) overlap; up to ~4.5 h on this 15 GB machine).
+set -u
+B=$HOME/swerve_metrics/bundle; T=$HOME/swerve_metrics/masqiller_tests; RS=$HOME/swerve_metrics/research
+export GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+R=$B/reval_$(date +%Y%m%d_%H%M%S); mkdir -p $R
+SUM=$R/summary.txt
+
+# ---- refuse unless the bundle is fully applied to the live tree (manifest new sha == live sha)
+bad=0
+while read -r root rel bsha nsha mode; do
+  [ -z "$root" ] || [ "${root:0:1}" = "#" ] && continue
+  case $root in ws) t=$HOME/ros2_ws/src/$rel;; mt) t=$T/$rel;; rs) t=$RS/$rel;; esac
+  [ -f "$t" ] && [ "$(sha256sum "$t" | cut -d' ' -f1)" = "$nsha" ] || { echo "not applied: $t"; bad=1; }
+done < $B/files/MANIFEST
+[ -f $HOME/ros2_ws/install/masqiller_slope_critic/share/masqiller_slope_critic/critics.xml ] || \
+  { echo "not built: masqiller_slope_critic"; bad=1; }
+[ $bad = 0 ] || { echo "REFUSED: run apply_bundle.sh first"; exit 2; }
+
+log() { echo "$(date '+%F %T') $*" | tee -a $SUM; }
+backup() { for f in "$@"; do [ -f "$f" ] && cp -p "$f" "$f.pre_reval.$(date +%H%M%S)"; done; return 0; }
+# run <name> <dir> <cmd...>: one harness run, output -> $R/<name>.out, real exit code logged
+run() {
+  local name=$1 dir=$2; shift 2
+  log "START $name"
+  ( cd "$dir" && "$@" ) > $R/$name.out 2>&1
+  local rc=$?
+  # planning/run.sh exits with echo's status; the harness rc is in its "rc=<n> <k> report(s)" line
+  local inner; inner=$(grep -oE '^rc=[0-9]+ [0-9]+ report' $R/$name.out | tail -1 | sed -E 's/^rc=([0-9]+).*/\1/')
+  log "END   $name rc=$rc${inner:+ harness_rc=$inner}"
+  return 0
+}
+
+lane_L1() {
+  local LBD=$RS/load_balancing/sim A=$T/a7 S=$T/stab101
+  # all cases (pitch_lb included); TEST_TIMEOUT 10800: the first all-case run hit 7200 at 9/10 cases
+  run lb_tilt_all $LBD env MASQILLER_BATTERY=large TAG=tiltb3 TEST_TIMEOUT=10800 OUT=$LBD/tilt_results_bundle.json \
+    ./lb_harness.sh $LBD/lb_tilt.sdf lb_tilt 0 0 0.66 0 $LBD/lb_tilt_test.py
+  # A7 narrow tilt with the large pack; PRED (sweep start only) from the 'small' prediction (no 'large' key)
+  local PRED; PRED=$(python3 -c "import json; print(json.dumps(json.load(open('$A/elec_update/tilt_pred.json'))['small']))")
+  run a7_tilt_large $A env WIDTH=-0.12 CASES=roll_right,pitch_back HEIGHTS=0.0,0.04 OUT=$S/tilt_elec_large.json \
+    RATE=0.3 PRED="$PRED" ROBOT_ENV="MASQILLER_ELECTRONICS=true MASQILLER_BATTERY=large" TAG=tiltb3 SENSORS=false \
+    LAUNCH_EXTRA="cascade:=true rigid_suspension:=false" HARNESS_TIMEOUT=2400 \
+    $S/harness.sh $A/world_narrow.sdf a7tilt 0 0 0.01 0 $A/tilt_test.py
+}
+
+lane_L2() {
+  local TD=$RS/terramechanics
+  local Z="soil_model:=true soil_zones:=$TD/soil_zones.yaml"
+  # spring part 3 at rest: MASQILLER_BATTERY=small keeps the 15.377 kg of the old runs (soil_tests.py MASS 14.96 +
+  # 0.42) so the 150.9 N target and the before/after comparison stay valid
+  run soil_A $TD env MASQILLER_BATTERY=small TAG=Ab3 TESTS=rest,dp,slope,strip LAUNCH_EXTRA="$Z" \
+    ./soil_harness.sh $TD/soil_test.sdf soil_test -5 -6 0.12 0 soil_tests.py
+  run soil_B $TD env MASQILLER_BATTERY=small TAG=Bb3 TESTS=dp,strip DP_BEDS=bed_compact,bed_firm,rigid \
+    LAUNCH_EXTRA="$Z motor_model:=true" ./soil_harness.sh $TD/soil_test.sdf soil_test -5 -6 0.12 0 soil_tests.py
+  run soil_C $TD env MASQILLER_BATTERY=small TAG=Cb3 TESTS=rest,dp DP_BEDS=bed_compact,bed_firm LAUNCH_EXTRA="$Z" \
+    ./soil_harness.sh $TD/soil_test_1ms.sdf soil_test -5 -6 0.12 0 soil_tests.py
+  run regress_quick $T/regress ./run_regress.sh quick
+}
+
+lane_L3() {
+  local LD=$T/loc
+  local LB="cascade:=stages odom_tf:=false sensor_noise:=datasheet sensor_delay:=false motor_model:=true drop_sensors:=tof,camera_rear sensor_rates:=d435i:10"
+  # the Fast DDS profile is now the launch default (item c); exported anyway, as chain_rerun3 did
+  local DDS=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/dds/fastdds_large_data.xml
+  run loc_dev4 $LD env FASTDDS_DEFAULT_PROFILES_FILE=$DDS LAUNCH_EXTRA="$LB surface:=asphalt" SCEN="square:1,fig8:1" \
+    FRAMES=1 BAG=1 TEST_TIMEOUT=1500 ./harness.sh dev4 $LD/worlds/loc_arena_asphalt.sdf loc_arena -1.0 0.5 0.12 0.0 loc_run.py
+  cp -p $R/loc_dev4.out $LD/results/dev4.txt
+  run loc_ramp4 $LD env FASTDDS_DEFAULT_PROFILES_FILE=$DDS LAUNCH_EXTRA="$LB surface:=sand" SCEN="ramp:2" SPEED=0.3 \
+    FRAMES=1 BAG=1 TEST_TIMEOUT=2400 ./harness.sh ramp4 $LD/worlds/loc_arena_asphalt_ramp4.sdf loc_arena -10.5 -6.0 0.12 0.0 loc_run.py
+  cp -p $R/loc_ramp4.out $LD/results/ramp4.txt
+  # patch 05 in production mode (localization.launch.py localization_mode:=fused): LO seeded from /odometry/filtered,
+  # |EKF - LO| <= 0.02 m; exit 0 = pass
+  run loc_fused_prod $LD env FASTDDS_DEFAULT_PROFILES_FILE=$DDS LAUNCH_EXTRA="$LB surface:=asphalt" SCEN="square:1" \
+    TEST_TIMEOUT=1200 ./harness.sh fusedb3 $LD/worlds/loc_arena_asphalt.sdf loc_arena -1.0 0.5 0.12 0.0 \
+    $B/sim/fused_prod_check.py
+  # safety suite (T3 tiny pack derives from the new motor_model.yaml r0/r1 at runtime); it overwrites its json
+  backup $T/safety/results/safety_tests.json $T/safety/results/battery_trace.csv
+  run safety $T/safety ./safety_sim.sh tests -0.6 0.0 0.15 3.14159 "sensors:=false motor_model:=true safety:=true" safety_tests.py
+  # slip campaign (330 rpm motor model, plugging current now allowed)
+  run slip_v330 $T/slip env LAUNCH_EXTRA="motor_model:=true motor_variant:=jgb37_520_12v_330rpm" \
+    ./harness_gate.sh v330b3 slip_test.py
+  run slip_analyze $T/slip python3 analyze.py --matrix 330 data/v330b3.jsonl
+}
+
+lane_L4() {
+  local PD=$T/planning
+  local RG='-8.5,1.5;-6.5,2.0;-6.5,0.0;-9.5,0.0;-10.5,2.0;-11.5,0.5;-11.0,-1.5;-9.0,-2.0;-7.5,-1.0;-8.5,-1.0'
+  local RD='34.4,-33.6;31.8,-37.2;29.0,-40.7;26.5,-44.4;24.5,-48.5;21.7,-51.7;18.9,-55.1'
+  local GL="cascade:=stages odom_tf:=false stability_guard:=true"
+  run gate_rubicon1_b3 $PD env GOAL_TIMEOUT=200 LAUNCH_EXTRA="$GL" PART=plan1 MODE=rubicon GOALS=$RG \
+    ./run.sh gate_rubicon1_b3 nav_test.py rubicon -8.5 -1.0 4.3 1.5708
+  # rerun5 (slope2) gates, folded in WITHOUT its build step (apply_bundle.sh built masqiller_slope_critic).
+  # Acceptance A1-A5 (planning/rerun5/queue_prio.sh header): A1 every ABORTED goal time_s <= 60; A2 no roll-back
+  # (> 5 cm lower on an uphill leg), final pitch <= 12 deg, min_stability_margin_deg >= 20; A3 critic configured,
+  # no load errors, no "Running spin"; A4 eta0.297 critic goal 1 no longer 206, eta0.6 >= 3 successes and goal 4
+  # no roll-back; A5 any goal CANCELED at GOAL_TIMEOUT = wander -> path_m vs straight line. Bundle (h): the _dir /
+  # _critic overlays now also set global terrain_layer unseen_cost 60 (goal 6 must not wander into the bowl).
+  local F V Tg
+  for F in critic dir; do
+    for V in jgb37_520_12v_330rpm_eta06 jgb37_520_12v_330rpm; do
+      Tg=gate_rubicon1_slope2${F}${V#jgb37_520_12v_330rpm}_b3
+      run $Tg $PD env GOAL_TIMEOUT=120 NAV_ARGS="motor_variant:=${V}_$F" TEST_TIMEOUT=10800 \
+        LAUNCH_EXTRA="$GL motor_model:=true motor_variant:=$V" PART=plan1 MODE=rubicon GOALS=$RG \
+        ./run.sh $Tg nav_test.py rubicon -8.5 -1.0 4.3 1.5708
+      ( cd $PD && python3 - "$Tg" <<'PY'
+import json, sys
+t = sys.argv[1]
+try:
+    g = [json.loads(l[5:]) for l in open(f'results/{t}.txt') if l.startswith('GOAL ')]
+    log = open(f'logs/nav_{t}.log', errors='replace').read()
+except OSError as e:
+    print(f'SUMMARY {t}: missing output ({e})'); sys.exit(0)
+ok = sum(x.get('status') == 'SUCCEEDED' for x in g)
+slow = [(i + 1, x['time_s']) for i, x in enumerate(g) if x.get('status') == 'ABORTED' and x.get('time_s', 0) > 60]
+wander = [i + 1 for i, x in enumerate(g) if x.get('status') == 'CANCELED']
+print(f"SUMMARY {t}: {ok}/{len(g)} succeeded; A1 aborted > 60 s: {slow or 'none'}; A5 timeouts: {wander or 'none'}; "
+      f"A3 critic cfg {log.count('MasqillerSlopeCritic: cells')}, refusals {log.count('over a slope limit')}, "
+      f"spins {log.count('Running spin')}, load errors {log.count('Failed to load') + log.count('Failed to create')}, "
+      f"unseen_cost lines {log.count('unseen cells cost')}")
+PY
+      ) >> $SUM 2>&1
+    done
+  done
+  run gate_yos_road_motor_b3 $PD env GOAL_TIMEOUT=200 TEST_TIMEOUT=7200 LAUNCH_EXTRA="$GL motor_model:=true" PART=plan1 \
+    MODE=yosemite GOALS=$RD ./run.sh gate_yos_road_motor_b3 nav_test.py yosemite 36.2 -29.8 5.09 -2.013
+}
+
+lane_L5() {
+  # standstill-load fix (item i). harness_w.sh has no gate of its own: sim_gate.sh first, as run_rough_set2.sh did
+  local SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env L=$HOME/swerve_metrics/fastsim/gz_logs
+  local RUB=$SH/worlds/roboterrain/rt_rubicon.sdf
+  local FLAT=$HOME/ros2_ws/install/masqiller_description/share/masqiller_description/worlds/masqiller_test.sdf
+  local VC="$SH/worlds/validation/validation_courses.sdf validation_courses 0.0 2.5 0.15 0"
+  local spot sdf args
+  for spot in A2 R B C F; do
+    case $spot in
+      A2) sdf=$RUB; args="challenge 6.0 -12.0 3.13 0.0";;
+      B)  sdf=$RUB; args="challenge -7.0 1.5 4.06 2.897";;
+      C)  sdf=$RUB; args="challenge -5.5 1.0 3.95 3.124";;
+      R)  sdf=$RUB; args="challenge -6.5 -2.5 4.1 1.5708";;
+      F)  sdf=$FLAT; args="masqiller_test -0.5 3.5 0.12 0.0";;
+    esac
+    SIM_GATE_HEAVY=1 $T/sim_gate.sh 7500
+    # pass: A2 forward / +y crab move (> 0.3 m, were 0.00), zero-command |i_motor| ~ gravity share (was 1.14 A)
+    run rough_set_${spot}_b3 $T env DOM=95 PART=fastsim_b3 SENSORS=false LAUNCH_EXTRA="motor_model:=true" \
+      TAG=fastsim_b3_$spot SPOT=$spot OUT=$L/rough_set_${spot}_b3.jsonl timeout 900 \
+      ./harness_w.sh $sdf $args $HOME/swerve_metrics/fastsim/gz/rough_set.py
+  done
+  # slope ladder (as slope_keepalive.sh): outcome per grade must match results/slope_ka_vnh_*.txt (hold/climb limits
+  # unchanged; offline: <= 0.05 deg)
+  local v
+  for v in 330rpm 330rpm_eta06; do
+    $T/sim_gate.sh 7500
+    run slope_vnh_${v}_b3 $T env DOM=95 PART=slopeb3 SENSORS=false CASE=ka_vnh_${v}_b3 TAG=slope_vnh_${v}_b3 \
+      LAUNCH_EXTRA="motor_model:=true motor_variant:=jgb37_520_12v_$v" timeout 1800 ./harness_w.sh $VC slope_test.py
+  done
+  # RQ2 escape pilot, motor rows only (rq2_harness.sh gates itself); new csv, the old results.csv is kept; the per-trial
+  # traces are written in place (traces/<motor>_<course>_<strategy>.csv): old ones copied first
+  [ -d $RS/rq2_pilot/traces.pre_reval_b3 ] || cp -a $RS/rq2_pilot/traces $RS/rq2_pilot/traces.pre_reval_b3
+  run rq2_motor_b3 $RS/rq2_pilot env DOM=95 OUT_NAME=results_b3 ./run_matrix2.sh m330 eta06
+}
+
+LANES=${*:-L1 L2 L3 L4 L5}
+log "revalidate_queue.sh lanes: $LANES (outputs $R)"
+PIDS=()
+for L in $LANES; do
+  case $L in L1|L2|L3|L4|L5) ;; *) echo "unknown lane $L"; exit 2;; esac
+  ( lane_$L; log "LANE $L DONE" ) & PIDS+=($!)
+  sleep 5
+done
+for p in "${PIDS[@]}"; do wait $p; done
+python3 -B $B/checks/reval_summary.py b3 >> $SUM 2>&1
+rc=$?
+log "reval_summary fails=$rc"
+log "REVALIDATE_DONE"

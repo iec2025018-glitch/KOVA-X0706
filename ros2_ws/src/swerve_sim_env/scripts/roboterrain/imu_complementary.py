@@ -11,6 +11,19 @@ Gyro bias: averaged over the first calib_s seconds if the robot is still (as rea
 then tracked online by an integral term on the gravity error (Mahony-style, gain bias_ki).
 Params: alpha_tau (s, accel correction time constant, default 1.0), accel_gate (fraction of g, 0.15),
         calib_s (2.0), bias_ki (0.02), in_topic, out_topic.
+Linear-acceleration compensation (accel_comp, default false): the |a| gate cannot see horizontal braking
+(0.65 m/s^2 changes |f| by 0.02 m/s^2 = 0.002 g), so with a correctly reading accelerometer every start/stop leans
+the estimate by up to ~1.5 deg. With accel_comp the body acceleration from wheel odometry (odom_topic twist:
+d/dt low-passed accel_comp_tau + w x v, as slip_odometry.py att_comp) is subtracted before the gravity tilt; the
+correction is skipped while that acceleration exceeds accel_comp_max (wheel lock / skid: odometry is wrong).
+Only enable it when the accelerometer reads the true acceleration (real robot; sim imu_accel_source:=kinematic):
+offline replay (masqiller_tests/imu_check/SWITCH_PLAN.md) kinematic 1.56 -> 0.34 deg max while moving, but
+gz (0.4x under-read) 0.79 -> 1.06 deg. The published linear_acceleration is the raw one either way.
+Accelerometer offset (acc_bias, m/s^2, imu_link frame, default [] = none): subtracted before the gravity tilt. On
+level ground a zero-g offset is indistinguishable from tilt (roll ~ b_y/g, pitch ~ -b_x/g), so without it an
+uncalibrated BMI055 (+-70 mg) reads several degrees of phantom tilt: loc dev2 drew (-0.502, -0.847, -0.041) m/s^2
+-> roll -4.96 / pitch +2.93 deg measured on flat ground. Real robot: the one-time level / two-heading calibration
+value (or the chip's fast offset compensation); sim: spawn_masqiller imu_accel_cal:=true passes the drawn offset.
 """
 import math
 import rclpy
@@ -36,17 +49,47 @@ class Comp(Node):
         self.ki = self.declare_parameter('bias_ki', 0.02).value
         tin = self.declare_parameter('in_topic', '/imu/data').value
         tout = self.declare_parameter('out_topic', '/imu/data_filtered').value
+        self.comp = bool(self.declare_parameter('accel_comp', False).value)
+        odom_topic = self.declare_parameter('odom_topic', '/odom').value
+        self.comp_tau = self.declare_parameter('accel_comp_tau', 0.08).value      # s, as slip_odometry.py
+        self.comp_max = self.declare_parameter('accel_comp_max', 1.5).value       # m/s^2
+        ab = [float(v) for v in (self.declare_parameter('acc_bias', [0.0, 0.0, 0.0]).value or [])]
+        self.ab = ab if len(ab) == 3 else [0.0, 0.0, 0.0]
+        self.a_body = [0.0, 0.0]
+        self.t_ab = None
+        self.v_prev = None
         self.pub = self.create_publisher(Imu, tout, 20)
         self.create_subscription(Imu, tin, self.on_imu, 50)
+        if self.comp:
+            from nav_msgs.msg import Odometry
+            self.create_subscription(Odometry, odom_topic, self.on_odom, 20)
         self.r = self.p = self.y = 0.0
         self.t = None
         self.t0 = None
         self.b = [0.0, 0.0, 0.0]
         self.acc = [0.0, 0.0, 0.0, 0]
 
+    def on_odom(self, m):
+        """body-frame acceleration of base_footprint from the wheel twist (imu_link is mounted rpy 0)"""
+        t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        vx, vy, wz = m.twist.twist.linear.x, m.twist.twist.linear.y, m.twist.twist.angular.z
+        if self.v_prev is not None and t > self.v_prev[2]:
+            dt = t - self.v_prev[2]
+            ax = (vx - self.v_prev[0]) / dt - wz * vy
+            ay = (vy - self.v_prev[1]) / dt + wz * vx
+            k = min(1.0, dt / self.comp_tau)
+            self.a_body = [self.a_body[0] + k * (ax - self.a_body[0]), self.a_body[1] + k * (ay - self.a_body[1])]
+            self.t_ab = t
+        self.v_prev = (vx, vy, t)
+
     def on_imu(self, m):
         t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
-        ax, ay, az = m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z
+        ax, ay, az = (m.linear_acceleration.x - self.ab[0], m.linear_acceleration.y - self.ab[1],
+                      m.linear_acceleration.z - self.ab[2])
+        comp_ok = True
+        if self.comp and self.t_ab is not None and abs(t - self.t_ab) < 0.1:
+            ax, ay = ax - self.a_body[0], ay - self.a_body[1]
+            comp_ok = math.hypot(*self.a_body) <= self.comp_max
         ra, pa = math.atan2(ay, az), math.atan2(-ax, math.hypot(ay, az))
         if self.t is None:                                   # initialise from gravity
             self.r, self.p, self.t, self.t0 = ra, pa, t, t
@@ -67,7 +110,7 @@ class Comp(Node):
         self.r += dt * (gx + sr * tp * gy + cr * tp * gz)
         self.p += dt * (cr * gy - sr * gz)
         self.y += dt * ((sr * gy + cr * gz) / cp if abs(cp) > 1e-3 else 0.0)
-        if abs(math.sqrt(ax * ax + ay * ay + az * az) - G) < self.gate * G:
+        if comp_ok and abs(math.sqrt(ax * ax + ay * ay + az * az) - G) < self.gate * G:
             a = dt / (self.tau + dt)
             er, ep = ra - self.r, pa - self.p
             self.r += a * er

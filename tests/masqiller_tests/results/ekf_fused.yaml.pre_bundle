@@ -1,0 +1,92 @@
+# robot_localization EKF, localization_mode:=fused (opt-in; the default stays masqiller_navigation/config/ekf.yaml).
+# Inputs (all body-frame velocities, so no input owns a pose and nothing has to agree on an origin):
+#   odom0  /odom_slip     slip-aware wheel odometry (slip_odometry.py): vx, vy, vyaw, covariance inflated on slip
+#   odom1  /lidar_odom    2D lidar odometry (lidar_odometry.py, point-to-line ICP to a local map): vx, vy, vyaw
+#   odom2  /visual_odom   D435i RGB-D visual odometry (visual_odometry.py): vx, vy, vyaw
+#   imu0   /imu/data_fused  3 x BMI088 (imu_fusion.py, bias-corrected): vyaw
+# Why twist and not differential pose: lidar/visual odometry ARE relative sources. Differential mode would turn
+# their pose into a velocity again, but with a covariance built from the pose covariances; publishing the twist
+# with its own calibrated covariance keeps the weighting under our control (see REPORT.md, section "EKF").
+# Mahalanobis gates (units: sigma): a lidar/visual twist further than ~4 sigma from the prediction is dropped
+# (bad ICP / PnP solution that slipped through); the wheel gate is wider because slip already inflates its
+# covariance and a rejected wheel stream leaves the filter on the other sources only.
+# Lagged data: lidar (180 ms sweep + ICP) and camera (USB + PnP) arrive 50-250 ms late; smooth_lagged_data lets
+# the filter re-insert them at their stamp instead of fusing them at the wrong time.
+ekf_filter_node:
+  ros__parameters:
+    frequency: 50.0
+    sensor_timeout: 0.2
+    two_d_mode: true
+    transform_time_offset: 0.0
+    transform_timeout: 0.0
+    print_diagnostics: false
+    publish_tf: true
+    publish_acceleration: false
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    base_link_frame_output: base_footprint
+    world_frame: odom
+    smooth_lagged_data: true
+    history_length: 1.0
+
+    odom0: /odom_slip
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom0_queue_size: 20
+    odom0_differential: false
+    odom0_relative: false
+    odom0_twist_rejection_threshold: 6.0
+
+    odom1: /lidar_odom
+    odom1_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom1_queue_size: 5
+    odom1_differential: false
+    odom1_relative: false
+    odom1_twist_rejection_threshold: 4.0
+
+    odom2: /visual_odom
+    odom2_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom2_queue_size: 5
+    odom2_differential: false
+    odom2_relative: false
+    odom2_twist_rejection_threshold: 4.0
+
+    imu0: /imu/data_fused
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_queue_size: 50
+    imu0_differential: false
+    imu0_relative: false
+    imu0_remove_gravitational_acceleration: true
+
+    # same process noise as ekf.yaml
+    process_noise_covariance: [0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.04, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.02, 0.0, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0,
+                               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.015]

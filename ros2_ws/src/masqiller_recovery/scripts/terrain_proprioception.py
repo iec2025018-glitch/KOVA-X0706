@@ -387,8 +387,10 @@ class Detector:
         # slowest gripping wheel: k_i = rim_i / (EKF contact speed along the wheel), driven wheels not at full droop,
         # only while the motors drive (not brake). A rigid body cannot outrun a driven wheel that grips.
         # skid reference. The motors cannot brake the body faster than a_body_max (+ gravity on a slope) unless
-        # something else stops it, and then the IMU sees the hit (gz under-reads ramps with gripping wheels, but
-        # impulsive stops still show > impact_acc). Wheel odometry dropping faster than that while braking, with no
+        # something else stops it, and then the IMU sees the hit (> impact_acc). With a true-reading IMU (real BMI088,
+        # sim imu_accel_source:=kinematic) ordinary 0.6 m/s^2 ramp stops also peak at 1.00-1.13 m/s^2 raw (50 Hz
+        # command ripple): harmless, the skid trigger below also needs a command step (imu_check/SWITCH_PLAN.md).
+        # Wheel odometry dropping faster than that while braking, with no
         # impact, means the wheels locked and the body slides on: from then on the reference is the body speed
         # decayed by the IMU's measured deceleration (accurate while sliding: no wheel torque), clamped to
         # [a_slide_min, a_lim], until the wheels catch up, the IMU sees an impact or skid_max_s passes.

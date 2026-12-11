@@ -154,21 +154,65 @@
     </plugin>
   </gazebo>
   <xacro:unless value="$(arg rigid_suspension)">
-  <gazebo reference="front_left_suspension_joint">
-    <springStiffness>1910</springStiffness>
-    <springReference>-0.0192053</springReference>
+  <gazebo>
+    <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position
+         q_ref = -(sprung corner load)/K = -(14.957 - 4 x 0.5414) x 9.81 / 4 / 1910 = -0.016426 m (CAD pose q = 0
+         without electronics). Replaces <springStiffness>/<springReference> + <dynamics damping="67">: DART treats
+         those implicitly and the contact solver does not, which biased the resting spring force by +35 % (2 ms)
+         / +17 % (1 ms) and lowered the ride by 5.9 / 2.9 mm. -->
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>front_left_suspension_joint</joint_name>
+      <topic>/model/masqiller/front_left_suspension_joint/spring_ref</topic>
+      <initial_position>-0.016426</initial_position>
+      <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
+      <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
+      <use_velocity_commands>false</use_velocity_commands>
+    </plugin>
   </gazebo>
-  <gazebo reference="front_right_suspension_joint">
-    <springStiffness>1910</springStiffness>
-    <springReference>-0.0192053</springReference>
+  <gazebo>
+    <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position
+         q_ref = -(sprung corner load)/K = -(14.957 - 4 x 0.5414) x 9.81 / 4 / 1910 = -0.016426 m (CAD pose q = 0
+         without electronics). Replaces <springStiffness>/<springReference> + <dynamics damping="67">: DART treats
+         those implicitly and the contact solver does not, which biased the resting spring force by +35 % (2 ms)
+         / +17 % (1 ms) and lowered the ride by 5.9 / 2.9 mm. -->
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>front_right_suspension_joint</joint_name>
+      <topic>/model/masqiller/front_right_suspension_joint/spring_ref</topic>
+      <initial_position>-0.016426</initial_position>
+      <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
+      <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
+      <use_velocity_commands>false</use_velocity_commands>
+    </plugin>
   </gazebo>
-  <gazebo reference="rear_left_suspension_joint">
-    <springStiffness>1910</springStiffness>
-    <springReference>-0.0192053</springReference>
+  <gazebo>
+    <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position
+         q_ref = -(sprung corner load)/K = -(14.957 - 4 x 0.5414) x 9.81 / 4 / 1910 = -0.016426 m (CAD pose q = 0
+         without electronics). Replaces <springStiffness>/<springReference> + <dynamics damping="67">: DART treats
+         those implicitly and the contact solver does not, which biased the resting spring force by +35 % (2 ms)
+         / +17 % (1 ms) and lowered the ride by 5.9 / 2.9 mm. -->
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>rear_left_suspension_joint</joint_name>
+      <topic>/model/masqiller/rear_left_suspension_joint/spring_ref</topic>
+      <initial_position>-0.016426</initial_position>
+      <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
+      <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
+      <use_velocity_commands>false</use_velocity_commands>
+    </plugin>
   </gazebo>
-  <gazebo reference="rear_right_suspension_joint">
-    <springStiffness>1910</springStiffness>
-    <springReference>-0.0192053</springReference>
+  <gazebo>
+    <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position
+         q_ref = -(sprung corner load)/K = -(14.957 - 4 x 0.5414) x 9.81 / 4 / 1910 = -0.016426 m (CAD pose q = 0
+         without electronics). Replaces <springStiffness>/<springReference> + <dynamics damping="67">: DART treats
+         those implicitly and the contact solver does not, which biased the resting spring force by +35 % (2 ms)
+         / +17 % (1 ms) and lowered the ride by 5.9 / 2.9 mm. -->
+    <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+      <joint_name>rear_right_suspension_joint</joint_name>
+      <topic>/model/masqiller/rear_right_suspension_joint/spring_ref</topic>
+      <initial_position>-0.016426</initial_position>
+      <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
+      <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
+      <use_velocity_commands>false</use_velocity_commands>
+    </plugin>
   </gazebo>
   </xacro:unless>
   <gazebo reference="front_left_wheel">

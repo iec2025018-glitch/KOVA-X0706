@@ -32,6 +32,19 @@ LIFECYCLE = ['controller_server', 'planner_server', 'behavior_server', 'velocity
 
 
 
+def dds_profile_actions(tag):
+    """Fast DDS large-data profile, the sim default (swerve_sim_env launch/masq_dds.py; no-op without swerve_sim_env)"""
+    try:
+        import importlib.util
+        p = os.path.join(get_package_share_directory('swerve_sim_env'), 'launch', 'masq_dds.py')
+        spec = importlib.util.spec_from_file_location('masq_dds', p)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.actions(tag)
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def default_lidar():
     """Same rule as the xacro: MASQILLER_LIDAR l2|2d, or auto (default) = 2d unless MASQILLER_SENSOR_MOUNT=v1."""
     v = os.environ.get('MASQILLER_LIDAR', 'auto')
@@ -97,7 +110,8 @@ def setup(context):
                        parameters=[{'use_sim_time': sim, 'autostart': True, 'node_names': LIFECYCLE,
                                     'bond_timeout': 10.0}]),
     ]
-    out = pre + [SetEnvironmentVariable('RCUTILS_LOGGING_BUFFERED_STREAM', '1'),
+    dds = dds_profile_actions('nav') if arg('sim') == 'true' else []      # sim default; robot: see bundle README
+    out = pre + dds + [SetEnvironmentVariable('RCUTILS_LOGGING_BUFFERED_STREAM', '1'),
            ComposableNodeContainer(name='nav2_container', namespace='', package='rclcpp_components',
                                    executable='component_container_isolated', output='screen',
                                    composable_node_descriptions=nodes,

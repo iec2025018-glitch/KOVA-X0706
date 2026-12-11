@@ -1,0 +1,1601 @@
+<?xml version="1.0"?>
+<!-- masqiller swerve rover: generated from Fusion 360 "seee1_v4_fixed (~recovered)" on 2026-12-10.
+     Frames follow REP-103 (x forward, y left, z up). base_footprint lies on the ground when every lift_joint = 0.
+     Do not hand-edit link inertials: regenerate with tools/gen.py after changing the CAD. -->
+<robot name="masqiller" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="sim" default="false"/>
+  <xacro:arg name="rigid_suspension" default="false"/>
+  <!-- Mount-study options (MOUNT_STUDY.md). Default = the recommended v2 mount. Launches that do not pass these args
+       can set the environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG, MASQILLER_CAMERA_REAR,
+       MASQILLER_ELECTRONICS.
+       sensor_mount: v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI; D435i at the
+                     deck front edge, 30 deg down) | v1 (the CAD mount: identical to the pre-study URDF with all "auto" args)
+       lidar: auto (2d with v2, l2 with v1) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link) | l2 (Unitree L2 3D, /lidar/points)
+       imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,
+                   /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)
+       camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw
+       electronics: false | true: 3S LiPo (battery: small = 2200 mAh 0.19 kg centre | large = 5000 mAh 0.40 kg side pocket),
+                    Jetson Orin Nano devkit, Teensy 4.1, 2 x Pololu Dual VNH5019 as fixed boxes with mass (MOUNT_STUDY.md 8) -->
+  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>
+  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>
+  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>
+  <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>
+  <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>
+  <xacro:arg name="battery" default="small"/>
+  <xacro:arg name="calibration" default="$(optenv MASQILLER_CALIBRATION)"/>
+  <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with
+       HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->
+  <xacro:arg name="camera_rear_width" default="640"/>
+  <xacro:arg name="camera_rear_height" default="480"/>
+  <xacro:arg name="camera_rear_hfov" default="1.9548"/>
+  <xacro:arg name="camera_rear_rate" default="15"/>
+  <!-- 2D lidar: SLAMTEC RPLIDAR A1M8, datasheet values (uncalibrated): 360 deg, 0.15-12 m, 8000 samples/s, 5.5 Hz typ
+       (1-10 Hz) -> ~1450 samples per turn (0.25 deg); accuracy ~1 % of range <= 3 m, 2 % 3-5 m, 2.5 % beyond;
+       resolution < 0.5 mm. gz applies one constant sigma: 0.02 m (= 1 % at 2 m; range-proportional noise needs a relay).
+       lidar2d_plane_z = scan plane in base_link (0.420: 540 / 620 mm above ground at lift 0 / 80; >= 6 mm over a 1 deg tilted
+       plane above the camera cradle, v1 and v2 camera pose);
+       lidar2d_plane_above_mount = scan plane above the mounting base (A1M8 approx. 35 mm; spacer length follows). -->
+  <xacro:arg name="lidar2d_samples" default="1450"/>
+  <xacro:arg name="lidar2d_rate" default="5.5"/>
+  <xacro:arg name="lidar2d_range_min" default="0.15"/>
+  <xacro:arg name="lidar2d_range_max" default="12.0"/>
+  <xacro:arg name="lidar2d_noise" default="0.02"/>
+  <xacro:arg name="lidar2d_x" default="-0.06"/>
+  <xacro:arg name="lidar2d_plane_z" default="0.420"/>
+  <xacro:arg name="lidar2d_plane_above_mount" default="0.035"/>
+  <xacro:property name="mount_v2" value="${'$(arg sensor_mount)' == 'v2'}"/>
+  <xacro:property name="lidar_2d" value="${'$(arg lidar)' == '2d' or ('$(arg lidar)' == 'auto' and mount_v2)}"/>
+  <xacro:property name="imu_triple" value="${'$(arg imu_config)' in ('triple', 'triple_only') or ('$(arg imu_config)' == 'auto' and mount_v2)}"/>
+  <xacro:property name="imu_single" value="${'$(arg imu_config)' != 'triple_only'}"/>
+  <xacro:property name="cam_rear" value="${'$(arg camera_rear)' == 'true' or ('$(arg camera_rear)' == 'auto' and mount_v2)}"/>
+  <xacro:property name="electronics" value="${'$(arg electronics)' == 'true'}"/>
+  <xacro:property name="tof_obstacle_half" value="${0.1745 if mount_v2 else 0.2356}"/>
+  <xacro:property name="tof_cliff_half" value="${0.1309 if mount_v2 else 0.2356}"/>
+  <xacro:property name="sim" value="$(arg sim)"/>
+  <xacro:property name="mesh_dir" value="package://masqiller_description/meshes/visual"/>
+  <xacro:property name="cal" value="${xacro.load_yaml('$(arg calibration)') if '$(arg calibration)' else dict()}"/>
+  <xacro:property name="calj" value="${cal.get('joints', dict()) if cal else dict()}"/>
+  <material name="printed"><color rgba="0.30 0.36 0.45 1"/></material>
+  <material name="alu"><color rgba="0.75 0.76 0.78 1"/></material>
+  <material name="metal"><color rgba="0.45 0.46 0.48 1"/></material>
+  <material name="rubber"><color rgba="0.08 0.08 0.08 1"/></material>
+  <material name="sensor"><color rgba="0.1 0.5 0.9 1"/></material>
+
+  <link name="base_footprint"/>
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0.00381522 -0.00598366 0.109329" rpy="0 0 0"/>
+      <mass value="3.12977"/>
+      <inertia ixx="0.0782728" ixy="-0.00215834" ixz="0.00224255" iyy="0.0888957" iyz="0.00351422" izz="0.0375284"/>
+    </inertial>
+    <visual name="fixed_1">
+      <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/fixed_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <xacro:unless value="${lidar_2d}">
+    <visual name="Lidar_L2_1">
+      <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/Lidar_L2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    </xacro:unless>
+    <xacro:if value="${lidar_2d}">
+    <visual name="lidar2d_body">
+      <origin xyz="$(arg lidar2d_x) 0 ${$(arg lidar2d_plane_z) - $(arg lidar2d_plane_above_mount) + 0.0275}" rpy="0 0 0"/>
+      <geometry><box size="0.0968 0.0703 0.055"/></geometry>
+      <material name="sensor"/>
+    </visual>
+    <visual name="lidar2d_spacer">
+      <origin xyz="$(arg lidar2d_x) 0 ${(0.323 + $(arg lidar2d_plane_z) - $(arg lidar2d_plane_above_mount)) / 2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.02" length="${max(0.001, $(arg lidar2d_plane_z) - $(arg lidar2d_plane_above_mount) - 0.323)}"/></geometry>
+      <material name="alu"/>
+    </visual>
+    </xacro:if>
+    <visual name="Under_tray_1">
+      <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/Under_tray_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="E_stop_1">
+      <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/E_stop_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <xacro:if value="${mount_v2}">
+    <visual name="VISION_camera_yoke_1">
+      <origin xyz="-0.0893155 0 -0.0563267" rpy="-0.261799 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/VISION_camera_yoke_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    </xacro:if>
+    <xacro:unless value="${mount_v2}">
+    <visual name="VISION_camera_yoke_1">
+      <origin xyz="-0.076883 0 -0.12" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/VISION_camera_yoke_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    </xacro:unless>
+    <xacro:if value="${mount_v2}">
+    <visual name="VISION_tilt_cradle_1">
+      <origin xyz="-0.189581 0 0.0304145" rpy="-0.523599 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/VISION_tilt_cradle_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    </xacro:if>
+    <xacro:unless value="${mount_v2}">
+    <visual name="VISION_tilt_cradle_1">
+      <origin xyz="-0.196182 0 -0.062165" rpy="-0.261799 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/VISION_tilt_cradle_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    </xacro:unless>
+    <visual name="IMU_1">
+      <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/IMU_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="IMU_mount_hardware_1">
+      <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/IMU_mount_hardware_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="HEXWEAR_L_pads_on_fixed_1">
+      <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/HEXWEAR_L_pads_on_fixed_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="HEXWEAR_R_pads_on_fixed_1">
+      <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/HEXWEAR_R_pads_on_fixed_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="rotL0_15_1">
+      <origin xyz="-0.044208 -0.208378 0.053192" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL0_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="rotL0_145_1">
+      <origin xyz="-0.044208 -0.11855 0.176829" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL0_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="rotR0_15_1">
+      <origin xyz="-0.044208 0.208378 0.053192" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR0_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="rotR0_145_1">
+      <origin xyz="-0.044208 0.11855 0.176829" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR0_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.16" rpy="0 0 0"/>
+      <geometry><box size="0.4 0.42 0.326"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0 -0.027" rpy="0 0 0"/>
+      <geometry><box size="0.2 0.16 0.054"/></geometry>
+    </collision>
+  </link>
+  <link name="left_width_stage1">
+    <inertial>
+      <origin xyz="-0.00310041 0.0752121 0.0003829" rpy="0 0 0"/>
+      <mass value="0.136199"/>
+      <inertia ixx="0.000442131" ixy="-6.52159e-07" ixz="4.24651e-07" iyy="0.000728966" iyz="-4.3356e-08" izz="0.00100008"/>
+    </inertial>
+    <visual name="telL1_1">
+      <origin xyz="0 -0.05 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telL1_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotL1_145_1">
+      <origin xyz="0.036039 -0.139529 0.106774" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL1_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotL1_15_1">
+      <origin xyz="0.036039 -0.229357 -0.016864" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL1_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideL_240_1_1">
+      <origin xyz="0 -0.032956 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideL_240_1_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideL_-240_1_1">
+      <origin xyz="0 -0.032956 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideL_-240_1_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="left_width_stage2">
+    <inertial>
+      <origin xyz="0.00169833 0.0733594 0.0438267" rpy="0 0 0"/>
+      <mass value="0.201219"/>
+      <inertia ixx="0.00131055" ixy="5.45086e-07" ixz="1.53676e-05" iyy="0.00263692" iyz="-0.000155392" izz="0.00254439"/>
+    </inertial>
+    <visual name="telL2_1">
+      <origin xyz="0 -0.1 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telL2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotL2_145_1">
+      <origin xyz="-0.028831 -0.160508 0.146718" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL2_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotL2_15_1">
+      <origin xyz="-0.028831 -0.250336 0.023081" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL2_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideL_240_2_1">
+      <origin xyz="0 -0.09705 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideL_240_2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideL_-240_2_1">
+      <origin xyz="0 -0.09705 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideL_-240_2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="HEXWEAR_L_pads_on_stage2_1">
+      <origin xyz="0 -0.084 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/HEXWEAR_L_pads_on_stage2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="left_width_stage3">
+    <inertial>
+      <origin xyz="-0.0029551 0.06164 0.000470707" rpy="0 0 0"/>
+      <mass value="0.094582"/>
+      <inertia ixx="0.000306615" ixy="1.58709e-06" ixz="1.93411e-07" iyy="0.000406755" iyz="-5.07318e-07" izz="0.000646766"/>
+    </inertial>
+    <visual name="telL3_1">
+      <origin xyz="0 -0.15 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telL3_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotL3_145_1">
+      <origin xyz="0.021623 -0.181487 0.186662" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL3_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotL3_15_1">
+      <origin xyz="0.021623 -0.271314 0.063025" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL3_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideL_240_3_1">
+      <origin xyz="0 -0.12005 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideL_240_3_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideL_-240_3_1">
+      <origin xyz="0 -0.12005 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideL_-240_3_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="left_arm">
+    <inertial>
+      <origin xyz="0.00128872 0.0986093 -0.00847621" rpy="0 0 0"/>
+      <mass value="0.985379"/>
+      <inertia ixx="0.00734635" ixy="7.35947e-05" ixz="-0.000155398" iyy="0.0231063" iyz="0.000463301" izz="0.0208813"/>
+    </inertial>
+    <visual name="telL4_1">
+      <origin xyz="0 -0.2 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telL4_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotL4_145_1">
+      <origin xyz="-0.014416 -0.202465 0.226607" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL4_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotL4_15_1">
+      <origin xyz="-0.014416 -0.292293 0.102969" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotL4_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="HEXWEAR_L_pads_on_stage4_1">
+      <origin xyz="0 -0.168 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/HEXWEAR_L_pads_on_stage4_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="LIFT_FL_guide_block_1">
+      <origin xyz="0 -0.168 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_FL_guide_block_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="LIFT_BL_guide_block_1">
+      <origin xyz="0 -0.168 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_BL_guide_block_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="tipFL_1">
+      <origin xyz="0.004216 -0.207878 -0.23" rpy="0 0 -1.54117"/>
+      <geometry><mesh filename="${mesh_dir}/tipFL_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="tipBL_1">
+      <origin xyz="-0.004216 -0.207878 -0.23" rpy="0 0 -1.60042"/>
+      <geometry><mesh filename="${mesh_dir}/tipBL_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hex_follower_FL_1">
+      <origin xyz="-0.165794 -0.215648 -0.23" rpy="0 0 -1.5286"/>
+      <geometry><mesh filename="${mesh_dir}/hex_follower_FL_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hex_follower_BL_1">
+      <origin xyz="0.165794 -0.215648 -0.23" rpy="0 0 -1.61299"/>
+      <geometry><mesh filename="${mesh_dir}/hex_follower_BL_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="left_width_stage5">
+    <inertial>
+      <origin xyz="0.000525721 0.0510026 0.0604053" rpy="0 0 0"/>
+      <mass value="0.085013"/>
+      <inertia ixx="0.000439598" ixy="6.47224e-07" ixz="1.55846e-06" iyy="0.000356286" iyz="-9.09976e-06" izz="0.00026516"/>
+    </inertial>
+    <visual name="telL5_1">
+      <origin xyz="0 -0.25 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telL5_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="armFL_1">
+      <origin xyz="0.004154 -0.249882 -0.23" rpy="0 0 -1.54117"/>
+      <geometry><mesh filename="${mesh_dir}/armFL_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="armBL_1">
+      <origin xyz="-0.004154 -0.249882 -0.23" rpy="0 0 -1.60042"/>
+      <geometry><mesh filename="${mesh_dir}/armBL_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hexrotL240_1">
+      <origin xyz="-0.012494 -0.447468 0.262209" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/hexrotL240_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hexrotL350_1">
+      <origin xyz="-0.012494 -0.37146 0.366825" rpy="0 -1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/hexrotL350_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="left_width_stage6">
+    <inertial>
+      <origin xyz="2.2248e-05 0.0491768 0.186091" rpy="0 0 0"/>
+      <mass value="0.078973"/>
+      <inertia ixx="0.000165554" ixy="2.34268e-07" ixz="3.27855e-05" iyy="0.000755823" iyz="-7.3695e-06" izz="0.000877969"/>
+    </inertial>
+    <visual name="telL6_1">
+      <origin xyz="0 -0.3 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telL6_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hexarmFL_1">
+      <origin xyz="0.008304 -0.299663 -0.23" rpy="0 0 -1.5286"/>
+      <geometry><mesh filename="${mesh_dir}/hexarmFL_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hexarmBL_1">
+      <origin xyz="-0.008304 -0.299663 -0.23" rpy="0 0 -1.61299"/>
+      <geometry><mesh filename="${mesh_dir}/hexarmBL_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="right_width_stage1">
+    <inertial>
+      <origin xyz="-0.00310045 -0.0756978 0.000382902" rpy="0 0 0"/>
+      <mass value="0.136197"/>
+      <inertia ixx="0.00044169" ixy="6.50295e-07" ixz="4.2465e-07" iyy="0.000728935" iyz="8.25973e-09" izz="0.000999597"/>
+    </inertial>
+    <visual name="telR1_1">
+      <origin xyz="0 0.05 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telR1_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotR1_145_1">
+      <origin xyz="0.036039 0.139529 0.106774" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR1_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotR1_15_1">
+      <origin xyz="0.036039 0.229357 -0.016864" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR1_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideR_240_1_1">
+      <origin xyz="0 0.032956 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideR_240_1_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideR_-240_1_1">
+      <origin xyz="0 0.032956 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideR_-240_1_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="right_width_stage2">
+    <inertial>
+      <origin xyz="0.00148592 -0.0796741 0.0440188" rpy="0 0 0"/>
+      <mass value="0.202103"/>
+      <inertia ixx="0.00134004" ixy="-3.26292e-06" ixz="1.72033e-05" iyy="0.00264224" iyz="0.000107415" izz="0.00257582"/>
+    </inertial>
+    <visual name="telR2_1">
+      <origin xyz="0 0.1 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telR2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotR2_145_1">
+      <origin xyz="-0.028831 0.160508 0.146718" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR2_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotR2_15_1">
+      <origin xyz="-0.028831 0.250336 0.023081" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR2_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideR_240_2_1">
+      <origin xyz="0 0.055956 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideR_240_2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideR_-240_2_1">
+      <origin xyz="0 0.055956 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideR_-240_2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="HEXWEAR_R_pads_on_stage2_1">
+      <origin xyz="0 0.084 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/HEXWEAR_R_pads_on_stage2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="right_width_stage3">
+    <inertial>
+      <origin xyz="-0.0029551 -0.06164 0.000470707" rpy="0 0 0"/>
+      <mass value="0.094582"/>
+      <inertia ixx="0.000306615" ixy="-1.58709e-06" ixz="1.93411e-07" iyy="0.000406755" iyz="5.07318e-07" izz="0.000646766"/>
+    </inertial>
+    <visual name="telR3_1">
+      <origin xyz="0 0.15 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telR3_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotR3_145_1">
+      <origin xyz="0.021623 0.181487 0.186662" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR3_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotR3_15_1">
+      <origin xyz="0.021623 0.271314 0.063025" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR3_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideR_240_3_1">
+      <origin xyz="0 0.12005 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideR_240_3_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="guideR_-240_3_1">
+      <origin xyz="0 0.12005 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/guideR_-240_3_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="right_arm">
+    <inertial>
+      <origin xyz="0.00128507 -0.0985902 -0.00819734" rpy="0 0 0"/>
+      <mass value="0.986469"/>
+      <inertia ixx="0.00738428" ixy="-7.15711e-05" ixz="-0.000152744" iyy="0.0231606" iyz="-0.000484975" izz="0.0208897"/>
+    </inertial>
+    <visual name="telR4_1">
+      <origin xyz="0 0.2 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telR4_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotR4_145_1">
+      <origin xyz="-0.014416 0.202465 0.226607" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR4_145_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="rotR4_15_1">
+      <origin xyz="-0.014416 0.292293 0.102969" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/rotR4_15_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="HEXWEAR_R_pads_on_stage4_1">
+      <origin xyz="0 0.168 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/HEXWEAR_R_pads_on_stage4_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="LIFT_FR_guide_block_1">
+      <origin xyz="0 0.168 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_FR_guide_block_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="LIFT_BR_guide_block_1">
+      <origin xyz="0 0.168 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_BR_guide_block_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="tipFR_1">
+      <origin xyz="0.004216 0.207878 -0.23" rpy="0 0 -1.60042"/>
+      <geometry><mesh filename="${mesh_dir}/tipFR_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="tipBR_1">
+      <origin xyz="-0.004216 0.207878 -0.23" rpy="0 0 -1.54117"/>
+      <geometry><mesh filename="${mesh_dir}/tipBR_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hex_follower_FR_1">
+      <origin xyz="-0.165794 0.215648 -0.23" rpy="0 0 -1.61299"/>
+      <geometry><mesh filename="${mesh_dir}/hex_follower_FR_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hex_follower_BR_1">
+      <origin xyz="0.165794 0.215648 -0.23" rpy="0 0 -1.5286"/>
+      <geometry><mesh filename="${mesh_dir}/hex_follower_BR_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="right_width_stage5">
+    <inertial>
+      <origin xyz="0.000525721 -0.0510026 0.0604053" rpy="0 0 0"/>
+      <mass value="0.085013"/>
+      <inertia ixx="0.000439598" ixy="-6.47224e-07" ixz="1.55846e-06" iyy="0.000356286" iyz="9.09976e-06" izz="0.00026516"/>
+    </inertial>
+    <visual name="telR5_1">
+      <origin xyz="0 0.25 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telR5_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="armFR_1">
+      <origin xyz="0.004154 0.249882 -0.23" rpy="0 0 -1.60042"/>
+      <geometry><mesh filename="${mesh_dir}/armFR_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="armBR_1">
+      <origin xyz="-0.004154 0.249882 -0.23" rpy="0 0 -1.54117"/>
+      <geometry><mesh filename="${mesh_dir}/armBR_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hexrotR240_1">
+      <origin xyz="-0.012494 0.447468 0.262209" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/hexrotR240_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hexrotR350_1">
+      <origin xyz="-0.012494 0.37146 0.366825" rpy="0 1.25664 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/hexrotR350_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="right_width_stage6">
+    <inertial>
+      <origin xyz="2.22866e-05 -0.0500651 0.186091" rpy="0 0 0"/>
+      <mass value="0.078973"/>
+      <inertia ixx="0.000161829" ixy="-2.20852e-07" ixz="3.27683e-05" iyy="0.000755309" iyz="7.99331e-06" izz="0.000873731"/>
+    </inertial>
+    <visual name="telR6_1">
+      <origin xyz="0 0.3 -0.23" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/telR6_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hexarmFR_1">
+      <origin xyz="0.008304 0.299663 -0.23" rpy="0 0 -1.61299"/>
+      <geometry><mesh filename="${mesh_dir}/hexarmFR_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="hexarmBR_1">
+      <origin xyz="-0.008304 0.299663 -0.23" rpy="0 0 -1.5286"/>
+      <geometry><mesh filename="${mesh_dir}/hexarmBR_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="alu"/>
+    </visual>
+  </link>
+  <link name="front_left_lift_carriage">
+    <inertial>
+      <origin xyz="0.0164856 0.0514594 0.0203782" rpy="0 0 0"/>
+      <mass value="1.3868"/>
+      <inertia ixx="0.00708298" ixy="0.000334806" ixz="9.52724e-05" iyy="0.00611055" iyz="-0.000816481" izz="0.00371889"/>
+    </inertial>
+    <visual name="LIFT_FL_carriage_1">
+      <origin xyz="-0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_FL_carriage_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="LIFT_FL_leadscrew_1">
+      <origin xyz="-0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_FL_leadscrew_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="legFL_input_1">
+      <origin xyz="-0.27004 -0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFL_input_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="PIN_FL_pinion_grub_1">
+      <origin xyz="-0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIN_FL_pinion_grub_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <collision>
+      <origin xyz="0.0081 0.031 0.06675" rpy="0 0 0"/>
+      <geometry><box size="0.1178 0.168 0.2255"/></geometry>
+    </collision>
+  </link>
+  <link name="front_left_steer">
+    <inertial>
+      <origin xyz="0.0121551 -0.00885691 -0.0410475" rpy="0 0 0"/>
+      <mass value="0.215352"/>
+      <inertia ixx="0.000231454" ixy="4.3272e-05" ixz="6.98612e-05" iyy="0.000220257" iyz="-5.68865e-05" izz="0.000213136"/>
+    </inertial>
+    <visual name="legFL_steer_1">
+      <origin xyz="-0.27004 -0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFL_steer_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPC_FL_spindle_spacers_1">
+      <origin xyz="-0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPC_FL_spindle_spacers_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="PIV_FL_fork_pins_1">
+      <origin xyz="-0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIV_FL_fork_pins_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legFL_shockbody_1">
+      <origin xyz="-0.27004 -0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFL_shockbody_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPR_FL_coilover_upper_1">
+      <origin xyz="-0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPR_FL_coilover_upper_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="front_left_upper_arm">
+    <inertial>
+      <origin xyz="-0.01934 0 0" rpy="0 0 0"/>
+      <mass value="0.011778"/>
+      <inertia ixx="1.0802e-05" ixy="0" ixz="0" iyy="6.1883e-06" iyz="0" izz="1.6866e-05"/>
+    </inertial>
+    <visual name="legFL_upper_1">
+      <origin xyz="-0.32494 -0.27 -0.085" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFL_upper_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="front_left_lower_arm">
+    <inertial>
+      <origin xyz="-0.01934 0 0" rpy="0 0 0"/>
+      <mass value="0.011778"/>
+      <inertia ixx="1.0802e-05" ixy="0" ixz="0" iyy="6.1883e-06" iyz="0" izz="1.6866e-05"/>
+    </inertial>
+    <visual name="legFL_lower_1">
+      <origin xyz="-0.32494 -0.27 -0.06" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFL_lower_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="front_left_wheel_carrier">
+    <inertial>
+      <origin xyz="0.0518715 0.0163435 0.00776409" rpy="0 0 0"/>
+      <mass value="0.318536"/>
+      <inertia ixx="0.000347483" ixy="-7.35292e-05" ixz="2.64126e-05" iyy="0.000537526" iyz="3.74922e-05" izz="0.000753488"/>
+    </inertial>
+    <visual name="legFL_carrier_1">
+      <origin xyz="-0.27004 -0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFL_carrier_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="PIV_FL_carrier_bolts_1">
+      <origin xyz="-0.1403 -0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIV_FL_carrier_bolts_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legFL_drive_1">
+      <origin xyz="-0.27004 -0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFL_drive_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legFL_shockrod_1">
+      <origin xyz="-0.27004 -0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFL_shockrod_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPR_FL_coilover_lower_perch_1">
+      <origin xyz="-0.1403 -0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPR_FL_coilover_lower_perch_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="front_left_wheel">
+    <inertial>
+      <origin xyz="-4e-05 0.00338673 0" rpy="0 0 0"/>
+      <mass value="0.22282"/>
+      <inertia ixx="0.000125691" ixy="0" ixz="0" iyy="0.000145197" iyz="0" izz="0.000125691"/>
+    </inertial>
+    <visual name="legFL_wheel_1">
+      <origin xyz="-0.27004 -0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFL_wheel_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="AXL_FL_axle_spacers_1">
+      <origin xyz="-0.1403 -0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/AXL_FL_axle_spacers_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="${cal['wheel_radii']['front_left'] if 'front_left' in cal.get('wheel_radii', dict()) else (cal['wheel_radius'] if 'wheel_radius' in cal else '0.04')}" length="0.03"/></geometry>
+    </collision>
+  </link>
+  <link name="front_right_lift_carriage">
+    <inertial>
+      <origin xyz="0.0165034 -0.0514226 0.0204345" rpy="0 0 0"/>
+      <mass value="1.38396"/>
+      <inertia ixx="0.00708558" ixy="-0.000343594" ixz="9.59129e-05" iyy="0.0061046" iyz="0.000820419" izz="0.00371996"/>
+    </inertial>
+    <visual name="LIFT_FR_carriage_1">
+      <origin xyz="-0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_FR_carriage_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="LIFT_FR_leadscrew_1">
+      <origin xyz="-0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_FR_leadscrew_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="legFR_input_1">
+      <origin xyz="-0.27004 0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFR_input_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="PIN_FR_pinion_grub_1">
+      <origin xyz="-0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIN_FR_pinion_grub_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <collision>
+      <origin xyz="0.0081 -0.0325 0.06675" rpy="0 0 0"/>
+      <geometry><box size="0.1178 0.165 0.2255"/></geometry>
+    </collision>
+  </link>
+  <link name="front_right_steer">
+    <inertial>
+      <origin xyz="0.0121551 -0.00885691 -0.0410475" rpy="0 0 0"/>
+      <mass value="0.215352"/>
+      <inertia ixx="0.000231454" ixy="4.3272e-05" ixz="6.98612e-05" iyy="0.000220257" iyz="-5.68865e-05" izz="0.000213136"/>
+    </inertial>
+    <visual name="legFR_steer_1">
+      <origin xyz="-0.27004 0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFR_steer_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPC_FR_spindle_spacers_1">
+      <origin xyz="-0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPC_FR_spindle_spacers_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="PIV_FR_fork_pins_1">
+      <origin xyz="-0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIV_FR_fork_pins_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legFR_shockbody_1">
+      <origin xyz="-0.27004 0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFR_shockbody_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPR_FR_coilover_upper_1">
+      <origin xyz="-0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPR_FR_coilover_upper_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="front_right_upper_arm">
+    <inertial>
+      <origin xyz="-0.01934 0 0" rpy="0 0 0"/>
+      <mass value="0.011778"/>
+      <inertia ixx="1.0802e-05" ixy="0" ixz="0" iyy="6.1883e-06" iyz="0" izz="1.6866e-05"/>
+    </inertial>
+    <visual name="legFR_upper_1">
+      <origin xyz="-0.32494 0.27 -0.085" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFR_upper_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="front_right_lower_arm">
+    <inertial>
+      <origin xyz="-0.01934 0 0" rpy="0 0 0"/>
+      <mass value="0.011778"/>
+      <inertia ixx="1.0802e-05" ixy="0" ixz="0" iyy="6.1883e-06" iyz="0" izz="1.6866e-05"/>
+    </inertial>
+    <visual name="legFR_lower_1">
+      <origin xyz="-0.32494 0.27 -0.06" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFR_lower_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="front_right_wheel_carrier">
+    <inertial>
+      <origin xyz="0.0518715 0.0163435 0.00776409" rpy="0 0 0"/>
+      <mass value="0.318536"/>
+      <inertia ixx="0.000347483" ixy="-7.35292e-05" ixz="2.64126e-05" iyy="0.000537526" iyz="3.74922e-05" izz="0.000753488"/>
+    </inertial>
+    <visual name="legFR_carrier_1">
+      <origin xyz="-0.27004 0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFR_carrier_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="PIV_FR_carrier_bolts_1">
+      <origin xyz="-0.1403 0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIV_FR_carrier_bolts_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legFR_drive_1">
+      <origin xyz="-0.27004 0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFR_drive_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legFR_shockrod_1">
+      <origin xyz="-0.27004 0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFR_shockrod_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPR_FR_coilover_lower_perch_1">
+      <origin xyz="-0.1403 0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPR_FR_coilover_lower_perch_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="front_right_wheel">
+    <inertial>
+      <origin xyz="-4e-05 0.00338673 0" rpy="0 0 0"/>
+      <mass value="0.22282"/>
+      <inertia ixx="0.000125691" ixy="0" ixz="0" iyy="0.000145197" iyz="0" izz="0.000125691"/>
+    </inertial>
+    <visual name="legFR_wheel_1">
+      <origin xyz="-0.27004 0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legFR_wheel_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="AXL_FR_axle_spacers_1">
+      <origin xyz="-0.1403 0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/AXL_FR_axle_spacers_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="${cal['wheel_radii']['front_right'] if 'front_right' in cal.get('wheel_radii', dict()) else (cal['wheel_radius'] if 'wheel_radius' in cal else '0.04')}" length="0.03"/></geometry>
+    </collision>
+  </link>
+  <link name="rear_left_lift_carriage">
+    <inertial>
+      <origin xyz="-0.0165034 0.0514226 0.0204345" rpy="0 0 0"/>
+      <mass value="1.38396"/>
+      <inertia ixx="0.00708558" ixy="-0.000343594" ixz="-9.59129e-05" iyy="0.0061046" iyz="-0.000820419" izz="0.00371996"/>
+    </inertial>
+    <visual name="LIFT_BL_carriage_1">
+      <origin xyz="0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_BL_carriage_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="LIFT_BL_leadscrew_1">
+      <origin xyz="0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_BL_leadscrew_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="legBL_input_1">
+      <origin xyz="0.27004 -0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBL_input_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="PIN_BL_pinion_grub_1">
+      <origin xyz="0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIN_BL_pinion_grub_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.0081 0.0325 0.06675" rpy="0 0 0"/>
+      <geometry><box size="0.1178 0.165 0.2255"/></geometry>
+    </collision>
+  </link>
+  <link name="rear_left_steer">
+    <inertial>
+      <origin xyz="-0.012155 0.00885672 -0.0410473" rpy="0 0 0"/>
+      <mass value="0.215351"/>
+      <inertia ixx="0.00023145" ixy="4.32716e-05" ixz="-6.98608e-05" iyy="0.000220256" iyz="5.68847e-05" izz="0.000213134"/>
+    </inertial>
+    <visual name="legBL_steer_1">
+      <origin xyz="0.27004 -0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBL_steer_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPC_BL_spindle_spacers_1">
+      <origin xyz="0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPC_BL_spindle_spacers_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="PIV_BL_fork_pins_1">
+      <origin xyz="0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIV_BL_fork_pins_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legBL_shockbody_1">
+      <origin xyz="0.27004 -0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBL_shockbody_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPR_BL_coilover_upper_1">
+      <origin xyz="0.1403 -0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPR_BL_coilover_upper_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="rear_left_upper_arm">
+    <inertial>
+      <origin xyz="0.01934 0 0" rpy="0 0 0"/>
+      <mass value="0.011778"/>
+      <inertia ixx="1.0802e-05" ixy="0" ixz="0" iyy="6.1883e-06" iyz="0" izz="1.6866e-05"/>
+    </inertial>
+    <visual name="legBL_upper_1">
+      <origin xyz="0.32494 -0.27 -0.085" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBL_upper_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="rear_left_lower_arm">
+    <inertial>
+      <origin xyz="0.01934 0 0" rpy="0 0 0"/>
+      <mass value="0.011778"/>
+      <inertia ixx="1.0802e-05" ixy="0" ixz="0" iyy="6.1883e-06" iyz="0" izz="1.6866e-05"/>
+    </inertial>
+    <visual name="legBL_lower_1">
+      <origin xyz="0.32494 -0.27 -0.06" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBL_lower_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="rear_left_wheel_carrier">
+    <inertial>
+      <origin xyz="-0.0518715 -0.0163435 0.00776409" rpy="0 0 0"/>
+      <mass value="0.318536"/>
+      <inertia ixx="0.000347483" ixy="-7.35292e-05" ixz="-2.64126e-05" iyy="0.000537526" iyz="-3.74922e-05" izz="0.000753488"/>
+    </inertial>
+    <visual name="legBL_carrier_1">
+      <origin xyz="0.27004 -0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBL_carrier_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="PIV_BL_carrier_bolts_1">
+      <origin xyz="0.1403 -0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIV_BL_carrier_bolts_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legBL_drive_1">
+      <origin xyz="0.27004 -0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBL_drive_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legBL_shockrod_1">
+      <origin xyz="0.27004 -0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBL_shockrod_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPR_BL_coilover_lower_perch_1">
+      <origin xyz="0.1403 -0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPR_BL_coilover_lower_perch_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="rear_left_wheel">
+    <inertial>
+      <origin xyz="4e-05 -0.00338673 0" rpy="0 0 0"/>
+      <mass value="0.22282"/>
+      <inertia ixx="0.000125691" ixy="0" ixz="0" iyy="0.000145197" iyz="0" izz="0.000125691"/>
+    </inertial>
+    <visual name="legBL_wheel_1">
+      <origin xyz="0.27004 -0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBL_wheel_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="AXL_BL_axle_spacers_1">
+      <origin xyz="0.1403 -0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/AXL_BL_axle_spacers_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="${cal['wheel_radii']['rear_left'] if 'rear_left' in cal.get('wheel_radii', dict()) else (cal['wheel_radius'] if 'wheel_radius' in cal else '0.04')}" length="0.03"/></geometry>
+    </collision>
+  </link>
+  <link name="rear_right_lift_carriage">
+    <inertial>
+      <origin xyz="-0.0164856 -0.0514594 0.0203782" rpy="0 0 0"/>
+      <mass value="1.3868"/>
+      <inertia ixx="0.00708298" ixy="0.000334806" ixz="-9.52724e-05" iyy="0.00611055" iyz="0.000816481" izz="0.00371889"/>
+    </inertial>
+    <visual name="LIFT_BR_carriage_1">
+      <origin xyz="0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_BR_carriage_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="LIFT_BR_leadscrew_1">
+      <origin xyz="0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/LIFT_BR_leadscrew_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="legBR_input_1">
+      <origin xyz="0.27004 0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBR_input_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="PIN_BR_pinion_grub_1">
+      <origin xyz="0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIN_BR_pinion_grub_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.0081 -0.031 0.06675" rpy="0 0 0"/>
+      <geometry><box size="0.1178 0.168 0.2255"/></geometry>
+    </collision>
+  </link>
+  <link name="rear_right_steer">
+    <inertial>
+      <origin xyz="-0.012155 0.00885672 -0.0410473" rpy="0 0 0"/>
+      <mass value="0.215351"/>
+      <inertia ixx="0.00023145" ixy="4.32716e-05" ixz="-6.98608e-05" iyy="0.000220256" iyz="5.68847e-05" izz="0.000213134"/>
+    </inertial>
+    <visual name="legBR_steer_1">
+      <origin xyz="0.27004 0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBR_steer_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPC_BR_spindle_spacers_1">
+      <origin xyz="0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPC_BR_spindle_spacers_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="PIV_BR_fork_pins_1">
+      <origin xyz="0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIV_BR_fork_pins_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legBR_shockbody_1">
+      <origin xyz="0.27004 0.27 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBR_shockbody_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPR_BR_coilover_upper_1">
+      <origin xyz="0.1403 0.238 -0.148" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPR_BR_coilover_upper_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="rear_right_upper_arm">
+    <inertial>
+      <origin xyz="0.01934 0 0" rpy="0 0 0"/>
+      <mass value="0.011778"/>
+      <inertia ixx="1.0802e-05" ixy="0" ixz="0" iyy="6.1883e-06" iyz="0" izz="1.6866e-05"/>
+    </inertial>
+    <visual name="legBR_upper_1">
+      <origin xyz="0.32494 0.27 -0.085" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBR_upper_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="rear_right_lower_arm">
+    <inertial>
+      <origin xyz="0.01934 0 0" rpy="0 0 0"/>
+      <mass value="0.011778"/>
+      <inertia ixx="1.0802e-05" ixy="0" ixz="0" iyy="6.1883e-06" iyz="0" izz="1.6866e-05"/>
+    </inertial>
+    <visual name="legBR_lower_1">
+      <origin xyz="0.32494 0.27 -0.06" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBR_lower_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="rear_right_wheel_carrier">
+    <inertial>
+      <origin xyz="-0.0518715 -0.0163435 0.00776409" rpy="0 0 0"/>
+      <mass value="0.318536"/>
+      <inertia ixx="0.000347483" ixy="-7.35292e-05" ixz="-2.64126e-05" iyy="0.000537526" iyz="-3.74922e-05" izz="0.000753488"/>
+    </inertial>
+    <visual name="legBR_carrier_1">
+      <origin xyz="0.27004 0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBR_carrier_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="PIV_BR_carrier_bolts_1">
+      <origin xyz="0.1403 0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/PIV_BR_carrier_bolts_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legBR_drive_1">
+      <origin xyz="0.27004 0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBR_drive_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="legBR_shockrod_1">
+      <origin xyz="0.27004 0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBR_shockrod_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+    <visual name="SPR_BR_coilover_lower_perch_1">
+      <origin xyz="0.1403 0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/SPR_BR_coilover_lower_perch_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="metal"/>
+    </visual>
+  </link>
+  <link name="rear_right_wheel">
+    <inertial>
+      <origin xyz="4e-05 -0.00338673 0" rpy="0 0 0"/>
+      <mass value="0.22282"/>
+      <inertia ixx="0.000125691" ixy="0" ixz="0" iyy="0.000145197" iyz="0" izz="0.000125691"/>
+    </inertial>
+    <visual name="legBR_wheel_1">
+      <origin xyz="0.27004 0.27 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/legBR_wheel_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <visual name="AXL_BR_axle_spacers_1">
+      <origin xyz="0.1403 0.238 -0.04" rpy="0 0 -1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/AXL_BR_axle_spacers_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="rubber"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry><cylinder radius="${cal['wheel_radii']['rear_right'] if 'rear_right' in cal.get('wheel_radii', dict()) else (cal['wheel_radius'] if 'wheel_radius' in cal else '0.04')}" length="0.03"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/><child link="base_link"/>
+    <origin xyz="0 0 0.12" rpy="0 0 0"/>
+  </joint>
+  <joint name="width_left_joint" type="prismatic">
+    <parent link="base_link"/><child link="left_arm"/>
+    <origin xyz="0 0.168 0.11" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.12" upper="0.108" effort="300" velocity="0.05"/>
+    <dynamics damping="20" friction="2"/>
+  </joint>
+  <joint name="left_width_stage1_joint" type="prismatic">
+    <parent link="base_link"/><child link="left_width_stage1"/>
+    <origin xyz="0 0.042 0.11" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.03" upper="0.027" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.25" offset="0"/>
+  </joint>
+  <joint name="left_width_stage2_joint" type="prismatic">
+    <parent link="base_link"/><child link="left_width_stage2"/>
+    <origin xyz="0 0.084 0.11" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.06" upper="0.054" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.5" offset="0"/>
+  </joint>
+  <joint name="left_width_stage3_joint" type="prismatic">
+    <parent link="base_link"/><child link="left_width_stage3"/>
+    <origin xyz="0 0.126 0.11" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.09" upper="0.081" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.75" offset="0"/>
+  </joint>
+  <joint name="left_width_stage5_joint" type="prismatic">
+    <parent link="left_arm"/><child link="left_width_stage5"/>
+    <origin xyz="0 0.042 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.03" upper="0.027" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.25" offset="0"/>
+  </joint>
+  <joint name="left_width_stage6_joint" type="prismatic">
+    <parent link="left_arm"/><child link="left_width_stage6"/>
+    <origin xyz="0 0.084 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.06" upper="0.054" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.5" offset="0"/>
+  </joint>
+  <joint name="width_right_joint" type="prismatic">
+    <parent link="base_link"/><child link="right_arm"/>
+    <origin xyz="0 -0.168 0.11" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.12" upper="0.108" effort="300" velocity="0.05"/>
+    <dynamics damping="20" friction="2"/>
+    <xacro:unless value="$(arg sim)"><mimic joint="width_left_joint" multiplier="1" offset="0"/></xacro:unless>
+  </joint>
+  <joint name="right_width_stage1_joint" type="prismatic">
+    <parent link="base_link"/><child link="right_width_stage1"/>
+    <origin xyz="0 -0.042 0.11" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.03" upper="0.027" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.25" offset="0"/>
+  </joint>
+  <joint name="right_width_stage2_joint" type="prismatic">
+    <parent link="base_link"/><child link="right_width_stage2"/>
+    <origin xyz="0 -0.084 0.11" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.06" upper="0.054" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.5" offset="0"/>
+  </joint>
+  <joint name="right_width_stage3_joint" type="prismatic">
+    <parent link="base_link"/><child link="right_width_stage3"/>
+    <origin xyz="0 -0.126 0.11" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.09" upper="0.081" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.75" offset="0"/>
+  </joint>
+  <joint name="right_width_stage5_joint" type="prismatic">
+    <parent link="right_arm"/><child link="right_width_stage5"/>
+    <origin xyz="0 -0.042 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.03" upper="0.027" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.25" offset="0"/>
+  </joint>
+  <joint name="right_width_stage6_joint" type="prismatic">
+    <parent link="right_arm"/><child link="right_width_stage6"/>
+    <origin xyz="0 -0.084 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.06" upper="0.054" effort="300" velocity="0.05"/>
+    <mimic joint="width_left_joint" multiplier="0.5" offset="0"/>
+  </joint>
+  <joint name="front_left_lift_joint" type="prismatic">
+    <parent link="left_arm"/><child link="front_left_lift_carriage"/>
+    <origin xyz="0.1403 0.07 -0.082" rpy="0 0 0"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="0" upper="0.08" effort="400" velocity="0.012"/>
+    <dynamics damping="50" friction="5"/>
+  </joint>
+  <joint name="front_left_steer_joint" type="revolute">
+    <parent link="front_left_lift_carriage"/><child link="front_left_steer"/>
+    <origin xyz="${' '.join(str(v) for v in calj['front_left_steer_joint']['xyz']) if 'xyz' in calj.get('front_left_steer_joint', dict()) else '0 0 0'}" rpy="${' '.join(str(v) for v in calj['front_left_steer_joint']['rpy']) if 'rpy' in calj.get('front_left_steer_joint', dict()) else '0 0 0'}"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.5708" upper="1.5708" effort="1.2" velocity="3"/>
+    <dynamics damping="0.05" friction="0.02"/>
+  </joint>
+  <xacro:if value="$(arg rigid_suspension)">
+  <joint name="front_left_suspension_joint" type="fixed">
+    <parent link="front_left_steer"/><child link="front_left_wheel_carrier"/>
+    <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+  </joint>
+  </xacro:if>
+  <xacro:unless value="$(arg rigid_suspension)">
+  <joint name="front_left_suspension_joint" type="prismatic">
+    <parent link="front_left_steer"/><child link="front_left_wheel_carrier"/>
+    <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
+    <dynamics damping="67" friction="0"/>
+  </joint>
+  </xacro:unless>
+  <joint name="front_left_upper_arm_joint" type="revolute">
+    <parent link="front_left_steer"/><child link="front_left_upper_arm"/>
+    <origin xyz="0.0549 0 -0.063" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.6" upper="0.6" effort="50" velocity="10"/>
+    <mimic joint="front_left_suspension_joint" multiplier="18.1818" offset="0"/>
+  </joint>
+  <joint name="front_left_lower_arm_joint" type="revolute">
+    <parent link="front_left_steer"/><child link="front_left_lower_arm"/>
+    <origin xyz="0.0549 0 -0.088" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.6" upper="0.6" effort="50" velocity="10"/>
+    <mimic joint="front_left_suspension_joint" multiplier="18.1818" offset="0"/>
+  </joint>
+  <joint name="front_left_wheel_joint" type="continuous">
+    <parent link="front_left_wheel_carrier"/><child link="front_left_wheel"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="1.5" velocity="20"/>
+    <dynamics damping="0.01" friction="0.01"/>
+  </joint>
+  <joint name="front_right_lift_joint" type="prismatic">
+    <parent link="right_arm"/><child link="front_right_lift_carriage"/>
+    <origin xyz="0.1403 -0.07 -0.082" rpy="0 0 0"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="0" upper="0.08" effort="400" velocity="0.012"/>
+    <dynamics damping="50" friction="5"/>
+  </joint>
+  <joint name="front_right_steer_joint" type="revolute">
+    <parent link="front_right_lift_carriage"/><child link="front_right_steer"/>
+    <origin xyz="${' '.join(str(v) for v in calj['front_right_steer_joint']['xyz']) if 'xyz' in calj.get('front_right_steer_joint', dict()) else '0 0 0'}" rpy="${' '.join(str(v) for v in calj['front_right_steer_joint']['rpy']) if 'rpy' in calj.get('front_right_steer_joint', dict()) else '0 0 0'}"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.5708" upper="1.5708" effort="1.2" velocity="3"/>
+    <dynamics damping="0.05" friction="0.02"/>
+  </joint>
+  <xacro:if value="$(arg rigid_suspension)">
+  <joint name="front_right_suspension_joint" type="fixed">
+    <parent link="front_right_steer"/><child link="front_right_wheel_carrier"/>
+    <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+  </joint>
+  </xacro:if>
+  <xacro:unless value="$(arg rigid_suspension)">
+  <joint name="front_right_suspension_joint" type="prismatic">
+    <parent link="front_right_steer"/><child link="front_right_wheel_carrier"/>
+    <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
+    <dynamics damping="67" friction="0"/>
+  </joint>
+  </xacro:unless>
+  <joint name="front_right_upper_arm_joint" type="revolute">
+    <parent link="front_right_steer"/><child link="front_right_upper_arm"/>
+    <origin xyz="0.0549 0 -0.063" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.6" upper="0.6" effort="50" velocity="10"/>
+    <mimic joint="front_right_suspension_joint" multiplier="18.1818" offset="0"/>
+  </joint>
+  <joint name="front_right_lower_arm_joint" type="revolute">
+    <parent link="front_right_steer"/><child link="front_right_lower_arm"/>
+    <origin xyz="0.0549 0 -0.088" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.6" upper="0.6" effort="50" velocity="10"/>
+    <mimic joint="front_right_suspension_joint" multiplier="18.1818" offset="0"/>
+  </joint>
+  <joint name="front_right_wheel_joint" type="continuous">
+    <parent link="front_right_wheel_carrier"/><child link="front_right_wheel"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="1.5" velocity="20"/>
+    <dynamics damping="0.01" friction="0.01"/>
+  </joint>
+  <joint name="rear_left_lift_joint" type="prismatic">
+    <parent link="left_arm"/><child link="rear_left_lift_carriage"/>
+    <origin xyz="-0.1403 0.07 -0.082" rpy="0 0 0"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="0" upper="0.08" effort="400" velocity="0.012"/>
+    <dynamics damping="50" friction="5"/>
+  </joint>
+  <joint name="rear_left_steer_joint" type="revolute">
+    <parent link="rear_left_lift_carriage"/><child link="rear_left_steer"/>
+    <origin xyz="${' '.join(str(v) for v in calj['rear_left_steer_joint']['xyz']) if 'xyz' in calj.get('rear_left_steer_joint', dict()) else '0 0 0'}" rpy="${' '.join(str(v) for v in calj['rear_left_steer_joint']['rpy']) if 'rpy' in calj.get('rear_left_steer_joint', dict()) else '0 0 0'}"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.5708" upper="1.5708" effort="1.2" velocity="3"/>
+    <dynamics damping="0.05" friction="0.02"/>
+  </joint>
+  <xacro:if value="$(arg rigid_suspension)">
+  <joint name="rear_left_suspension_joint" type="fixed">
+    <parent link="rear_left_steer"/><child link="rear_left_wheel_carrier"/>
+    <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+  </joint>
+  </xacro:if>
+  <xacro:unless value="$(arg rigid_suspension)">
+  <joint name="rear_left_suspension_joint" type="prismatic">
+    <parent link="rear_left_steer"/><child link="rear_left_wheel_carrier"/>
+    <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
+    <dynamics damping="67" friction="0"/>
+  </joint>
+  </xacro:unless>
+  <joint name="rear_left_upper_arm_joint" type="revolute">
+    <parent link="rear_left_steer"/><child link="rear_left_upper_arm"/>
+    <origin xyz="-0.0549 0 -0.063" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.6" upper="0.6" effort="50" velocity="10"/>
+    <mimic joint="rear_left_suspension_joint" multiplier="-18.1818" offset="0"/>
+  </joint>
+  <joint name="rear_left_lower_arm_joint" type="revolute">
+    <parent link="rear_left_steer"/><child link="rear_left_lower_arm"/>
+    <origin xyz="-0.0549 0 -0.088" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.6" upper="0.6" effort="50" velocity="10"/>
+    <mimic joint="rear_left_suspension_joint" multiplier="-18.1818" offset="0"/>
+  </joint>
+  <joint name="rear_left_wheel_joint" type="continuous">
+    <parent link="rear_left_wheel_carrier"/><child link="rear_left_wheel"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="1.5" velocity="20"/>
+    <dynamics damping="0.01" friction="0.01"/>
+  </joint>
+  <joint name="rear_right_lift_joint" type="prismatic">
+    <parent link="right_arm"/><child link="rear_right_lift_carriage"/>
+    <origin xyz="-0.1403 -0.07 -0.082" rpy="0 0 0"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="0" upper="0.08" effort="400" velocity="0.012"/>
+    <dynamics damping="50" friction="5"/>
+  </joint>
+  <joint name="rear_right_steer_joint" type="revolute">
+    <parent link="rear_right_lift_carriage"/><child link="rear_right_steer"/>
+    <origin xyz="${' '.join(str(v) for v in calj['rear_right_steer_joint']['xyz']) if 'xyz' in calj.get('rear_right_steer_joint', dict()) else '0 0 0'}" rpy="${' '.join(str(v) for v in calj['rear_right_steer_joint']['rpy']) if 'rpy' in calj.get('rear_right_steer_joint', dict()) else '0 0 0'}"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.5708" upper="1.5708" effort="1.2" velocity="3"/>
+    <dynamics damping="0.05" friction="0.02"/>
+  </joint>
+  <xacro:if value="$(arg rigid_suspension)">
+  <joint name="rear_right_suspension_joint" type="fixed">
+    <parent link="rear_right_steer"/><child link="rear_right_wheel_carrier"/>
+    <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+  </joint>
+  </xacro:if>
+  <xacro:unless value="$(arg rigid_suspension)">
+  <joint name="rear_right_suspension_joint" type="prismatic">
+    <parent link="rear_right_steer"/><child link="rear_right_wheel_carrier"/>
+    <origin xyz="0 0 -0.108" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
+    <dynamics damping="67" friction="0"/>
+  </joint>
+  </xacro:unless>
+  <joint name="rear_right_upper_arm_joint" type="revolute">
+    <parent link="rear_right_steer"/><child link="rear_right_upper_arm"/>
+    <origin xyz="-0.0549 0 -0.063" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.6" upper="0.6" effort="50" velocity="10"/>
+    <mimic joint="rear_right_suspension_joint" multiplier="-18.1818" offset="0"/>
+  </joint>
+  <joint name="rear_right_lower_arm_joint" type="revolute">
+    <parent link="rear_right_steer"/><child link="rear_right_lower_arm"/>
+    <origin xyz="-0.0549 0 -0.088" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.6" upper="0.6" effort="50" velocity="10"/>
+    <mimic joint="rear_right_suspension_joint" multiplier="-18.1818" offset="0"/>
+  </joint>
+  <joint name="rear_right_wheel_joint" type="continuous">
+    <parent link="rear_right_wheel_carrier"/><child link="rear_right_wheel"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="1.5" velocity="20"/>
+    <dynamics damping="0.01" friction="0.01"/>
+  </joint>
+
+  <!-- ===== sensor frames ===== -->
+  <link name="lidar_link"/>
+  <joint name="lidar_link_joint" type="fixed"><parent link="base_link"/><child link="lidar_link"/><origin xyz="${' '.join(str(v) for v in calj['lidar_link_joint']['xyz']) if 'xyz' in calj.get('lidar_link_joint', dict()) else '-0.06 0 0.3585'}" rpy="${' '.join(str(v) for v in calj['lidar_link_joint']['rpy']) if 'rpy' in calj.get('lidar_link_joint', dict()) else '0 0 0'}"/></joint>
+  <xacro:if value="${lidar_2d}">
+  <link name="laser_link"/>
+  <joint name="laser_link_joint" type="fixed"><parent link="base_link"/><child link="laser_link"/><origin xyz="${' '.join(str(v) for v in calj['laser_link_joint']['xyz']) if 'xyz' in calj.get('laser_link_joint', dict()) else '$(arg lidar2d_x) 0 $(arg lidar2d_plane_z)'}" rpy="${' '.join(str(v) for v in calj['laser_link_joint']['rpy']) if 'rpy' in calj.get('laser_link_joint', dict()) else '0 0 0'}"/></joint>
+  </xacro:if>
+  <link name="camera_link"/>
+  <xacro:unless value="${mount_v2}">
+  <joint name="camera_link_joint" type="fixed"><parent link="base_link"/><child link="camera_link"/><origin xyz="${' '.join(str(v) for v in calj['camera_link_joint']['xyz']) if 'xyz' in calj.get('camera_link_joint', dict()) else '0.102474 0 0.386315'}" rpy="${' '.join(str(v) for v in calj['camera_link_joint']['rpy']) if 'rpy' in calj.get('camera_link_joint', dict()) else '0 0.261799 0'}"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="camera_link_joint" type="fixed"><parent link="base_link"/><child link="camera_link"/><origin xyz="${' '.join(str(v) for v in calj['camera_link_joint']['xyz']) if 'xyz' in calj.get('camera_link_joint', dict()) else '0.214974 0 0.386315'}" rpy="${' '.join(str(v) for v in calj['camera_link_joint']['rpy']) if 'rpy' in calj.get('camera_link_joint', dict()) else '0 0.523599 0'}"/></joint>
+  </xacro:if>
+  <link name="imu_link"/>
+  <joint name="imu_link_joint" type="fixed"><parent link="base_link"/><child link="imu_link"/><origin xyz="${' '.join(str(v) for v in calj['imu_link_joint']['xyz']) if 'xyz' in calj.get('imu_link_joint', dict()) else '0 0 -0.0495'}" rpy="${' '.join(str(v) for v in calj['imu_link_joint']['rpy']) if 'rpy' in calj.get('imu_link_joint', dict()) else '0 0 0'}"/></joint>
+  <xacro:if value="${imu_triple}">
+  <link name="imu_a_link"/>
+  <joint name="imu_a_link_joint" type="fixed"><parent link="base_link"/><child link="imu_a_link"/><origin xyz="${' '.join(str(v) for v in calj['imu_a_link_joint']['xyz']) if 'xyz' in calj.get('imu_a_link_joint', dict()) else '0 0 0.03'}" rpy="${' '.join(str(v) for v in calj['imu_a_link_joint']['rpy']) if 'rpy' in calj.get('imu_a_link_joint', dict()) else '0 0 0'}"/></joint>
+  <link name="imu_b_link"/>
+  <joint name="imu_b_link_joint" type="fixed"><parent link="base_link"/><child link="imu_b_link"/><origin xyz="${' '.join(str(v) for v in calj['imu_b_link_joint']['xyz']) if 'xyz' in calj.get('imu_b_link_joint', dict()) else '0 0.03 0.03'}" rpy="${' '.join(str(v) for v in calj['imu_b_link_joint']['rpy']) if 'rpy' in calj.get('imu_b_link_joint', dict()) else '0 0 1.57079633'}"/></joint>
+  <link name="imu_c_link"/>
+  <joint name="imu_c_link_joint" type="fixed"><parent link="base_link"/><child link="imu_c_link"/><origin xyz="${' '.join(str(v) for v in calj['imu_c_link_joint']['xyz']) if 'xyz' in calj.get('imu_c_link_joint', dict()) else '0 -0.03 0.03'}" rpy="${' '.join(str(v) for v in calj['imu_c_link_joint']['rpy']) if 'rpy' in calj.get('imu_c_link_joint', dict()) else '0 -1.57079633 -1.57079633'}"/></joint>
+  </xacro:if>
+  <link name="tof_fl_obstacle_link"/>
+  <xacro:unless value="${mount_v2}">
+  <joint name="tof_fl_obstacle_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_fl_obstacle_link"/><origin xyz="0.23296 0.17496 -0.01998" rpy="0 0.261786 0.785398"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_fl_obstacle_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_fl_obstacle_link"/><origin xyz="0.23296 0.17496 -0.01998" rpy="0 -0.0698132 0.785398"/></joint>
+  </xacro:if>
+  <link name="tof_fl_cliff_link"/>
+  <xacro:unless value="${mount_v2}">
+  <joint name="tof_fl_cliff_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_fl_cliff_link"/><origin xyz="0.23171 0.17371 -0.04029" rpy="0 1.04713 0.785398"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_fl_cliff_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_fl_cliff_link"/><origin xyz="0.23171 0.07 -0.04029" rpy="0 1.0472 0"/></joint>
+  </xacro:if>
+  <link name="tof_fr_obstacle_link"/>
+  <xacro:unless value="${mount_v2}">
+  <joint name="tof_fr_obstacle_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_fr_obstacle_link"/><origin xyz="0.23296 -0.17496 -0.01998" rpy="0 0.261786 -0.785398"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_fr_obstacle_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_fr_obstacle_link"/><origin xyz="0.23296 -0.17496 -0.01998" rpy="0 -0.0698132 -0.785398"/></joint>
+  </xacro:if>
+  <link name="tof_fr_cliff_link"/>
+  <xacro:unless value="${mount_v2}">
+  <joint name="tof_fr_cliff_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_fr_cliff_link"/><origin xyz="0.23171 -0.17371 -0.04029" rpy="0 1.04713 -0.785398"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_fr_cliff_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_fr_cliff_link"/><origin xyz="0.23171 -0.07 -0.04029" rpy="0 1.0472 0"/></joint>
+  </xacro:if>
+  <link name="tof_bl_obstacle_link"/>
+  <xacro:unless value="${mount_v2}">
+  <joint name="tof_bl_obstacle_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_bl_obstacle_link"/><origin xyz="-0.23296 0.17496 -0.01998" rpy="0 0.261786 2.35619"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_bl_obstacle_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_bl_obstacle_link"/><origin xyz="-0.23296 0.17496 -0.01998" rpy="0 -0.0698132 2.35619"/></joint>
+  </xacro:if>
+  <link name="tof_bl_cliff_link"/>
+  <xacro:unless value="${mount_v2}">
+  <joint name="tof_bl_cliff_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_bl_cliff_link"/><origin xyz="-0.23171 0.17371 -0.04029" rpy="0 1.04713 2.35619"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_bl_cliff_link_joint" type="fixed"><parent link="left_arm"/><child link="tof_bl_cliff_link"/><origin xyz="-0.23171 0.07 -0.04029" rpy="0 1.0472 3.14159"/></joint>
+  </xacro:if>
+  <link name="tof_br_obstacle_link"/>
+  <xacro:unless value="${mount_v2}">
+  <joint name="tof_br_obstacle_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_br_obstacle_link"/><origin xyz="-0.23296 -0.17496 -0.01998" rpy="0 0.261786 -2.35619"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_br_obstacle_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_br_obstacle_link"/><origin xyz="-0.23296 -0.17496 -0.01998" rpy="0 -0.0698132 -2.35619"/></joint>
+  </xacro:if>
+  <link name="tof_br_cliff_link"/>
+  <xacro:unless value="${mount_v2}">
+  <joint name="tof_br_cliff_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_br_cliff_link"/><origin xyz="-0.23171 -0.17371 -0.04029" rpy="0 1.04713 -2.35619"/></joint>
+  </xacro:unless>
+  <xacro:if value="${mount_v2}">
+  <joint name="tof_br_cliff_link_joint" type="fixed"><parent link="right_arm"/><child link="tof_br_cliff_link"/><origin xyz="-0.23171 -0.07 -0.04029" rpy="0 1.0472 3.14159"/></joint>
+  </xacro:if>
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed"><parent link="camera_link"/><child link="camera_optical_frame"/><origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/></joint>
+  <xacro:if value="${cam_rear}">
+  <link name="camera_rear_link">
+    <visual><origin xyz="-0.006 0 0" rpy="0 0 0"/><geometry><box size="0.012 0.025 0.025"/></geometry><material name="sensor"/></visual>
+  </link>
+  <joint name="camera_rear_link_joint" type="fixed"><parent link="base_link"/><child link="camera_rear_link"/><origin xyz="${' '.join(str(v) for v in calj['camera_rear_link_joint']['xyz']) if 'xyz' in calj.get('camera_rear_link_joint', dict()) else '-0.212 0 0.3'}" rpy="${' '.join(str(v) for v in calj['camera_rear_link_joint']['rpy']) if 'rpy' in calj.get('camera_rear_link_joint', dict()) else '0 0.349066 3.14159'}"/></joint>
+  <link name="camera_rear_optical_frame"/>
+  <joint name="camera_rear_optical_joint" type="fixed"><parent link="camera_rear_link"/><child link="camera_rear_optical_frame"/><origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/></joint>
+  </xacro:if>
+  <xacro:if value="${electronics}">
+  <xacro:if value="${'$(arg battery)' == 'small'}">
+  <link name="elec_lipo_2200_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.19"/>
+      <inertia ixx="0.000183682" ixy="0" ixz="0" iyy="2.74233e-05" iyz="0" izz="0.000192866"/></inertial>
+    <visual><geometry><box size="0.034 0.105 0.024"/></geometry><material name="rubber"/></visual>
+  </link>
+  <joint name="elec_lipo_2200_joint" type="fixed"><parent link="base_link"/><child link="elec_lipo_2200_link"/><origin xyz="0 0 -0.025" rpy="0 0 0"/></joint>
+  </xacro:if>
+  <xacro:if value="${'$(arg battery)' == 'large'}">
+  <link name="elec_lipo_5000_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.4"/>
+      <inertia ixx="0.000848967" ixy="0" ixz="0" iyy="0.000124933" iyz="0" izz="0.000877633"/></inertial>
+    <visual><geometry><box size="0.048 0.155 0.038"/></geometry><material name="rubber"/></visual>
+  </link>
+  <joint name="elec_lipo_5000_joint" type="fixed"><parent link="base_link"/><child link="elec_lipo_5000_link"/><origin xyz="0 -0.098 -0.028" rpy="0 0 0"/></joint>
+  </xacro:if>
+  <link name="elec_jetson_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.175"/>
+      <inertia ixx="0.000137306" ixy="0" ixz="0" iyy="0.000172579" iyz="0" izz="0.000274156"/></inertial>
+    <visual><geometry><box size="0.103 0.0905 0.035"/></geometry><material name="metal"/></visual>
+  </link>
+  <joint name="elec_jetson_joint" type="fixed"><parent link="base_link"/><child link="elec_jetson_link"/><origin xyz="-0.147 0 0.346" rpy="0 0 0"/></joint>
+  <link name="elec_teensy41_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.005"/>
+      <inertia ixx="1.61042e-06" ixy="0" ixz="0" iyy="1.95e-07" iyz="0" izz="1.68542e-06"/></inertial>
+    <visual><geometry><box size="0.018 0.061 0.012"/></geometry><material name="printed"/></visual>
+  </link>
+  <joint name="elec_teensy41_joint" type="fixed"><parent link="base_link"/><child link="elec_teensy41_link"/><origin xyz="0.03 0 0.03" rpy="0 0 0"/></joint>
+  <link name="elec_vnh5019_left_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.025"/>
+      <inertia ixx="6.25208e-06" ixy="0" ixz="0" iyy="9.90833e-06" iyz="0" izz="1.44937e-05"/></inertial>
+    <visual><geometry><box size="0.066 0.051 0.02"/></geometry><material name="printed"/></visual>
+  </link>
+  <joint name="elec_vnh5019_left_joint" type="fixed"><parent link="base_link"/><child link="elec_vnh5019_left_link"/><origin xyz="0.16 0.17 0.338" rpy="0 0 0"/></joint>
+  <link name="elec_vnh5019_right_link">
+    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.025"/>
+      <inertia ixx="6.25208e-06" ixy="0" ixz="0" iyy="9.90833e-06" iyz="0" izz="1.44937e-05"/></inertial>
+    <visual><geometry><box size="0.066 0.051 0.02"/></geometry><material name="printed"/></visual>
+  </link>
+  <joint name="elec_vnh5019_right_joint" type="fixed"><parent link="base_link"/><child link="elec_vnh5019_right_link"/><origin xyz="0.16 -0.17 0.338" rpy="0 0 0"/></joint>
+  </xacro:if>
+  <xacro:if value="${'width_rods' in cal.get('fixtures', [])}">
+  <link name="calib_rod_left"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.01"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+    <visual><geometry><cylinder radius="0.01" length="0.34"/></geometry><material name="sensor"/></visual></link>
+  <joint name="calib_rod_left_joint" type="fixed"><parent link="left_arm"/><child link="calib_rod_left"/><origin xyz="-0.06 0.132 0.22" rpy="0 0 0"/></joint>
+  <link name="calib_rod_right"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.01"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+    <visual><geometry><cylinder radius="0.01" length="0.34"/></geometry><material name="sensor"/></visual></link>
+  <joint name="calib_rod_right_joint" type="fixed"><parent link="right_arm"/><child link="calib_rod_right"/><origin xyz="-0.06 -0.132 0.22" rpy="0 0 0"/></joint>
+  </xacro:if>
+
+  <xacro:if value="$(arg sim)">
+    <xacro:include filename="$(find masqiller_description)/urdf/masqiller_gazebo.xacro"/>
+  </xacro:if>
+</robot>

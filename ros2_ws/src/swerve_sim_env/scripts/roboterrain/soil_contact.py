@@ -86,7 +86,10 @@ class SoilContact(Node):
         self.r = float(p('wheel_radius', 0.040).value)
         self.b = float(p('wheel_width', 0.030).value)
         self.k_spring = float(p('spring_k', 1910.0).value)  # N/m, URDF springStiffness
-        self.q_ref = float(p('spring_ref', -0.0192053).value)
+        # free position of the explicit suspension spring (masqiller_gazebo.xacro JointPositionController target,
+        # spring-load audit 11 Dec 2026): the spring force K (q - q_ref) is the SPRUNG load, + m_u g below = W.
+        # (The former implicit <springReference> -0.0192053 + DART's bias read 14-29 % high.)
+        self.q_ref = float(p('spring_ref', -0.016426).value)
         self.m_unsprung = float(p('unsprung_kg', 0.541).value)  # wheel 0.223 + carrier 0.319
         self.w_nom = float(p('w_nominal', tm.masqiller_load()).value)
         self.fz_cfg = float(p('wheelslip_fz', 36.7).value)  # WheelSlip <wheel_normal_force> (grip_presets.yaml)

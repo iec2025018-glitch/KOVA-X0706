@@ -20,6 +20,19 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 
+def dds_profile_actions(tag):
+    """Fast DDS large-data profile, the sim default (swerve_sim_env launch/masq_dds.py; no-op without swerve_sim_env)"""
+    try:
+        import importlib.util
+        p = os.path.join(get_package_share_directory('swerve_sim_env'), 'launch', 'masq_dds.py')
+        spec = importlib.util.spec_from_file_location('masq_dds', p)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.actions(tag)
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def generate_launch_description():
     share = get_package_share_directory('masqiller_description')
     xacro_file = os.path.join(share, 'urdf', 'masqiller.urdf.xacro')
@@ -54,7 +67,7 @@ def generate_launch_description():
     driver = Node(package='masqiller_description', executable='swerve_driver.py', output='screen',
                   parameters=[{'use_sim_time': True}])
 
-    return LaunchDescription([
+    return LaunchDescription(dds_profile_actions('gazebo') + [
         DeclareLaunchArgument('world', default_value=os.path.join(share, 'worlds', 'masqiller_test.sdf')),
         DeclareLaunchArgument('rigid_suspension', default_value='false'),
         DeclareLaunchArgument('on_platform', default_value='false'),

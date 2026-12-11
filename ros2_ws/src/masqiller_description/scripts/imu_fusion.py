@@ -14,10 +14,19 @@ Per sample (driven by unit A's messages; B and C use their latest sample if it i
      on that axis is voted out for that sample; fused value = mean of the units left;
   5. a unit voted out on > `fault_ratio` of the samples in a sliding window is marked FAULTY and left out
      entirely until it agrees again for `recover_s`.
-Correction (gyro bias, per unit, body frame): when every healthy unit reads |w| < `still_gyro` and |a| within
-`still_acc` of g, for `still_s`, the robot is assumed stationary (Earth rate 0.004 deg/s << BMI088 offset up to
-1 deg/s) and each unit's bias is pulled toward its own reading with time constant `bias_tau_s`. Bias learnt from
-3 units also flags a unit whose bias drifts far from the others.
+Correction (gyro bias, per unit, body frame; ZARU = zero angular rate update): the robot is stationary when, for
+`still_s`, every healthy unit is QUIET and (if `still_twist_topic` is set) the wheel odometry twist is ~0
+(|v| < `still_v`, |wz| < `still_wz`). Quiet = gyro and accel std over the window < `still_gyro_std` /
+`still_acc_std` (bias-invariant, the classic ZUPT/SHOE-style variance test) and |w - bias| < `still_gyro`, |a| within
+`still_acc` of g (before the boot calibration; `still_gyro_cal` after it. Loose gates sized for UNCALIBRATED parts: BMI088 zero-rate offset +-1 deg/s/axis, zero-g offset
++-20 mg typ; the old tight gates 0.05 rad/s / 0.25 m/s^2 were never met by the sim's drawn offsets, so no bias was
+ever learnt: +0.004 rad/s yaw drift in the loc dev1 run). While stationary each unit's bias is learnt:
+  boot   the first `boot_calib_s` of stationary samples are averaged (cumulative mean: converges in seconds, as the
+         turn-on gyro calibration of PX4 / ArduPilot / IMU drivers does while the vehicle is kept still);
+  online then an exponential update with time constant `bias_tau_s` at every later stop (tracks thermal drift).
+Until the boot calibration is done the output gyro covariance is `uncal_gyro_var` (EKFs lean on the wheels). Earth
+rate (0.004 deg/s) is far below the BMI088 offset. Bias learnt from 3 units also flags a unit whose bias drifts far
+from the others. Works with 1..3 units (in_topics), e.g. a single /imu/data -> /imu/data_unbiased for the default EKF.
 
 Calibration (opt-in, masqiller_calibration calib_merge.py -> calibration_params.yaml): `gyro_bias`, `acc_bias`
 (9 values: unit a xyz, b xyz, c xyz, each in its own chip frame, rad/s and m/s^2) and `acc_scale` (9 values) are
@@ -50,8 +59,9 @@ class TripleImu:
     """Fusion core. R[i]: rotation unit->body, r[i]: lever arm (m, body frame) from the reference point."""
 
     def __init__(self, R, r, rate_hz=200.0, gyro_sigma=None, acc_sigma=None, k_sigma=6.0, gyro_abs_gate=0.02,
-                 acc_abs_gate=0.45, fault_window_s=1.0, fault_ratio=0.5, recover_s=2.0, still_gyro=0.05,
-                 still_acc=0.25, still_s=0.5, bias_tau_s=5.0, bias_disagree=0.05):
+                 acc_abs_gate=0.45, fault_window_s=1.0, fault_ratio=0.5, recover_s=2.0, still_gyro=0.1,
+                 still_acc=1.0, still_s=0.5, bias_tau_s=5.0, bias_disagree=0.05, still_gyro_std=None,
+                 still_acc_std=None, boot_calib_s=3.0, still_gyro_cal=0.01):
         self.n = len(R); self.R = [np.asarray(m, float) for m in R]; self.r = [np.asarray(v, float) for v in r]
         dt = 1.0 / rate_hz; self.dt = dt
         # BMI088 datasheet: gyro 0.014 deg/s/sqrt(Hz), accel ~175 ug/sqrt(Hz); per-sample sigma at the output rate
@@ -62,6 +72,14 @@ class TripleImu:
         self.win = max(int(fault_window_s * rate_hz), 1); self.fr = fault_ratio; self.rec = int(recover_s * rate_hz)
         self.still_g, self.still_a, self.still_n = still_gyro, still_acc, int(still_s * rate_hz)
         self.alpha_b = dt / bias_tau_s; self.bias_dis = bias_disagree
+        # variance gates: 3 x the per-sample noise (+ margin) of a still unit
+        self.still_gstd = still_gyro_std if still_gyro_std is not None else 3.0 * self.sg + 0.002
+        self.still_astd = still_acc_std if still_acc_std is not None else 3.0 * self.sa + 0.02
+        self.swin = [deque() for _ in range(self.n)]           # per unit: (gyro, accel) of the last still_s
+        self.wsum = [np.zeros(12) for _ in range(self.n)]       # running sums of g, a, g^2, a^2 (O(1) std)
+        self.boot_n = int(boot_calib_s * rate_hz); self.n_learn = 0
+        self.still_g_cal = still_gyro_cal   # after the boot calibration |w - bias| must be this small (a smooth slow
+                                            # turn passes the variance test; the sim has no vibration to reveal it)
         self.bias = [np.zeros(3) for _ in range(self.n)]
         self.abias = [np.zeros(3) for _ in range(self.n)]   # accel offset relative to the others
         self.prev = {}
@@ -98,8 +116,13 @@ class TripleImu:
         self.prev[key] = out.copy()
         return out, used
 
-    def step(self, gyros, accs):
-        """gyros/accs: lists of per-unit raw (3,) arrays in each unit's own frame, None if missing/stale."""
+    @property
+    def calibrated(self):
+        return self.n_learn >= self.boot_n
+
+    def step(self, gyros, accs, ext_still=None):
+        """gyros/accs: lists of per-unit raw (3,) arrays in each unit's own frame, None if missing/stale.
+        ext_still: None (no wheel information) or bool (wheel odometry says the robot stands still)."""
         gb = [None if g is None else self.R[i] @ np.asarray(g, float) - self.bias[i] for i, g in enumerate(gyros)]
         w, used_g = self._vote(gb, self.sg, self.gg, 'g')
         if w is None:
@@ -133,14 +156,31 @@ class TripleImu:
                     self.healthy[i] = True; self.out_hist[i].clear()
         # ---- stationary detection and bias learning (raw readings, healthy units)
         hs = [i for i in range(self.n) if self.healthy[i] and gb[i] is not None and ab[i] is not None]
-        quiet = bool(hs) and all(np.linalg.norm(gb[i]) < self.still_g and abs(np.linalg.norm(ab[i]) - G) < self.still_a
-                                 for i in hs)
+        nw = max(self.still_n, 2)
+        for i in range(self.n):
+            if gb[i] is not None and ab[i] is not None:
+                x = np.concatenate([gb[i], ab[i]]); x = np.concatenate([x, x * x])
+                self.swin[i].append(x); self.wsum[i] += x
+                if len(self.swin[i]) > nw:
+                    self.wsum[i] -= self.swin[i].popleft()
+
+        def calm(i):     # std of gyro / accel over the window below the variance gates
+            if len(self.swin[i]) < nw:
+                return False
+            m = self.wsum[i] / nw; sd = np.sqrt(np.maximum(m[6:] - m[:6] ** 2, 0.0))
+            return sd[:3].max() < self.still_gstd and sd[3:].max() < self.still_astd
+        g_gate = self.still_g_cal if self.calibrated else self.still_g
+        quiet = bool(hs) and ext_still is not False and all(
+            np.linalg.norm(gb[i]) < g_gate and abs(np.linalg.norm(ab[i]) - G) < self.still_a and calm(i)
+            for i in hs)
         self.still_run = self.still_run + 1 if quiet else 0
         self.still = self.still_run >= self.still_n
         if self.still:
+            self.n_learn += 1
+            k = 1.0 / self.n_learn if self.n_learn <= self.boot_n else self.alpha_b   # boot: mean, then EMA
             for i in hs:
                 raw = self.R[i] @ np.asarray(gyros[i], float)
-                self.bias[i] += self.alpha_b * (raw - self.bias[i])
+                self.bias[i] += k * (raw - self.bias[i])
             if len(hs) >= 2:
                 am = np.median(np.array([ab[i] + self.abias[i] for i in hs]), axis=0)
                 for i in hs:
@@ -149,7 +189,8 @@ class TripleImu:
 
     def report(self):
         bm = np.median(np.array(self.bias), axis=0)
-        return dict(healthy=self.healthy, still=self.still, voted_out=self.voted, samples=self.cnt,
+        return dict(healthy=self.healthy, still=self.still, calibrated=self.calibrated, still_samples=self.n_learn,
+                    voted_out=self.voted, samples=self.cnt,
                     res_rms_gyro_dps=[[round(math.degrees(math.sqrt(v)), 4) for v in r[:3]] for r in self.res2],
                     res_rms_acc_ms2=[[round(math.sqrt(v), 4) for v in r[3:]] for r in self.res2],
                     bias_dps=[[round(math.degrees(v), 4) for v in b] for b in self.bias],
@@ -173,6 +214,11 @@ def main():
             rate = p('rate_hz', 200.0); self.stale = p('stale_s', 0.03)
             self.mount_rpy = p('mount_rpy', [0.0, 0.0, 0.0, 0.0, 0.0, 1.5707963, 1.5707963, 0.0, 1.5707963])
             self.lever = p('lever_arms', [0.0] * 9); self.use_tf = p('use_tf', True)
+            self.nu = len(self.topics)                       # 1..3 units (1: bias removal for a single IMU)
+            # ZARU stationarity from the wheels ('' = IMU-only test): twist topic (nav_msgs/Odometry)
+            self.still_twist = p('still_twist_topic', ''); self.still_v = p('still_v', 0.005)
+            self.still_wz = p('still_wz', 0.01); self.twist_stale = p('still_twist_stale_s', 0.3)
+            self.uncal_var = p('uncal_gyro_var', 1.0e-2); self.wheel = None
             # opt-in calibration of the raw chip readings (empty = off)
             cal = lambda k: [float(v) for v in p(k, rclpy.Parameter.Type.DOUBLE_ARRAY) or []]  # noqa: E731
             gb, ab, asc = cal('gyro_bias'), cal('acc_bias'), cal('acc_scale')
@@ -183,15 +229,32 @@ def main():
                 self.get_logger().info(f'imu_fusion: chip calibration on (gyro_bias {self.gb is not None}, '
                                        f'acc_bias {self.ab is not None}, acc_scale {self.asc is not None})')
             self.kw = dict(rate_hz=rate, k_sigma=p('k_sigma', 6.0), bias_tau_s=p('bias_tau_s', 5.0),
-                           still_gyro=p('still_gyro', 0.05), still_s=p('still_s', 0.5), recover_s=p('recover_s', 2.0))
-            self.core = None; self.last = [None] * 3
+                           still_gyro=p('still_gyro', 0.1), still_acc=p('still_acc', 1.0), still_s=p('still_s', 0.5),
+                           recover_s=p('recover_s', 2.0), boot_calib_s=p('boot_calib_s', 3.0),
+                           still_gyro_cal=p('still_gyro_cal', 0.01))
+            self.core = None; self.last = [None] * self.nu
             self.pub = self.create_publisher(Imu, self.out, 50); self.pub_c = self.create_publisher(String, '/imu/consistency', 5)
             for i, t in enumerate(self.topics):
                 self.create_subscription(Imu, t, lambda m, i=i: self.cb(i, m), 50)
+            if self.still_twist:
+                from nav_msgs.msg import Odometry
+                self.create_subscription(Odometry, self.still_twist, self.on_twist, 20)
             if self.use_tf:
                 import tf2_ros
                 self.buf = tf2_ros.Buffer(); self.tfl = tf2_ros.TransformListener(self.buf, self)
             self.create_timer(0.5, self.diag)
+
+        def on_twist(self, m):
+            v = m.twist.twist
+            self.wheel = (m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec,
+                          math.hypot(v.linear.x, v.linear.y) < self.still_v and abs(v.angular.z) < self.still_wz)
+
+        def _ext_still(self, now):
+            if not self.still_twist:
+                return None
+            if self.wheel is None or abs(now - self.wheel[0]) > self.twist_stale:
+                return False            # wheel information configured but missing: do not learn
+            return self.wheel[1]
 
         def _geometry(self):
             """Rotation unit->body and lever arms from TF (frames from the first messages), else parameters."""
@@ -215,7 +278,8 @@ def main():
             if self.use_tf:
                 return None
             mr, la = self.mount_rpy, self.lever
-            return [rpy_matrix(*mr[3 * i:3 * i + 3]) for i in range(3)], [np.array(la[3 * i:3 * i + 3]) for i in range(3)]
+            return ([rpy_matrix(*mr[3 * i:3 * i + 3]) for i in range(self.nu)],
+                    [np.array(la[3 * i:3 * i + 3]) for i in range(self.nu)])
 
         def cb(self, i, m):
             now = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
@@ -228,7 +292,7 @@ def main():
                     return
                 self.core = TripleImu(*g, **self.kw)
             gy, ac = [], []
-            for k in range(3):
+            for k in range(self.nu):
                 if self.last[k] is None or now - self.last[k][1] > self.stale:
                     gy.append(None); ac.append(None); continue
                 mk = self.last[k][0]
@@ -241,7 +305,7 @@ def main():
                 if self.asc is not None:
                     a_k = list(np.asarray(a_k) / self.asc[k])
                 gy.append(g_k); ac.append(a_k)
-            res = self.core.step(gy, ac)
+            res = self.core.step(gy, ac, self._ext_still(now))
             if res is None:
                 return
             w, a, ug, ua = res
@@ -250,7 +314,8 @@ def main():
             o.angular_velocity.x, o.angular_velocity.y, o.angular_velocity.z = map(float, w)
             ng = np.maximum(ug.sum(axis=0), 1); na = np.maximum(ua.sum(axis=0), 1)
             for ax in range(3):
-                o.angular_velocity_covariance[4 * ax] = float(self.core.sg ** 2 / ng[ax])
+                o.angular_velocity_covariance[4 * ax] = float(self.core.sg ** 2 / ng[ax]) if self.core.calibrated \
+                    else float(self.uncal_var)
                 o.linear_acceleration_covariance[4 * ax] = float(self.core.sa ** 2 / na[ax])
             if a is not None:
                 o.linear_acceleration.x, o.linear_acceleration.y, o.linear_acceleration.z = map(float, a)

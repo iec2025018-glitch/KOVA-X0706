@@ -111,7 +111,9 @@ class CornerLeveler(Node):
         self.acc_tau = P('accel_tau', 0.5)                     # s
         self.load_mode = P('load_mode', 'spring')              # spring | load
         self.k_spring = P('spring_k', 1910.0)                  # N/m (URDF springStiffness)
-        self.s_ref = P('spring_ref', -0.0192053)               # m: spring free position (A7: spring alone carries the corner)
+        # m: effective reference for N = k (s - s_ref) = whole wheel load: the explicit spring's free position
+        # -0.016426 (masqiller_gazebo.xacro, 11 Dec 2026) minus m_unsprung g / k (0.5414 kg: 2.78 mm) = -0.0192053
+        self.s_ref = P('spring_ref', -0.0192053)
         self.s_hi = P('spring_bump', 0.0095)                   # m: bump stop
         self.eff_load = P('lift_effort_load', True)            # use the lift-joint force when a spring is on a stop
         self.m_below = P('mass_below_lift', 2.17)              # kg per corner below the lift screw (carriage..wheel)

@@ -19,9 +19,12 @@ Per scan (5.5 Hz, 1450 beams):
      walls; one wall; a single post) gets degenerate_var added, so the EKF learns nothing along it. Too few matched
      points (open field), low inlier ratio or no convergence -> no output for that scan (counted in /info).
 
-Output: nav_msgs/Odometry on out_topic (default /lidar_odom): pose = integrated scan pose in its own frame
-(lidar_odom_frame, covariance = per-scan registration covariance), twist = body velocity between consecutive scans
-(child frame base_footprint) with covariance (Sigma_k + Sigma_k-1) / dt^2 * cov_scale. The EKF fuses the twist.
+Output: nav_msgs/Odometry on out_topic (default /lidar_odom): pose = integrated scan pose in lidar_odom_frame
+(covariance = per-scan registration covariance), twist = body velocity between consecutive scans (child frame
+base_footprint) with covariance (Sigma_k + Sigma_k-1) / dt^2 * cov_scale. The fused EKF (ekf_fused.yaml) takes the
+pose (x, y, yaw, absolute) and vx, vy: lidar_odom_frame is then the EKF's odom frame, and init_pose_topic (the EKF
+output, nav_msgs/Odometry in that frame) gives the start pose: the first keyframe waits up to init_pose_timeout s
+of scans for it, then starts at the last pose received (0 if none). Empty init_pose_topic = start at 0.
 out_topic/info: String JSON (timing, points, inliers, eigenvalues, flags).
 `--selftest` runs the core on synthetic scans (room, corridor, open field).
 """
@@ -289,6 +292,11 @@ def main():
             self.base = p('base_frame', 'base_footprint')
             self.out = p('out_topic', '/lidar_odom')
             self.use_tf = p('use_tf', True)
+            self.seed_topic = p('init_pose_topic', '')
+            self.seed_timeout = p('init_pose_timeout', 2.0)
+            self.seed, self.seed_wait, self.seed_done = None, None, not self.seed_topic
+            if self.seed_topic:
+                self.create_subscription(Odometry, self.seed_topic, self.on_seed, 10)
             self.pub = self.create_publisher(Odometry, self.out, 10)
             self.pub_info = self.create_publisher(String, self.out + '/info', 10)
             self.twist = None
@@ -318,6 +326,32 @@ def main():
         def on_imu(self, m):
             self.gyro.append((self.st(m), m.angular_velocity.z))
 
+        def on_seed(self, m):
+            if m.header.frame_id.lstrip('/') != self.frame.lstrip('/'):
+                self.get_logger().warning(f'lidar_odometry: {self.seed_topic} is in {m.header.frame_id}, not '
+                                       f'{self.frame}: not used as the start pose', throttle_duration_sec=10.0)
+                return
+            q = m.pose.pose.orientation
+            self.seed = (m.pose.pose.position.x, m.pose.pose.position.y,
+                         math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
+
+        def seeded(self, t):
+            """True once the start pose is set (from init_pose_topic, or 0 after init_pose_timeout s of scans)."""
+            if self.seed_done:
+                return True
+            if self.seed is None:
+                self.seed_wait = t if self.seed_wait is None else self.seed_wait
+                if t - self.seed_wait < self.seed_timeout:
+                    return False
+                self.get_logger().warning(f'lidar_odometry: no {self.seed_topic} after {self.seed_timeout} s, '
+                                       f'starting at 0 in {self.frame}')
+            else:
+                self.core.pose = np.array(self.seed, float)
+                self.get_logger().info(f'lidar_odometry: start pose from {self.seed_topic}: '
+                                       f'({self.seed[0]:.3f}, {self.seed[1]:.3f}, {math.degrees(self.seed[2]):.1f} deg)')
+            self.seed_done = True
+            return True
+
         def gyro_mean(self, t0, t1):
             g = [w for (t, w) in self.gyro if t0 <= t <= t1]
             return sum(g) / len(g) if g else None
@@ -343,6 +377,8 @@ def main():
                 self.tf_done = self.lookup_laser(m.header.frame_id)
                 if not self.tf_done:
                     return
+            if not self.seeded(t):
+                return
             c0 = time.thread_time()
             sweep = m.time_increment * (len(m.ranges) - 1) if m.time_increment > 0 else self.core.P['assume_scan_time']
             tw, pred = None, None

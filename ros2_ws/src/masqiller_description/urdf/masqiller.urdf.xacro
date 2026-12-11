@@ -14,14 +14,15 @@
        imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,
                    /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)
        camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw
-       electronics: false | true: 3S LiPo (battery: small = 2200 mAh 0.19 kg centre | large = 5000 mAh 0.40 kg side pocket),
+       electronics: false | true: 3S LiPo (battery, env MASQILLER_BATTERY: large (default: best case per user 11 Dec, pack
+                    capacity not known yet) = 5000 mAh 0.40 kg side pocket | small = 2200 mAh 0.19 kg centre),
                     Jetson Orin Nano devkit, Teensy 4.1, 2 x Pololu Dual VNH5019 as fixed boxes with mass (MOUNT_STUDY.md 8) -->
   <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>
   <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>
   <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>
   <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>
   <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>
-  <xacro:arg name="battery" default="small"/>
+  <xacro:arg name="battery" default="$(optenv MASQILLER_BATTERY large)"/>
   <xacro:arg name="calibration" default="$(optenv MASQILLER_CALIBRATION)"/>
   <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with
        HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->
@@ -1279,7 +1280,7 @@
     <origin xyz="0 0 -0.108" rpy="0 0 0"/>
     <axis xyz="0 0 1"/>
     <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
-    <dynamics damping="67" friction="0"/>
+    <dynamics damping="0" friction="0"/>
   </joint>
   </xacro:unless>
   <joint name="front_left_upper_arm_joint" type="revolute">
@@ -1329,7 +1330,7 @@
     <origin xyz="0 0 -0.108" rpy="0 0 0"/>
     <axis xyz="0 0 1"/>
     <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
-    <dynamics damping="67" friction="0"/>
+    <dynamics damping="0" friction="0"/>
   </joint>
   </xacro:unless>
   <joint name="front_right_upper_arm_joint" type="revolute">
@@ -1379,7 +1380,7 @@
     <origin xyz="0 0 -0.108" rpy="0 0 0"/>
     <axis xyz="0 0 1"/>
     <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
-    <dynamics damping="67" friction="0"/>
+    <dynamics damping="0" friction="0"/>
   </joint>
   </xacro:unless>
   <joint name="rear_left_upper_arm_joint" type="revolute">
@@ -1429,7 +1430,7 @@
     <origin xyz="0 0 -0.108" rpy="0 0 0"/>
     <axis xyz="0 0 1"/>
     <limit lower="-0.025" upper="0.0095" effort="500" velocity="1"/>
-    <dynamics damping="67" friction="0"/>
+    <dynamics damping="0" friction="0"/>
   </joint>
   </xacro:unless>
   <joint name="rear_right_upper_arm_joint" type="revolute">

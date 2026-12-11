@@ -47,6 +47,13 @@ motor_model:
   gravity_feedforward: false     # 11 Dec, opt-in until the live check: slope load (m/4 g r sin, from /imu/data) bypasses
                                 # effort_filter_s; only the residual is filtered. Off: the 0.3 s filter gives 9-15 cm of
                                 # free climb at each slope entry (fastsim). Steady state is identical either way.
+  standstill_load: motion       # 11 Dec self-lock fix (motor_model.py doc): a wheel the rigid sim servo holds at ~0
+                                # shows a constraint reaction (incl. 4-wheel preload), not a load. motion = the held
+                                # wheel's load is the last request-driven motion load (same direction / steer) or the
+                                # IMU slope torque (gravity_imu_topic); reaction = old path (stall current at zero
+                                # command, breakaway deadlock: Rubicon A2 vx 0.2 never moved)
+  hold_speed_eps: 0.05          # rad/s: |w_out| and |w_meas| below this = held
+  hold_steer_tol: 0.15          # rad: steer change after which the last motion load no longer applies
   ratio_preserving_limit: true  # 11 Dec: unequal requests (arc/spin) are limited by one common fraction so swerve speed
                                 # ratios survive the limit (per-wheel clipping broke them -> servo fight -> stall on flat)
   effort_delay_steps: 2          # model steps the commanded acceleration is delayed before the inertial correction
@@ -100,13 +107,19 @@ motor_model:
   diag_rate_hz: 10.0            # /battery_state and /motor_model/state
 
 battery:
-  # 3S LiPo (user, 11 Dec 2026), 11.1 V nominal, 12.6 V full. Capacity not given yet: 2.2 Ah assumed (uncalibrated).
+  # 3S LiPo (user, 11 Dec 2026), 11.1 V nominal, 12.6 V full. Capacity not known: the large 3S 5000 mAh pack is used
+  # (URDF battery:=large, 0.40 kg side pocket; masqiller.urdf.xacro default since the post-group-3 bundle).
   chemistry: lipo
   cells_series: 3
-  capacity_ah: 2.2              # placeholder until the user gives the pack capacity
+  capacity_ah: 5.0              # best case per user 11 Dec; replace with the real pack
   initial_soc: 0.90
-  r0_ohm: 0.06                  # LiPo pack ohmic: 3 x ~10 mOhm cells + wiring / connectors
-  r1_ohm: 0.03                  # polarisation RC branch (set 0 to disable)
+  # IR (uncalibrated: hobby-vendor guides): a fresh LiPo cell of this size reads ~1-5 mOhm (3 mOhm taken), e.g.
+  # rchelicopterfun.com/lipo-internal-resistance.html (1-4 mOhm/cell new at 22 C), chinahobbyline.com "what is a good IR
+  # for a battery" (2-5 mOhm high-performance packs; > 20 mOhm = tired). Pack 3 x 3 = 9 mOhm + the unchanged 30 mOhm of
+  # wiring / XT60 / switch -> 0.04 (was 0.06 = 3 x 10 + 30 for the 2.2 Ah placeholder). The polarisation branch scales
+  # ~1/capacity: 0.03 x 2.2 / 5.0 = 0.013 -> 0.015. Aged packs rise toward the old values; measure the real pack.
+  r0_ohm: 0.04                  # LiPo pack ohmic: 3 x ~3 mOhm cells + ~30 mOhm wiring / connectors
+  r1_ohm: 0.015                 # polarisation RC branch (set 0 to disable)
   tau1_s: 20.0
   cutoff_v_per_cell: 3.3        # LiPo safe cut (no BMS on a hobby LiPo: firmware must cut here) ...
   cutoff_delay_s: 1.0           # ... held this long; then it latches off: motors / loads get 0 V

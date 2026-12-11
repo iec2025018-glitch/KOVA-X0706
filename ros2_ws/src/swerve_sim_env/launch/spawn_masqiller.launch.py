@@ -36,6 +36,7 @@ from launch_ros.actions import Node
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import masq_grip            # noqa: E402  A6: per-surface wheel friction / slip
 import masq_sensor_noise    # noqa: E402  A8: datasheet sensor noise
+import masq_dds    # noqa: E402  Fast DDS large-data profile (sim default)
 
 PKG = 'masqiller_description'
 ATT_TOPICS = {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}
@@ -67,6 +68,9 @@ def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload
         # what-if for the coilover preload collar: shift every spring's reference (free position) so the
         # static ride position moves by about preload_shift (negative = sits lower, more bump travel)
         for e in root.iter('springReference'):
+            e.text = str(float(e.text) + preload_shift)
+        for pl in spring_plugins(root).values():          # explicit spring-damper (11 Dec 2026): its target
+            e = pl.find('initial_position')
             e.text = str(float(e.text) + preload_shift)
     # sensors=False: physics-only robot (RTF studies, long driving tests): drop every <sensor>.
     # drop: sensor-name prefixes to drop, e.g. ('tof',) or ('tof', 'd435i')
@@ -200,20 +204,45 @@ def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload
     return ET.tostring(root, encoding='unicode'), used, missing, followers
 
 
+def spring_plugins(root):
+    """{suspension joint: <plugin>} of the explicit spring-damper (spring-load audit 11 Dec 2026: a
+    JointPositionController in force mode, p_gain = K, d_gain = D, initial_position = free position q_ref) that
+    replaced <springStiffness>/<springReference> + <dynamics damping> (DART's implicit spring biased the load)"""
+    out = {}
+    for gz in root.findall('gazebo'):
+        for pl in gz.findall('plugin'):
+            jn = (pl.findtext('joint_name') or '').strip()
+            if jn.endswith('_suspension_joint') and 'JointPositionController' in (pl.get('name') or '') \
+                    and pl.find('initial_position') is not None:
+                out[jn] = pl
+    return out
+
+
 def apply_physics_params(root, path):
     """Opt-in (launch arg physics_params:=<yaml>, default '' = nothing changed): measured physics from the sysid
     exporter (~/swerve_metrics/sysid/export_sim.py). YAML:
       joints: {<joint>: {spring_stiffness: N/m, spring_reference: m, damping: N s/m, friction: N}}   (any subset)
       links:  {<link>: {mass: kg, com: [x, y, z], inertia: {ixx: .., iyy: .., izz: .., ixy: .., ixz: .., iyz: ..}}}
-    Spring keys need the sprung URDF (rigid_suspension:=false); a joint or link that is not in the URDF is an error."""
+    Spring keys need the sprung URDF (rigid_suspension:=false); a joint or link that is not in the URDF is an error.
+    Suspension joints with the explicit spring-damper plugin (11 Dec 2026): spring_stiffness -> p_gain,
+    spring_reference -> initial_position (free position), damping -> d_gain (the joint's <dynamics damping> stays 0,
+    an implicit DART damper would bring the spring-load bias back)."""
     cfg = yaml.safe_load(open(path)) or {}
     joints = {j.get('name'): j for j in root.findall('joint')}
     links = {l.get('name'): l for l in root.findall('link')}
+    springs = spring_plugins(root)
     n = 0
     for jn, d in (cfg.get('joints') or {}).items():
         if jn not in joints:
             raise ValueError(f'physics_params {path}: joint {jn!r} not in the URDF')
         j = joints[jn]
+        if jn in springs:
+            pl = springs[jn]
+            for k, tag in (('spring_stiffness', 'p_gain'), ('spring_reference', 'initial_position'),
+                           ('damping', 'd_gain')):
+                if k in d:
+                    pl.find(tag).text = f'{float(d[k]):g}'
+            d = {k: v for k, v in d.items() if k not in ('spring_stiffness', 'spring_reference', 'damping')}
         if 'damping' in d or 'friction' in d:
             dyn = j.find('dynamics')
             if dyn is None:
@@ -259,7 +288,8 @@ def apply_physics_params(root, path):
 
 
 def add_kinematic_imu(urdf, source, cutoff='', debug_csv='', notes=None):
-    """imu_accel_source: gz (default, untouched) | kinematic | diagnose. kinematic adds the KinematicImu model
+    """imu_accel_source: kinematic (default since SWITCH_PLAN) | gz (old: one DART sample per output, aliases the 50 Hz
+    wheel-command impulses: 0.2x-7.8x the true acceleration by sampling phase) | diagnose. kinematic adds the KinematicImu model
     plugin (swerve_sim_env src/masqiller/kinematic_imu.cc): every gz IMU of the robot then takes its acceleration
     from d/dt of the sensor point's true velocity at the physics rate, low-passed to the BMI088 accelerometer
     bandwidth (normal mode: ODR 100 Hz -> 40 Hz, 200 Hz -> 80 Hz), instead of one per-step DART sample; gravity,
@@ -361,6 +391,15 @@ def setup(context):
                      'commands via teensy_emulator.py')
         # own file: ~/.ros/masqiller_sim/bridge.yaml is shared by every launch on this machine (other domains)
         bridge = OUT / f'bridge_timing_{os.getpid()}.yaml'
+    # imu_covariance (default bmi088): with sensor_noise:=off the gz IMU message carries all-zero covariances and
+    # robot_localization clamps them to 1e-9 (gyro over-trusted). The bridge then publishes <topic>_gz and
+    # imu_cov_fill.py republishes <topic> with BMI088 values in the blocks that are all zero (others untouched).
+    cov_topics = []
+    if arg('imu_covariance').strip().lower() not in ('', 'off', 'false'):
+        for b in bridge_src:
+            if b.get('ros_topic_name') in ('/imu/data', TRUE + '/imu/data'):
+                cov_topics.append(b['ros_topic_name'])
+                b['ros_topic_name'] += '_gz'
     bridge.write_text(yaml.safe_dump(bridge_src, sort_keys=False))
     if followers:
         cy = yaml.safe_load(ctrl.read_text())
@@ -381,6 +420,8 @@ def setup(context):
                             '-x', arg('x'), '-y', arg('y'), '-z', arg('z'), '-Y', arg('yaw')])
     br = Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
               parameters=[{'config_file': str(bridge)}, sim])
+    cov_fill = [Node(package='swerve_sim_env', executable='imu_cov_fill.py', output='screen',
+                     parameters=[sim, {'in_topic': t + '_gz', 'out_topic': t}]) for t in cov_topics]
 
     def spawner(name, ros_args=()):
         return Node(package='controller_manager', executable='spawner', output='screen',
@@ -476,8 +517,22 @@ def setup(context):
                                                                             or att_src == 'filtered'))
     att_topic = ATT_TOPICS[att_src] if att_src else ('/imu/data_filtered' if filt else '/imu/data')
     att_remap = [('/imu/data', att_topic)] if att_topic != '/imu/data' else []
+    # accel_comp: remove the wheel-odometry body acceleration before the gravity tilt. Only valid when the IMU reads
+    # the true acceleration (kinematic); with gz (0.4x) it over-compensates (imu_check/SWITCH_PLAN.md replay: 1.06 deg)
+    # imu_accel_cal (04_accel_offset.patch): the filter gets the accelerometer offset as its calibration, as the real
+    # robot does after its one-time level / two-heading calibration; without it the drawn turn-on offset (BMI055
+    # +-70 mg, 1 sigma) reads as up to several degrees of tilt on level ground. residual = calibration error left.
+    filt_p = {'accel_comp': arg('imu_accel_source').strip().lower() == 'kinematic'}
+    drawn = masq_sensor_noise.DRAWN.get('imu', {}).get('accel')
+    if arg('imu_accel_cal') == 'true' and drawn:
+        import random
+        seed = os.environ.get('MASQ_SENSOR_NOISE_SEED')
+        rng = random.Random(int(seed) + 4 if seed not in (None, '') else None)
+        res = float(arg('imu_accel_cal_residual'))
+        filt_p['acc_bias'] = [float(b + rng.gauss(0.0, res)) for b in drawn]
+        msg += '; imu_accel_cal: /imu/data_filtered acc_bias [' + ' '.join(f'{b:+.3f}' for b in filt_p['acc_bias']) + '] m/s2'
     imu_filt = [Node(package='swerve_sim_env', executable='imu_complementary.py', output='screen',
-                     parameters=[sim])] if filt else []
+                     parameters=[sim, filt_p])] if filt else []
     # leveler_profile (opt-in, default = unchanged): load_balance = load-space twist, lean to the polygon centre on gentle ground and share lift travel by tip margin on slopes (lean_mode margin),
     # traction mode, width hint (~/swerve_metrics/research/load_balancing); leveler_imu: the leveller's IMU topic
     # (e.g. /imu/data_fused: tilt then comes from the accelerometer, the fused message has no orientation)
@@ -510,7 +565,7 @@ def setup(context):
     elif want('sensor_delay') and present and sd:
         extras.append(Node(package='swerve_sim_env', executable='sensor_delay.py', output='screen', parameters=[sim, sd]))
         msg += f"; sensor_delay.py: {len(sd['topics'])} topics -> *{sd['suffix']}"
-    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + timing_nodes + tof_relay + extras + [
+    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + cov_fill + timing_nodes + tof_relay + extras + [
             RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + motor + stepper + faults))] \
         + safety_nodes(arg, sim, motor_on) + soil_nodes(arg, sim, js_true)
 
@@ -572,7 +627,7 @@ def safety_nodes(arg, sim, motor_on):
 
 
 def generate_launch_description():
-    return LaunchDescription([
+    return LaunchDescription(masq_dds.actions('spawn_masqiller') + [
         DeclareLaunchArgument('world_name', default_value='challenge'),
         DeclareLaunchArgument('name', default_value='masqiller'),
         DeclareLaunchArgument('x', default_value='-6.5'),
@@ -599,12 +654,16 @@ def generate_launch_description():
                               description='A6 wheel-ground preset from config/masqiller_models/grip_presets.yaml (default = mu 1.0, no slip model)'),
         DeclareLaunchArgument('sensor_noise', default_value='off',
                               description='A8 sensor noise level: off | datasheet | x2 (config/masqiller_models/sensor_noise.yaml)'),
-        DeclareLaunchArgument('imu_accel_source', default_value='gz',
-                              description='IMU accelerometer source: gz (one DART sample per output, as before) | kinematic '
-                                          '(d/dt of the true sensor-point velocity every physics step, BMI088 low-pass; '
-                                          'KinematicImu plugin) | diagnose (plugin logs only)'),
+        DeclareLaunchArgument('imu_accel_source', default_value='kinematic',
+                              description='IMU accelerometer source: kinematic (default: d/dt of the true sensor-point velocity '
+                                          'every physics step, BMI088 low-pass; KinematicImu plugin, needs '
+                                          'GZ_SIM_SYSTEM_PLUGIN_PATH to include swerve_sim_env/lib) | gz (one DART sample per '
+                                          'output, the pre-switch behaviour: 0.2x-7.8x aliasing) | diagnose (plugin logs only)'),
         DeclareLaunchArgument('imu_accel_cutoff', default_value='',
                               description='with imu_accel_source:=kinematic: low-pass cutoff in Hz (empty = BMI088 table by ODR, < 0 = none)'),
+        DeclareLaunchArgument('imu_covariance', default_value='bmi088',
+                              description='bmi088: imu_cov_fill.py fills the all-zero /imu/data covariances (BMI088 datasheet, '
+                                          '100 Hz) | off: bridge output as before'),
         DeclareLaunchArgument('imu_accel_debug_csv', default_value='',
                               description='with imu_accel_source:=kinematic|diagnose: per-physics-step log (dart / kinematic / output accel)'),
         DeclareLaunchArgument('tof_output', default_value='cone_min',
@@ -628,6 +687,12 @@ def generate_launch_description():
                                           'filtered | fused (/imu/attitude_fused from localization.launch.py)'),
         DeclareLaunchArgument('imu_filter', default_value='auto',
                               description='attitude from imu_complementary.py on /imu/data_filtered (leveler uses it): auto (on with sensor_noise) | true | false'),
+        DeclareLaunchArgument('imu_accel_cal', default_value=os.environ.get('MASQ_IMU_ACCEL_CAL', 'false'),
+                              description='true: imu_complementary.py (and imu_fusion via the same env MASQ_IMU_ACCEL_CAL in '
+                                          'masqiller_localization) remove the accelerometer offsets, i.e. a calibrated IMU '
+                                          '(04_accel_offset.patch); false = uncalibrated (offsets read as tilt)'),
+        DeclareLaunchArgument('imu_accel_cal_residual', default_value='0.02',
+                              description='with imu_accel_cal: calibration error left per axis (m/s^2, 1 sigma; 0.02 = 2 mg)'),
         DeclareLaunchArgument('motor_model', default_value='false',
                               description='A5: true = wheel commands pass through the DC-motor + battery model (motor_model.py)'),
         DeclareLaunchArgument('fault_injection', default_value='false',

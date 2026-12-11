@@ -1989,3 +1989,24 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 **Fixes**
 - dyn_test.py: teleport now sets roll = board angle (15°), with base_footprint 10 mm above the board's contact plane (same method as the LB placement fix). Added a placed_ok flag (not tipped, still on the board), so a bad placement can't be reported as a result. Backup: results/dyn_test.py.pre_rollplace.
   It will be re-run after the bundle is applied, because the motor fix changes these cases.
+
+## 16:49 — self-lock fix done, bundle applied to the live workspace, re-validation started
+**Done**
+- **Motor-model standstill self-lock: confirmed and fixed** (agent; in the bundle copy, item i).
+  - Cause: while a wheel stands still, its held effort includes constraint preload between the wheels, sometimes with the wrong sign and about 4× gravity. That load ran through the 0.3 s filter into the per-wheel load estimate tl. When tl > ta (about 0.107 N·m), the speed limit wmax became 0 and the wheel drew about 1.14 A even at zero command.
+  - Extent: 96% of the standstill samples in Rubicon A2; 26–35% in the slip campaigns. This explains the "robot doesn't move" rows: A2, R, B, C, the RQ2 motor escape runs (38/38 with dx ≈ 0), rock_hit3 and spin_gate3.
+  - Fix: a held wheel (speed and command < 0.05 rad/s) no longer uses its effort as load.
+    - Same command direction and steer angle as its last driven motion: it reuses the load measured in that motion, so a real stall stays stalled.
+    - Otherwise: slope load only, from the IMU and the URDF mass.
+    - New yaml keys: standstill_load (motion / reaction = old), hold_speed_eps, hold_steer_tol.
+    - Results: zero-command current 1.22 A → 0.000 A on flat ground, 0.309 A on a 1.16° slope; the old model's deadlock (0.000 m) now moves 0.57 m; slope limits changed by ≤ 0.05°. 26/26 motor tests pass.
+- **Bundle applied to ~/ros2_ws:** 45 files, rc 0, 17/17 offline checks pass. Then followup.patch was applied (overlays at 15.587 kg, battery-aware soil load): 7 files, backups *.pre_followup in results/, YAMLs parse, rebuild OK.
+- **Re-validation queue started at 16:48:39:** lanes L1–L6, output in bundle/reval_20261211_164839.
+  - L5 (agent): Rubicon spots A2/R/B/C/F, VNH slope ladder 330/eta06, RQ2 motor escape.
+  - L6 (new): spin_gate_b3, Yosemite rock_hit_b3, reconfig mixed course (4 modes).
+  - L1: also re-runs the stab101 dyn spin/arc with the placement fix.
+  - Estimate: about 4–4.5 h.
+**Problem → fix**
+- The queue's guard refused to start ("not applied"): followup.patch changes 4 overlay files that are also in the bundle manifest, so their hashes no longer match.
+  Fix: the post-followup hashes are recorded in bundle/files/FOLLOWUP_SHAS, and the guard accepts them as well. Backup: results/revalidate_queue.sh.pre_followupsha.
+**RL: still ON HOLD** (waiting for the user's go-ahead).

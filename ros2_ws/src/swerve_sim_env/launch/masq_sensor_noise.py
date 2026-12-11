@@ -23,6 +23,10 @@ import xml.etree.ElementTree as ET
 
 import yaml
 
+# turn-on offsets drawn by the last apply() (mode 'mean'), per sensor: {'imu': {'gyro': [x, y, z], 'accel': [x, y, z]}};
+# the spawn launch hands them to the attitude filter as its calibration (imu_accel_cal:=true)
+DRAWN = {}
+
 GM_PEAK = 0.6174      # Allan-deviation peak of a 1st-order Gauss-Markov process / its stationary sigma (at T = 1.89 tau)
 ALLAN_FLOOR = 0.664   # Allan floor / bias-instability coefficient B
 
@@ -162,6 +166,7 @@ def sensor_delay_params(level, cfg_dir):
 
 
 def apply(root, level, cfg_dir, skip=()):
+    DRAWN.clear()
     level = (level or 'off').strip().lower()
     if is_off(level):
         return ''
@@ -190,6 +195,7 @@ def apply(root, level, cfg_dir, skip=()):
             rng = random.Random(int(seed) if seed not in (None, '') else None)
             ga, aa = _turn_on_bias_axes(g, mode, rng), _turn_on_bias_axes(a, mode, rng)
             _set_imu_noise(s, ga, aa)
+            DRAWN[c['sdf_sensor']] = {'gyro': [q['mean'] for q in ga], 'accel': [q['mean'] for q in aa]}
             drawn = (' turn-on bias gyro [' + ' '.join(f"{q['mean']:+.4f}" for q in ga) + '] rad/s accel ['
                      + ' '.join(f"{q['mean']:+.3f}" for q in aa) + '] m/s2') if mode == 'mean' else ''
             done.append(f"imu gyro {g['stddev']:.2e} rad/s accel {a['stddev']:.2e} m/s2 "

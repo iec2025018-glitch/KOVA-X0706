@@ -5,6 +5,10 @@ ekf_and_sources(sim, sources, ...) returns (ekf parameter dict, [Node, ...]) for
            (robot_localization stops reading odomN at the first missing index).
   imu_fusion  start imu_fusion.py (/imu/data_fused from /imu/{a,b,c}/data) unless it already runs elsewhere.
 Also usable stand-alone from a test harness (eval: ekf_name / output topic / publish_tf overrides).
+Accelerometer calibration (04_accel_offset.patch, opt-in, env MASQ_IMU_ACCEL_CAL=true, sim only): imu_fusion gets
+acc_bias = the imu_{a,b,c} turn-on offsets of the sim URDF (masqiller_gazebo.xacro <mean>, chip frames) plus a
+residual (env MASQ_IMU_ACCEL_CAL_RESIDUAL, m/s^2, default 0.02), i.e. what masqiller_calibration calib_imu.py gives
+the real robot through calibration_params.yaml. Without it the offsets read as tilt in /imu/attitude_fused.
 """
 import os
 
@@ -13,6 +17,26 @@ from ament_index_python.packages import get_package_share_directory
 from launch_ros.actions import Node
 
 PKG = 'masqiller_localization'
+
+
+def sim_acc_cal(sim):
+    """{'acc_bias': [9 floats]} for imu_fusion when MASQ_IMU_ACCEL_CAL=true in sim, else {}."""
+    if not sim or os.environ.get('MASQ_IMU_ACCEL_CAL', 'false').strip().lower() != 'true':
+        return {}
+    import random
+    import re
+    xa = open(os.path.join(get_package_share_directory('masqiller_description'), 'urdf', 'masqiller_gazebo.xacro')).read()
+    seed = os.environ.get('MASQ_SENSOR_NOISE_SEED')
+    rng = random.Random(int(seed) + 5 if seed not in (None, '') else None)
+    res = float(os.environ.get('MASQ_IMU_ACCEL_CAL_RESIDUAL', '0.02'))
+    out = []
+    for u in 'abc':
+        blk = re.search(r'<sensor name="imu_%s".*?<linear_acceleration>(.*?)</linear_acceleration>' % u, xa, re.S)
+        if blk is None:
+            return {}
+        means = [float(re.search(r'<%s>.*?<mean>([^<]+)</mean>' % ax, blk.group(1), re.S).group(1)) for ax in 'xyz']
+        out += [m + rng.gauss(0.0, res) for m in means]
+    return {'acc_bias': out}
 SRC_TOPIC = {'slip': '/odom_slip', 'lidar': '/lidar_odom', 'visual': '/visual_odom'}
 
 
@@ -39,7 +63,7 @@ def attitude_nodes(sim=True, imu_fusion=True):
     cfg = os.path.join(get_package_share_directory(PKG), 'config', 'localization_sources.yaml')
     st = {'use_sim_time': sim}
     nodes = [Node(package='masqiller_description', executable='imu_fusion.py', name='imu_fusion', output='screen',
-                  parameters=[cfg, st])] if imu_fusion else []
+                  parameters=[cfg, st, sim_acc_cal(sim)])] if imu_fusion else []
     return nodes + [Node(package=PKG, executable='slip_odometry.py', name='slip_odometry', output='screen',
                          parameters=[cfg, st])]
 
@@ -51,7 +75,7 @@ def ekf_and_sources(sim=True, sources='slip,lidar,visual', imu_fusion=True, dept
     nodes = []
     if imu_fusion:
         nodes.append(Node(package='masqiller_description', executable='imu_fusion.py', name='imu_fusion',
-                          output='screen', parameters=[cfg, st]))
+                          output='screen', parameters=[cfg, st, sim_acc_cal(sim)]))
     exe = {'slip': 'slip_odometry.py', 'lidar': 'lidar_odometry.py', 'visual': 'visual_odometry.py'}
     for s in srcs:
         extra = {}
@@ -59,6 +83,10 @@ def ekf_and_sources(sim=True, sources='slip,lidar,visual', imu_fusion=True, dept
             extra['depth_topic'] = depth_topic
         if s == 'lidar' and 'slip' not in srcs:
             extra['twist_topic'] = '/odom'
+        if s == 'lidar':
+            # the EKF fuses the LO pose absolutely (ekf_fused.yaml): a (re)started lidar_odometry starts from the EKF
+            # pose, so its odom-frame pose agrees with the filter (from 0 it would pull the EKF to the wrong frame)
+            extra['init_pose_topic'] = '/odometry/filtered'
         nodes.append(Node(package=PKG, executable=exe[s], name=exe[s][:-3], output='screen',
                           parameters=[cfg, st, extra]))
     return ekf_params(srcs), nodes

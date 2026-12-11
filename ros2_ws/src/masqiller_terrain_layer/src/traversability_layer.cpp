@@ -70,6 +70,8 @@ void TraversabilityLayer::onInitialize()
   uphill_min_dist_ = param<double>("uphill_min_distance", 0.3);
   transform_tolerance_ = param<double>("transform_tolerance", 0.3);
   footprint_clearing_ = param<bool>("footprint_clearing_enabled", true);
+  // cost for cells the elevation map has never reported (0 = off: unseen cells add nothing, the old behaviour)
+  unseen_cost_ = std::clamp(param<double>("unseen_cost", 0.0), 0.0, 252.0);
 
   CostParams p;
   p.step_free = param<double>("step_free_m", p.step_free);
@@ -108,6 +110,9 @@ void TraversabilityLayer::onInitialize()
     "(-%.1f margin), uphill %.1f..%.1f deg -> %.0f", name_.c_str(), cells_topic_.c_str(),
     layered_costmap_->getGlobalFrameID().c_str(), p.step_lethal, model_.slopeLimit(0.0, 0.0), p.slope_margin,
     p.uphill_free, p.uphill_full, p.uphill_cost);
+  if (unseen_cost_ > 0.0) {
+    RCLCPP_INFO(logger_, "%s: unseen cells cost %.0f", name_.c_str(), unseen_cost_);
+  }
 }
 
 void TraversabilityLayer::reset()
@@ -247,6 +252,20 @@ void TraversabilityLayer::updateCosts(
     return;
   }
   updateWithMax(master_grid, min_i, min_j, max_i, max_j);
+  if (unseen_cost_ > 0.0) {
+    // this layer's grid matches the master (matchSize / same origin), so indices are shared
+    unsigned char * master = master_grid.getCharMap();
+    const unsigned int span = master_grid.getSizeInCellsX();
+    const int i0 = std::max(0, min_i), j0 = std::max(0, min_j);
+    const int i1 = std::min(static_cast<int>(span), max_i);
+    const int j1 = std::min(static_cast<int>(master_grid.getSizeInCellsY()), max_j);
+    for (int j = j0; j < j1; ++j) {
+      for (int i = i0; i < i1; ++i) {
+        const unsigned int k = j * span + i;
+        master[k] = unseenCost(costmap_[k], master[k], unseen_cost_);
+      }
+    }
+  }
   current_ = true;
 }
 

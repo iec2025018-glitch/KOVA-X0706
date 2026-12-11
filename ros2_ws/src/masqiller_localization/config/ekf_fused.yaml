@@ -1,15 +1,22 @@
 # robot_localization EKF, localization_mode:=fused (opt-in; the default stays masqiller_navigation/config/ekf.yaml).
-# Inputs (all body-frame velocities, so no input owns a pose and nothing has to agree on an origin):
+# Inputs:
 #   odom0  /odom_slip     slip-aware wheel odometry (slip_odometry.py): vx, vy, vyaw, covariance inflated on slip
-#   odom1  /lidar_odom    2D lidar odometry (lidar_odometry.py, point-to-line ICP to a local map): vx, vy, vyaw
+#   odom1  /lidar_odom    2D lidar odometry (lidar_odometry.py, point-to-line ICP to a local map): POSE x, y, yaw
+#                         (absolute; LO publishes it in odom, see lidar_odom_frame / init_pose_topic) + vx, vy
 #   odom2  /visual_odom   D435i RGB-D visual odometry (visual_odometry.py): vx, vy, vyaw
-#   imu0   /imu/data_fused  3 x BMI088 (imu_fusion.py, bias-corrected): vyaw
-# Why twist and not differential pose: lidar/visual odometry ARE relative sources. Differential mode would turn
-# their pose into a velocity again, but with a covariance built from the pose covariances; publishing the twist
-# with its own calibrated covariance keeps the weighting under our control (see REPORT.md, section "EKF").
+#   imu0   /imu/data_fused  3 x BMI088 (imu_fusion.py): vyaw (needs the gyro bias removed: imu_check patch 03)
+# Heading (patch 05, loc dev1-3 / ramp3 offline replay, loc/proposed/ekf05): the 200 Hz gyro carries ~99 % of the
+# vyaw weight whatever the twist covariances are, and this 15-state EKF has no gyro-bias state, so with twist-only
+# inputs the heading is the integral of the gyro bias (+0.0040 rad/s -> 24 deg in 106 s, 6x the wheel drift).
+# LO/VO twists cannot correct it: a velocity from differenced poses at a jittery 5-10 Hz loses the telescoping
+# that makes the integrated LO/VO pose good (LO 0.04 deg/10 m). Fusing the LO pose gives the heading an absolute
+# reference in odom; the gyro then only bridges the 180 ms between scans. VO stays twist-only: its pose is not
+# continuous across tracking losses (dev2: a frozen VO yaw pulled a VO-pose EKF to 13 m/10 m).
 # Mahalanobis gates (units: sigma): a lidar/visual twist further than ~4 sigma from the prediction is dropped
 # (bad ICP / PnP solution that slipped through); the wheel gate is wider because slip already inflates its
-# covariance and a rejected wheel stream leaves the filter on the other sources only.
+# covariance and a rejected wheel stream leaves the filter on the other sources only. The LO pose gate (5) only
+# stops gross frame mismatches for a few seconds (P grows while it rejects): a restarted lidar_odometry must start
+# from the EKF pose (init_pose_topic), not from 0.
 # Lagged data: lidar (180 ms sweep + ICP) and camera (USB + PnP) arrive 50-250 ms late; smooth_lagged_data lets
 # the filter re-insert them at their stamp instead of fusing them at the wrong time.
 ekf_filter_node:
@@ -42,14 +49,15 @@ ekf_filter_node:
     odom0_twist_rejection_threshold: 6.0
 
     odom1: /lidar_odom
-    odom1_config: [false, false, false,
-                   false, false, false,
-                   true,  true,  false,
+    odom1_config: [true,  true,  false,
                    false, false, true,
+                   true,  true,  false,
+                   false, false, false,
                    false, false, false]
     odom1_queue_size: 5
     odom1_differential: false
     odom1_relative: false
+    odom1_pose_rejection_threshold: 5.0
     odom1_twist_rejection_threshold: 4.0
 
     odom2: /visual_odom

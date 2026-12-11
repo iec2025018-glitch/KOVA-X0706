@@ -26,6 +26,7 @@ include(cmake/masqiller_sensors.cmake)
 # ---- shared -----------------------------------------------------------------------
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 install(DIRECTORY config/masqiller_models DESTINATION share/${PROJECT_NAME}/config)
+install(DIRECTORY config/dds DESTINATION share/${PROJECT_NAME}/config)   # Fast DDS large-data profile (launch/masq_dds.py)
 install(DIRECTORY worlds/validation DESTINATION share/${PROJECT_NAME}/worlds)
 install(FILES README.md DESTINATION share/${PROJECT_NAME})
 
