@@ -1407,3 +1407,17 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
 - **Queued** `loc/chain_rerun2.sh`:
   - dev2: square + figure-8 on asphalt, with VO, bag and frames;
   - ramp2: sand, 4° ramp.
+
+## 11 Dec 11:25 — Safety re-run with the brake model: latch and battery logic PASS; stop times invalid, so the board-mode model is being built
+- **PASS (logic):**
+  - **T4:** wall contact at 3.65 s, trip 2.64 s after contact (2.95 s expected at the measured 1.148 A stall). Current reads 0 A after the stop, I²t falls below re-arm in 0.75 s, and the reset is accepted after 1.75 s.
+  - **T3:** started clean (state OK, nothing latched). WARN at 3.48 V/cell, LIMITED at 3.37 V/cell with speed halved (0.24 → 0.115 m/s), FAULT/battery_stop at 3.28 V/cell with a hard stop.
+  - **T2, T2b, T5:** reset → OK.
+- **Invalid (my quick fix):** `brake()` sent a 0 wheel command at once, so the rigid gz servo stopped the wheels instantly.
+  - Time to zero wheel speed fell from about 0.15 s to 0.05–0.06 s for T2, T2b and T5, and T1/T1b got shorter too.
+  - Real stops depend on the board's output mode (firmware `safety_core.cpp` / `main.cpp`):
+    - Jetson-only stops (cmd_vel watchdog T1, supervisor battery stop): board in DRIVE with target 0, so the speed loop actively reverse-brakes.
+    - Teensy latches (over-current, heartbeat loss, software E-stop): BRAKE (terminals shorted), so only dynamic braking Ko²ω/R ≈ 0.08 N·m at 7.5 rad/s, i.e. slower.
+    - Hardware E-stop and DIAG: DISABLE (coast, friction only).
+  - So the earlier T2b/T5 numbers (about 0.15 s, active braking) were also optimistic for real hardware.
+- **Next:** an agent is implementing the board output mode, mirrored in `teensy_sim`, with BRAKE/DISABLE dynamics in `motor_model` and unit tests; DRIVE stays bit-identical without the topic. Then I re-run the safety suite. This run is saved as `results/run_tests.instantbrake.out`.

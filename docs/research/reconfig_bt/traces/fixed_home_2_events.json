@@ -1,0 +1,58 @@
+[
+{
+"t": 107.8,
+"e": "stuck",
+"d": {
+"trigger": "no_progress",
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+]
+}
+},
+{
+"t": 108.5,
+"e": "classify",
+"d": {
+"cls": "no_progress",
+"corners": [],
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+],
+"strategies": [
+"reverse",
+"push_pull"
+]
+}
+},
+{
+"t": 108.5,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 113.6,
+"e": "extract_fail",
+"d": "reverse"
+},
+{
+"t": 113.6,
+"e": "extract_start",
+"d": "push_pull"
+},
+{
+"t": 123.7,
+"e": "extract_fail",
+"d": "push_pull"
+},
+{
+"t": 123.7,
+"e": "mission_failed",
+"d": "extraction_exhausted"
+}
+]
