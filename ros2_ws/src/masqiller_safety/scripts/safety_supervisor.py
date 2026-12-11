@@ -134,11 +134,30 @@ class SafetySupervisor(Node):
 
     def do_reset(self, src):
         ok, msg = self.core.reset(self.now())
+        if not ok and 'board_fault' in self.core.latched and not msg.startswith('refused'):
+            # 11 Dec fix (deadlock found by safety_tests T5): a VNH DIAG latch on the board only clears on
+            # CLEAR_FAULTS, which used to be sent only after an ACCEPTED reset, while the reset is refused as long
+            # as the board still reports the fault -> a board fault could never be reset. Now the operator's reset
+            # (with the command at zero) sends CLEAR_FAULTS first and re-evaluates once, 0.3 s later, after fresh
+            # heartbeats. A fault that is really still there re-latches on the chip and stays latched.
+            self.pub_hwreset.publish(Empty())
+            if getattr(self, '_reset_retry', None) is None:
+                self._reset_retry = (src, self.create_timer(0.3, self._retry_reset))
+            msg += '; CLEAR_FAULTS sent to the boards, re-evaluating in 0.3 s'
         self.log(LEVEL_OK if ok else LEVEL_WARN, f'reset via {src}: {msg}')
         if ok:
             self.pub_estop.publish(Bool(data=False))          # release the hardware plugin's latch
             self.pub_hwreset.publish(Empty())                 # CLEAR_FAULTS to the boards
         return ok, msg
+
+    def _retry_reset(self):
+        src, tm = self._reset_retry
+        tm.cancel(); self.destroy_timer(tm); self._reset_retry = None
+        ok, msg = self.core.reset(self.now())
+        self.log(LEVEL_OK if ok else LEVEL_WARN, f'reset via {src} (after CLEAR_FAULTS): {msg}')
+        if ok:
+            self.pub_estop.publish(Bool(data=False))
+            self.pub_hwreset.publish(Empty())
 
     def on_heartbeat(self, m):
         kv = {v.key: v.value for v in m.values}

@@ -1,0 +1,251 @@
+battery:
+  capacity_ah: 0.6
+  cells_series: 3
+  chemistry: lipo
+  cutoff_delay_s: 1.0
+  cutoff_v_per_cell: 2.9
+  initial_soc: 0.07
+  ocv_soc:
+  - 0.0
+  - 0.05
+  - 0.1
+  - 0.2
+  - 0.3
+  - 0.4
+  - 0.5
+  - 0.6
+  - 0.7
+  - 0.8
+  - 0.9
+  - 1.0
+  ocv_v_cell:
+  - 3.27
+  - 3.61
+  - 3.69
+  - 3.73
+  - 3.77
+  - 3.8
+  - 3.84
+  - 3.87
+  - 3.95
+  - 4.02
+  - 4.11
+  - 4.2
+  r0_ohm: 0.06
+  r1_ohm: 0.03
+  tau1_s: 20.0
+drivers:
+  l298n:
+    current_limit_a: 2.0
+    driver_drop_v: 1.9
+    driver_resistance_ohm: 0.65
+  vnh5019:
+    current_limit_a: 12.0
+    driver_drop_v: 0.0
+    driver_resistance_ohm: 0.05
+motor_model:
+  allow_backdrive: false
+  ambient_c: 25.0
+  copper_tempco: 0.00393
+  current_limit_a: 2.0
+  diag_rate_hz: 10.0
+  drive_floor_margin: 0.3
+  driver: vnh5019
+  driver_drop_v: 1.9
+  driver_efficiency: 0.95
+  driver_resistance_ohm: 0.65
+  effort_clip: 3.0
+  effort_delay_steps: 2
+  effort_filter_s: 0.3
+  effort_scale: 1.0
+  effort_sign: 1.0
+  electrical_time_constant_s: 0.002
+  electronics_w: 22.0
+  enabled: true
+  gravity_feedforward: false
+  inertial_effort_ratio: 0.5
+  lift_hold_w: 1.0
+  lift_joints:
+  - front_left_lift_joint
+  - front_right_lift_joint
+  - rear_left_lift_joint
+  - rear_right_lift_joint
+  lift_moving_w: 4.0
+  load_sharing: common
+  magnet_tempco: -0.002
+  max_winding_c: 120.0
+  move_threshold: 0.0005
+  rate_hz: 100.0
+  ratio_preserving_limit: true
+  regen: false
+  rotor_inertia: 1.5e-06
+  servo_bec_efficiency: 0.85
+  servo_idle_a: 0.01
+  servo_stall_a: 2.5
+  servo_stall_nm: 1.2
+  servo_supply_v: 6.0
+  steer_joints:
+  - front_left_steer_joint
+  - front_right_steer_joint
+  - rear_left_steer_joint
+  - rear_right_steer_joint
+  thermal_capacitance_j_per_k: 15.0
+  thermal_resistance_k_per_w: 15.0
+  track_window: 3.0
+  variant: jgb37_520_12v_330rpm
+  vehicle_mass_from_urdf: true
+  vehicle_mass_kg: 14.96
+  wheel_inertia: 0.000145
+  wheel_joints:
+  - front_left_wheel_joint
+  - front_right_wheel_joint
+  - rear_left_wheel_joint
+  - rear_right_wheel_joint
+  wheel_radius: 0.04
+  width_joints:
+  - width_left_joint
+  - width_right_joint
+  width_moving_w: 4.0
+variants:
+  jgb37_520_12v_107rpm:
+    no_load_current_a: 0.06
+    no_load_rpm: 107
+    rated_current_a: 0.15
+    rated_torque_kgcm: 0.84
+    ratio: 56.0
+    source: SE (OI agrees)
+    stall_current_a: 1.2
+    stall_torque_kgcm: 3.0
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_107rpm_enc:
+    no_load_current_a: 0.1
+    no_load_rpm: 107
+    rated_current_a: 0.2
+    rated_torque_kgcm: 1.2
+    ratio: 56.0
+    source: RE (Hall-encoder version, 3.6 W)
+    stall_current_a: 1.2
+    stall_torque_kgcm: 4.8
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_12rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 12
+    ratio: 506.0
+    source: OI; I0 from SE/RE
+    stall_current_a: 1.2
+    stall_torque_kgcm: 30.0
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_200rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 200
+    rated_torque_kgcm: 0.45
+    ratio: 30.0
+    source: OI + RB; I0 from SE/RE
+    stall_current_a: 1.2
+    stall_torque_kgcm: 1.8
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_200rpm_eta06:
+    efficiency_override: 0.6
+    no_load_current_a: 0.08
+    no_load_rpm: 200
+    ratio: 30.0
+    source: 200 rpm with a physical gear efficiency 0.6 -> stall ~0.39 N m (what-if)
+    stall_current_a: 1.2
+    stall_torque_kgcm: 1.8
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_22rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 22
+    ratio: 270.0
+    source: OI; I0 from SE/RE
+    stall_current_a: 1.2
+    stall_torque_kgcm: 16.0
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_319rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 319
+    ratio: 18.8
+    source: OI; I0 from SE/RE (Core Electronics lists 100 mA no-load for 319 rpm)
+    stall_current_a: 1.2
+    stall_torque_kgcm: 1.1
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_330rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 330
+    ratio: 18.8
+    source: user label 330 rpm; torque/current from OI 319 rpm (1:18.8)
+    stall_current_a: 1.2
+    stall_torque_kgcm: 1.1
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_330rpm_eta06:
+    efficiency_override: 0.6
+    no_load_current_a: 0.08
+    no_load_rpm: 330
+    ratio: 18.8
+    source: 330 rpm with gear efficiency 0.6 (what-if)
+    stall_current_a: 1.2
+    stall_torque_kgcm: 1.1
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_35rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 35
+    ratio: 168.0
+    source: OI; I0 from SE/RE
+    stall_current_a: 1.2
+    stall_torque_kgcm: 10.0
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_45rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 45
+    ratio: 131.0
+    source: OI; I0 from SE/RE
+    stall_current_a: 1.2
+    stall_torque_kgcm: 7.0
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_600rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 600
+    ratio: 10.0
+    source: OI; I0 from SE/RE
+    stall_current_a: 1.2
+    stall_torque_kgcm: 0.6
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_66rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 66
+    ratio: 90.0
+    source: OI; I0 from SE/RE
+    stall_current_a: 1.2
+    stall_torque_kgcm: 5.0
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_7rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 7
+    ratio: 810.0
+    source: OI; I0 from SE/RE
+    stall_current_a: 1.2
+    stall_torque_kgcm: 48.0
+    uncalibrated: datasheet
+    v_nom: 12.0
+  jgb37_520_12v_960rpm:
+    no_load_current_a: 0.08
+    no_load_rpm: 960
+    ratio: 6.25
+    source: OI; I0 from SE/RE
+    stall_current_a: 1.2
+    stall_torque_kgcm: 0.4
+    uncalibrated: datasheet
+    v_nom: 12.0

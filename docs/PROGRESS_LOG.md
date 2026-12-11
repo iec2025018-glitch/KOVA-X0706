@@ -1111,3 +1111,14 @@ RL then starts without asking again (memory: rl-start-condition).
 
 ## 11 Dec 08:26 — Yosemite gate with the motor model: same failure, same end point
 - gate_yosemite_gentle_motor: goal 1 cancelled at 200 s, 12.0 m of path, ended at (12.31, −7.33): within 15 cm of the ideal-motor run's end point (12.17, −7.30). Two different motor models stopping at the same place points at the planner/costmap steering the robot there, not traction. Then the old-code hang again (this run had started before the watchdog fix). Forwarded to the investigating agent. gate_rubicon1_motor started 08:25 with the watchdog.
+
+## 11 Dec 08:55 — A-group safety tests: 5/7 pass; real deadlock found and fixed in the safety supervisor
+| test | stop latency | wheels at zero | distance after event |
+|---|---|---|---|
+| T1 cmd watchdog | 0.26 s | 0.41 s | 10.3 cm |
+| T1b heartbeat loss | 0.10 s | 0.26 s | 5.4 cm |
+| T2 E-stop (topic) | 0.014 s | 0.17 s | 3.0 cm (reset refused with nonzero cmd ✔) |
+| T2b hardware E-stop button | 0.029 s | 0.19 s | 3.4 cm (reset refused while pressed ✔) |
+| T5 VNH DIAG fault | 0.021 s | 0.18 s | 3.2 cm (latched FAULT ✔) |
+- **Bug (real, would also hit the robot):** after a motor-driver (VNH5019 DIAG) fault, no reset could ever clear it. The supervisor refused the reset while the board reported the fault, but it sent CLEAR_FAULTS to the board only after an *accepted* reset. So T4 (over-current) and T3 (battery) started in FAULT and measured nothing.
+- **Fix** (`masqiller_safety/scripts/safety_supervisor.py`, backup `results/safety_supervisor.py.pre_clearfaults`): an operator reset with the command at zero now sends CLEAR_FAULTS first and re-evaluates once 0.3 s later on fresh heartbeats. A fault that is really still there re-latches on the chip and stays latched. 9/9 safety-core unit tests pass. Safety suite re-run queued.

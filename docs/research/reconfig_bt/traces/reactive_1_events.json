@@ -1,0 +1,329 @@
+[
+{
+"t": 66.5,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.04
+],
+"measured": [
+0.0,
+-0.0
+],
+"reasons": [
+"rough"
+]
+}
+},
+{
+"t": 69.9,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 3.4
+}
+},
+{
+"t": 70.9,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+-0.095,
+0.04
+],
+"measured": [
+0.0,
+0.04
+],
+"reasons": [
+"ditch",
+"gap",
+"rough",
+"step_down"
+]
+}
+},
+{
+"t": 72.1,
+"e": "stuck",
+"d": {
+"trigger": "detector",
+"states": [
+"STUCK",
+"STUCK",
+"STUCK",
+"STUCK"
+]
+}
+},
+{
+"t": 72.1,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 1.2
+}
+},
+{
+"t": 72.8,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"STUCK",
+"STUCK",
+"STUCK",
+"STUCK"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 72.8,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 75.5,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 2.7,
+"moved": 0.301
+}
+},
+{
+"t": 75.5,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 79.2,
+"e": "stuck",
+"d": {
+"trigger": "no_progress",
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+]
+}
+},
+{
+"t": 79.8,
+"e": "classify",
+"d": {
+"cls": "no_progress",
+"corners": [],
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+],
+"strategies": [
+"reverse",
+"push_pull"
+]
+}
+},
+{
+"t": 79.8,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 81.6,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.8,
+"moved": 0.315
+}
+},
+{
+"t": 81.6,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 84.6,
+"e": "stuck",
+"d": {
+"trigger": "no_progress",
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+]
+}
+},
+{
+"t": 85.3,
+"e": "classify",
+"d": {
+"cls": "no_progress",
+"corners": [],
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+],
+"strategies": [
+"reverse",
+"push_pull"
+]
+}
+},
+{
+"t": 85.3,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 87.1,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.8,
+"moved": 0.314
+}
+},
+{
+"t": 87.1,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 90.2,
+"e": "stuck",
+"d": {
+"trigger": "no_progress",
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+]
+}
+},
+{
+"t": 90.8,
+"e": "classify",
+"d": {
+"cls": "no_progress",
+"corners": [],
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+],
+"strategies": [
+"reverse",
+"push_pull"
+]
+}
+},
+{
+"t": 90.8,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 92.6,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.8,
+"moved": 0.312
+}
+},
+{
+"t": 92.6,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 95.6,
+"e": "stuck",
+"d": {
+"trigger": "no_progress",
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+]
+}
+},
+{
+"t": 96.3,
+"e": "classify",
+"d": {
+"cls": "no_progress",
+"corners": [],
+"states": [
+"OK",
+"OK",
+"OK",
+"OK"
+],
+"strategies": [
+"reverse",
+"push_pull"
+]
+}
+},
+{
+"t": 96.3,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 98.1,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.8,
+"moved": 0.313
+}
+},
+{
+"t": 98.1,
+"e": "mission_failed",
+"d": "too_many_recoveries"
+},
+{
+"t": 98.1,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+}
+]
