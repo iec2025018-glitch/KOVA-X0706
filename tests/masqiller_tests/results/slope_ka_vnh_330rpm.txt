@@ -1,2 +1,10 @@
 world up after 9s
 controllers active: 6/6
+5 {'v_end_mps': 0.221, 'progress_m': 0.429, 'creep_mm': 0.0, 'max_pitch_deg': 6.2, 'outcome': 'slow', 'mean_batt_a': 5.71}
+10 {'v_end_mps': 0.101, 'progress_m': 0.199, 'creep_mm': 0.0, 'max_pitch_deg': 12.2, 'outcome': 'stall', 'mean_batt_a': 5.83}
+15 {'v_end_mps': 0.038, 'progress_m': 0.054, 'creep_mm': 0.0, 'max_pitch_deg': 12.3, 'outcome': 'stall', 'mean_batt_a': 5.83}
+20 {'v_end_mps': 0.016, 'progress_m': 0.0, 'creep_mm': 0.0, 'max_pitch_deg': 12.2, 'outcome': 'stall', 'mean_batt_a': 5.81}
+25 {'v_end_mps': 0.012, 'progress_m': 0.0, 'creep_mm': 0.0, 'max_pitch_deg': 12.6, 'outcome': 'stall', 'mean_batt_a': 5.74}
+REPORT {"case": "ka_vnh_330rpm", "slopes": {"5": {"v_end_mps": 0.221, "progress_m": 0.429, "creep_mm": 0.0, "max_pitch_deg": 6.2, "outcome": "slow", "mean_batt_a": 5.71}, "10": {"v_end_mps": 0.101, "progress_m": 0.199, "creep_mm": 0.0, "max_pitch_deg": 12.2, "outcome": "stall", "mean_batt_a": 5.83}, "15": {"v_end_mps": 0.038, "progress_m": 0.054, "creep_mm": 0.0, "max_pitch_deg": 12.3, "outcome": "stall", "mean_batt_a": 5.83}, "20": {"v_end_mps": 0.016, "progress_m": 0.0, "creep_mm": 0.0, "max_pitch_deg": 12.2, "outcome": "stall", "mean_batt_a": 5.81}, "25": {"v_end_mps": 0.012, "progress_m": 0.0, "creep_mm": 0.0, "max_pitch_deg": 12.6, "outcome": "stall", "mean_batt_a": 5.74}}}
+./harness_w.sh: line 21: 659953 Segmentation fault         (core dumped) WORLD=$WN python3 "$@"
+./harness_w.sh: line 24: 659220 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1

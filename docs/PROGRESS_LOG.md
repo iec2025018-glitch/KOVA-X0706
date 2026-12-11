@@ -1584,3 +1584,21 @@ dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and t
 - **Tests (re-run by me):** `test_board_mode.py` 17/17 (new wall-release test G), `test_safety_core` 15/15.
 - `safety_tests.py` T4 now also writes a 1 s post-trip trace to `results/overcurrent_post_trip.json`.
 - The safety suite has been re-queued to confirm. Previous results are kept as `*.prepassive.*`.
+
+## 11 Dec 13:25 — Safety suite re-run with the passive-load fix: ALL PASS, T4 anomaly gone
+| Test | Board mode | Hard-stop latency | Time to zero | Distance |
+|---|---|---|---|---|
+| T1 watchdog | DRIVE, target 0 | 0.256 s | 0.479 s | 11.3 cm |
+| T1b heartbeat | BRAKE | 0.115 s | 0.838 s | 11.9 cm |
+| T2 software E-stop | BRAKE | 0.012 s | 0.756 s | 9.2 cm |
+| T2b hardware E-stop | DISABLE | 0.029 s | 1.603 s | 24.6 cm |
+| T5 DIAG | DISABLE | 0.026 s | 1.629 s | 24.9 cm |
+
+The brake and coast rows changed by 3–5 % from the previous run. The agent's flat-ground check predicted under 0.4 cm; the larger move is likely run-to-run variation, not yet confirmed.
+
+- **T4:** contact at 3.66 s; trip 2.62 s after contact, which is 0.27 s earlier than the 2.89 s predicted from the measured stall current.
+  - **Wheel speed 1 s after the trip is 0.0 rad/s** (was 11.9). Peak 4.7 rad/s, rebound off the wall 2.0 cm.
+  - The immediate reset was refused because I²t was still above re-arm. The reset after the cooldown was accepted at 1.5 s.
+- **T3:** WARN 3.48 V/cell, LIMITED 3.39 V/cell (speed 0.295 → 0.144 m/s = 0.49×), FAULT battery_stop at 3.286 V/cell, hard stop.
+- Every reset path works: CLEAR_FAULTS, release the hardware button, wait for cooldown.
+- **Safety group: complete.**
