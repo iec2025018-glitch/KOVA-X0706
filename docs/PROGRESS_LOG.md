@@ -2187,3 +2187,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Safety b5: all verdicts unchanged (pass). Stops slightly longer from the back-drive passive gain: e-stop 9.5 → 10.2 cm, HW e-stop 24.5 → 27.1 cm, diag fault 24.8 → 27.0 cm, watchdog 11.5 → 11.7 cm.
 - Rubicon critic gate eta06 b5: **4/10** (valid: RTF 0.17–0.32, ctrl 9.85 Hz).
 **Final picture with the user's motor (JGB37-520 330 rpm, η 0.297):** flat/road navigation works (Yosemite road 7/7). It climbs ~2.5–4° and holds ~14.7° (mesh 0.6 assumed). Rubicon-type terrain needs switchback planning (critic gate 1/10, planner limit). See DEFERRED.md.
+
+## 01:23 (12 Dec) — next: direction-aware (switchback) global planner; BT BackUp 4 → 8 s
+- The user said "continue" (no answer yet on the Maze/Inspection/Island gates; RL stays ON HOLD). I started the biggest remaining shortcoming found in testing: the zig-zag planner the eta0.297 motor needs on Rubicon-type terrain (critic gate 1/10).
+- Agent: a nav2_core::GlobalPlanner plugin (16-heading search on /elevation_map/cells with along-track uphill/downhill/lateral limits from the motor overlays). Plus the critic loophole: score slow segments against the hold limit. Then sim gates (eta0.297, eta06, ideal) + regress.
+- Done by me: bt_nav_to_pose_failfast.xml BackUp time_allowance 4 → 8 s (the motor's 2.1 s time constant made 0.15 m in 4 s impossible on slopes). Backup results/bt_nav_to_pose_failfast.xml.pre_backup8; XML parses; FOLLOWUP_SHAS updated.

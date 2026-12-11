@@ -3,7 +3,7 @@
   fail fast when no admissible path exists (used by the terrain_motor_<variant>_dir / _critic overlays):
     * NavigateRecovery retries 6 -> 2, and the recovery round robin is [clear costmaps, short back-up]:
       Spin aborted at once ("Collision Ahead") on every slope run and Wait 5 s only burns time.
-    * BackUp 0.15 m at 0.10 m/s with time_allowance 4 s (it timed out on slopes).
+    * BackUp 0.15 m at 0.10 m/s with time_allowance 8 s (4 s timed out on slopes: JGB37-520 time constant ~2.1 s; 12 Dec).
   With the overlay's progress checker (0.25 m in 8 s) a stuck goal aborts after about
   3 x (8 + 8) s + 2 recoveries = ~50 sim-s, instead of 107-160 sim-s (6 x 2 x 15 s + spins/waits/backups).
   Planner failures that a recovery cannot fix (206 goal in lethal) still abort at once.
@@ -56,7 +56,7 @@
               <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
               <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
             </Sequence>
-            <BackUp backup_dist="0.15" backup_speed="0.10" time_allowance="4.0" error_code_id="{backup_error_code}" error_msg="{backup_error_msg}"/>
+            <BackUp backup_dist="0.15" backup_speed="0.10" time_allowance="8.0" error_code_id="{backup_error_code}" error_msg="{backup_error_msg}"/>
           </RoundRobin>
         </ReactiveFallback>
       </Sequence>
