@@ -242,10 +242,13 @@ class Rig(Node):
         m = Twist(); m.linear.x, m.linear.y, m.angular.z = float(vx), float(vy), float(wz)
         self.p_cmd.publish(m)
 
-    def set_pose(self, x, y, z, yaw):
+    def set_pose(self, x, y, z, yaw, roll=0.0):
+        """teleport; roll (rad, about the body x axis, applied before yaw) places the robot on a side slope"""
         req = Pose(); req.name = 'masqiller'
         req.position.x, req.position.y, req.position.z = x, y, z
-        req.orientation.w, req.orientation.z = math.cos(yaw / 2), math.sin(yaw / 2)
+        cy, sy, cr, sr = math.cos(yaw / 2), math.sin(yaw / 2), math.cos(roll / 2), math.sin(roll / 2)
+        req.orientation.w, req.orientation.x = cy * cr, cy * sr          # q = q_yaw * q_roll
+        req.orientation.y, req.orientation.z = sy * sr, sy * cr
         ok, rep = self.gz.request(f'/world/{WORLD}/set_pose', req, Pose, Boolean, 3000)
         return ok and rep.data
 

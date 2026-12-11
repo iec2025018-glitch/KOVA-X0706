@@ -1256,3 +1256,17 @@ Reviewed by two parallel agents (offline only); my decisions follow each finding
   - The dominant effect is the lidar timestamp convention: spin error 15.8 cm stamped at scan start vs 8.6 cm at mid-scan.
   - A 40 ms encoder window has no tracking impact.
 - The same append bug was in the slip and steer-encoder GT loggers. I checked all 8 of their GT files for sim-time resets: none, so no mixed runs and their results stand. Both loggers fixed to `'w'`.
+
+## 11 Dec 11:25 — Safety: motor-model fidelity bug found by the instrumented T4 cooldown
+- **Problem:** after the over-current trip, the wheels were at 0 rad/s, yet all four motors reported about 1.1 A (stall current) for the whole 15 s cooldown. I²t rose from 2.0 to 11.5 instead of decaying, so the latch could never re-arm, and T3 started in FAULT again.
+- **Cause:** the sim had no model of the board's output stage (`teensy_sim.py`: "the board's own motor cut is not modelled"). Under a hard stop, the motor model's speed PI kept holding the wheel at 0 against the chassis preload on the wall.
+- **What real hardware does:** in `teensy_drive` (`safety_core.cpp` / `main.cpp`), any latched fault or watchdog puts the VNH5019 in BRAKE (INA = INB = 0, terminals shorted); a hardware E-stop or DIAG fault goes to DISABLE. A braked motor carries only back-EMF current Ke·ω/R, which is 0 at standstill, and draws nothing from the battery.
+- **Fix:** `motor_model.py` subscribes to `/hard_stop` (the supervisor's 50 Hz topic; absent without `safety:=true`, so no other campaign changes). While it is true, the new `Motor.brake()` applies:
+  - current = −Ko·ω/R, clamped;
+  - zero battery power;
+  - winding heating from that current.
+
+  Backup: `results/motor_model.py.pre_brake`.
+- **Verified with the 330 rpm variant** (R 10.05 Ω, Ko 0.324): stall 1.094 A → brake at standstill 0 A; I²t 2.0 → 0.72 in 2 s (re-arm level 1.0); dynamic braking 0.238 A at 7.5 rad/s, matching the 0.24 A hand estimate.
+- **Safety re-run in progress.** The previous run, without the brake model: T1 0.267 s / 0.43 s / 10.7 cm; T1b 0.105 / 0.245 / 5.2 cm; T2 0.007 / 0.154 / 2.5 cm; T2b 0.017 / 0.157 / 2.7 cm; T5 0.015 / 0.154 / 2.6 cm (reset OK); T4 trip 2.59 s after contact (2.89 s expected at the measured 1.154 A stall).
+- **Also fixed this hour:** the stepper end stop, the GT logger append bug, and the C2 command (soil model on).

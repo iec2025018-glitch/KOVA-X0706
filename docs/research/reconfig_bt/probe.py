@@ -6,6 +6,16 @@ does the 560 mm gap pass at w = -0.09. One sim; the robot is teleported to each 
 Env: TRIALS (comma list of names below; default all), OUT (csv), MOTORS (comma list of motor_model.yaml variants;
 default: the spawn's variant (label m330), then jgb37_520_12v_330rpm_eta06: the spawn's motor_model node is stopped
 by verified PID and a new one started with that variant, so the catalogue eta 0.297 and a physical eta 0.6 bound the band)
+
+11 Dec side-slope fix (probe1 side rows invalid: narrow+80 mm rolled over 108 deg before moving, home slid off the board
+onto the floor during the settle). The C2 START pose is a LEVEL drop from >= 120 mm above the uphill wheels (downhill
+wheels ~0.3 m), sized for the home track; narrow configurations tip over on that landing (also seen in the
+load-balancing study: side_15/20_narrow roll 105-180 deg at rest). Now: (1) after every width change the modules are
+re-aligned to 0 deg (the driver's width feed-forward leaves them at +-90 deg, holding the last angle at zero speed),
+(2) side trials are placed ON the board: roll = slope, base_footprint at the contact plane + lift along the body z,
+10 mm clearance, (3) a placement check after the settle (on the board, roll within 5 deg of the slope, no wheel at
+floor level) prints PLACE and fails the row instead of driving, (4) a per-trial trace in traces/probe_<TAG>_<motor>_
+<trial>.csv (pose, wheel heights, width, lifts, steering, wheel speeds, guard) so a non-moving row can be diagnosed.
 """
 import csv
 import math
@@ -16,7 +26,25 @@ import time
 import rclpy
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from rig import Rig, spin_bg, start, stop, ours  # noqa: E402
+from rig import Rig, spin_bg, start, stop, ours, C  # noqa: E402
+
+BOARD_W = 1.22                                   # C2 board width (validation_courses generator)
+TRACE_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'traces')
+
+
+def align_modules(rig, secs=1.5):
+    """steer all modules back to 0 deg with a creep command (2 mm/s, ~3 mm of travel), then stop."""
+    rig.sleep(secs, lambda _: rig.cmd(0.002))
+    rig.sleep(0.5, lambda _: rig.cmd())
+
+
+def side_pose(y0, phi_deg, h, clearance=0.010):
+    """pose of base_footprint resting on the C2 board (rolled phi about +x, rising toward +y, surface height at the
+    lane centre y0 = BOARD_W / 2 sin phi): the contact plane through (y0, hmid), raised by the lift h along the body z
+    axis (0, -sin phi, cos phi), plus a small vertical clearance. -> (y, z, roll)"""
+    p = math.radians(phi_deg)
+    hmid = BOARD_W / 2 * math.sin(p)
+    return y0 - h * math.sin(p), hmid + h * math.cos(p) + clearance, p
 
 OUT = os.environ.get('OUT', os.path.join(os.path.dirname(os.path.realpath(__file__)), 'results', 'probe.csv'))
 MOTORS = [m for m in os.environ.get('MOTORS', 'spawn,jgb37_520_12v_330rpm_eta06').split(',') if m]
@@ -99,10 +127,44 @@ def main():
           rig.set_pose(-3.0, y, 0.15 + max(rig.lifts()), 0.0)          # park off the course while reconfiguring (flat floor)
           rig.sleep(1.0)
           rig.set_config(wd, h)
-          rig.set_pose(x, y, z + h, 0.0)                 # base_footprint is the lift-0 contact plane
+          align_modules(rig)
+          if kind == 'side':
+              ys, zs, roll0 = side_pose(y, prm, h)
+              rig.set_pose(x, ys, zs, 0.0, roll0)
+          else:
+              rig.set_pose(x, y, z + h, 0.0)             # base_footprint is the lift-0 contact plane
           rig.sleep(4.0, lambda _: rig.cmd())
           g0 = rig.gt()
           st = dict(roll=0.0, pitch=0.0, margin=90.0, states=set(), fz=-9.0, minz=9.0)
+          placed = True
+          if kind == 'side':
+              wh0 = rig.wheels() or [(0, 0, 0)] * 4
+              r0 = math.degrees(g0['rpy'][0])
+              placed = abs(r0 - prm) < 5.0 and min(p[2] for p in wh0) > 0.06 and abs(g0['y'] - y) < 0.10
+              print('PLACE', MOTOR, n, 'ok' if placed else 'FAILED', f'roll {r0:.1f} (slope {prm})',
+                    f'y {g0["y"] - y:+.3f}', 'wheel z', [round(p[2], 3) for p in wh0], flush=True)
+          os.makedirs(TRACE_DIR, exist_ok=True)
+          tf_ = open(os.path.join(TRACE_DIR, f"probe_{os.environ.get('TAG', 'x')}_{MOTOR}_{n}.csv"), 'w', newline='')
+          tw = csv.writer(tf_)
+          tw.writerow(['t', 'x', 'y', 'z', 'roll', 'pitch', 'wz_fl', 'wz_fr', 'wz_rl', 'wz_rr', 'wl', 'wr']
+                      + [f'lift_{c}' for c in C] + [f'steer_{c}' for c in C] + [f'wvel_{c}' for c in C]
+                      + [f'weff_{c}' for c in C] + ['margin', 'guard'])
+          t_tr = rig.now()
+
+          def trace():
+              g = rig.gt()
+              if not g:
+                  return
+              wh = rig.wheels() or [(None, None, None)] * 4
+              js = rig.js
+              tw.writerow([round(rig.now() - t_tr, 2), round(g['x'], 4), round(g['y'], 4), round(g['z'], 4),
+                           round(math.degrees(g['rpy'][0]), 2), round(math.degrees(g['rpy'][1]), 2)]
+                          + [None if p[2] is None else round(p[2], 4) for p in wh]
+                          + [round(v, 4) for v in rig.width()] + [round(v, 4) for v in rig.lifts()]
+                          + [round(js.get(f'{c}_steer_joint', (math.nan,))[0], 3) for c in C]
+                          + [round(js.get(f'{c}_wheel_joint', (0, math.nan))[1], 3) for c in C]
+                          + [round(js.get(f'{c}_wheel_joint', (0, 0, math.nan))[2], 3) for c in C]
+                          + [None if rig.margin is None else round(rig.margin, 2), rig.guard_state])
 
           def cb(_):
               rig.cmd(vx)
@@ -118,13 +180,22 @@ def main():
               if wh:
                   st['fz'] = max(st['fz'], min(wh[0][2], wh[1][2]))
                   st['minz'] = min(st['minz'], min(p[2] for p in wh))
-          rig.sleep(sec, cb)
-          rig.sleep(2.0, lambda _: rig.cmd())
+              trace()
+
+          def cb_stop(_):
+              rig.cmd()
+              trace()
+          if placed:
+              rig.sleep(sec, cb)
+          else:
+              rig.sleep(1.0, cb_stop)                    # do not drive a robot that is not on the board
+          rig.sleep(2.0, cb_stop)
+          tf_.close()
           g = rig.gt()
           # side: the robot must stay ON the board (no wheel down at floor level, small downhill drift); before
           # 11 Dec 10:20 a robot that slid off the board onto the floor and drove 1.2 m along it counted as a pass
           ok = {'step': g['x'] > 2.2, 'ditch': g['x'] > 1.6,
-                'side': g['x'] - g0['x'] > 1.2 and st['minz'] > 0.06 and abs(g['y'] - y) < 0.25,
+                'side': placed and g['x'] - g0['x'] > 1.2 and st['minz'] > 0.06 and abs(g['y'] - y) < 0.25,
                 'gap': g['x'] > 2.2, 'slope': g['x'] > 1.7}[kind]
           row = [MOTOR, n, kind, prm, wd, h, round(g['x'], 3), round(g['y'] - y, 3), int(ok), round(st['roll'], 1),
                  round(st['pitch'], 1), round(st['margin'], 1), '|'.join(sorted(st['states'])), round(st['fz'], 3),

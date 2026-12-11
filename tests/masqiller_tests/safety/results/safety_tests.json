@@ -1,24 +1,24 @@
 {
- "initial_state": "OK",
+ "initial_state": "IDLE",
  "T1_cmd_watchdog": {
-  "speed_before_mps": 0.303,
+  "speed_before_mps": 0.3,
   "wheel_before_rads": 7.5,
   "timeout_s": 0.25,
-  "t_event": 17.344,
-  "hard_stop_latency_s": 0.26,
-  "time_to_zero_wheel_s": 0.408,
-  "distance_after_event_m": 0.1025,
+  "t_event": 14.183,
+  "hard_stop_latency_s": 0.267,
+  "time_to_zero_wheel_s": 0.427,
+  "distance_after_event_m": 0.1073,
   "state_after": "IDLE",
   "reasons": []
  },
  "T1b_heartbeat_loss": {
-  "speed_before_mps": 0.303,
+  "speed_before_mps": 0.299,
   "wheel_before_rads": 7.5,
   "timeout_s": 0.1,
-  "t_event": 26.548,
-  "hard_stop_latency_s": 0.093,
-  "time_to_zero_wheel_s": 0.253,
-  "distance_after_event_m": 0.0542,
+  "t_event": 23.385,
+  "hard_stop_latency_s": 0.105,
+  "time_to_zero_wheel_s": 0.245,
+  "distance_after_event_m": 0.0523,
   "state_after": "STOPPED",
   "reasons": [
    "heartbeat_stale",
@@ -26,12 +26,12 @@
   ]
  },
  "T2_estop": {
-  "speed_before_mps": 0.302,
+  "speed_before_mps": 0.3,
   "wheel_before_rads": 7.5,
-  "t_event": 37.248,
-  "hard_stop_latency_s": 0.014,
-  "time_to_zero_wheel_s": 0.164,
-  "distance_after_event_m": 0.0273,
+  "t_event": 34.086,
+  "hard_stop_latency_s": 0.007,
+  "time_to_zero_wheel_s": 0.154,
+  "distance_after_event_m": 0.0247,
   "state_after": "ESTOP",
   "reasons": [
    "estop: topic /estop"
@@ -45,11 +45,11 @@
   "state_after_reset": "OK"
  },
  "T2b_hw_estop_button": {
-  "speed_before_mps": 0.297,
-  "t_event": 47.451,
-  "hard_stop_latency_s": 0.031,
-  "time_to_zero_wheel_s": 0.18,
-  "distance_after_event_m": 0.0365,
+  "speed_before_mps": 0.3,
+  "t_event": 44.293,
+  "hard_stop_latency_s": 0.017,
+  "time_to_zero_wheel_s": 0.157,
+  "distance_after_event_m": 0.0274,
   "state_after": "ESTOP",
   "reasons": [
    "estop: board E-stop loop (hardware button)"
@@ -66,10 +66,10 @@
  },
  "T5_diag_fault": {
   "speed_before_mps": 0.3,
-  "t_event": 58.159,
-  "hard_stop_latency_s": 0.002,
-  "time_to_zero_wheel_s": 0.162,
-  "distance_after_event_m": 0.0262,
+  "t_event": 54.997,
+  "hard_stop_latency_s": 0.015,
+  "time_to_zero_wheel_s": 0.154,
+  "distance_after_event_m": 0.0264,
   "state_after": "FAULT",
   "reasons": [
    "board_fault: rear_left: VNH5019 DIAG fault (thermal shutdown / short)"
@@ -85,23 +85,24 @@
    -0.6,
    0.0
   ],
-  "travel_to_wall_m": 0.703,
-  "contact_s": 3.66,
-  "trip_s": 6.28,
-  "trip_after_contact_s": 2.61,
+  "travel_to_wall_m": 0.702,
+  "contact_s": 3.73,
+  "trip_s": 6.31,
+  "trip_after_contact_s": 2.59,
   "expected_i2t_trip_at_stall_s": 2.17,
-  "peak_motor_current_a": 1.156,
+  "expected_i2t_trip_at_measured_stall_s": 2.89,
+  "peak_motor_current_a": 1.154,
   "currents_at_trip_a": [
-   1.144,
-   1.144,
+   1.143,
+   1.143,
    1.143,
    1.143
   ],
   "i2t_at_trip": [
-   1.894,
-   1.894,
-   2.033,
-   2.033
+   1.844,
+   1.844,
+   2.019,
+   2.01
   ],
   "latched": "rear_left: I2t 2.01 > 2.00 A^2s",
   "hard_stop_after": true,
@@ -110,31 +111,280 @@
    false,
    "nothing cleared; still latched: overcurrent (I2t still above the re-arm level, wait for it to decay)"
   ],
+  "cooldown_trace": [
+   {
+    "t": 0.25,
+    "i": [
+     1.138,
+     1.138,
+     1.137,
+     1.137
+    ],
+    "i2t": [
+     2.637,
+     2.637,
+     2.809,
+     2.801
+    ]
+   },
+   {
+    "t": 1.25,
+    "i": [
+     1.133,
+     1.133,
+     1.133,
+     1.133
+    ],
+    "i2t": [
+     3.286,
+     3.286,
+     3.458,
+     3.449
+    ]
+   },
+   {
+    "t": 2.25,
+    "i": [
+     1.129,
+     1.129,
+     1.128,
+     1.129
+    ],
+    "i2t": [
+     3.925,
+     3.925,
+     4.095,
+     4.087
+    ]
+   },
+   {
+    "t": 3.25,
+    "i": [
+     1.125,
+     1.125,
+     1.124,
+     1.124
+    ],
+    "i2t": [
+     4.554,
+     4.554,
+     4.724,
+     4.715
+    ]
+   },
+   {
+    "t": 4.25,
+    "i": [
+     1.121,
+     1.121,
+     1.12,
+     1.12
+    ],
+    "i2t": [
+     5.174,
+     5.174,
+     5.342,
+     5.334
+    ]
+   },
+   {
+    "t": 5.25,
+    "i": [
+     1.116,
+     1.116,
+     1.116,
+     1.116
+    ],
+    "i2t": [
+     5.785,
+     5.785,
+     5.953,
+     5.944
+    ]
+   },
+   {
+    "t": 6.25,
+    "i": [
+     1.112,
+     1.112,
+     1.112,
+     1.112
+    ],
+    "i2t": [
+     6.386,
+     6.386,
+     6.553,
+     6.544
+    ]
+   },
+   {
+    "t": 7.25,
+    "i": [
+     1.108,
+     1.108,
+     1.108,
+     1.108
+    ],
+    "i2t": [
+     6.98,
+     6.98,
+     7.145,
+     7.136
+    ]
+   },
+   {
+    "t": 8.26,
+    "i": [
+     1.105,
+     1.105,
+     1.104,
+     1.104
+    ],
+    "i2t": [
+     7.563,
+     7.563,
+     7.727,
+     7.719
+    ]
+   },
+   {
+    "t": 9.26,
+    "i": [
+     1.101,
+     1.101,
+     1.1,
+     1.1
+    ],
+    "i2t": [
+     8.139,
+     8.139,
+     8.302,
+     8.293
+    ]
+   },
+   {
+    "t": 10.26,
+    "i": [
+     1.097,
+     1.097,
+     1.097,
+     1.097
+    ],
+    "i2t": [
+     8.706,
+     8.706,
+     8.868,
+     8.86
+    ]
+   },
+   {
+    "t": 11.26,
+    "i": [
+     1.093,
+     1.093,
+     1.093,
+     1.093
+    ],
+    "i2t": [
+     9.265,
+     9.265,
+     9.426,
+     9.418
+    ]
+   },
+   {
+    "t": 12.27,
+    "i": [
+     1.09,
+     1.09,
+     1.089,
+     1.089
+    ],
+    "i2t": [
+     9.816,
+     9.816,
+     9.977,
+     9.968
+    ]
+   },
+   {
+    "t": 13.27,
+    "i": [
+     1.086,
+     1.086,
+     1.086,
+     1.086
+    ],
+    "i2t": [
+     10.36,
+     10.36,
+     10.52,
+     10.511
+    ]
+   },
+   {
+    "t": 14.27,
+    "i": [
+     1.083,
+     1.083,
+     1.082,
+     1.082
+    ],
+    "i2t": [
+     10.895,
+     10.895,
+     11.054,
+     11.046
+    ]
+   },
+   {
+    "t": 15.02,
+    "i": [
+     1.08,
+     1.08,
+     1.08,
+     1.08
+    ],
+    "i2t": [
+     11.319,
+     11.319,
+     11.477,
+     11.468
+    ]
+   }
+  ],
   "reset_after_cooldown": [
    false,
    "nothing cleared; still latched: overcurrent (I2t still above the re-arm level, wait for it to decay)"
   ],
-  "cooldown_s": 3.5
+  "cooldown_s": 16.03
+ },
+ "T3_start_state": {
+  "state": "FAULT",
+  "latched": {
+   "overcurrent": "rear_left: I2t 2.01 > 2.00 A^2s"
+  }
  },
  "T3_battery": {
   "pack": "0.6 Ah, 7 % SoC, motor_model BMS cut moved to 2.9 V/cell",
   "killed_motor_model": [
-   429352
+   448192
   ],
   "transitions": {
    "FAULT": {
     "t": 0.0,
-    "v_pack": 10.403,
-    "v_cell": 3.468,
-    "v_cell_filtered": 3.619,
-    "i_batt": 7.707,
-    "soc": 0.06227
+    "v_pack": 10.393,
+    "v_cell": 3.464,
+    "v_cell_filtered": 3.585,
+    "i_batt": 7.691,
+    "soc": 0.06093
    }
   },
   "gt_speed_by_state": {},
   "final_state": "FAULT",
   "final_reasons": [
-   "overcurrent: rear_left: I2t 2.01 > 2.00 A^2s"
+   "overcurrent: rear_left: I2t 2.01 > 2.00 A^2s",
+   "warn: battery"
   ],
   "wheel_after_s": 0.0,
   "hard_stop": true

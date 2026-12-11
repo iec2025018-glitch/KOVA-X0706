@@ -49,7 +49,7 @@ import yaml
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import BatteryState, Imu, JointState
-from std_msgs.msg import Float64MultiArray, String
+from std_msgs.msg import Bool, Float64MultiArray, String
 from rclpy.qos import QoSProfile, DurabilityPolicy
 
 KGCM = 0.0980665          # N m per kg.cm
@@ -217,6 +217,22 @@ class Motor:
             / c.get('thermal_capacitance_j_per_k', 15.0)
         return self.w_out
 
+    def brake(self, dt, w_meas):
+        """Board in BRAKE (VNH5019 INA = INB = 0, low-side switches on: terminals shorted) after a hard stop / latched
+        fault, as teensy_drive main.cpp does. Only the back-EMF current flows (0 at standstill), nothing from the
+        battery; the winding still heats with it. 11 Dec: before this the speed PI kept running under a hard stop and
+        reported ~stall current against the wall preload, so the I2t latch could never decay (safety T4)."""
+        c = self.c
+        Rm, R, Ko = self.consts()
+        self.i = max(-self.ilim, min(self.ilim, -Ko * w_meas / R))
+        self.w_c = self.w_out = 0.0; self.limited = False; self.tau_L = 0.0
+        self.p_batt = 0.0
+        self.p_cu = self.i ** 2 * Rm
+        Ta = c.get('ambient_c', 25.0)
+        self.T += dt * (self.p_cu - (self.T - Ta) / c.get('thermal_resistance_k_per_w', 15.0)) \
+            / c.get('thermal_capacitance_j_per_k', 15.0)
+        return 0.0
+
 
 class Battery:
     def __init__(self, b):
@@ -268,6 +284,9 @@ class MotorModel(Node):
         self.pub_s = self.create_publisher(String, '/motor_model/state', 10)
         self.create_subscription(Float64MultiArray, '/wheel_controller/commands', self.on_cmd, 10)
         self.create_subscription(JointState, '/joint_states', self.on_js, 20)
+        # board output stage: /hard_stop (safety_supervisor, 50 Hz) -> drivers in BRAKE. Absent without the supervisor.
+        self.hs, self.hs_t = False, None
+        self.create_subscription(Bool, '/hard_stop', self.on_hs, 10)
         if fault_topic:      # opt-in fault injection (off by default: nothing below runs without it)
             self.create_subscription(String, fault_topic, self.on_fault, 10)
             self.get_logger().info(f'fault injection input on {fault_topic}')
@@ -298,6 +317,9 @@ class MotorModel(Node):
             self.mass = tot
             for mo in self.m: mo.set_vehicle_mass(tot)
             self.get_logger().info(f'vehicle mass from robot_description: {tot:.2f} kg -> J_tot {self.m[0].Jtot:.5f}')
+
+    def on_hs(self, m):
+        self.hs, self.hs_t = bool(m.data), self.get_clock().now().nanoseconds * 1e-9
 
     def on_cmd(self, m):
         if len(m.data) == 4: self.req = list(m.data)
@@ -415,6 +437,8 @@ class MotorModel(Node):
                     out = [m.step(dt, r, self.g(w)[0], V) for m, r, w in zip(self.m, self.req, self.W)]
                 if self.faults:
                     out = self.apply_faults(out, V)
+                if self.hs and self.hs_t is not None and now - self.hs_t < 0.2:
+                    out = [m.brake(dt, self.g(w)[0]) for m, w in zip(self.m, self.W)]
             else:
                 out = list(self.req)
                 for m, w in zip(self.m, self.W): m.i = 0.0; m.p_batt = 0.0

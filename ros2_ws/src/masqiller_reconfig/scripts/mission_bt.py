@@ -233,6 +233,7 @@ class Resume(Leaf):
         bb['recovering'] = False
         bb['cautious_until'] = self.now() + self.n.cautious_s
         n = self.n
+        n.prog = []    # the extraction's reverse samples must not enter the no-progress window (see nav_resume)
         if bb.get('recover_count', 0) > n.max_recoveries:
             bb['failed'] = 'too_many_recoveries'
             n.event('mission_failed', bb['failed'])
@@ -691,6 +692,11 @@ class MissionBT(Node):
         return v
 
     def nav_resume(self):
+        # fresh no-progress window whenever navigation (re)starts. 11 Dec mix1: the window still held the reverse
+        # extraction's samples, so driving forward back over the spot passed ~4 s earlier read as < no_progress_m
+        # of travel -> 'no_progress' 3 s into every cautious resume -> 5 recoveries -> mission_failed in all 4 modes.
+        # (Samples taken before a config wait would do the same: the robot is still near them when it restarts.)
+        self.prog = []
         self.nav_active = True
         if self.backend == 'nav2':
             self.nav2_send()
