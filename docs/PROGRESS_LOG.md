@@ -1568,7 +1568,7 @@ dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and t
   - the Teensy computes wheel speed itself, as counts over its own window;
   - IMU messages carry the Teensy sample timestamp in the header.
 
-## 11 Dec 12:55 — T4 post-trip wheel spin (11.9 rad/s): cause found and fixed in the motor model (agent, verified)
+## 11 Dec 12:30 — T4 post-trip wheel spin (11.9 rad/s): cause found and fixed in the motor model (agent, verified)
 - **Cause.**
   - Stalled against the wall, the wheels hold a real preload of about 0.9 N·m.
   - In BRAKE/DISABLE, `Motor.passive()` took its load from the 0.3 s low-pass filtered joint effort.
@@ -1585,7 +1585,7 @@ dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and t
 - `safety_tests.py` T4 now also writes a 1 s post-trip trace to `results/overcurrent_post_trip.json`.
 - The safety suite has been re-queued to confirm. Previous results are kept as `*.prepassive.*`.
 
-## 11 Dec 13:25 — Safety suite re-run with the passive-load fix: ALL PASS, T4 anomaly gone
+## 11 Dec 12:50 — Safety suite re-run with the passive-load fix: ALL PASS, T4 anomaly gone
 | Test | Board mode | Hard-stop latency | Time to zero | Distance |
 |---|---|---|---|---|
 | T1 watchdog | DRIVE, target 0 | 0.256 s | 0.479 s | 11.3 cm |
@@ -1602,3 +1602,21 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **T3:** WARN 3.48 V/cell, LIMITED 3.39 V/cell (speed 0.295 → 0.144 m/s = 0.49×), FAULT battery_stop at 3.286 V/cell, hard stop.
 - Every reset path works: CLEAR_FAULTS, release the hardware button, wait for cooldown.
 - **Safety group: complete.**
+
+## 11 Dec 13:00 — Status and remaining-time estimate
+- **Done:**
+  - SLAM;
+  - Nav2 comparison tests and the Rubicon ideal gate;
+  - timing, safety, slip detector, IMU check, fastsim;
+  - 3 of 4 elevation-mapping runs.
+- **Finished, under review (agent):** encoder, soil C/D, reconfiguration, load-balancing tilt, regression and localisation dev3 re-runs; the Rubicon η 0.6 gate (stopped at RTF 0.155).
+- **Running:** calibration session plus the agent fixing 8 failed checks, RQ2 stuck-wheel (ideal motor), localisation ramp3, stab101 tilt.
+- **Group 3 queue:**
+  - RQ2 with the real-motor models;
+  - stab101;
+  - Yosemite queue2;
+  - slope ladders and spin gate;
+  - motor identification;
+  - RTF batch (2 + 22 variants).
+- **Estimate:** group 3 about 10–14 h of sim time with 4 sims in parallel. Then the fix bundle and re-validation about 4–6 h. RL starts after that, around 16–22 h from now.
+- An automatic GitHub sync every 30 min was added as a safety net, alongside the per-result pushes.
