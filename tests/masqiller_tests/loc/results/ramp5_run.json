@@ -1,0 +1,85 @@
+{
+ "tag": "ramp5",
+ "world": "loc_arena",
+ "speed": 0.3,
+ "segments": [
+  {
+   "name": "main",
+   "scen": "ramp:2",
+   "rtf": 0.18,
+   "cpu": {
+    "swerve_odometry": {
+     "cpu_s": 125.4,
+     "pct_of_core_wall": 16.4,
+     "pct_of_core_per_sim_s": 91.1
+    },
+    "terrain_proprioception": {
+     "cpu_s": 221.36,
+     "pct_of_core_wall": 29.0,
+     "pct_of_core_per_sim_s": 160.8
+    },
+    "ekf_filter_node": {
+     "cpu_s": 34.39,
+     "pct_of_core_wall": 4.5,
+     "pct_of_core_per_sim_s": 25.0
+    },
+    "imu_bias": {
+     "cpu_s": 152.83,
+     "pct_of_core_wall": 20.0,
+     "pct_of_core_per_sim_s": 111.0
+    },
+    "imu_fusion": {
+     "cpu_s": 220.21,
+     "pct_of_core_wall": 28.9,
+     "pct_of_core_per_sim_s": 160.0
+    },
+    "slip_odometry": {
+     "cpu_s": 185.92,
+     "pct_of_core_wall": 24.4,
+     "pct_of_core_per_sim_s": 135.1
+    },
+    "lidar_odometry": {
+     "cpu_s": 169.85,
+     "pct_of_core_wall": 22.3,
+     "pct_of_core_per_sim_s": 123.4
+    },
+    "visual_odometry": {
+     "cpu_s": 185.71,
+     "pct_of_core_wall": 24.3,
+     "pct_of_core_per_sim_s": 134.9
+    },
+    "e_odom_fimu": {
+     "cpu_s": 36.93,
+     "pct_of_core_wall": 4.8,
+     "pct_of_core_per_sim_s": 26.8
+    },
+    "e_slip": {
+     "cpu_s": 37.52,
+     "pct_of_core_wall": 4.9,
+     "pct_of_core_per_sim_s": 27.3
+    },
+    "e_slip_lidar": {
+     "cpu_s": 38.02,
+     "pct_of_core_wall": 5.0,
+     "pct_of_core_per_sim_s": 27.6
+    },
+    "e_slip_vis": {
+     "cpu_s": 37.96,
+     "pct_of_core_wall": 5.0,
+     "pct_of_core_per_sim_s": 27.6
+    },
+    "fused": {
+     "cpu_s": 38.64,
+     "pct_of_core_wall": 5.1,
+     "pct_of_core_per_sim_s": 28.1
+    }
+   },
+   "stack_up": true,
+   "status": {
+    "ramp:2": "ok"
+   }
+  }
+ ],
+ "truncated": false,
+ "stall_s": 30.0
+}
