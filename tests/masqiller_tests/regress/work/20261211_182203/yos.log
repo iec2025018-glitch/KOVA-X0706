@@ -1,0 +1,10 @@
+19:08:58 sim_gate: waiting (mem 3885/5000 MB, sims 4/4)
+19:09:28 sim_gate: waiting (mem 4772/5000 MB, sims 4/4)
+19:09:58 sim_gate: go (mem 6979 MB, sims running 3)
+world up after 8s
+controllers active: 6/6
+REGRESS {"id": "yos.controllers_active", "value": 6, "detail": "follower_controller, joint_state_broadcaster, lift_controller, steering_controller, wheel_controller, width_controller", "unit": ""}
+REGRESS {"id": "yos.rtf_settle", "value": 0.036804, "detail": "RTF while settling, no sensors (info)", "unit": "", "suggest": {"mode": "info"}}
+REGRESS {"id": "yos.settle_dz_mm", "value": 0.07, "detail": "base height change over 2 s sim after 6 s at rest", "unit": "mm", "suggest": {"mode": "max", "limit": 5.0}}
+REGRESS {"id": "yos.settle_tilt_deg", "value": 0.699889, "detail": "roll/pitch magnitude at rest on the spawn", "unit": "deg", "suggest": {"tol": 1.0}}
+REGRESS {"id": "yos.settle_z_m", "value": 3.87029, "detail": "base_footprint z at rest (sinking / spawn height)", "unit": "m", "suggest": {"tol": 0.01}}

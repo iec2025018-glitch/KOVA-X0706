@@ -24,15 +24,15 @@ controller_server:
         enabled: true
         cost_weight: 20.0
         forbidden_cost: 10000.0
-        trajectory_point_step: 2
+        trajectory_point_step: 5
         cells_topic: /elevation_map/cells
         resolution: 0.05
         max_age: 2.0
-        min_speed: 0.03
+        min_speed: 0.005
         uphill_speed_mps: [0.0, 0.1, 0.3]
         uphill_max_deg: [2.8, 2.5, 2.0]
         uphill_soft_fraction: 0.5
-        downhill_free_deg: 7.5
+        downhill_free_deg: 2.5
         downhill_max_deg: 11.8
         lateral_free_deg: 15.0
         lateral_max_deg: 20.0

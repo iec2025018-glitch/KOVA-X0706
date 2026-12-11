@@ -20,6 +20,12 @@ import os
 
 import yaml
 
+# 11 Dec 19:3x (gate_rubicon1_slope2critic_b3 0/10 analysis): score creep segments (min_speed 0.005; 0.03 let a
+# 0.03 m/s creep up forbidden grades unscored), 0.5 s segments (step 5) against cross-slope heading jitter, and
+# downhill free only up to the re-climbable grade (climb at 0.1 m/s) so MPPI's survivors don't sink the robot into
+# bowls it can't leave. Applied to the 330rpm (eta0.297) critic overlay; eta06 kept as-is for the b4 comparison.
+CRIT_STEP, CRIT_MIN_SPEED, DOWN_FREE_RECLIMB = 5, 0.005, True
+
 MM = os.path.expanduser('~/ros2_ws/src/swerve_sim_env/config/masqiller_models/motor_model.yaml')
 OUT = os.path.expanduser('~/ros2_ws/src/masqiller_navigation/config')
 KGCM, RPM, G = 0.0980665, 2 * math.pi / 60, 9.81
@@ -138,10 +144,10 @@ def overlay_critic(L, V, critics):
          'controller_server': {'ros__parameters': {'FollowPath': {
              'critics': critics + ['MasqillerSlopeCritic'],
              'MasqillerSlopeCritic': {
-                 'enabled': True, 'cost_weight': 20.0, 'forbidden_cost': 10000.0, 'trajectory_point_step': 2,
-                 'cells_topic': '/elevation_map/cells', 'resolution': 0.05, 'max_age': 2.0, 'min_speed': 0.03,
+                 'enabled': True, 'cost_weight': 20.0, 'forbidden_cost': 10000.0, 'trajectory_point_step': CRIT_STEP,
+                 'cells_topic': '/elevation_map/cells', 'resolution': 0.05, 'max_age': 2.0, 'min_speed': CRIT_MIN_SPEED,
                  'uphill_speed_mps': V['up_speed'], 'uphill_max_deg': V['up_deg'], 'uphill_soft_fraction': 0.5,
-                 'downhill_free_deg': V['down_free'], 'downhill_max_deg': V['down_max'],
+                 'downhill_free_deg': min(V['down_free'], V['up_deg'][1]) if DOWN_FREE_RECLIMB else V['down_free'], 'downhill_max_deg': V['down_max'],
                  'lateral_free_deg': V['lat_free'], 'lateral_max_deg': V['lat_max']}}}}}
     return _deep(o, failfast())
 

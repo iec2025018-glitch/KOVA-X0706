@@ -2056,3 +2056,18 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - I then lowered the default floor to 0.05, so the Yosemite gate (RTF ~0.06) is not cut off (backup results/nav_test.py.pre_floor005). Tests: the only differences are the 5 checks tied to the floor constant; with 0.1 restored, 52/52 pass.
 - A cap of 2 sims during Nav2 gates is no longer needed: low RTF now only costs wall time.
 - reconf_mix_b3 ended rc 143 at 18:39: my earlier SIGTERM took effect late. Re-queued as mixb4 (research/reconfig_bt/rerun_mixb4.sh, 4 modes, launched after the fix). Partial csv renamed *.partial_sigterm.csv.
+
+## 19:24 — η0.297 slope-critic gate 0/10: diagnosed (planner behaviour, not the motor); param fix applied, re-run queued
+- gate_rubicon1_slope2critic_b3: 0/10. Goal 1 drove 6.07 m, then ABORTED 105. Goals 2–10 moved 0.14–0.21 m each, from the same spot.
+- **Agent analysis (offline):**
+  - The robot was NOT stalled: the stuck spot is a 1.7–3.3° slope, below the sim hold limit of 4.0°, and the GT is steady within ±3 cm.
+  - The critic forbade 500–940 of the 1000 MPPI samples, all of them uphill (cross-slope heading jitter). The surviving samples drift downhill, and descents up to 7.5° cost nothing, so the robot sank into a bowl. Its rim is 6–8.6° head-on, beyond the motor, but escapable by switchbacks (1.2–1.6° routes exist).
+  - Smac 2D plans the same in every direction and MPPI only looks about 0.9 m ahead, so they can't switchback.
+  - Loophole: segments below min_speed 0.03 m/s are not scored, so creeping up a forbidden grade cost nothing.
+  - The offline 10/10 assumed a heading-searching planner.
+- **Fix (330rpm critic overlay only; nothing running used it):** min_speed 0.03→0.005, trajectory_point_step 2→5, downhill_free_deg 7.5→2.5 (= re-climbable grade).
+  - Backups: results/*.pre_critic0fix.
+  - Mirrored in planning/slope_limits/motor_slope_limits.py (CRIT_* constants; a regeneration now applies the downhill rule to eta06 too).
+  - Hash added to FOLLOWUP_SHAS.
+- **Re-run queued:** planning/rerun_critic0fix.sh. It waits for REDO_DONE, then gate_rubicon1_slope2critic_b4fix.
+- **Later (needs a rebuild, after the queues):** score slow segments in the critic code; a direction-aware global planner (16-heading search on the elevation map) is what makes the predicted 10/10 reachable; BackUp time_allowance 4→8 s in the fail-fast BT (the motor's 2.1 s time constant).
