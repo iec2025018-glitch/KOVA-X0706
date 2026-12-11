@@ -1461,3 +1461,20 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
   - The supervisor ignores board-reported faults (AX_OVERCURRENT etc.); if the board trips first, the supervisor may never latch.
   - LIMITED speed may compound on hardware (supervisor 0.5 × board 0.5 = 0.25×).
 - Safety re-run after these fixes.
+
+## 11 Dec 11:55 — Localisation dev2 (VO pairing fixed): VO now runs but is inaccurate; attitude filters biased
+dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and the bag were saved; dev1 saved 0 of both.
+
+| Estimator | Drift per 10 m | Yaw per 10 m |
+|---|---|---|
+| LO alone | 0.006 m | 0.05° |
+| Wheel odometry | 0.052 m | 0.99° |
+| Slip odometry | 0.056 m | 1.05° |
+| EKFs (gyro bias not yet fixed; patch 03 pending) | 0.30–0.34 m | 6.2–7.3° |
+| VO alone | 4.3 m | 94.8° |
+
+- VO coverage is 0.43. Failure counts: few_tracked 37, pnp_fail 14, gyro_disagree 1.
+- `/imu/data` attitude error < 0.03°, but `/imu/data_filtered` reads pitch +2.9…3.5° / roll −4.3…−5.0° on flat ground, and `/imu/attitude_fused` has a pitch bias of +1.3…1.8°.
+- **Next:** an agent is diagnosing VO accuracy (texture/features, rate, PnP, camera transforms, timestamps) and the attitude biases (mount rotations, frames, the imu_check findings), offline from the dev2 bag and frames.
+- ramp2 (4° on sand) is running next.
+- Sync now excludes `*_frames` image dumps (dev2's 139 were pushed once).
