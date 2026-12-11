@@ -1,0 +1,151 @@
+diff -ruN a/masqiller_localization/config/ekf_fused.yaml b/masqiller_localization/config/ekf_fused.yaml
+--- a/masqiller_localization/config/ekf_fused.yaml	2026-12-11 02:03:24.258732040 +0530
++++ b/masqiller_localization/config/ekf_fused.yaml	2026-12-11 13:27:20.666642166 +0530
+@@ -1,15 +1,22 @@
+ # robot_localization EKF, localization_mode:=fused (opt-in; the default stays masqiller_navigation/config/ekf.yaml).
+-# Inputs (all body-frame velocities, so no input owns a pose and nothing has to agree on an origin):
++# Inputs:
+ #   odom0  /odom_slip     slip-aware wheel odometry (slip_odometry.py): vx, vy, vyaw, covariance inflated on slip
+-#   odom1  /lidar_odom    2D lidar odometry (lidar_odometry.py, point-to-line ICP to a local map): vx, vy, vyaw
++#   odom1  /lidar_odom    2D lidar odometry (lidar_odometry.py, point-to-line ICP to a local map): POSE x, y, yaw
++#                         (absolute; LO publishes it in odom, see lidar_odom_frame / init_pose_topic) + vx, vy
+ #   odom2  /visual_odom   D435i RGB-D visual odometry (visual_odometry.py): vx, vy, vyaw
+-#   imu0   /imu/data_fused  3 x BMI088 (imu_fusion.py, bias-corrected): vyaw
+-# Why twist and not differential pose: lidar/visual odometry ARE relative sources. Differential mode would turn
+-# their pose into a velocity again, but with a covariance built from the pose covariances; publishing the twist
+-# with its own calibrated covariance keeps the weighting under our control (see REPORT.md, section "EKF").
++#   imu0   /imu/data_fused  3 x BMI088 (imu_fusion.py): vyaw (needs the gyro bias removed: imu_check patch 03)
++# Heading (patch 05, loc dev1-3 / ramp3 offline replay, loc/proposed/ekf05): the 200 Hz gyro carries ~99 % of the
++# vyaw weight whatever the twist covariances are, and this 15-state EKF has no gyro-bias state, so with twist-only
++# inputs the heading is the integral of the gyro bias (+0.0040 rad/s -> 24 deg in 106 s, 6x the wheel drift).
++# LO/VO twists cannot correct it: a velocity from differenced poses at a jittery 5-10 Hz loses the telescoping
++# that makes the integrated LO/VO pose good (LO 0.04 deg/10 m). Fusing the LO pose gives the heading an absolute
++# reference in odom; the gyro then only bridges the 180 ms between scans. VO stays twist-only: its pose is not
++# continuous across tracking losses (dev2: a frozen VO yaw pulled a VO-pose EKF to 13 m/10 m).
+ # Mahalanobis gates (units: sigma): a lidar/visual twist further than ~4 sigma from the prediction is dropped
+ # (bad ICP / PnP solution that slipped through); the wheel gate is wider because slip already inflates its
+-# covariance and a rejected wheel stream leaves the filter on the other sources only.
++# covariance and a rejected wheel stream leaves the filter on the other sources only. The LO pose gate (5) only
++# stops gross frame mismatches for a few seconds (P grows while it rejects): a restarted lidar_odometry must start
++# from the EKF pose (init_pose_topic), not from 0.
+ # Lagged data: lidar (180 ms sweep + ICP) and camera (USB + PnP) arrive 50-250 ms late; smooth_lagged_data lets
+ # the filter re-insert them at their stamp instead of fusing them at the wrong time.
+ ekf_filter_node:
+@@ -42,14 +49,15 @@
+     odom0_twist_rejection_threshold: 6.0
+ 
+     odom1: /lidar_odom
+-    odom1_config: [false, false, false,
+-                   false, false, false,
+-                   true,  true,  false,
++    odom1_config: [true,  true,  false,
+                    false, false, true,
++                   true,  true,  false,
++                   false, false, false,
+                    false, false, false]
+     odom1_queue_size: 5
+     odom1_differential: false
+     odom1_relative: false
++    odom1_pose_rejection_threshold: 5.0
+     odom1_twist_rejection_threshold: 4.0
+ 
+     odom2: /visual_odom
+diff -ruN a/masqiller_localization/config/localization_sources.yaml b/masqiller_localization/config/localization_sources.yaml
+--- a/masqiller_localization/config/localization_sources.yaml	2026-12-11 02:23:09.223713982 +0530
++++ b/masqiller_localization/config/localization_sources.yaml	2026-12-11 13:27:20.666712126 +0530
+@@ -19,6 +19,8 @@
+ lidar_odometry:
+   ros__parameters:
+     out_topic: /lidar_odom
++    lidar_odom_frame: odom         # patch 05: ekf_fused.yaml fuses the LO pose absolutely, so it is published in odom
++    init_pose_topic: ''            # EKF output to start the LO pose from (fused_localization sets /odometry/filtered)
+     scan_topic: /scan
+     twist_topic: /odom_slip
+     imu_topic: /imu/data_fused
+diff -ruN a/masqiller_localization/launch/fused_localization.py b/masqiller_localization/launch/fused_localization.py
+--- a/masqiller_localization/launch/fused_localization.py	2026-12-11 02:28:48.585545936 +0530
++++ b/masqiller_localization/launch/fused_localization.py	2026-12-11 13:27:20.666750928 +0530
+@@ -59,6 +59,10 @@
+             extra['depth_topic'] = depth_topic
+         if s == 'lidar' and 'slip' not in srcs:
+             extra['twist_topic'] = '/odom'
++        if s == 'lidar':
++            # the EKF fuses the LO pose absolutely (ekf_fused.yaml): a (re)started lidar_odometry starts from the EKF
++            # pose, so its odom-frame pose agrees with the filter (from 0 it would pull the EKF to the wrong frame)
++            extra['init_pose_topic'] = '/odometry/filtered'
+         nodes.append(Node(package=PKG, executable=exe[s], name=exe[s][:-3], output='screen',
+                           parameters=[cfg, st, extra]))
+     return ekf_params(srcs), nodes
+diff -ruN a/masqiller_localization/scripts/lidar_odometry.py b/masqiller_localization/scripts/lidar_odometry.py
+--- a/masqiller_localization/scripts/lidar_odometry.py	2026-12-11 02:00:34.338598095 +0530
++++ b/masqiller_localization/scripts/lidar_odometry.py	2026-12-11 13:27:20.667306833 +0530
+@@ -19,9 +19,12 @@
+      walls; one wall; a single post) gets degenerate_var added, so the EKF learns nothing along it. Too few matched
+      points (open field), low inlier ratio or no convergence -> no output for that scan (counted in /info).
+ 
+-Output: nav_msgs/Odometry on out_topic (default /lidar_odom): pose = integrated scan pose in its own frame
+-(lidar_odom_frame, covariance = per-scan registration covariance), twist = body velocity between consecutive scans
+-(child frame base_footprint) with covariance (Sigma_k + Sigma_k-1) / dt^2 * cov_scale. The EKF fuses the twist.
++Output: nav_msgs/Odometry on out_topic (default /lidar_odom): pose = integrated scan pose in lidar_odom_frame
++(covariance = per-scan registration covariance), twist = body velocity between consecutive scans (child frame
++base_footprint) with covariance (Sigma_k + Sigma_k-1) / dt^2 * cov_scale. The fused EKF (ekf_fused.yaml) takes the
++pose (x, y, yaw, absolute) and vx, vy: lidar_odom_frame is then the EKF's odom frame, and init_pose_topic (the EKF
++output, nav_msgs/Odometry in that frame) gives the start pose: the first keyframe waits up to init_pose_timeout s
++of scans for it, then starts at the last pose received (0 if none). Empty init_pose_topic = start at 0.
+ out_topic/info: String JSON (timing, points, inliers, eigenvalues, flags).
+ `--selftest` runs the core on synthetic scans (room, corridor, open field).
+ """
+@@ -289,6 +292,11 @@
+             self.base = p('base_frame', 'base_footprint')
+             self.out = p('out_topic', '/lidar_odom')
+             self.use_tf = p('use_tf', True)
++            self.seed_topic = p('init_pose_topic', '')
++            self.seed_timeout = p('init_pose_timeout', 2.0)
++            self.seed, self.seed_wait, self.seed_done = None, None, not self.seed_topic
++            if self.seed_topic:
++                self.create_subscription(Odometry, self.seed_topic, self.on_seed, 10)
+             self.pub = self.create_publisher(Odometry, self.out, 10)
+             self.pub_info = self.create_publisher(String, self.out + '/info', 10)
+             self.twist = None
+@@ -318,6 +326,32 @@
+         def on_imu(self, m):
+             self.gyro.append((self.st(m), m.angular_velocity.z))
+ 
++        def on_seed(self, m):
++            if m.header.frame_id.lstrip('/') != self.frame.lstrip('/'):
++                self.get_logger().warn(f'lidar_odometry: {self.seed_topic} is in {m.header.frame_id}, not '
++                                       f'{self.frame}: not used as the start pose', throttle_duration_sec=10.0)
++                return
++            q = m.pose.pose.orientation
++            self.seed = (m.pose.pose.position.x, m.pose.pose.position.y,
++                         math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)))
++
++        def seeded(self, t):
++            """True once the start pose is set (from init_pose_topic, or 0 after init_pose_timeout s of scans)."""
++            if self.seed_done:
++                return True
++            if self.seed is None:
++                self.seed_wait = t if self.seed_wait is None else self.seed_wait
++                if t - self.seed_wait < self.seed_timeout:
++                    return False
++                self.get_logger().warn(f'lidar_odometry: no {self.seed_topic} after {self.seed_timeout} s, '
++                                       f'starting at 0 in {self.frame}')
++            else:
++                self.core.pose = np.array(self.seed, float)
++                self.get_logger().info(f'lidar_odometry: start pose from {self.seed_topic}: '
++                                       f'({self.seed[0]:.3f}, {self.seed[1]:.3f}, {math.degrees(self.seed[2]):.1f} deg)')
++            self.seed_done = True
++            return True
++
+         def gyro_mean(self, t0, t1):
+             g = [w for (t, w) in self.gyro if t0 <= t <= t1]
+             return sum(g) / len(g) if g else None
+@@ -343,6 +377,8 @@
+                 self.tf_done = self.lookup_laser(m.header.frame_id)
+                 if not self.tf_done:
+                     return
++            if not self.seeded(t):
++                return
+             c0 = time.thread_time()
+             sweep = m.time_increment * (len(m.ranges) - 1) if m.time_increment > 0 else self.core.P['assume_scan_time']
+             tw, pred = None, None

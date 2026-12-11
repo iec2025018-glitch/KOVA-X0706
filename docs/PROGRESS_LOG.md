@@ -1730,3 +1730,26 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - slope ladders, RQ2, LB, encoders.
 
   The agent is also reviewing the clamp physics and adding a warning log for cuts.
+
+## 11 Dec 13:32 — EKF fusion fix ready (agent; patch dry-run checked, NOT applied, goes in the post-group-3 bundle)
+- **Cause:** the fused EKF integrates an uncorrected gyro bias.
+  - The 200 Hz fused gyro carries about 99 % of the yaw-rate weight, and robot_localization has no bias state.
+  - +0.00402 rad/s × 106 s = 24.4° of heading drift, which matches every gyro-fed variant (24.2–24.7°). On ramp3 it reached 68°.
+  - The default EKF's apparent regression is just a different random IMU bias drawn at spawn; no code changed.
+  - Not the cause: IMU orientation (the −8° pitch never reaches the EKF) or VO weighting.
+- **Fix (`loc/proposed/05_ekf_fusion.patch`):**
+  - lidar odometry is fused as an absolute pose (x, y, yaw; gate 5σ) plus vx, vy;
+  - LO starts from the EKF pose (`init_pose_topic`), so an LO restart doesn't make the EKF jump;
+  - apply together with gyro-bias patch 03.
+- **Offline drift (m per 10 m):**
+
+  | Run | Before | +03+05 | Best single source |
+  |---|---|---|---|
+  | dev3 | 0.322 | **0.011** | LO 0.011 |
+  | dev2 | 0.342 | **0.007** | LO 0.006 |
+  | dev1 | 0.343 | **0.014** | LO 0.013 |
+  | ramp3 | 1.259 | **0.090** | VO 0.033 |
+
+  On ramp3 the patched EKF (0.090) is still worse than VO alone (0.033).
+- **Validation after the bundle:** dev4 + ramp4 (same as dev3/ramp3) and one `localization_mode:=fused` launch. Pass criteria are in the README.
+- ramp3 finished at 13:11; the localisation group is complete apart from this validation.
