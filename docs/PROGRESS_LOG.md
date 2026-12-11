@@ -1828,3 +1828,7 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **Yosemite:** penetration is under 1.5 mm on both collision checkers, so keep DART with the ode checker. **rock_hit2 is INVALID** despite PASS: it crawled at 0.05 m/s and stopped 1.6–1.9 m short. Being fixed.
 - **RQ2 ideal:** C8 wheel-in-hole 2/10 escapes (plain reverse, rocking); C5 front axle in a ditch 0/9.
 - **stab101 tilt (tilt table):** roll tips at 30.7°/28.0°, pitch at 36.4°/33.5° (lift 0/40 mm), all about 0.5° before prediction. The stability guard's table is about 2.3° conservative.
+
+## 11 Dec 15:31 — 3-wheel fault study hit its 5400 s harness timeout (6 of 7 cases done)
+- fault_eval.json has healthy/free/locked/stuck aware and free/locked naive; stuck/naive is missing. The rest of the traceback is shutdown noise after the timeout.
+- Resume queued (`stab101/fault_resume.sh`): it waits for the stab101 queue to finish (same ROS domain 101, so no overlap), then re-runs with TMO 9000. Results are resumable.
