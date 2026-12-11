@@ -11,7 +11,7 @@ from gz.msgs.pose_v_pb2 import Pose_V
 from gz.transport import Node
 
 assert os.environ.get('GZ_PARTITION', '').startswith('slip')
-out = open(sys.argv[1], 'a')
+out = open(sys.argv[1], 'w')   # 11 Dec: 'a' mixed re-runs into one file
 KEEP = ('masqiller', 'front_left_wheel', 'front_right_wheel', 'rear_left_wheel', 'rear_right_wheel')
 run = [True]
 

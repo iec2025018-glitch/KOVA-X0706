@@ -10,7 +10,7 @@ from gz.msgs.pose_v_pb2 import Pose_V
 from gz.transport import Node
 
 assert os.environ.get('GZ_PARTITION', '').startswith('timing_')
-out = open(sys.argv[1], 'a')
+out = open(sys.argv[1], 'w')   # 'w': 'a' mixed the invalidated pre-05:15 run into off_gt.jsonl (2026-12-11)
 run = [True]
 
 

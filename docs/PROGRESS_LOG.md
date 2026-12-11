@@ -1231,3 +1231,28 @@ Reviewed by two parallel agents (offline only); my decisions follow each finding
 **Regression quick (05:15 run): 213 PASS, 5 FAIL, 11 NEW.**
 - The 3 wind FAILs are stale baselines from before the wind force was actually applied; they will be re-baselined.
 - The 2 slope v_end FAILs come from a `slope_test.py` bug: it divides by a fixed 2 s while blocking calls stretch the sampling at RTF 0.17. Being fixed; then a regress re-run and `--accept`.
+
+## 11 Dec 11:00 — Soil and timing review
+**Soil (terramechanics).** A and B are valid; both are no-go, consistent with SOIL_MODEL.md. B stalls even on rigid ground at k 0.2, as expected at η 0.297; η 0.6 band pending.
+- **D's rc 134 was an exit-time crash after the results were written.** gz-transport delivered a pose message after protobuf had unloaded → pybind11 terminate. D's data is complete.
+  - Rigid-ground rest sinkage equals the collision offsets exactly.
+  - On the strip, D drove 2.93 m at slip ≈ 0, versus A 0.62 m (stuck) and B 0.30 m (motor-limited creep).
+  - D's `escaped=False` is a test-length artefact: 20 s at 0.15 m/s cannot clear the strip.
+- **C used a stale 1 ms world** (loose beds 29.48 mm instead of 19.19). C's drawbar-pull purpose is unaffected; its loose-bed rest value is invalid.
+- **Fixes (by agent):**
+  - `soil_tests.py`: unsubscribe + `os._exit(0)` after writing; `STRIP_S` setting (default 20); new `escaped_all` field.
+  - `soil_harness.sh`: localhost env default; log noise removed.
+  - `soil_test_1ms.sdf`: regenerated, in both the research and package copies.
+- **Re-runs queued** (`soil_rerun2.sh`):
+  - D2: rigid strip, 30 s.
+  - C2: loose-bed rest at 1 ms with the soil model on. I corrected the agent's command, which had left the soil model off.
+- **Open flag:** summed spring loads read 195 N (2 ms) / 172 N (1 ms) against 151 N robot weight, and slip depends on step size. An agent is investigating, because load balancing uses the same spring-load numbers.
+
+**Timing model: valid.**
+- **Problem → fix:** the `off` baseline first looked bad (35 cm tracking error). `gt_logger.py` appended to the pre-Wi-Fi run's file. Fixed (open with `'w'`); the stale segment was stripped.
+- **Results:**
+  - off ≈ pass: EKF end error 2–7 mm; tracking RMS 4.5–5.0 cm; guard 37–48 ms.
+  - realistic delays: EKF yaw-rate lag 18–26 ms; guard 73 ms, overrun 3.9 cm; tracking unchanged.
+  - The dominant effect is the lidar timestamp convention: spin error 15.8 cm stamped at scan start vs 8.6 cm at mid-scan.
+  - A 40 ms encoder window has no tracking impact.
+- The same append bug was in the slip and steer-encoder GT loggers. I checked all 8 of their GT files for sim-time resets: none, so no mixed runs and their results stand. Both loggers fixed to `'w'`.

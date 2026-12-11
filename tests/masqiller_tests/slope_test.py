@@ -9,9 +9,13 @@ W = 'validation_courses'
 Y = {5: 2.5, 10: 5.0, 15: 7.5, 20: 10.0, 25: 12.5}
 
 
-def classify(a, up, p1, p2, hold_log, cur=()):
+def classify(a, up, p1, p2, hold_log, cur=(), t_up=None):
     """a: slope deg; up: poses [x y z roll pitch yaw] every 0.5 s sim during the drive; p1 / p2: pose at the start /
-    end of the 5 s hold; hold_log: poses every 0.5 s during the hold; cur: |battery current| samples (A)."""
+    end of the 5 s hold; hold_log: poses every 0.5 s during the hold; cur: |battery current| samples (A);
+    t_up: sim time (s) of each `up` sample. With t_up, v_end and the steady test use the real sample times: each
+    blocking `gz model -p` read takes a variable amount of sim time, so the samples are NOT 0.5 s apart at low RTF
+    (11 Dec vend fix: a fixed /2.0 s divisor gave 10 deg 'stall' runs a v_end of 0.10 m/s). Without t_up (synthetic
+    traces in regress/offline.py) the samples are taken to be 0.5 s apart, as before."""
     ca = math.cos(math.radians(a))
     prog = max(0.0, (p1[0] - 1.0) / ca) if p1 else None          # distance up the incline at the hold (robot centre)
     ph = hold_log[2] if len(hold_log) > 2 else p1                  # ~1 s into the hold: after the 0.6 m/s^2 ramp-down
@@ -19,8 +23,17 @@ def classify(a, up, p1, p2, hold_log, cur=()):
     slid_back = p1 and p2 and p2[0] < p1[0] - 0.02
     # climb speed over the last ~2 s of the drive (samples every 0.5 s sim). 'slow' needs a steady climb: every one of
     # the last 4 half-second steps must gain ground (a robot rocking in place on a steep board gives a noisy +v_end)
-    v_end = ((up[-1][0] - up[-5][0]) / ca / 2.0) if len(up) >= 5 else None
-    steady = len(up) >= 5 and all(up[k][0] - up[k - 1][0] > 0.005 for k in range(len(up) - 4, len(up)))
+    if t_up is not None and len(t_up) == len(up) and len(up) >= 3:
+        # window: the latest sample at least 1.75 s before the last one (about the last 2 s), else the first sample
+        k0 = max([k for k in range(len(up) - 1) if t_up[-1] - t_up[k] >= 1.75] or [0])
+        dt = t_up[-1] - t_up[k0]
+        v_end = ((up[-1][0] - up[k0][0]) / ca / dt) if dt > 0.2 else None
+        steps = range(k0 + 1, len(up))       # every step in the window gains >= 10 mm/s x its own duration
+        steady = len(steps) >= 2 and all(up[k][0] - up[k - 1][0] > 0.01 * max(t_up[k] - t_up[k - 1], 0.0) + 1e-4
+                                         for k in steps)
+    else:
+        v_end = ((up[-1][0] - up[-5][0]) / ca / 2.0) if len(up) >= 5 else None
+        steady = len(up) >= 5 and all(up[k][0] - up[k - 1][0] > 0.005 for k in range(len(up) - 4, len(up)))
     return dict(v_end_mps=round(v_end, 3) if v_end is not None else None, progress_m=round(prog, 3) if prog is not None else None, creep_mm=round(creep, 1) if creep is not None else None,
                 max_pitch_deg=round(max(abs(math.degrees(p[4])) for p in up), 1) if up else None,
                 outcome='success' if prog and prog >= 0.70 else ('slide' if slid_back else ('slow' if steady and v_end and v_end > 0.03 else 'stall')),
@@ -57,24 +70,32 @@ def main():
     end = time.time() + 120
     while (n.count_subscribers('/cmd_vel') == 0 or now() < 1) and time.time() < end: rclpy.spin_once(n, timeout_sec=0.1)
 
-    def hold(s, vx, log=None):
+    def fresh_now():
+        for _ in range(20):                      # drain queued callbacks so the sim clock is current
+            rclpy.spin_once(n, timeout_sec=0.0)
+        return now()
+
+    def hold(s, vx, log=None, tlog=None):
         ka.set(vx); t0 = now(); last = -1
         while now() - t0 < s:
             rclpy.spin_once(n, timeout_sec=0.02)
             if log is not None and now() - last > 0.5:
                 last = now(); p = pose()
-                if p: log.append(p)
+                if p:
+                    log.append(p)
+                    if tlog is not None:         # the pose was read somewhere inside the blocking call: midpoint
+                        tlog.append(0.5 * (last + fresh_now()))
     rep = {}
     for a in [int(v) for v in os.environ.get('SLOPES', '5,10,15,20,25').split(',')]:
         q = f'name: "masqiller", position: {{x: 0.0, y: {Y[a]}, z: 0.15}}, orientation: {{w: 1.0}}'
         subprocess.run(['gz', 'service', '-s', f'/world/{W}/set_pose', '--reqtype', 'gz.msgs.Pose', '--reptype', 'gz.msgs.Boolean',
                         '--timeout', '3000', '--req', q], capture_output=True)
         hold(4.0, 0.0); bat['i'].clear()
-        up = []; hold(6.0, 0.3, up)
+        up = []; t_up = []; hold(6.0, 0.3, up, t_up)
         p1 = pose(); hold_log = []; hold(5.0, 0.0, hold_log); p2 = pose()
         cur = [abs(c) for c in bat['i']]
         hold(6.0, -0.3); hold(2.0, 0.0)
-        rep[a] = classify(a, up, p1, p2, hold_log, cur)
+        rep[a] = classify(a, up, p1, p2, hold_log, cur, t_up)
         print(a, rep[a], flush=True)
     print('REPORT ' + json.dumps(dict(case=os.environ.get('CASE', ''), slopes=rep)))
 

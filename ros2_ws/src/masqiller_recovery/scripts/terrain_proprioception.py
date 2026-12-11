@@ -4,7 +4,9 @@
 Per wheel, at `rate` (50 Hz):
   slip      (rim - ground) / max(|rim|, |ground|) along the wheel's rolling direction, in [-1, 1]:
             rim    = wheel omega * r
-            ground = (v + wz x p_i) . u(steer_i)   (contact-point speed from the body twist; p_i from TF)
+            ground = (v + wz x p_i + dp_i/dt) . u(steer_i)   (contact-point speed from the body twist; p_i from TF;
+                     dp_i/dt = the width arm's sideways speed, so a wheel rolling with its telescoping arm while the
+                     body stands still is not 'spinning in place': 11 Dec mix1 false SLIPPING -> STUCK on all four)
             +1 spinning in place, -1 locked and dragged, 0 rolling. Both speeds < slip_v_eps: slip = 0 (undefined).
   spring    suspension joint travel (m, + = compressed, lower limit = full droop) and a full-droop flag
   tof       corner cliff ToF range, the range expected on flat ground from TF, and a "long" (hole) flag
@@ -57,6 +59,10 @@ DEFAULTS = dict(
     steer_moving=0.5,         # rad/s: a module steering faster than this is still aligning ...
     steer_settle=0.3,         # s: ... and STUCK / BLOCKED are not raised until all modules have been settled this
                               # long (a wheel driven while its module still swings fights the others: spin start)
+    width_rate_tau=0.06,      # s: low-pass on the width arms' rate (finite difference of width_*_joint positions)
+    width_moving=0.008,       # m/s: an arm moving faster than this = the width mechanism is reconfiguring ...
+    width_settle=0.4,         # s: ... and STUCK / BLOCKED are not raised until it has been still this long (the
+                              # driver's width feed-forward rolls the wheels with the arms: start / stop transients)
     # STUCK / BLOCKED
     stuck_slip=0.60,
     stuck_load=0.25,          # torque ratio (|tau| / tau_max) needed for STUCK when torque is known
@@ -292,6 +298,7 @@ class Detector:
         s.t_cmd_step = None
         s.steer_prev = None
         s.t_steer_moving = None
+        s.t_width_moving = None
         s.load_f = [None] * 4
         s.state = ['OK'] * 4
         s.since = [0.0] * 4
@@ -361,12 +368,15 @@ class Detector:
     def step(s, t, inp):
         """inp keys: w[4] rad/s, steer[4] rad, spring[4] m (or None), effort[4] (or None), cmd[4] rad/s (or None),
         xy[4] (x, y) wheel centres in base_footprint, ekf (vx, vy, wz) or None, imu dict(roll, pitch, wz) or None,
-        tof[4] m (or None), tof_exp[4] m (or None), motor dict or None."""
+        tof[4] m (or None), tof_exp[4] m (or None), motor dict or None, wdot (left, right) width arm speeds m/s
+        (outward +; optional, default 0)."""
         P = s.P
         r = P['wheel_radius']
         dt = 0.0 if s.t is None else max(0.0, min(t - s.t, 0.1))
         s.t = t
         w, steer, xy = inp['w'], inp['steer'], inp['xy']
+        wdot = inp.get('wdot') or (0.0, 0.0)
+        arm = [SIGNS[i][1] * wdot[0 if SIGNS[i][1] > 0 else 1] for i in range(4)]   # wheel-centre y speed in the body
         we = inp.get('w_ekf') or w          # wheel speeds time-aligned with the EKF twist (Core.w_for_ekf)
         (lvx, lvy, lwz), rms = s.lsq_twist(w, steer, xy, r)
         ekf = inp.get('ekf')
@@ -436,7 +446,7 @@ class Detector:
         if P['kmin_ref'] and cmd is not None:
             for i in range(4):
                 x, y = xy[i]
-                el = (ekf[0] - wz * y) * math.cos(steer[i]) + (ekf[1] + wz * x) * math.sin(steer[i])   # gyro yaw rate
+                el = (ekf[0] - wz * y) * math.cos(steer[i]) + (ekf[1] + wz * x + arm[i]) * math.sin(steer[i])   # gyro yaw rate
                 rim, rq = we[i] * r, cmd[i] * r
                 if abs(rq) > P['cmd_min_v'] and abs(el) > P['slip_v_eps'] and not s.droop[i] \
                         and abs(rq) >= abs(rim) - 0.02 and rq * el > 0:
@@ -456,17 +466,20 @@ class Detector:
             s.t_steer_moving = t
         s.steer_prev = list(steer)
         steer_settled = s.t_steer_moving is None or t - s.t_steer_moving > P['steer_settle']
+        if max(abs(d) for d in wdot) > P['width_moving']:
+            s.t_width_moving = t
+        width_settled = s.t_width_moving is None or t - s.t_width_moving > P['width_settle']
         a_slip = 1.0 - math.exp(-dt / P['slip_tau']) if dt > 0 else 1.0
         a_load = 1.0 - math.exp(-dt / P['torque_tau']) if dt > 0 else 1.0
         wheels = []
         for i in range(4):
             x, y = xy[i]
             th = steer[i]
-            cx, cy = vx - wz * y, vy + wz * x
+            cx, cy = vx - wz * y, vy + wz * x + arm[i]
             ux, uy = math.cos(th), math.sin(th)
             v_long = cx * ux + cy * uy
             v_lat = -cx * uy + cy * ux
-            ex_long = ekf[0] - ekf[2] * y, ekf[1] + ekf[2] * x
+            ex_long = ekf[0] - ekf[2] * y, ekf[1] + ekf[2] * x + arm[i]
             v_long_ekf = ex_long[0] * ux + ex_long[1] * uy
             rim = w[i] * r
             rim_e = we[i] * r                # the rim speed at the time the ground reference describes
@@ -501,7 +514,8 @@ class Detector:
             rq = cmd[i] * r if cmd is not None else None
             driven = abs(rq) > P['cmd_min_v'] if rq is not None else abs(rim) > P['cmd_min_v']
             driven = driven and n_driven >= P['min_driven']
-            driven_new = driven and steer_settled           # raising STUCK / BLOCKED also needs settled steering
+            driven_new = driven and steer_settled and width_settled   # raising STUCK / BLOCKED also needs settled
+            #                                                           steering and a still width mechanism
             # body still: the wheel-based EKF OR the IMU observer says stopped (a body moving while the wheels
             # stand still is a skid, which BLOCKED/STUCK do not need to cover)
             corner_v = math.hypot(cx, cy)
@@ -722,6 +736,8 @@ class Core:
         s.t_cmd_change = -1e9
         s.odom_t = None
         s.w_hist = collections.deque(maxlen=64)     # (sample time, wheel speeds) as received, for time alignment
+        s.wdot = [0.0, 0.0]                         # width arm speeds (left, right), m/s outward, low-passed
+        s.w_prev = None                             # (time, (left, right)) of the last width sample
         s.wz_hist = collections.deque(maxlen=64)    # (receipt time, gyro yaw rate), for time alignment
 
     def deliver(s, t):
@@ -729,6 +745,7 @@ class Core:
             return
         for pk in s.deg.due(t):
             s.js = dict(t=t, w=pk['w'], steer=pk['steer'], spring=pk['spring'], effort=None, width=pk['width'])
+            s.width_rate(t, pk['width'])
             s.w_hist.append((t, pk['w']))   # /joint_states on the robot are stamped at read(), not at the Teensy frame
             if pk['current'] is not None:
                 s.current = (t, pk['current'])
@@ -761,11 +778,29 @@ class Core:
                     effort=[g(eff, c + '_wheel_joint') for c in CORNERS] if len(eff) == len(names) else None,
                     width=(g(pos, 'width_left_joint'), g(pos, 'width_right_joint')))
         s.w_hist.append((t if stamp is None or not (t - 0.5 < stamp <= t + 1e-6) else stamp, s.js['w']))
+        s.width_rate(s.w_hist[-1][0], s.js['width'])
         if s.js['width'][0] is not None and s.tof_exp == [None] * 4:
             wl = s.js['width'][0]
             wr = s.js['width'][1] if s.js['width'][1] is not None else wl
             s.xy = [(sx * s.P['half_wheelbase'], sy * (s.P['half_track_home'] + (wl if sy > 0 else wr)))
                     for sx, sy in SIGNS]
+
+    def width_rate(s, t, width):
+        """low-passed finite-difference rate of the width arms (no width joints: stays 0)."""
+        if width is None or width[0] is None:
+            return
+        wl = width[0]
+        wr = width[1] if width[1] is not None else wl
+        if s.w_prev is not None:
+            dt = t - s.w_prev[0]
+            if 1e-4 < dt < 0.5:
+                a = 1.0 - math.exp(-dt / s.P['width_rate_tau'])
+                for k, v in enumerate((wl, wr)):
+                    s.wdot[k] += a * ((v - s.w_prev[1][k]) / dt - s.wdot[k])
+            elif dt >= 0.5:
+                s.wdot = [0.0, 0.0]
+        if s.w_prev is None or t - s.w_prev[0] > 1e-4:
+            s.w_prev = (t, (wl, wr))
 
     def on_odom(s, t):
         """wheel odometry heartbeat: without fresh /odom the EKF only dead-reckons its acceleration state."""
@@ -841,7 +876,7 @@ class Core:
                     tof=tof if any(x is not None for x in tof) else None, tof_exp=s.tof_exp,
                     motor=s.motor[1] if fresh(s.motor, s.P['motor_timeout']) else None,
                     current=s.current[1] if fresh(s.current) else None, degraded=s.deg is not None,
-                    w_ekf=s.w_for_ekf(),
+                    w_ekf=s.w_for_ekf(), wdot=tuple(s.wdot),
                     cmd_steady=t - s.t_cmd_change >= s.P['cmd_steady_s'])
 
     def imu_aligned(s, t):

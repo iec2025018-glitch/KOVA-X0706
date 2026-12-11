@@ -14,7 +14,7 @@ G = 9.80665
 
 def run(profile, T=4.0, params=None, motor=None, dt_imu=0.005):
     """profile(t) -> dict(w=[4] rad/s, cmd=[4], ekf=(vx,vy,wz), acc=(ax,ay), spring=[4], effort=[4], tof=[4],
-    steer=[4]). Returns (core, events, outputs)."""
+    steer=[4], width=(left, right) arm travel m: optional, adds width_*_joint). Returns (core, events, outputs)."""
     c = TP.Core(params)
     c.set_geometry(None, [-0.068] * 4 + [], [((0.37, 0.24, 0.03), (0.0, 0.5, 0.0, 0.866))] * 4)
     outs = []
@@ -28,8 +28,10 @@ def run(profile, T=4.0, params=None, motor=None, dt_imu=0.005):
         pos = [pos[i] + p['w'][i] * dt_imu for i in range(4)]
         if k % 2 == 0:
             st = p.get('steer', [0.0] * 4)
-            c.on_js(t, NAMES, list(pos) + list(st) + list(p.get('spring', [-0.010] * 4)),
-                    list(p['w']) + [0.0] * 8, list(p.get('effort', [0.3] * 4)) + [0.0] * 8)
+            wd = list(p['width']) if 'width' in p else []
+            names = NAMES + (['width_left_joint', 'width_right_joint'] if wd else [])
+            c.on_js(t, names, list(pos) + list(st) + list(p.get('spring', [-0.010] * 4)) + wd,
+                    list(p['w']) + [0.0] * (8 + len(wd)), list(p.get('effort', [0.3] * 4)) + [0.0] * (8 + len(wd)))
             c.on_ekf(t, *p['ekf'])
             c.on_cmd(t, p['cmd'])
             for i, r in enumerate(p.get('tof', [0.09] * 4)):
@@ -126,6 +128,59 @@ def test_slipping_hysteresis():
     toff = next((e[0] for e in ev if e[2] == 'SLIPPING' and e[3] == 'OK'), None)
     assert toff is not None and toff > 2.0, ev
     assert sum(1 for e in ev if e[3] == 'SLIPPING') == 4, ev   # one episode per wheel, no chatter
+
+
+def width_profile(t, t_end=2.4, rate=0.05, drive_at=None, with_width=True):
+    """body still; both arms move inward at `rate` from t = 0.2 to t_end (0.1 s ramps), modules at +90 deg and the
+    wheels rolling with the arms, as swerve_driver's width feed-forward does (FL/RL roll -y, FR/RR +y). From
+    drive_at: modules at 0, wheels commanded 5 rad/s forward, body still (a real stuck)."""
+    if drive_at is not None and t >= drive_at:
+        d = dict(w=[5.0] * 4, cmd=[5.0] * 4, ekf=(0.0, 0.0, 0.0), steer=[0.0] * 4,
+                 effort=[1.2] * 4, acc=(-2.0 if t - drive_at < 0.1 else 0.0, 0.0))
+        if with_width:
+            x = -rate * (t_end - 0.2 - 0.1)
+            d['width'] = (x, x)
+        return d
+    ramp = lambda u: max(0.0, min(1.0, u / 0.1))  # noqa: E731
+    k = min(ramp(t - 0.2), ramp(t_end - t))       # arm speed profile 0..1
+    # arm travel: exact integral of the trapezoid (ramp up from 0.2 minus ramp up from t_end - 0.1)
+    g = lambda u: 0.0 if u < 0 else (u * u / 0.2 if u < 0.1 else u - 0.05)  # noqa: E731
+    x = -rate * (g(t - 0.2) - g(t - (t_end - 0.1)))
+    v = rate * k                                  # inward arm speed
+    w = [-v / R, v / R, -v / R, v / R]            # left wheels roll -y, right +y, at +90 deg
+    d = dict(w=w, cmd=list(w), ekf=(0.0, 0.0, 0.0), steer=[math.pi / 2] * 4)
+    if with_width:
+        d['width'] = (x, x)
+    return d
+
+
+def test_width_change_standing_still():
+    """11 Dec mix1: the BT stopped for 'narrow_for_gap', the width feed-forward rolled all four wheels with the
+    arms (0.05 m/s) while the body stood still -> SLIPPING then STUCK on all four, a recovery and a lost mission.
+    The arm speed is now part of the contact-point speed: no state change at all."""
+    _, ev, o = run(width_profile, T=3.5)
+    assert not ev, ev
+    # the finite-difference arm rate lags the wheels by ~width_rate_tau: short slip blips at the 0.1 s speed ramps
+    # only (well under slip_on for the 0.2 s SLIPPING needs); in the steady part the slip is ~0
+    ramps = lambda t: 0.2 <= t <= 0.55 or 2.25 <= t <= 2.6  # noqa: E731
+    steady = [abs(wh['slip']) for out in o if not ramps(out['t']) for wh in out['wheels']]
+    assert max(steady) < 0.05, max(steady)
+    assert max(abs(wh['slip']) for out in o for wh in out['wheels']) < 0.6
+
+
+def test_width_change_without_width_joints_still_flags():
+    """test power: the same wheel motion without width joint states reads as spinning in place (the old behaviour)"""
+    _, ev, _ = run(lambda t: width_profile(t, with_width=False), T=3.5)
+    assert first(ev, 'SLIPPING') is not None or first(ev, 'STUCK') is not None, ev
+
+
+def test_stuck_after_width_change():
+    """a real stuck right after a width change is still caught (width_settle gate 0.4 s)"""
+    _, ev, _ = run(lambda t: width_profile(t, drive_at=2.6), T=4.5)
+    early = [e for e in ev if e[0] < 2.6]
+    assert not early, early
+    ts = first(ev, 'STUCK') or first(ev, 'BLOCKED')
+    assert ts is not None and ts - 2.6 < 1.0, ev
 
 
 DEG = dict(degrade=True)
