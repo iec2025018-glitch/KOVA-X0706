@@ -2043,3 +2043,16 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 **Sim speed (DEFERRED #7 biting; the user said to do it if needed)**
 - The real cause: nav_test.py cancels a goal after a fixed WALL time (4 × the sim timeout, i.e. an RTF floor of 0.25) and stops the run. With 4 sims the RTF is about 0.18–0.26.
   An agent is making the wall timeout adapt to the measured RTF and adding a sim-time keep-up validity check.
+
+## 18:43 — Nav2 gate sim-speed fix done (DEFERRED #7 part); mix redo
+- **Finding (agent, evidence from all gate logs):** low RTF does NOT corrupt navigation. Nav2 paces its loops on sim time (nav2::Rate with use_sim_time). The Yosemite road gates scored 7/7 at RTF 0.06–0.13 with 0 loop misses, and the Rubicon ideal gate scored 9/10 at both 0.16–0.25 and 0.20–0.26.
+  The only problem was nav_test.py's fixed wall cap (4 × timeout). It cut short 3 gates (slope2critic_eta06_b3, rubicon1_motor06, slope_330rpm_eta06) after 4–6 goals.
+- **Fix (nav_test.py, backup results/nav_test.py.pre_rtffix):**
+  - Adaptive wall budget = 1.25 × timeout / max(RTF, floor) + 30 s. Goals are judged on sim time.
+  - Real validity check: /cmd_vel_nav rate per sim-second ≥ 50% of controller_frequency (keepup).
+  - A clock-stall guard and an outer-deadline guard, so the REPORT is always printed.
+  - The old fixed cap is still available via GOAL_WALL_TIMEOUT.
+  - 52/52 mocked tests pass.
+- I then lowered the default floor to 0.05, so the Yosemite gate (RTF ~0.06) is not cut off (backup results/nav_test.py.pre_floor005). Tests: the only differences are the 5 checks tied to the floor constant; with 0.1 restored, 52/52 pass.
+- A cap of 2 sims during Nav2 gates is no longer needed: low RTF now only costs wall time.
+- reconf_mix_b3 ended rc 143 at 18:39: my earlier SIGTERM took effect late. Re-queued as mixb4 (research/reconfig_bt/rerun_mixb4.sh, 4 modes, launched after the fix). Partial csv renamed *.partial_sigterm.csv.

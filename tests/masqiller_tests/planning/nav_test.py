@@ -17,6 +17,7 @@ whether the robot stayed on top (ground-truth z) and how close the footprint cam
 import json
 import math
 import os
+import re
 import sys
 import time
 
@@ -26,7 +27,7 @@ from geometry_msgs.msg import PoseStamped
 from nav2_msgs.action import NavigateToPose
 from nav2_msgs.msg import CollisionMonitorState
 from nav_msgs.msg import Odometry
-from geometry_msgs.msg import PolygonStamped
+from geometry_msgs.msg import PolygonStamped, Twist
 from std_msgs.msg import Float64
 from sensor_msgs.msg import PointCloud2
 from rclpy.action import ActionClient
@@ -47,10 +48,142 @@ GOALS = [tuple(map(float, g.split(','))) for g in os.environ.get('GOALS', EDGE i
 TIMEOUT = float(os.environ.get('GOAL_TIMEOUT', 150))   # sim seconds per goal
 # Wall-clock watchdog (11 Dec): on Yosemite the sim crawls (gate_yosemite_gentle: RTF 0.09 from the first second, robot
 # idle or driving; goal 1 needed 2189 wall s for its 200 sim s, goal 2 was then cut by the harness TEST_TIMEOUT).
-# A goal is cancelled after WALL_TIMEOUT wall seconds (default 4 x TIMEOUT = RTF floor 0.25); the run then stops
-# sending goals (the sim is too slow for valid data) and the report says so. Every goal records its real-time factor
-# 'rtf' (sim s / wall s).
-WALL_TIMEOUT = float(os.environ.get('GOAL_WALL_TIMEOUT', 4 * TIMEOUT))
+# Every goal records its real-time factor 'rtf' (sim s / wall s).
+# RTF fix (11 Dec, gate_rubicon1_slope2critic_eta06_b3): the old fixed cap of 4 x TIMEOUT wall s (= RTF floor 0.25)
+# cancelled goals that still had sim time left whenever 4 sims shared the machine (RTF 0.15-0.20), and the run then
+# stopped (SLOW_SIM). Nav2 here runs on sim time (nav2::Rate on the ROS clock with use_sim_time; progress checker,
+# goal timeouts on the node clock), so a low RTF does not change what it does per sim second: gate_yos_road ran at
+# RTF 0.06-0.10 with 7/7 goals and 0 "Control loop missed" warnings. A goal is therefore judged on SIM time only:
+#  - adaptive wall budget (default): WALL_MARGIN x TIMEOUT / max(goal rtf, RTF_FLOOR) + WALL_SLACK wall s. While the
+#    goal's RTF stays >= RTF_FLOOR the sim-time TIMEOUT always fires first; the wall cancel only catches a sim below
+#    the floor ('slow_sim') or a /clock that stops for CLOCK_STALL_WALL wall s ('clock_stall'). Such a goal is
+#    INVALID (valid=false), not failed; the run then stops (SLOW_SIM line) unless SLOW_SIM_STOP=0.
+#  - GOAL_WALL_TIMEOUT set explicitly: the old fixed wall cap and the old stop after it (wall_mode 'fixed').
+#  - validity: the controller output /cmd_vel_nav is timed in SIM seconds while the controller is active (gaps
+#    <= KEEPUP_GAP_S); if its rate is < KEEPUP_MIN_FRAC x controller_frequency (nominal: NAV_CTRL_HZ or the params
+#    file) over >= KEEPUP_MIN_ACTIVE_S active sim s, the stack did not keep up in sim time -> goal invalid
+#    ('keepup'). Loop-miss / BT-timeout warnings from the nav log within the goal are recorded alongside (info).
+#  - outer deadline: harness.sh runs this under `timeout ${TEST_TIMEOUT:-3000}`; the test stops sending goals (and
+#    cancels a running one, invalid 'outer_deadline') REPORT_RESERVE_WALL s before it, so the REPORT is never lost.
+_WALL_ENV = os.environ.get('GOAL_WALL_TIMEOUT', '').strip()
+FIXED_WALL = bool(_WALL_ENV)
+WALL_TIMEOUT = float(_WALL_ENV) if FIXED_WALL else None
+RTF_FLOOR = float(os.environ.get("RTF_FLOOR", 0.05))   # 0.05: Yosemite gates run at RTF 0.06-0.13 (7/7 valid); clock stalls are caught by CLOCK_STALL_WALL
+WALL_MARGIN = float(os.environ.get('WALL_MARGIN', 1.25))
+WALL_SLACK = float(os.environ.get('WALL_SLACK', 30.0))
+CLOCK_STALL_WALL = float(os.environ.get('CLOCK_STALL_WALL', 300.0))
+SLOW_SIM_STOP = os.environ.get('SLOW_SIM_STOP', '1') == '1'
+KEEPUP_MIN_FRAC = float(os.environ.get('KEEPUP_MIN_FRAC', 0.5))
+KEEPUP_MIN_ACTIVE = float(os.environ.get('KEEPUP_MIN_ACTIVE_S', 3.0))
+KEEPUP_GAP = float(os.environ.get('KEEPUP_GAP_S', 1.0))
+REPORT_RESERVE = float(os.environ.get('REPORT_RESERVE_WALL', 120.0))
+MIN_GOAL_WALL = float(os.environ.get('MIN_GOAL_WALL', 120.0))
+T_START = time.time()
+
+
+def parse_duration(v):
+    """coreutils `timeout` duration ('3000', '3000s', '50m', '2h', '1d') -> seconds; None if unparsable or 0."""
+    v = (v or '').strip()
+    mult = {'s': 1, 'm': 60, 'h': 3600, 'd': 86400}
+    try:
+        sec = float(v[:-1]) * mult[v[-1]] if v and v[-1] in mult else float(v)
+    except ValueError:
+        return None
+    return sec if sec > 0 else None
+
+
+# harness.sh default TEST_TIMEOUT is 3000; DEADLINE_GUARD=0 turns the guard off (e.g. running outside the harness)
+OUTER_TIMEOUT = parse_duration(os.environ.get('TEST_TIMEOUT', '3000')) if os.environ.get('DEADLINE_GUARD', '1') == '1' \
+    else None
+DEADLINE = T_START + OUTER_TIMEOUT - REPORT_RESERVE if OUTER_TIMEOUT else None
+
+
+def wall_budget(sim_el, wall_el):
+    """wall seconds a goal may take: fixed GOAL_WALL_TIMEOUT, else adaptive to the goal's measured RTF."""
+    if FIXED_WALL:
+        return WALL_TIMEOUT
+    rtf = sim_el / max(wall_el, 1e-3)
+    return WALL_MARGIN * TIMEOUT / max(rtf, RTF_FLOOR) + WALL_SLACK
+
+
+def wall_cancel(sim_el, wall_el, stall_wall, now_wall, deadline=None):
+    """reason to cancel a running goal on WALL time, or None. sim_el / wall_el: elapsed since the goal was sent;
+    stall_wall: wall s since /clock last advanced."""
+    if deadline is not None and now_wall > deadline:
+        return 'outer_deadline'
+    if FIXED_WALL:
+        return 'wall_timeout' if wall_el > WALL_TIMEOUT else None
+    if stall_wall > CLOCK_STALL_WALL:
+        return 'clock_stall'
+    if wall_el > wall_budget(sim_el, wall_el):
+        return 'slow_sim'
+    return None
+
+
+def keepup_stats(stamps, nominal_hz):
+    """controller output rate in SIM time. stamps: sim receive times of /cmd_vel_nav during the goal. Intervals
+    <= KEEPUP_GAP_S count as 'active' (gaps = controller idle: planning, recoveries, goal reached). ok: None when
+    there is too little active time to judge."""
+    dts = [b - a for a, b in zip(stamps, stamps[1:]) if 0.0 <= b - a <= KEEPUP_GAP]
+    active = sum(dts)
+    hz = len(dts) / active if active > 0 else None
+    ok = None
+    if hz is not None and active >= KEEPUP_MIN_ACTIVE and nominal_hz:
+        ok = hz >= KEEPUP_MIN_FRAC * nominal_hz
+    return dict(ctrl_msgs=len(stamps), ctrl_active_s=round(active, 2), ctrl_hz=round(hz, 2) if hz else hz,
+                ctrl_nominal_hz=nominal_hz, ok=ok)
+
+
+def goal_validity(rec, keepup):
+    """(valid, reasons): invalid = the result says nothing about navigation (sim too slow / outer deadline / stack did
+    not keep up in sim time). A goal Nav2 itself failed (ABORTED, sim-time timeout) stays valid."""
+    why = []
+    if rec.get('wall_timeout'):
+        why.append(rec.get('wall_cancel', 'wall_timeout'))
+    if keepup and keepup.get('ok') is False:
+        why.append('keepup')
+    return not why, why
+
+
+def nominal_ctrl_hz(params_files):
+    """controller_frequency: env NAV_CTRL_HZ, else the first params file that sets it, else 10.0."""
+    if os.environ.get('NAV_CTRL_HZ'):
+        return float(os.environ['NAV_CTRL_HZ'])
+    for f in params_files:
+        try:
+            for line in open(f):
+                m = re.match(r'\s*controller_frequency:\s*([0-9.]+)', line)
+                if m:
+                    return float(m.group(1))
+        except OSError:
+            continue
+    return 10.0
+
+
+class LogTail:
+    """counts of nav-log warnings written since mark() (the nav log is the launch output of nav.launch.py)."""
+    KEYS = {'loop_missed': 'Control loop missed', 'planner_missed': 'Planner loop missed',
+            'bt_service_timeouts': 'timed out while executing service call'}
+
+    def __init__(s, path):
+        s.path, s.pos = path, 0
+
+    def mark(s):
+        try:
+            s.pos = os.path.getsize(s.path)
+        except OSError:
+            s.pos = 0
+
+    def counts(s):
+        try:
+            if os.path.getsize(s.path) < s.pos:      # file replaced (nav relaunch)
+                s.pos = 0
+            with open(s.path, 'rb') as f:
+                f.seek(s.pos)
+                txt = f.read().decode(errors='replace')
+        except OSError:
+            return None
+        return {k: txt.count(v) for k, v in s.KEYS.items()}
 # RTF pre-check (11 Dec, yosgate investigation): the RTF over the 5 sim-s settle before goal 1 (robot idle, full stack)
 # is recorded as 'rtf_settle'. Opt-in MIN_RTF (default 0 = off): below it no goal is sent. Not on by default: short
 # goals stay valid at low RTF (a 20 sim-s flat goal at RTF 0.2 is 100 wall s, far inside the watchdog).
@@ -84,6 +217,10 @@ class T(Node):
         s.create_subscription(PolygonStamped, '/local_costmap/published_footprint', lambda m: setattr(s, 'fp', m), 5)
         s.pub_w = s.create_publisher(Float64, '/track_width_offset', 10)
         s.create_subscription(PointCloud2, '/tof/cliff_points', s.on_cliff, 10)
+        # controller_server output (before the smoother): sim receive times, for the keep-up check. NOT /cmd_vel: a
+        # subscriber there would fool the count_subscribers('/cmd_vel') wait in main().
+        s.ctrl_t = []
+        s.create_subscription(Twist, '/cmd_vel_nav', lambda m: s.ctrl_t.append(s.now()), 100)
 
     def on_margin(s, m):
         s.margin = m.data
@@ -209,7 +346,20 @@ def main():
         def m2w(x, y):                       # map offset from o0 -> world point
             return g0['x'] + c0 * x + s0 * y, g0['y'] - s0 * x + c0 * y
 
+        pfiles = ([rough] if MODE in ('rubicon', 'yosemite') else []) + [os.path.expanduser(
+            '~/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/nav2_params.yaml')]
+        ctrl_hz = nominal_ctrl_hz(pfiles)
+        rep['timing'] = dict(wall_mode='fixed' if FIXED_WALL else 'adaptive', goal_timeout_s=TIMEOUT,
+                             wall_timeout_s=WALL_TIMEOUT, rtf_floor=None if FIXED_WALL else RTF_FLOOR,
+                             wall_margin=WALL_MARGIN, clock_stall_wall_s=CLOCK_STALL_WALL,
+                             outer_timeout_s=OUTER_TIMEOUT, ctrl_nominal_hz=ctrl_hz, keepup_min_frac=KEEPUP_MIN_FRAC)
+        ltail = LogTail(os.path.join(LOGS, f'nav_{TAG}.log'))
         for wx, wy in goals:
+            if DEADLINE is not None and DEADLINE - time.time() < MIN_GOAL_WALL:
+                rep['stopped_deadline'] = dict(after_goal=len(rep['goals']), outer_timeout_s=OUTER_TIMEOUT,
+                                               note='harness TEST_TIMEOUT near: no further goals (REPORT kept)')
+                print('DEADLINE ' + json.dumps(rep['stopped_deadline']), flush=True)
+                break
             mx, my = w2m(wx, wy)
             goal = NavigateToPose.Goal()
             goal.pose = PoseStamped()
@@ -221,10 +371,13 @@ def main():
             n.margin_min = 90.0
             n.cliff.update(msgs=0, with_points=0, max_points=0)
             wheel_min = 9.0
+            n.ctrl_t.clear()
+            ltail.mark()
             t0 = n.now(); w0 = time.time()
             fut = n.ac.send_goal_async(goal)
             if not wall_wait(n, fut.done, float(os.environ.get('ACCEPT_WALL', 60))):   # bounded (11 Dec)
-                rec = dict(goal_world=[wx, wy], accepted=False, accept_timeout=True)
+                rec = dict(goal_world=[wx, wy], accepted=False, accept_timeout=True, valid=False,
+                           invalid_reason=['accept_timeout'])
                 rep['goals'].append(rec)
                 print('GOAL ' + json.dumps(rec), flush=True)
                 continue
@@ -235,8 +388,11 @@ def main():
                 continue
             res = h.get_result_async()
             path, last, minclr, edge_min = 0.0, None, {}, 9.0
+            last_sim, last_prog = n.now(), time.time()       # /clock stall watch
             while not res.done():
                 rclpy.spin_once(n, timeout_sec=0.05)
+                if n.now() > last_sim:
+                    last_sim, last_prog = n.now(), time.time()
                 x, y, yaw = n.pose()
                 if last:
                     path += math.hypot(x - last[0], y - last[1])
@@ -270,12 +426,17 @@ def main():
                     n.spin_for(2.0, wall=15.0)
                     rec['timeout'] = True
                     break
-                if time.time() - w0 > WALL_TIMEOUT:
+                why = wall_cancel(n.now() - t0, time.time() - w0, time.time() - last_prog, time.time(), DEADLINE)
+                if why:
+                    rec['wall_budget_s'] = round(wall_budget(n.now() - t0, time.time() - w0), 1)
                     h.cancel_goal_async()
                     w1 = time.time()
                     while time.time() - w1 < 5.0:
                         rclpy.spin_once(n, timeout_sec=0.05)
-                    rec['wall_timeout'] = True
+                    rec['wall_timeout'] = True                   # kept for old readers: cancelled on WALL time
+                    rec['wall_cancel'] = why
+                    n.get_logger().warning(f'goal {wx},{wy} cancelled on wall time: {why} '
+                                           f'(sim {n.now() - t0:.1f} s, wall {time.time() - w0:.0f} s)')
                     break
             st = res.result().status if res.done() else None
             g = gt()
@@ -296,6 +457,14 @@ def main():
             rec['final_roll_pitch_deg'] = [round(math.degrees(g['roll']), 1), round(math.degrees(g['pitch']), 1)]
             if n.margin is not None:
                 rec['min_stability_margin_deg'] = round(n.margin_min, 2)
+            ku = keepup_stats(list(n.ctrl_t), ctrl_hz)
+            lc = ltail.counts()
+            if lc is not None:
+                ku.update(lc)
+            rec['keepup'] = ku
+            rec['valid'], why = goal_validity(rec, ku)
+            if why:
+                rec['invalid_reason'] = why
             if MODE == 'edge':
                 rec['min_footprint_inside_edge_m'] = round(edge_min, 3)
                 rec['min_wheel_inside_edge_m'] = round(wheel_min, 3)
@@ -304,8 +473,14 @@ def main():
                 rec['cliff_points'] = dict(n.cliff)
             rep['goals'].append(rec)
             print('GOAL ' + json.dumps(rec), flush=True)
-            if rec.get('wall_timeout'):
-                rep['stopped_slow_sim'] = dict(after_goal=len(rep['goals']), rtf=rec['rtf'],
+            if rec.get('wall_cancel') == 'outer_deadline':
+                rep['stopped_deadline'] = dict(after_goal=len(rep['goals']), outer_timeout_s=OUTER_TIMEOUT,
+                                               note='harness TEST_TIMEOUT near: goal cancelled (invalid), no further goals')
+                print('DEADLINE ' + json.dumps(rep['stopped_deadline']), flush=True)
+                break
+            if rec.get('wall_timeout') and (FIXED_WALL or SLOW_SIM_STOP or rec.get('wall_cancel') == 'clock_stall'):
+                rep['stopped_slow_sim'] = dict(after_goal=len(rep['goals']), rtf=rec['rtf'], reason=rec['wall_cancel'],
+                                               rtf_floor=None if FIXED_WALL else RTF_FLOOR,
                                                note='sim real-time factor too low for valid navigation data')
                 print('SLOW_SIM ' + json.dumps(rep['stopped_slow_sim']), flush=True)
                 break
@@ -322,6 +497,19 @@ def main():
                               min_stability_margin_deg=min((g.get('min_stability_margin_deg', 90) for g in rep['goals']),
                                                            default=None),
                               final_ekf_err_m=rep['goals'][-1].get('ekf_err_m') if rep['goals'] else None)
+        # validity (RTF fix): invalid goals are not navigation failures; a run is valid when every goal is valid and it
+        # was not cut short by sim speed or the harness deadline
+        bad = [i + 1 for i, g in enumerate(rep['goals']) if g.get('valid') is False]
+        rtfs = [g['rtf'] for g in rep['goals'] if g.get('rtf') is not None]
+        hzs = [g['keepup']['ctrl_hz'] for g in rep['goals'] if g.get('keepup', {}).get('ctrl_hz') is not None]
+        rep['validity'] = dict(valid=not bad and 'stopped_slow_sim' not in rep and 'stopped_deadline' not in rep,
+                               invalid_goals=bad, valid_goals=len(rep['goals']) - len(bad),
+                               succeeded_valid=len([g for g in ok if g.get('valid', True)]),
+                               rtf_min=min(rtfs, default=None), rtf_max=max(rtfs, default=None),
+                               ctrl_hz_min=min(hzs, default=None),
+                               keepup_failed=[i + 1 for i, g in enumerate(rep['goals'])
+                                              if g.get('keepup', {}).get('ok') is False])
+        print('VALIDITY ' + json.dumps(rep['validity']), flush=True)
     except NavNotUp:
         pass
     finally:
