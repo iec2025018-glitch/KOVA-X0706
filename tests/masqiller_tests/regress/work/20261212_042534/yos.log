@@ -1,0 +1,26 @@
+04:42:50 sim_gate: waiting (mem 4889/5000 MB, sims 2/4)
+04:43:20 sim_gate: waiting (mem 4822/5000 MB, sims 2/4)
+04:43:50 sim_gate: waiting (mem 4847/5000 MB, sims 2/4)
+04:44:20 sim_gate: waiting (mem 4847/5000 MB, sims 2/4)
+04:44:50 sim_gate: waiting (mem 4816/5000 MB, sims 2/4)
+04:45:20 sim_gate: waiting (mem 4831/5000 MB, sims 2/4)
+04:45:50 sim_gate: waiting (mem 4826/5000 MB, sims 2/4)
+04:46:20 sim_gate: waiting (mem 4855/5000 MB, sims 2/4)
+04:46:51 sim_gate: go (mem 5741 MB, sims running 2)
+world up after 8s
+controllers active: 6/6
+REGRESS {"id": "yos.controllers_active", "value": 6, "detail": "follower_controller, joint_state_broadcaster, lift_controller, steering_controller, wheel_controller, width_controller", "unit": ""}
+REGRESS {"id": "yos.rtf_settle", "value": 0.064826, "detail": "RTF while settling, no sensors (info)", "unit": "", "suggest": {"mode": "info"}}
+REGRESS {"id": "yos.settle_dz_mm", "value": 0.04, "detail": "base height change over 2 s sim after 6 s at rest", "unit": "mm", "suggest": {"mode": "max", "limit": 5.0}}
+REGRESS {"id": "yos.settle_tilt_deg", "value": 0.720673, "detail": "roll/pitch magnitude at rest on the spawn", "unit": "deg", "suggest": {"tol": 1.0}}
+REGRESS {"id": "yos.settle_z_m", "value": 3.87035, "detail": "base_footprint z at rest (sinking / spawn height)", "unit": "m", "suggest": {"tol": 0.01}}
+REGRESS {"id": "yos.sink.rest_max_mm", "value": 0.4, "detail": "per wheel [0.0, 0.4, 0.0, 0.1] at [9.497, -6.511, 3.87] (['col_dry_meadow.obj', 'col_dry_meadow.obj', 'col_dry_meadow.obj', 'col_dry_meadow.obj'])", "unit": "mm", "suggest": {"tol": 3.0}}
+REGRESS {"id": "yos.sink.drive_max_mm", "value": 0.5, "detail": "max penetration after fwd / crab / spin / back stops", "unit": "mm", "suggest": {"tol": 5.0}}
+REGRESS {"id": "yos.sink.mean_mm", "value": 0.1, "detail": "mean over all stops and wheels", "unit": "mm", "suggest": {"tol": 3.0}}
+REGRESS {"id": "yos.rtf_rest", "value": 0.068, "detail": "yos_pen_test RTF at rest, 20 s wall (info)", "unit": "", "suggest": {"mode": "info"}}
+REGRESS {"id": "yos.rtf_drive", "value": 0.066, "detail": "yos_pen_test RTF while driving (info)", "unit": "", "suggest": {"mode": "info"}}
+REGRESS {"id": "yos.server_mem_mb", "value": 2196, "detail": "gz server RSS (info)", "unit": "MB", "suggest": {"mode": "info"}}
+REGRESS {"id": "yos.log.world_custommeshshape", "value": 0, "detail": "world log \"CustomMeshShape\" (meshes without normals)", "unit": ""}
+REGRESS {"id": "yos.log.world_submesh_ignored", "value": 0, "detail": "world log \"submesh will be ignored\"", "unit": ""}
+REGRESS {"id": "yos.log.process_died", "value": 0, "detail": "world + spawn logs, before shutdown", "unit": ""}
+REGRESS {"id": "yos.log.traceback", "value": 0, "detail": "spawn log, before shutdown", "unit": ""}

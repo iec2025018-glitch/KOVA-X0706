@@ -240,16 +240,21 @@ def overlay_planner(L, V, critics, base_fp=None):
     return o
 
 
-# 12 Dec follow-up (FOLLOWUP_12DEC.md): rotate in place, then drive. Real-motor gate traces: on 87 % of the control
-# cycles where MPPI combined rotation with translation and some module's direction came within 20 deg of sideways,
-# the swerve_driver wheel request was 0: the steering joints are limited to +-90 deg (URDF), so a module whose travel
-# direction crosses sideways must swing ~140 deg to the other end, the common steer gate holds every wheel meanwhile,
-# and MPPI's vx sign jitter at standstill restarts the swing every cycle (live probe: modules slewing end to end, wheel
-# request 0 for 30 of 45 s, robot stuck on flat ground; p4 / p4trace goals 3-10). A pure spin keeps every module
-# at its fixed tangent angle (+-30 deg) and a straight leg keeps them near 0, so neither ever swings. Nav2's
-# RotationShimController does exactly that: when the path 0.5 m ahead is > 0.6 rad off the heading (the PathAngleCritic
-# threshold) it spins in place (closed loop) to within 0.3 rad, then hands over to MPPI; at the goal it spins to the
-# goal yaw once inside the xy tolerance (so MPPI's GoalAngleCritic, which turns while still translating, is off).
+# 12 Dec follow-up (FOLLOWUP_12DEC.md): rotate in place at the start of a goal, then drive. Real-motor gate traces: on
+# 87 % of the control cycles where MPPI combined rotation with translation and some module's direction came within
+# 20 deg of sideways, the swerve_driver wheel request was 0: the steering joints are limited to +-90 deg (URDF), so a
+# module whose travel direction crosses sideways must swing ~140 deg to the other end, the common steer gate holds
+# every wheel meanwhile, and MPPI's vx sign jitter at standstill restarts the swing every cycle (live probe: modules
+# slewing end to end, wheel request 0 on 34 of 45 1-s samples, robot not moving; p4 / p4trace goals 3-10). A pure
+# spin keeps every module at its fixed tangent angle (+-30 deg), so it never swings. Nav2's RotationShimController:
+# when the first path of a goal is > 0.6 rad off the heading 0.5 m ahead (the PathAngleCritic threshold) it spins in
+# place to within 0.3 rad, then hands over to MPPI.
+#  - rotate_to_heading_once: only for the first path of a goal. p6 (every new path, goal heading by the shim):
+#    within 0.1 m of goal 1 a replan put the 'heading 0.5 m ahead' on the goal point itself, the shim spun the robot
+#    40 deg away from the goal yaw and stalled there (spin on 5 deg: 0.17 N m per wheel > 0.10 available).
+#  - rotate_to_goal_heading false: the goal yaw stays with MPPI's GoalAngleCritic (p4: goals 1-3 reached).
+#  - closed_loop false: the spin ramps on the commanded rate; closed loop restarted from the measured 0 rad/s every
+#    cycle (0.1 rad/s requests that the motor model's stall rule held forever, p6 t 34-62 s); 0.4 rad/s spins moved.
 # Spin rate 0.4 rad/s = 0.11 m/s at the wheels (the climb speed of the limits), accel 1.0 rad/s^2 (driver ramps at 2).
 # Progress: PoseProgressChecker (a spin of 0.5 rad counts as progress; 180 deg at 0.4 rad/s takes ~8.5 s > 8 s).
 # Since Kilted the primary controller's parameters live under FollowPath.primary_controller: the whole MPPI block
@@ -259,7 +264,7 @@ ROTATION_SHIM = {
     'plugin': 'nav2_rotation_shim_controller::RotationShimController',
     'angular_dist_threshold': 0.6, 'angular_disengage_threshold': 0.3, 'forward_sampling_distance': 0.5,
     'rotate_to_heading_angular_vel': 0.4, 'max_angular_accel': 1.0, 'simulate_ahead_time': 1.0,
-    'rotate_to_goal_heading': True, 'rotate_to_heading_once': False, 'closed_loop': True,
+    'rotate_to_goal_heading': False, 'rotate_to_heading_once': True, 'closed_loop': False,
     'use_path_orientations': False}
 POSE_PROGRESS = {'plugin': 'nav2_controller::PoseProgressChecker', 'required_movement_radius': 0.25,
                  'required_movement_angle': 0.5, 'movement_time_allowance': 8.0}
@@ -269,7 +274,8 @@ def wrap_rotation_shim(o, base_fp, progress=None):
     import copy
     cs = o['controller_server']['ros__parameters']
     primary = _deep(copy.deepcopy(base_fp), cs['FollowPath'])
-    primary.setdefault('GoalAngleCritic', {})['enabled'] = False   # the shim turns to the goal yaw (spin in place)
+    if ROTATION_SHIM.get('rotate_to_goal_heading'):
+        primary.setdefault('GoalAngleCritic', {})['enabled'] = False   # the shim turns to the goal yaw (spin in place)
     cs['FollowPath'] = dict(ROTATION_SHIM, primary_controller=primary)
     cs['progress_checker'] = dict(progress or POSE_PROGRESS)
     return o
@@ -356,8 +362,8 @@ def write_v2(name, L, V, a):
              "+ IsGoalNearby 0.5 m: 1 Hz replans on legs < 4 m). MPPI + PathAngleCritic (face the travel direction: "
              "the front D435i must see the leg)." + (
                  "\n# 12 Dec follow-up: MPPI wrapped in the RotationShimController (spin in place to the path "
-                 "heading / goal yaw, then MPPI;\n# FollowPath.primary_controller = the full MPPI block, base "
-                 "GoalAngleCritic off) + PoseProgressChecker (FOLLOWUP_12DEC.md)." if ROTATION_SHIM else ""))):
+                 "heading once per goal, then MPPI;\n# FollowPath.primary_controller = the full MPPI block) + "
+                 "PoseProgressChecker (FOLLOWUP_12DEC.md)." if ROTATION_SHIM else ""))):
         if suf not in sufs:
             continue
         p = os.path.join(a.out_dir, f'terrain_motor_{name}_{suf}.yaml')

@@ -26,3 +26,42 @@
 world up after 8s
 controllers active: 6/6
 wrote /home/asus_kash/swerve_metrics/masqiller_tests/planning/logs/rough_params_gate_rubicon1_slope2planner_p6.yaml
+GOAL {"goal_world": [-8.5, 1.5], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 54.8, "wall_s": 211.7, "rtf": 0.259, "path_m": 2.51, "final_gt": [-8.59, 1.439, 3.961], "final_err_m": 0.109, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.051, "ekf_to_goal_m": 0.091, "final_roll_pitch_deg": [4.8, 3.8], "min_stability_margin_deg": 31.87, "keepup": {"ctrl_msgs": 542, "ctrl_active_s": 54.58, "ctrl_hz": 9.91, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 2, "planner_missed": 1, "bt_service_timeouts": 1}, "valid": true}
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_trace.py", line 19, in <module>
+    runpy.run_path(os.path.join(HERE, 'nav_test.py'), run_name='__main__')
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 287, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 536, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 393, in main
+    rclpy.spin_once(n, timeout_sec=0.05)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 303, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 781, in _wait_for_ready_callbacks
+    subscriptions.extend(filter(self.can_execute, node.subscriptions))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 714, in can_execute
+    and entity.callback_group.can_execute(entity)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/callback_groups.py", line 112, in can_execute
+    def can_execute(self, entity: 'Entity') -> bool:
+    
+KeyboardInterrupt
+cleanup (INT): 72320 75428 75429 75466 75550 75566 75568 75570 75571 75794 75795 75796 75797 75798 75799
+04:47:02 done gate_rubicon1_slope2planner_p6 rc=130
