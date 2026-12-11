@@ -154,6 +154,53 @@ def test_degraded_stuck_latency():
     assert ts is not None and ts - 1.0 < 0.5, ev
 
 
+def test_observer_imu_stamps_under_link_jitter():
+    """Realistic timing (research/timing_model): 100 Hz IMU samples reach the detector after the Teensy frame wait
+    U(0, 10 ms) + USB U(2, 5 ms) + 3 ms filter (FIFO). Body at a steady 0.2 m/s; the sampled accel carries 50 Hz-phase
+    impulses with zero mean (2, -0.5, -0.5, -0.5, -0.5 m/s^2, under the acc_spike gate). Integrating over the sample
+    stamps keeps the observer on the EKF; over receipt intervals it random-walks to the decouple gate (0.07 m/s),
+    which is how it came to report a 'stopped' body at full speed (11 Dec timing-model false alarms)."""
+    import random
+
+    def drift(stamped, seed):
+        o = TP.Observer(dict(TP.DEFAULTS))
+        rng, last, mx = random.Random(seed), 0.0, 0.0
+        for k in range(600):
+            ts = k * 0.01
+            rc = max(last, ts + rng.uniform(0, 0.010) + rng.uniform(0.002, 0.005) + 0.003)
+            last = rc
+            a = (2.0, -0.5, -0.5, -0.5, -0.5)[k % 5]
+            o.imu(rc, (0, 0, 0, 1), (a, 0.0, G), (0, 0, 0), (0.2, 0.0), dict(cmd_steady=True), ts if stamped else None)
+            mx = max(mx, o.innov)
+        return mx
+    for seed in (1, 2, 3):
+        s, r = drift(True, seed), drift(False, seed)
+        assert s < 0.035, f'seed {seed}: stamped innovation {s:.3f}'
+        assert r > 1.5 * s, f'seed {seed}: receipt-time innovation {r:.3f} vs stamped {s:.3f} (test lost its power)'
+
+
+def test_degrader_encoder_windows_on_sample_clock():
+    """The sim-only Degrader (Teensy emulation) closes its 20 ms encoder windows on the plant sample clock, as the
+    Teensy does on its own clock. Joint states received with the Jetson read() lateness U(0, 10 ms) + 1 ms jitter must
+    not change the reported speed: windows on receipt times read 0.2 m/s as 0.14-0.29 m/s (11 Dec timing-model
+    false STUCK on slope_5)."""
+    import random
+    names = NAMES
+    for seed in (1, 2):
+        c = TP.Core(dict(degrade=True, degrade_seed=seed, link_drop=0.0))
+        rng, w, worst = random.Random(seed), 5.0, 0.0       # 5 rad/s = 0.2 m/s rim
+        for k in range(1, 400):
+            ts = k * 0.002                                  # 500 Hz plant joint states
+            if k % 5:
+                continue                                    # read() at 100 Hz
+            t = ts + rng.uniform(0, 0.010) + rng.uniform(0, 0.001)
+            c.on_js(t, names, [w * ts] * 4 + [0.0] * 8, [w] * 4 + [0.0] * 8, [0.0] * 12, None, ts)
+            if c.js is not None and ts > 0.1:
+                worst = max(worst, max(abs(x - w) for x in c.js['w']) * R)
+        # quantisation alone: 1 count / 20 ms = 2 pi / 827 / 0.02 rad/s x r = 0.015 m/s
+        assert worst < 0.016, f'seed {seed}: worst wheel-speed error {worst:.3f} m/s'
+
+
 if __name__ == '__main__':
     fails = 0
     for k, f in sorted(globals().items()):

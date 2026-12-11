@@ -1026,3 +1026,12 @@ RL then starts without asking again (memory: rl-start-condition).
 - **Bug: load-balancing harness never ran.** It uses `set -u`, and the ROS setup script reads an unset variable, so both runs died at startup (rc 1, no results). Fixed (`set +u` around the source). No other harness has this bug.
 - **Clean and kept:** nav_terrain1 (10/10 goals, mean error 6.3 cm) and fastsim Rubicon (finished 04:37, before the drop). Everything else re-runs. The planning queue can now resume: it skips runs that already have a clean report.
 - Relaunched 05:15 in your order. SLAM+Nav2 has priority (nav_base1 re-run, then SLAM flat/walled); the 3 agents (slip timing, wind, IMU check) were resumed.
+
+## 11 Dec 05:55 — C-group Nav2 A/B done: the terrain layer is what makes Nav2 work here
+| run (flat course, 10 goals) | reached | within 10 cm | mean error (successes) | kerb clearance (min) | final EKF error |
+|---|---|---|---|---|---|
+| nav_terrain1 (terrain layer + footprint) | 10/10 | 9 | 6.3 cm | +7.8 cm | 0.09 m |
+| nav_base1 (plain Nav2, no terrain layer) | 6/10 (4 aborted) | 4 | 43 cm | **−24 cm (drove onto the 60 mm kerb)** | 1.92 m |
+- Plain Nav2 cannot see the 60 mm kerb (below the lidar plane), plans across it, and the robot climbs onto it. Wheel slip on the kerb then corrupts odometry: 2 "succeeded" goals are really 1.1–1.3 m off, and the last 4 goals abort.
+- With the terrain layer every goal is reached. Clean run (re-run after the Wi-Fi drop; no network errors in its logs).
+- SLAM (A1M8 lidar, flat map) started 05:51; walled map next.

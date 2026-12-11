@@ -113,6 +113,11 @@ DEFAULTS = dict(
     recouple_hold=0.25,       # s
     decouple_max_s=30.0,
     lsq_rms_ok=0.015,         # m/s: wheel odometry self-consistent
+    gyro_delay_s=0.0,         # s: hold the gyro yaw rate back by this much against the wheel speeds (0 = newest).
+                              # The encoder speed is a window average, held until the next window closes, and older
+                              # on arrival than the gyro (window + link + read() vs frame wait + link + filter). On a
+                              # spin ramp the gyro then leads the rims and the contact-speed slip reads up to -0.4
+                              # (timing model x2, 40 ms window). ~enc_window + 5 ms when the firmware window is long.
     gravity=9.80665,
     stuck_states=('STUCK', 'HANGING'),
     # wheel current -> torque (torque_source 'current'): tau = (|I| - current_i0) * current_kout, tau_max =
@@ -718,6 +723,7 @@ class Core:
         s.t_cmd_change = -1e9
         s.odom_t = None
         s.w_hist = collections.deque(maxlen=64)     # (sample time, wheel speeds) as received, for time alignment
+        s.wz_hist = collections.deque(maxlen=64)    # (receipt time, gyro yaw rate), for time alignment
 
     def deliver(s, t):
         if s.deg is None:
@@ -786,10 +792,12 @@ class Core:
         s.deliver(t)
         r, p, _ = rpy_of(q)
         s.imu = (t, dict(roll=r, pitch=p, wz=g[2]))
+        s.wz_hist.append((t, g[2]))
         inp = s.inputs(t)
         ekf = inp['ekf'][:2] if inp is not None and inp['ekf'] is not None else None
         ctx = s.det.observer_ctx(inp) if inp is not None else {}
-        s.det.obs.imu(t, q, f, g, ekf, ctx, None if stamp is None or not (t - 0.5 < stamp <= t + 1e-6) else stamp)
+        # only stamp differences are used: a stamp a little ahead of our clock (/clock granularity) is still valid
+        s.det.obs.imu(t, q, f, g, ekf, ctx, None if stamp is None or not (t - 0.5 < stamp <= t + 0.05) else stamp)
 
     def on_cmd(s, t, data):
         if len(data) == 4:
@@ -830,12 +838,23 @@ class Core:
         return dict(w=s.js['w'], steer=s.js['steer'], spring=s.js['spring'], effort=s.js['effort'],
                     cmd=s.cmd[1] if fresh(s.cmd, 1.0) else None, xy=s.xy,
                     ekf=s.ekf[1] if fresh(s.ekf) and (s.odom_t is None or t - s.odom_t < s.stale) else None,
-                    imu=s.imu[1] if fresh(s.imu) else None,
+                    imu=s.imu_aligned(t) if fresh(s.imu) else None,
                     tof=tof if any(x is not None for x in tof) else None, tof_exp=s.tof_exp,
                     motor=s.motor[1] if fresh(s.motor, s.P['motor_timeout']) else None,
                     current=s.current[1] if fresh(s.current) else None, degraded=s.deg is not None,
                     w_ekf=s.w_for_ekf(),
                     cmd_steady=t - s.t_cmd_change >= s.P['cmd_steady_s'])
+
+    def imu_aligned(s, t):
+        """Latest IMU values, with the yaw rate time-aligned to the rest of the ground reference: the contact speed is
+        EKF twist + gyro yaw x lever arm, compared with the rim speed held against the EKF (w_for_ekf, d_ekf older).
+        So the gyro is taken d_ekf older as well (a fresh gyro against EKF-aligned rims leads them on a spin ramp:
+        slip -0.4, false SLIPPING), plus gyro_delay_s for the encoder-window age. Both 0 (timing off): the newest."""
+        d = s.P['gyro_delay_s'] + (max(0.0, s.ekf[0] - s.ekf[2]) if s.ekf is not None else 0.0)
+        if d <= 1e-6 or not s.wz_hist:
+            return s.imu[1]
+        wz = next((w for tw, w in reversed(s.wz_hist) if tw <= t - d), s.wz_hist[0][1])
+        return dict(s.imu[1], wz=wz)
 
     def w_for_ekf(s):
         """Wheel speeds to hold against the EKF twist. The EKF reaches us d_ekf = receipt - header stamp late; the

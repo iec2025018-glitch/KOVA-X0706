@@ -73,6 +73,7 @@ terrain_proprioception:
     recouple_hold: 0.25                     # s
     decouple_max_s: 30.0
     lsq_rms_ok: 0.015                       # m/s: wheel odometry self-consistent
+    gyro_delay_s: 0.0                       # s: gyro yaw rate held back against the (older) encoder speeds; 0 = newest (see DEFAULTS)
     gravity: 9.80665
     stuck_states: [STUCK, HANGING]
     current_kout: 0.0963                    # N m/A at the gearbox output (Kt N eta)

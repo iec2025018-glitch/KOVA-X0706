@@ -30,8 +30,8 @@ class LinkWrench:
         self.pub_clr = self.node.advertise(base + '/clear', Entity)
         self.ent = Entity(name=link, type=Entity.LINK)
         self.sim_t = None
-        self.clock_topic = f'/world/{world}/clock'
-        self.node.subscribe(Clock, self.clock_topic, self._clock)
+        self.topics = []
+        self.subscribe(Clock, f'/world/{world}/clock', self._clock)
         atexit.register(self.close)   # a live python subscription segfaults at interpreter teardown (rc 139)
         t0 = time.time()
         while not (self.pub_set.has_connections() and self.pub_clr.has_connections() and self.sim_t is not None):
@@ -44,11 +44,15 @@ class LinkWrench:
         time.sleep(0.5)   # let the zmq data connection settle after discovery (slow-joiner margin)
         self.force = (0.0, 0.0, 0.0)
 
+    def subscribe(self, msg_type, topic, cb):
+        """Extra gz subscriptions on this node (e.g. pose/info); close() / exit unsubscribes them all."""
+        self.node.subscribe(msg_type, topic, cb)
+        self.topics.append(topic)
+
     def close(self):
-        if self.clock_topic:
-            self.node.unsubscribe(self.clock_topic)
-            self.clock_topic = None
-            time.sleep(0.05)
+        while self.topics:
+            self.node.unsubscribe(self.topics.pop())
+        time.sleep(0.05)
 
     def _clock(self, m):
         self.sim_t = m.sim.sec + m.sim.nsec * 1e-9

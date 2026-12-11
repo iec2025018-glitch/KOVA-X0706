@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """IMU accelerometer-source check (A8 "IMU aliasing fix"): gz vs kinematic (vs diagnose) on validation_courses.
 
-Two sub-commands:
+Sub-commands (selftest: offline check of the analysis maths on synthetic data):
   run      --source S --out F.npz   drive the profile below in a running sim and record /imu/data,
                                     /imu/data_filtered, /imu/a/data (if present) and the gz ground-truth model pose
                                     (/gt/poses = /world/<w>/dynamic_pose/info bridged by run_imu_check.sh)
@@ -561,14 +561,71 @@ def cmd_analyze(a):
     return 0
 
 
+# --------------------------------------------------------------------------------------------- offline self-test
+def cmd_selftest(a):
+    """synthetic run with exact IMU values (must pass) and one with the flat-stop deceleration scaled by 0.4 (the
+    aliasing signature; must fail only stop_decel_ratio). Checks the quaternion / lever-arm / mount-rotation maths."""
+    import tempfile
+    dt = 1e-3; t = np.arange(0, 66, dt)
+    s_ = lambda x: np.clip(x / 0.5, 0, 1)
+    ramp = lambda t0, t1, v: v * (s_(t - t0) - s_(t - t1))
+    vx = ramp(20, 24, 0.3) + ramp(28, 40, 0.3)
+    x = np.cumsum(vx) * dt - 2.0
+    pitch = -np.radians(10) * np.clip((x - 1.0) / 0.3, 0, 1)
+    z = np.cumsum(-np.tan(pitch) * vx) * dt + 0.05
+    yaw = np.cumsum(ramp(50, 54, 0.5) - ramp(56, 60, 0.5)) * dt
+    R = np.array([rpy_to_mat(0, p_, y_) for p_, y_ in zip(pitch, yaw)])
+    P = np.stack([x * np.cos(yaw), x * np.sin(yaw), z], 1)
+
+    def m2q(R):
+        w = np.sqrt(np.maximum(1 + R[:, 0, 0] + R[:, 1, 1] + R[:, 2, 2], 1e-12)) / 2
+        return np.stack([(R[:, 2, 1] - R[:, 1, 2]) / (4 * w), (R[:, 0, 2] - R[:, 2, 0]) / (4 * w),
+                         (R[:, 1, 0] - R[:, 0, 1]) / (4 * w), w], 1)
+    offs = {'imu': {'frame': 'imu_link', 'xyz': [0, 0, -0.05], 'R': np.eye(3).tolist(), 'root': 'base_footprint'},
+            'imu_a': {'frame': 'imu_a_link', 'xyz': [0.02, 0.03, 0.03], 'R': rpy_to_mat(0, 0, 1.5708).tolist(),
+                      'root': 'base_footprint'}}
+
+    def sensor(key, rate, sc, bias):
+        o = offs[key]; Ro = np.array(o['R']); pi = P + R @ np.array(o['xyz']); Ri = R @ Ro
+        acc = np.gradient(np.gradient(pi, dt, axis=0), dt, axis=0)
+        f = np.einsum('nji,nj->ni', Ri, acc + [0, 0, G]); lin = np.einsum('nji,nj->ni', Ri, acc)
+        W_ = np.einsum('nji,njk->nik', Ri, np.gradient(Ri, dt, axis=0)); w = np.stack([W_[:, 2, 1], W_[:, 0, 2], W_[:, 1, 0]], 1)
+        fwd = lin @ Ro.T; neg = (fwd[:, 0] < 0) & (t > 24) & (t < 26)
+        f[neg] -= (1 - sc) * (np.outer(fwd[neg, 0], [1, 0, 0]) @ Ro)
+        idx = np.arange(0, len(t), int(round(1 / (rate * dt))))
+        return np.column_stack([t[idx], f[idx] + bias, w[idx], m2q(Ri)[idx]])
+    gi = np.arange(0, len(t), 17)
+    gt = np.column_stack([t[gi], P[gi], m2q(R)[gi]])
+    names = ['settle', 'rest_flat', 'drive_flat', 'stop_flat', 'climb', 'hold_slope', 'descend', 'stop2', 'spin_pos',
+             'stop3', 'spin_neg', 'rest_end']
+    b = [0, 5, 20, 24, 28, 40, 44, 48, 50, 54, 56, 60, 64]
+    phases = [(nm, b[i], b[i + 1]) for i, nm in enumerate(names)]
+    tmp = tempfile.mkdtemp(prefix='imu_check_selftest_'); specs = []
+    for nm, sc in (('exact', 1.0), ('alias04', 0.4)):
+        imu = sensor('imu', 100, sc, np.zeros(3)); ia = sensor('imu_a', 200, sc, np.array([0.3, -0.2, 0.1]))
+        meta = dict(source=nm, phases=phases, offsets=offs, imu_frame='imu_link', imu_a_frame='imu_a_link', counts={},
+                    cov={'orientation': [0] * 9, 'gyro': [0] * 8 + [1e-4], 'accel': [0] * 8 + [1e-3]})
+        f = os.path.join(tmp, nm + '.npz')
+        np.savez_compressed(f, meta=json.dumps(meta), imu=imu, filt=imu, imu_a=ia, gt=gt); specs.append(f'{nm}={f}')
+    js = os.path.join(tmp, 'r.json')
+    cmd_analyze(argparse.Namespace(run=specs, steps=None, json=js, table=None))
+    r = json.load(open(js))['runs']
+    fails = {k: [m for m, v in r[k]['pass'].items() if v is False] for k in r}
+    ok = (fails['exact'] == [] and fails['alias04'] == ['stop_decel_ratio']
+          and abs(r['exact']['imu_a']['stop_decel_ratio'] - 1) < 0.05 and abs(r['alias04']['imu_a']['stop_decel_ratio'] - 0.4) < 0.05)
+    print('SELFTEST', 'PASS' if ok else 'FAIL', json.dumps(fails), flush=True)
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
     r = sp.add_parser('run'); r.add_argument('--source', required=True); r.add_argument('--out', required=True)
     r.add_argument('--model', default='masqiller')
     z = sp.add_parser('analyze'); z.add_argument('--run', action='append', required=True)
     z.add_argument('--steps'); z.add_argument('--json'); z.add_argument('--table')
+    sp.add_parser('selftest')
     a = ap.parse_args()
-    sys.exit(cmd_run(a) if a.cmd == 'run' else cmd_analyze(a))
+    sys.exit({'run': cmd_run, 'analyze': cmd_analyze, 'selftest': cmd_selftest}[a.cmd](a))
 
 
 if __name__ == '__main__':
