@@ -10,7 +10,7 @@ Sub-commands (selftest: offline check of the analysis maths on synthetic data):
                                     from it, with the interpretation)
 
 Profile (sim time, C1 slope_10 lane, spawn x=-2.0 y=5.0, flat floor up to the 10 deg board at x=1.0):
-  settle 5 s | rest_flat 15 s | drive_flat vx 0.3 4 s | stop_flat 4 s | climb vx 0.3 until GT x >= 1.55 (max 14 s)
+  settle 5 s | rest_flat 15 s | drive_flat vx 0.3 4 s | stop_flat 4 s | climb vx 0.3 until GT x >= 1.55 or stalled (max 14 s)
   | hold_slope 7 s | descend vx -0.3 until GT x <= -0.6 (max 14 s) | stop2 3 s | spin_pos wz 0.5 4 s | stop3 2 s
   | spin_neg wz -0.5 4 s | rest_end 4 s
 Ground truth: specific force at the IMU point f = R_imu^T (d2p/dt2 + [0 0 g]) from the 60 Hz model pose and the URDF
@@ -134,7 +134,7 @@ def urdf_offset(urdf_xml, frame):
     import xml.etree.ElementTree as ET
     root = ET.fromstring(urdf_xml)
     joints = {}
-    for j in root.iter('joint'):
+    for j in root.findall('joint'):          # top-level only: <transmission>/<gazebo> also hold <joint> elements
         c = j.find('child').get('link'); p = j.find('parent').get('link'); o = j.find('origin')
         xyz = [float(v) for v in (o.get('xyz', '0 0 0') if o is not None else '0 0 0').split()]
         rpy = [float(v) for v in (o.get('rpy', '0 0 0') if o is not None else '0 0 0').split()]
@@ -220,11 +220,19 @@ def cmd_run(a):
     phases = []
     gx = lambda: rec['gt'][-1][1]
 
+    def stalled():
+        # no GT progress for 1.5 s (the 330 rpm JGB37 holds only ~4.2 deg, so it stops on the 10 deg board; the
+        # climb still covers the board edge and puts the robot on the slope for the hold)
+        g = rec['gt']; t = g[-1][0]; i = len(g) - 1
+        while i > 0 and g[i][0] > t - 1.5:
+            i -= 1
+        return t - g[i][0] >= 1.4 and abs(g[-1][1] - g[i][1]) < 0.005
+
     def seg(label, s, vx=0.0, wz=0.0, until=None):
         ka.set(vx=vx, wz=wz); t0 = now()
         while now() - t0 < s:
             rclpy.spin_once(n, timeout_sec=0.005)
-            if until is not None and until():
+            if until is not None and now() - t0 > 3.0 and until():
                 break
         phases.append((label, t0, now()))
         log.info(f'{label}: {now() - t0:.1f} s, GT x {gx():.2f}')
@@ -233,7 +241,7 @@ def cmd_run(a):
     seg('rest_flat', 15.0)
     seg('drive_flat', 4.0, vx=0.3)
     seg('stop_flat', 4.0)
-    seg('climb', 14.0, vx=0.3, until=lambda: gx() >= 1.55)
+    seg('climb', 14.0, vx=0.3, until=lambda: gx() >= 1.55 or stalled())
     seg('hold_slope', 7.0)
     seg('descend', 14.0, vx=-0.3, until=lambda: gx() <= -0.6)
     seg('stop2', 3.0)
@@ -253,7 +261,7 @@ def cmd_run(a):
                 log.warning(f'URDF offset of {fr}: {e}')
     meta.update(phases=phases, offsets=offs, model=a.model,
                 counts={k: len(v) for k, v in rec.items()})
-    np.savez_compressed(a.out, meta=json.dumps(meta), **{k: np.array(v, float) for k, v in rec.items()})
+    np.savez_compressed(a.out, meta=json.dumps(meta), urdf=np.array(urdf['xml']), **{k: np.array(v, float) for k, v in rec.items()})
     print('IMU_CHECK_RUN_OK ' + json.dumps(meta['counts']) + f" phases {len(phases)} -> {a.out}", flush=True)
     n.destroy_node(); rclpy.shutdown()
     return 0
@@ -263,6 +271,11 @@ def cmd_run(a):
 def load(path):
     d = np.load(path, allow_pickle=False)
     meta = json.loads(str(d['meta']))
+    if 'urdf' in d.files and str(d['urdf']):
+        for key, fr in (('imu', meta.get('imu_frame') or 'imu_link'), ('imu_a', meta.get('imu_a_frame'))):
+            if fr and key not in meta.get('offsets', {}):
+                p_, R_, root = urdf_offset(str(d['urdf']), fr)
+                meta.setdefault('offsets', {})[key] = {'frame': fr, 'xyz': p_.tolist(), 'R': R_.tolist(), 'root': root}
     return meta, {k: d[k] for k in ('imu', 'filt', 'imu_a', 'gt')}
 
 

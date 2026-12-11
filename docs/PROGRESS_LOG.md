@@ -1049,3 +1049,9 @@ RL then starts without asking again (memory: rl-start-condition).
 ## 11 Dec 06:20 — wind test: root cause found (force applied at ground level)
 - The robot's body link is merged into `base_footprint`, whose origin is at ground level, so the "wind" pushed at tyre contact height: no roll moment, and 83 N is below grip (~147 N), so exactly 0 roll and 0 drift. Proof: +80 N upward lifted the robot 12.2 mm (springs predict 10.5 mm); a 400 N one-shot slid it 596 mm. Forces arrive; they were at the wrong height.
 - Fix: the wind acts at the side-area centre of pressure, 0.28 m above `base_footprint` (body box 0.40 × 0.326 m = 0.13 m², matching the 0.14 m² drag area). Also a reliable gz-transport publisher (`masqiller_tests/gz_wrench.py`) replaced the one-shot `gz topic -p`. Expected roll at 30 m/s ≈ 3.3°. Verification run queued; `wind.py` is replaced only after that run passes.
+
+## 11 Dec 06:25 — B2 SLAM with the A1M8 lidar, flat map: done
+- 34 m loop through 5 waypoints in 123 s. SLAM pose error 0.8–4.4 cm, heading error ≤ 0.3°. Map saved (`flat_slam_a1m8.pgm/.yaml`).
+- Posts mapped accurately: centroid errors 0.4 cm and 1.2 cm. **0 phantom obstacles** (no occupied cells > 0.2 m from a real object).
+- **The 60 mm kerb and the 250 mm platform do not appear in the map at all** (0 cells). Both are below the A1M8 scan plane. That is why plain Nav2 drove onto the kerb (nav_base1); the depth-camera terrain layer is required for low obstacles.
+- Honest caveat: on flat ground wheel odometry is nearly perfect here (≤ 0.8 cm), so this run checks the mapping, not SLAM's ability to correct drift. The walled map (running since 06:14) and the Rubicon/Yosemite gates with motor model test that harder.
