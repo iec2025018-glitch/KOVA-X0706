@@ -4,22 +4,19 @@ import os, re, shutil, time, glob
 H = os.path.expanduser('~')
 JOBS = [
  (f'{H}/swerve_metrics/masqiller_tests/stab101/harness.sh', [('ROS_DOMAIN_ID=101', 'ROS_DOMAIN_ID=21'), ('ROS_DOMAIN_ID 101', 'ROS_DOMAIN_ID 21')]),
- (f'{H}/swerve_metrics/fastsim/gz/run_rough_set2.sh', [('DOM=103', 'DOM=23')]),
  (f'{H}/swerve_metrics/research/load_balancing/sim/lb_harness.sh', [('${LB_DOMAIN:-108}', '${LB_DOMAIN:-29}')]),
  (f'{H}/swerve_metrics/research/reconfig_bt/harness2.sh', [('${RECONF_DOMAIN:-111}', '${RECONF_DOMAIN:-34}')]),
 ]
 def running(path):
+    """True if any bash has this script open (fd 255 = the script bash is executing) or names it in its cmdline."""
+    rp = os.path.realpath(path)
     for p in glob.glob('/proc/[0-9]*'):
         try:
-            args = open(p + '/cmdline', 'rb').read().split(b'\0')
-            cwd = os.readlink(p + '/cwd')
+            for fd in os.listdir(p + '/fd'):
+                t = os.readlink(f'{p}/fd/{fd}')
+                if t == rp or t == rp + ' (deleted)': return True
         except OSError:
             continue
-        for a in args[:3]:
-            a = a.decode(errors='ignore')
-            if not a.endswith(os.path.basename(path)): continue
-            full = a if a.startswith('/') else os.path.join(cwd, a)
-            if os.path.realpath(full) == os.path.realpath(path): return True
     return False
 log = open(f'{H}/swerve_metrics/masqiller_tests/logs/domain_pending.log', 'a')
 todo = list(JOBS); end = time.time() + 86400

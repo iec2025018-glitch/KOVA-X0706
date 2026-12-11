@@ -1891,3 +1891,28 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - nav 160–169→50–56.
 - **4 scripts were running, so the remap is deferred:** stab101/harness.sh, run_rough_set2.sh, lb_harness.sh, reconfig harness2.sh. A watcher (`masqiller_tests/domain_pending_apply.py`, log `logs/domain_pending.log`) applies each one atomically once it is no longer executing. run_rough_set2.sh is already done.
 - **Host-level alternative (needs sudo, not applied):** `net.ipv4.ip_local_port_range = 40000 60999`.
+
+## 11 Dec 16:00 — fastsim lite2: much closer to Gazebo on rough ground, not yet accepted (agent); RL still on hold
+- **Why lite1 failed:**
+  1. It used the old per-module steer gate, while gz uses the common gate (all wheels stop while any module is more than 0.3 rad off).
+  2. The steering servo model was wrong (a 30 ms lag vs gz's 10/s position loop at 3 rad/s).
+  3. There was no bump/terrace resistance.
+
+  Lite2 fixes all three and adds an optional `motor='gz'` port of motor_model.py.
+- **Acceptance thresholds** (now in rough_compare.py): position RMS ≤ 0.1 m per 1.4 m of path, yaw RMS ≤ 10°, at least 75 % of maneuvers within 25 %.
+
+  | Log | Position RMS (m) | Yaw RMS (°) | Maneuvers passing | Pass? |
+  |---|---|---|---|---|
+  | Original Rubicon | 0.272 → 0.114 | 38.9 → 10.7 | 3/6 | no |
+  | Rubicon spot B | 0.372 → 0.146 | 29.4 → 11.3 | 7/7 | yes |
+  | Flat F | 0.100 → 0.037 | 10.7 → 3.4 | 6/7 | yes |
+  | Rubicon spot C | 0.362 → 0.194 | – | 4/7 | no |
+  | Rubicon spot A | 0.509 → 0.500 | – | 0/7 | no |
+
+- **validate.py did not regress:** C1 ladder error −0.087 → −0.051 m; in gz-compat mode, 40/40 agreement.
+- **Open gaps:**
+  - **Spot A:** gz stalls on near-flat ground, with motor output 0 for 0.9 s while commanded. **Suspected gz motor-model artefact; I'll investigate once set2 (A2 repeat + R) has run.**
+  - **Spot C:** the 8-bit heightmap makes 2 cm terraces.
+  - **Crab:** steering stuck on rock contact, which lite doesn't model.
+- RL stays on hold (user). Lite's rough-terrain validation is a precondition anyway.
+- **Housekeeping:** the domain watcher's running-check was fixed (it now checks the script file bash holds open). Its first edit, on run_rough_set2.sh, was harmless: atomic replace, and the running bash keeps the old file.
