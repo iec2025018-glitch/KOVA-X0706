@@ -3,6 +3,7 @@
 # MPPI MasqillerSlopeCritic (package masqiller_slope_critic MUST be built and sourced, else controller_server fails to configure). Costmap lethal only at the stability limit (base tables); along-track grades are judged per trajectory by the critic.
 # Inputs: m 15.587 kg, r 0.04 m, V 11.1 V, R_drv 0.05, Crr 0.015, eta 0.297. Along-track uphill (deg) hold/climb@0.1/cruise@0.3 = [2.8, 2.5, 2.0];
 # downhill free 7.5 (thermal-continuous braking) / max 11.8 (drive-brake still stops at 0.6 m/s^2; drive-brake hold 15.4, BRAKE-mode 1.8); lateral 15.0/20.0 (grip).
+# 11 Dec 22:3x: downhill max 11.8 -> 10.6: gearbox back-drive gain G_b 0.917 (mesh eta 0.6, 3 stages; motor_model roll-back) on the drive-brake hold (15.4 -> 14.2 deg)
 # Fail fast: progress 0.25 m / 8 s + /home/asus_kash/ros2_ws/src/masqiller_navigation/config/bt_nav_to_pose_failfast.xml (2 recoveries, no spin/wait).
 # bundle (h): global terrain_layer unseen_cost 60 = cells the D435i has not seen cost 60 instead of free (Smac 2D
 # travel x1.48 at cost_travel_multiplier 2), so plans prefer seen terrain but can still explore; default 0 = off.
@@ -33,7 +34,7 @@ controller_server:
         uphill_max_deg: [2.8, 2.5, 2.0]
         uphill_soft_fraction: 0.5
         downhill_free_deg: 2.5
-        downhill_max_deg: 11.8
+        downhill_max_deg: 10.6
         lateral_free_deg: 15.0
         lateral_max_deg: 20.0
     progress_checker: {plugin: 'nav2_controller::SimpleProgressChecker', required_movement_radius: 0.25,

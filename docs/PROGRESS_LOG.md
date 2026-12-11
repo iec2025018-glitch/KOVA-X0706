@@ -2121,3 +2121,34 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **Rubicon ideal 9/10 → 8/10:** NOT the guard. It passed everything (min margin 22.3° > warn 15). Goal 2 aborted 206 because the traversability layer marked the goal and robot cells lethal (24° / 5 cm step). This goal is marginal in every run, so it is run-to-run terrain-layer variation. Goal 5 fails in all runs (10–12° pitch). No guard change recommended.
 - **Safety finding:** at narrow width the guard's roll limit is 29.0°, but LB tilt b4 tipped at 28.06°, so the limit is 0.9° optimistic. The guard computes rigid-body limits from /robot_description (correct masses) but without suspension lean. stop_deg 5 still leaves ~4° real reserve.
   → Agent calibrating the per-edge limits against all measured tips (LB b4, A7 large, stab101) and staging a compliance correction.
+
+## 22:30 — IMU attitude offsets (loc ramp5): root cause = uncalibrated accelerometer offsets; fix staged (NOT live)
+- **Not an analysis/frame artefact:** tf_static imu_link rpy 0 in base_link, and recorded /imu/data matches GT to 0.000°.
+- **/imu/data_filtered roll −2.20°:** this is the spawn-drawn single-IMU turn-on accel offset [−0.020 −0.395 +0.466] m/s².
+  It is measured at rest: [−0.020 −0.396 +0.459] → atan gives −2.21° roll. The cause is MASQ_IMU_ACCEL_CAL unset (default false), so imu_complementary got no acc_bias.
+  The +0.08…0.21° pitch comes from the same offset (x −0.02, plus the z +0.46 scale on the slope).
+- **/imu/attitude_fused pitch +0.72° / roll −0.42°** (slip_odometry's filter on imu_fusion's /imu/data_fused): these are the fixed URDF BMI088 a/b/c accel offsets.
+  Their body-frame mean is [−0.12 −0.08 −0.02] → +0.71° / −0.46°; measured at rest: [−0.128 −0.071 −0.021].
+  Two gaps: the calibration is opt-in (off), and masqiller_tests/loc/eval_stack.launch.py never passes sim_acc_cal to its imu_fusion, even with the env set.
+- **Staged** in bundle/staging_imufix/ (base/ + new/ + swap_live.sh + tests/test_imufix_ramp5.py):
+  - spawn imu_accel_cal default true; residual arg falls back to env MASQ_IMU_ACCEL_CAL_RESIDUAL;
+  - fused_localization.sim_acc_cal default on;
+  - eval_stack gives imu_fusion sim_acc_cal(True).
+  Opt-out: MASQ_IMU_ACCEL_CAL=false. The node code is unchanged.
+- **Offline replay test (ramp5 bag, live node maths): PASS.**
+  - filtered, exact cal: |mean| ≤ 0.011°. With the modelled 2 mg residual, the error equals the injected tilt (±0.018°; 1σ 0.12°).
+  - fused (synthesis reproduces the recorded topic to 0.04°): ≤ 0.136° over 5 seeds.
+  - Existing imu_fusion selftest, imu_check selftest, health03 and val04 pass.
+
+## 22:31 — roll-back model staged (42/42); downhill max for 330 rpm 11.8 → 10.6; IMU accel-cal fix staged
+- **Roll-back agent (staged in bundle/staging_rollback, not live yet):** gear-mesh losses oppose motion in both directions, so back-drive efficiency η_b = 2 − 1/η_f per stage (Sim & Ramos arXiv:2011.02506 eq. 15 / Matsuki et al. T-Mech 2019; Simscape gear-loss model).
+  - Lumped η 0.297 = mesh η_g 0.6 (assumed) × motor k_m 0.495, so the back-drive gain G_b = 0.917.
+  - DRIVE hold (plugging) ≈ 14.7° at 11.8 V. BRAKE hold 0.93°. DISABLE rolls freely.
+  - **The 0 creep on the slope ladders is physical**: the robot never got fully onto boards steeper than its 14.7° hold. Ladder outcomes are predicted unchanged.
+  - New behaviour: runaway descents on boards > 14.7°; BRAKE roll-down (3° → 0.22 m/s); flat stops slightly longer (BRAKE 10.4 → 11.3 cm, DISABLE 29.0 → 31.6 cm).
+  - **Very sensitive to the mesh efficiency** (0.7 → hold 10.5°, 0.8 → 7.7°) → add a back-drive bench test to the user's motor bench list.
+- Downhill max for 330 rpm 11.8 → 10.6 (drive-brake hold 15.4 → 14.2 with G_b): applied to the 330rpm _critic and _dir overlays (backups *.pre_backdrive; FOLLOWUP_SHAS) and to motor_slope_limits.py (gb factor, capped at 1, so eta06 keeps 11.8). Generator check: 330 down max 10.6, eta06 11.8.
+- **IMU offsets agent:** both are uncalibrated accelerometer zero-g offsets (single IMU [−0.02, −0.40, +0.47] m/s² → roll −2.21°; triple-chip URDF offsets → pitch +0.71/roll −0.46). Not a frame/analysis artefact.
+  Staged fix (bundle/staging_imufix, swap_live.sh): sim accel calibration on by default (MASQ_IMU_ACCEL_CAL=false restores the old behaviour), and eval_stack's imu_fusion gets sim_acc_cal. Replay: filtered |mean| ≤ 0.011°, fused ≤ 0.136°.
+  Real-robot gap: imu_complementary has no route for acc_bias from calibration_params.yaml (→ DEFERRED).
+- Next, once the resume queue finishes: swap live IMU fix + roll-back (+ guard calibration when ready), then re-check: slope ladders, Rubicon spots, loc ramp, dyn 3 cases, critic eta06 gate, safety, regress.

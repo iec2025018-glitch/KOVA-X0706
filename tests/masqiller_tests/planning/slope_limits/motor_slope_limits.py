@@ -51,6 +51,10 @@ def grade(tau, w_load, crr):
 def limits(c, m, r, v_batt, r_drv, crr, v_cruise, v_crawl, cross_deg, t_max=120.0, t_amb=25.0, r_th=15.0,
            a_stop=0.6):
     R = c['R'] + r_drv; ko, eta, i0 = c['Ko'], c['eta'], c['I0']
+    # back-drive gain (motor_model roll-back, 11 Dec): mesh eta_g 0.6, 3 stages -> eta_bg = (2 - 1/eta_g^(1/3))^3;
+    # k_m = eta/eta_g (motor torque-per-amp shortfall). G_b = k_m/eta_bg scales every back-driven (downhill) torque;
+    # capped at 1 so the optimistic variants keep their (conservative) old downhill limits.
+    _eg = 0.6; _ebg = (2.0 - 1.0 / _eg ** (1.0 / 3.0)) ** 3; gb = min(1.0, min(1.0, eta / _eg) / _ebg)
     wl = m * G * r / 4.0
     tau = lambda v: ko * eta * ((v_batt - ko * v / r) / R - i0)          # noqa: E731
     dT = t_max - t_amb                                                   # winding at t_max: R up, Kt down
@@ -61,11 +65,11 @@ def limits(c, m, r, v_batt, r_drv, crr, v_cruise, v_crawl, cross_deg, t_max=120.
                i_cont=i_cont, cont=grade(tau_cont, wl, crr),
                # downhill: reverse-drive braking at standstill (motor_model step(): no eta on the brake path), and
                # BRAKE/DISABLE (terminals shorted/open, standstill): only Coulomb friction Ko I0 holds
-               down_drive=grade(ko * (v_batt / R + i0), wl, -crr), down_brake=grade(ko * i0, wl, -crr),
+               down_drive=grade(gb * ko * (v_batt / R + i0), wl, -crr), down_brake=grade(gb * ko * i0, wl, -crr),
                # v2 (slope2, 11 Dec): thermal-continuous braking (I_cont, no eta) and the steepest descent on which
                # drive-brake still stops at a_stop (the swerve_driver / MPPI 0.6 m/s^2 ramp): static + m a r / 4
-               down_cont=grade(ko * (1 - 0.002 * dT) * i_cont, wl, -crr),
-               down_stop=grade(ko * (v_batt / R + i0) - m * a_stop * r / 4.0, wl, -crr))
+               down_cont=grade(gb * ko * (1 - 0.002 * dT) * i_cont, wl, -crr),
+               down_stop=grade(gb * ko * (v_batt / R + i0) - m * a_stop * r / 4.0, wl, -crr), gb=gb)
     # isotropic (any heading) lethal: steepest slope that still has an along-track grade <= climb when crossed at
     # >= cross_deg off the fall line (tan(along) = tan(slope) cos(angle off the fall line))
     out['iso'] = math.degrees(math.atan(math.tan(math.radians(out['climb'])) / math.cos(math.radians(cross_deg))))
