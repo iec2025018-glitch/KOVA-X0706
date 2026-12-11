@@ -84,6 +84,46 @@ Gravity load (slope_torques; the standstill static load and gravity_feedforward;
   (cos d, sin d) formula. Uneven ground: the mean contact plane of the four wheels; the correction is clamped to
   terrain_plane_max_deg. No robot_description / wheel chain -> the body attitude (old behaviour).
 
+Roll-back (yaml rollback: true, default; false = the old model, bit-identical). Before this a DRIVE wheel whose gravity
+load exceeded the motor was commanded max(w, 0): the rigid sim velocity servo then held it at 0 with up to 1.5 N m
+(slope ladder 15/20/25 deg: creep 0.0, v_end ~0), and a downhill request was never exceeded however steep the grade.
+A real backdrivable spur-gear motor is pushed back instead. Quasi-static per wheel, gearbox output, joint frame:
+  Gearbox power flow (the asymmetry). Forward (motor drives the load):  tau_out = eta_g tau_in.  Back-driven (the load
+  drives the motor; every roll-back, every BRAKE / DISABLE stop):  tau_in = eta_b tau_out, i.e. the load must apply
+  tau_in / eta_b; the mesh friction now RESISTS the load. Mesh with Coulomb friction (loss proportional to the
+  transmitted load): eta_b = 2 - 1/eta_f per stage (Sim & Ramos, "The dynamic effect of mechanical losses of actuators
+  on the equations of motion of legged robots", arXiv:2011.02506, eq. 15 after Matsuki, Nagano & Fujimoto, IEEE/ASME
+  T-Mech 24(6) 2019, in the small-ratio limit; the same relation as MathWorks Simscape's gear loss model, forward loss
+  1 - eta, backward loss 1/eta - 1, "Model Gears with Losses"). eta_b < eta_f always; eta_f <= 0.5 per stage -> 0
+  (self-locking). Per stage for n stages: eta_s = eta_g^(1/n), eta_bg = (2 - 1/eta_s)^n.
+  Splitting the lumped eta. The vendor-derived eta (0.297 for the 330 rpm: vendor stall torque / (Ko (I_stall - I0)))
+  cannot all be mesh friction: a 0.297 spur train would nearly self-lock (eta_bg = (2 - 1/0.297^(1/3))^3 = 0.125,
+  G_b 8: a driven wheel would hold any slope, a shorted one ~8 deg), and small spur gearboxes are backdrivable. The mesh gets gearbox_mesh_efficiency eta_g (0.6: the yaml's "real 5-stage spur gearbox ~0.5-0.65" and
+  the _eta06 variant), the rest is a motor torque deficit k_m = eta / eta_g (torque per amp below Ke, i.e. the vendor
+  stall torque / current inconsistency), which acts in BOTH directions. Forward unchanged: tau_out = eta Ko (i - I0).
+  Back-driven: tau_load = (k_m / eta_bg) Ko (i + I0 + cv |w|) = G_b Ko (i + I0 + cv |w|)       (G_b: self.gb)
+  330 rpm: k_m 0.495, eta_bg 0.540 (3 stages) -> G_b 0.917;  _eta06: k_m 1 -> G_b 1.852. backdrive_efficiency sets
+  eta_bg directly. Uncalibrated: the bench decides (hang a weight on the wheel: terminals open / shorted / driven).
+  Gravity G = |tau_g| (slope_torques, the CONTACT-plane slope load; never the measured effort: a kerb or wall reaction
+  only resists, it does not push the robot back: the reason allow_backdrive stays false), d = sign(tau_g) = the
+  direction the motor must push.
+  DRIVE (board speed PI, any request that is not downhill faster than the roll-back; a 0 target included: the PI
+  winds up to full duty in d as soon as the wheel rolls back): full voltage in d, plugging current
+  i = min(I_lim, (V + Ko u) / R) at roll-back speed u = -d w >= 0:
+      J_tot du/dt = G - G_b Ko (i(u) + I0 + cv u)
+      holds (u = 0) while G <= tau_hold = G_b Ko (V / R + I0)          (330 rpm, 12.2 V: 0.385 N m = 15.2 deg at 15 kg)
+      else u_eq = (G - tau_hold) / (G_b (Ko^2 / R + Ko cv))            (330 rpm: 0.0096 N m s/rad: weak, high-R motor)
+  Between the forward stall torque eta Ko (V / R - I0) (0.11 N m, 4.3 deg) and tau_hold the wheel is held: a
+  real geared motor's dead band (forward needs tau_in eta_g >= G, back-driving needs eta_bg G >= tau_in), not an
+  artefact. A downhill request is exceeded when gravity beats full braking at that speed (same equation).
+  BRAKE (terminals shorted): i = -Ko w / R, J_tot dw/dt = -G_b (Ko^2 / R + Ko cv) w - G_b Ko I0 sgn(w) - tau_L;
+  holds while |tau_L| <= G_b Ko I0. DISABLE (open): the same without the Ko^2 / R term (free roll against friction).
+  Passive modes are always back-driven, so backdrive_in_passive (default true) puts G_b on all their motor torques
+  (before: G_b = 1, "conservative"); flat BRAKE / DISABLE stops change by 1 / G_b (330 rpm: ~9 % longer).
+  Implementation: step() runs the old path, then (Motor._rollback) integrates u implicitly from the model state and
+  commands -d u while u > 0 (current: the full-duty plugging current at the real wheel speed); no slope load or a load
+  the motor holds -> nothing changes (flat DRIVE bit-identical to rollback: false).
+
 Model (per wheel, gearbox-output quantities; N ratio, eta gearbox efficiency, T winding temperature)
   R(T)  = R25 (1 + a_cu (T - 25)) + R_driver         Kt(T) = Kt25 (1 + a_mag (T - 25)),  Ko = Kt N
   steady line:   w_max(tau, V) = (V - (I0 + tau / (Ko eta)) R) / Ko  =  w0(V) (1 - tau / tau_stall(V))
@@ -293,6 +333,65 @@ class Motor:
         self.acc_hist = deque([0.0] * max(int(c.get('effort_delay_steps', 2)), 1), maxlen=max(int(c.get('effort_delay_steps', 2)), 1))
         self.i = 0.0; self.tau_L = 0.0; self.tau_av = 0.0; self.w_line = 0.0; self.p_batt = 0.0; self.p_cu = 0.0
         self.limited = False
+        self.init_rollback(c, var)
+
+    def init_rollback(self, c, var=None):
+        """roll-back parameters (module doc "Roll-back"): rb_on, back-driven gain gb = k_m / eta_bg, passive gain gbp
+        (gb, or exactly 1.0 = the old passive path). Callable again (tests) with another config."""
+        var = var or {}
+        self.rb_on = bool(c.get('rollback', True))
+        eg = float(var.get('gearbox_mesh_efficiency', c.get('gearbox_mesh_efficiency', 0.6)))
+        eg = min(1.0, max(eg, self.eta))          # the mesh is never worse than the whole motor
+        n = max(1, int(var.get('gearbox_stages', c.get('gearbox_stages', 3))))
+        eb = var.get('backdrive_efficiency', c.get('backdrive_efficiency', None))
+        if eb is None or str(eb).strip().lower() in ('', 'auto', 'none'):
+            es = eg ** (1.0 / n)
+            eb = max(0.0, 2.0 - 1.0 / es) ** n    # Coulomb mesh, per stage (module doc); 0 = self-locking
+        self.eta_g, self.n_stages, self.eta_bg, self.k_m = eg, n, float(eb), self.eta / eg
+        self.gb = self.k_m / max(self.eta_bg, 1e-3)
+        self.gbp = self.gb if (self.rb_on and bool(c.get('backdrive_in_passive', True))) else 1.0
+        self.rb = False        # roll-back active (last step)
+        self.rb_u = 0.0        # roll-back speed of the model state (rad/s, >= 0), diag
+
+    def _rb_net(self, u, G, V, R, Ko):
+        """(c0, k): net roll-back torque G - G_b Ko (i(u) + I0 + cv u) = c0 - k u around u, at full duty in the hold
+        direction (plugging current i = (V + Ko u) / R, capped at the driver limit)"""
+        if (V + Ko * u) / R < self.ilim:
+            return G - self.gb * Ko * (V / R + self.I0), self.gb * (Ko * Ko / R + Ko * self.cv)
+        return G - self.gb * Ko * (self.ilim + self.I0), self.gb * Ko * self.cv
+
+    def _rollback(self, dt, req, w_prev, V, R, Ko, w_meas):
+        """DRIVE roll-back stage (module doc): after the normal path set self.w_c. Returns the hold direction d if the
+        roll-back commands this step (the caller then sets the plugging current), else None."""
+        G = abs(self.g_static)
+        if G == 0.0:
+            self.rb = False; self.rb_u = 0.0
+            return None
+        d = 1.0 if self.g_static > 0 else -1.0
+        u0 = max(0.0, -d * w_prev)
+        c0, k = self._rb_net(u0, G, V, R, Ko)
+        if not (self.rb or (c0 - k * u0 > 0.0 and d * w_prev <= 1e-9)):
+            return None
+        J = self.Jtot
+        u1 = max(0.0, (u0 + dt * c0 / J) / (1.0 + dt * k / J))        # implicit in the linear part
+        if (V + Ko * u0) / R < self.ilim <= (V + Ko * u1) / R:        # crossed the current limit: re-step capped
+            c0, k = self._rb_net(u1, G, V, R, Ko); u1 = max(0.0, (u0 + dt * c0 / J) / (1.0 + dt * k / J))
+        vr = d * req
+        if vr < -u1:                         # asked downhill faster than gravity pushes: the normal path
+            self.rb = False; self.rb_u = 0.0
+            return None
+        if u1 <= 0.0:                        # stopped (load now held): standstill, or the normal path if it climbs
+            self.w_c = d * max(d * self.w_c, 0.0)
+            self.rb = False; self.rb_u = 0.0
+            return None
+        win = self.c.get('track_window', 3.0)
+        self.w_c = max(w_meas - win, min(w_meas + win, -d * u1))
+        self.rb = True; self.rb_u = u1
+        c0e, ke = self._rb_net(0.0, G, V, R, Ko)
+        self.limited = True
+        self.w_line = -d * (c0e / ke if ke > 0 else float('inf'))     # diag: equilibrium roll-back speed
+        self.tau_av = d * (G - (c0 - k * u1))                         # diag: motor torque resisting the roll-back
+        return d
 
     def set_vehicle_mass(self, m):
         r = self.c.get('wheel_radius', 0.04)
@@ -390,6 +489,7 @@ class Motor:
         Rm, R, Ko = self.consts()
         V = max(V - self.drop - self.vb, 0.0)
         if self.w_c is None: self.w_c = self.w_out = w_meas
+        w_prev = self.w_c
         # ---- direction frame: + = direction of the request
         s = self.direction(req)
         self._load(s, eff_dir)
@@ -428,6 +528,8 @@ class Motor:
         self.w_c = s * wc
         self.limited = rq > 0 and wc < rq - 0.05
         self.tau_av = s * tau_av; self.w_line = s * w_line
+        # ---- roll-back (module doc): gravity beyond what the motor holds at full duty pushes the wheel back
+        d_rb = self._rollback(dt, req, w_prev, V, R, Ko, w_meas) if self.rb_on else None
         # ---- electrical lag, commanded acceleration (for the inertial correction above)
         self._lag(dt)
         # ---- current, electrical power, heating (joint frame, actual wheel speed)
@@ -456,6 +558,10 @@ class Motor:
         # 3.3 V/cell cut-off and the BMS latch then cut every motor for the rest of the sim (probe3 m330 rows, mix2).
         # Wheel dynamics (w_c / w_out) are not touched: only the current (heating, battery draw).
         self.i = s * max(i_rm, min(i_fm, s * max(-self.ilim, min(self.ilim, i))))
+        if d_rb is not None:
+            # rolling back: the PI is saturated at full duty in the hold direction d -> the plugging current at the
+            # wheel's real speed (terminal voltage exactly d V: feasible, the bound of the clamp above)
+            self.i = d_rb * max(-self.ilim, min(self.ilim, (V - Ko * d_rb * w_meas) / R))
         self._power_heat(dt, w_meas, Rm, R, Ko)
         return self.w_out
 
@@ -469,11 +575,15 @@ class Motor:
         the direction of the wheel's own motion, from the passive load path (eff_p: module doc)."""
         Rm, R, Ko = self.consts()
         if self.w_c is None: self.w_c = self.w_out = w_meas
+        self.rb = False; self.rb_u = 0.0
         self._load(self.direction(0.0), eff_dir, passive=True)   # direction(0): the sign of the wheel's own motion
-        kb = Ko * Ko / R if mode == BRAKE else 0.0
+        # always back-driven here: the motor torques reach the wheel through eta_bg (gain gbp = G_b with roll-back,
+        # exactly 1.0 = the old path without; module doc "Roll-back")
+        Kb = Ko * self.gbp
+        kb = Kb * Ko / R if mode == BRAKE else 0.0
         J = self.Jtot
-        w = (self.w_c - dt * self.tau_L / J) / (1.0 + dt * (kb + Ko * self.cv) / J)
-        f = dt * Ko * self.I0 / J                             # Coulomb friction impulse of this step
+        w = (self.w_c - dt * self.tau_L / J) / (1.0 + dt * (kb + Kb * self.cv) / J)
+        f = dt * Kb * self.I0 / J                             # Coulomb friction impulse of this step
         w = 0.0 if abs(w) <= f else w - math.copysign(f, w)
         win = self.c.get('track_window', 3.0)
         self.w_c = max(w_meas - win, min(w_meas + win, w))
@@ -557,6 +667,13 @@ class MotorModel(Node):
         self.gff = bool(c.get('gravity_feedforward', False)); self.q = None; self.q_t = None
         # standstill_load motion (module doc) also needs the slope torque (the static load of a held wheel)
         self.sl_on = str(c.get('standstill_load', 'motion')) == 'motion'
+        # roll-back (module doc) needs the slope torque too
+        self.rb_on = bool(c.get('rollback', True))
+        if self.rb_on:
+            m0 = self.m[0]
+            self.get_logger().info(f'roll-back on: back-driven gain G_b {m0.gb:.3f} (k_m {m0.k_m:.3f}, mesh eta_g '
+                                   f'{m0.eta_g:.2f}, eta_bg {m0.eta_bg:.3f}, {m0.n_stages} stages), passive gain '
+                                   f'{m0.gbp:.3f}')
         # gravity load source + contact-plane correction (module doc "Gravity load", terrain-load fix 11 Dec)
         self.att_src = str(c.get('gravity_attitude_source', 'auto')).strip().lower()
         if self.att_src not in ('imu', 'gt', 'auto'):
@@ -571,7 +688,7 @@ class MotorModel(Node):
         self.plane_on = bool(c.get('gravity_terrain_plane', True))
         self.plane_max = float(c.get('terrain_plane_max_deg', 30.0))
         self.geom = None; self.plane_corr_deg = None; self.mass_from_urdf = bool(c.get('vehicle_mass_from_urdf', True))
-        if self.gff or self.sl_on:
+        if self.gff or self.sl_on or self.rb_on:
             if self.att_src in ('imu', 'auto'):
                 # sensor-data QoS (BEST_EFFORT) matches the bridge (RELIABLE) and imu_cov_fill.py alike
                 self.create_subscription(Imu, c.get('gravity_imu_topic', '/imu/data'), self.on_imu,
@@ -580,7 +697,7 @@ class MotorModel(Node):
                                    f'{"on" if self.plane_on else "off (body attitude)"}')
         if self.gff:
             self.get_logger().info('gravity feedforward on (slope load unfiltered)')
-        if self.mass_from_urdf or (self.plane_on and (self.gff or self.sl_on)):
+        if self.mass_from_urdf or (self.plane_on and (self.gff or self.sl_on or self.rb_on)):
             # mass (includes the payload_kg box the spawn launch adds) and / or the wheel-corner geometry
             self.create_subscription(String, '/robot_description', self.on_urdf,
                                      QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -589,7 +706,7 @@ class MotorModel(Node):
         self.get_logger().info(f'motor model variant {self.var} enabled={self.enabled}: {json.dumps(self.m[0].nominal())}')
 
     def on_urdf(self, m):
-        if self.plane_on and (self.gff or self.sl_on):
+        if self.plane_on and (self.gff or self.sl_on or self.rb_on):
             try:
                 self.geom = CornerGeometry(m.data, self.W, self.c.get('gravity_body_link', 'base_link'))
                 self.get_logger().info(f'contact plane: wheel corners from robot_description ({len(self.geom.joints)} '
@@ -870,9 +987,10 @@ class MotorModel(Node):
                 if bm is None: self.bref = None
                 # board model live: its speed cap + reference ramp shape the request (absent: the host's request)
                 req = self.req if bm is None else self.board_req(dt, bm)
-                if self.sl_on:      # standstill load (module doc): needs the wheel speed, request, steer and slope
+                if self.sl_on or self.rb_on:     # standstill load / roll-back (module doc): slope torque, steer
                     for m, gs, st in zip(self.m, self.slope_torques(now), self.ST):
                         m.g_static = gs; m.steer = self.js.get(st + '__pos', 0.0)
+                if self.sl_on:      # standstill load (module doc): needs the wheel speed, request, steer and slope
                     for m, w, r in zip(self.m, self.W, req):
                         v, e = self.g(w); m.filt(dt, e, v, r)
                 else:
@@ -967,9 +1085,12 @@ class MotorModel(Node):
                   tau_load=[round(m.tau_L, 4) for m in self.m], grav=[round(m.grav, 4) for m in self.m], tau_avail=[round(m.tau_av, 4) for m in self.m],
                   w_max=[round(m.w_line, 3) for m in self.m], limited=[m.limited for m in self.m],
                   overtemp=[m.T > mx for m in self.m])
-        if self.sl_on or self.gff:          # gravity load source (terrain-load fix); absent otherwise (D identity)
+        if self.sl_on or self.gff or self.rb_on:   # gravity load source (terrain-load fix); absent otherwise (D identity)
             st['att_src'] = self.att_used
             st['plane_corr_deg'] = None if self.plane_corr_deg is None else round(self.plane_corr_deg, 3)
+        if self.rb_on:                      # roll-back speed of each wheel's model state (rad/s, 0 = not rolling back)
+            st['rollback'] = [round(m.rb_u, 3) for m in self.m]
+            st['g_static'] = [round(m.g_static, 4) for m in self.m]
         if self.bm_now is not None:
             st['board_mode'] = self.bm_now                    # only with a live board model (teensy_sim)
             st['board_ref'] = [round(v, 3) for v in (self.bref or [0.0] * 4)]

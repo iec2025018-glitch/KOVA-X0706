@@ -28,6 +28,15 @@ Paths can be overridden (to test a candidate before installing it): MM_PATH, TS_
      flat plane under the body -> the old formula exactly; gz ground-truth fallback (no /imu/data, sensors:=false:
      the slope load was 0) with a real gz.msgs Pose_V; IMU preferred in auto, 'imu' ignores gt, no source -> 0 + one
      warning; the gz-transport subscription thread (own partition, no sim).
+  K  roll-back (11 Dec, slope ladder 15-25 deg: creep 0.0 / v_end ~0 = the rigid servo holding an overloaded wheel):
+     back-driven gain G_b from the yaml (hand calc), DRIVE roll-back at full command / zero command / downhill request
+     -> the quasi-static equilibrium speed by hand calc, 10 deg held in the gearbox dead band (and rolled back with a
+     better mesh), 3 deg held in DRIVE, BRAKE 25 / 3 deg and DISABLE at the hand-calc speed / acceleration, kerb
+     reaction never rolls back, flat DRIVE bit-identical to the pre-rollback model, rollback: false bit-identical
+     (node incl. BRAKE / DISABLE on a slope, Motor fuzz), node wiring (IMU slope -> roll-back, plugging current, diag).
+  Classes A / G use the passive gain gbp (G_b with roll-back, exactly 1.0 without) in their hand calcs.
+  Env (staged candidates): MM_CFG = the motor_model.yaml to use (default: the one under MASQ_SRC), MM_PREROLL_PATH =
+  the pre-rollback motor_model.py for the K identities (default: bundle/staging_rollback/base/motor_model.py).
 """
 import importlib.util
 import json
@@ -45,7 +54,8 @@ SRC = os.path.expanduser(os.environ.get('MASQ_SRC', f'{HOME}/ros2_ws/src'))
 MM_PATH = os.environ.get('MM_PATH', f'{SRC}/swerve_sim_env/scripts/roboterrain/motor_model.py')
 MM_REF_PATH = os.environ.get('MM_REF_PATH', f'{HOME}/swerve_metrics/masqiller_tests/results/motor_model.py.pre_brake')
 TS_PATH = os.environ.get('TS_PATH', f'{SRC}/masqiller_safety/scripts/teensy_sim.py')
-CFG = f'{SRC}/swerve_sim_env/config/masqiller_models/motor_model.yaml'
+CFG = os.environ.get('MM_CFG', f'{SRC}/swerve_sim_env/config/masqiller_models/motor_model.yaml')
+MM_PREROLL_PATH = os.environ.get('MM_PREROLL_PATH', f'{HOME}/swerve_metrics/bundle/staging_rollback/base/motor_model.py')
 sys.path.insert(0, f'{SRC}/masqiller_safety/scripts')     # safety_core for teensy_sim
 
 
@@ -102,11 +112,12 @@ def run_stop(mode, w0=7.5, T=4.0):
 def expected(mode, w0=7.5):
     """hand calcs, continuous time: J dw/dt = -b w - a J, b = Ko^2/R (BRAKE, DRIVE) or 0, a = Coulomb (+ supply)."""
     m = motor(); Rm, R, Ko = m.consts(); J = m.Jtot
+    gp = 1.0 if mode == mm.DRIVE else getattr(m, 'gbp', 1.0)      # passive: back-driven gearbox gain (class K)
     if mode == mm.DISABLE:
-        a = Ko * m.I0 / J
+        a = gp * Ko * m.I0 / J
         return dict(t=w0 / a, th=w0 * w0 / (2 * a), dec0=a)
-    a = Ko * m.I0 / J + (Ko * V_BATT / R / J if mode == mm.DRIVE else 0.0)
-    tau = J * R / (Ko * Ko)
+    a = gp * Ko * m.I0 / J + (Ko * V_BATT / R / J if mode == mm.DRIVE else 0.0)
+    tau = J * R / (gp * Ko * Ko)
     t = tau * math.log(1 + w0 / (a * tau))
     th = (w0 + a * tau) * tau * (1 - math.exp(-t / tau)) - a * tau * t
     return dict(t=t, th=th, dec0=w0 / tau + a, tau=tau, a=a)
@@ -134,8 +145,8 @@ class A_StopModes(unittest.TestCase):
         self.assertLess(rows[mm.BRAKE][1], rows[mm.DISABLE][1])
 
     def test_standstill_hold(self):
-        """a stopped shorted motor holds a load only up to the friction Ko I0"""
-        m = motor(); Rm, R, Ko = m.consts(); hold = Ko * m.I0
+        """a stopped shorted motor holds a load only up to the friction gbp Ko I0 (gbp: back-driven gain, class K)"""
+        m = motor(); Rm, R, Ko = m.consts(); gp = getattr(m, 'gbp', 1.0); hold = gp * Ko * m.I0
         for frac, moves in ((0.8, False), (1.5, True)):
             m = motor(); w = 0.0
             m.filt(DT, 0.0); m.step(DT, 0.0, 0.0, V_BATT)
@@ -143,8 +154,8 @@ class A_StopModes(unittest.TestCase):
                 m.eff_p = frac * hold; m.acc_p = 0.0                  # steady external load (passive path), + = against + rotation
                 w = m.passive(DT, mm.BRAKE, w)
             self.assertEqual(w != 0.0, moves, (frac, w))
-            if moves:   # terminal speed of the short: Ko^2 w / R = load - friction
-                self.assertAlmostEqual(abs(w), (frac - 1) * hold * R / Ko ** 2, delta=0.05)
+            if moves:   # terminal speed of the short: gbp Ko^2 w / R = load - friction
+                self.assertAlmostEqual(abs(w), (frac - 1) * hold * R / (gp * Ko ** 2), delta=0.05)
 
 
 class B_StallI2t(unittest.TestCase):
@@ -265,6 +276,9 @@ class D_BitIdentity(unittest.TestCase):
         if hasattr(n, 'sl_on'):        # standstill_load: 'reaction' for the identity (the fix is class I)
             n.sl_on = sl
             for mo in n.m: mo.sl_on = sl
+        if hasattr(n, 'rb_on'):        # roll-back off for the identity (its physics + identities are class K; on, the
+            n.rb_on = False            # node would look for an attitude source: gz ground truth after 0.5 s)
+            for mo in n.m: mo.init_rollback(dict(mo.c, rollback=False))
         T = [1_000_000_000]
         clock = types.SimpleNamespace(now=lambda: Time(nanoseconds=T[0]))
         n.get_clock = lambda: clock
@@ -430,12 +444,13 @@ class F_BoardReference(unittest.TestCase):
         n.destroy_node()
 
 
-def wall_plant(mode=None, T=8.0, t_brake=6.0, k=1e5, cdamp=300.0, tau_ext=0.0, gz_ratio=0.5):
+def wall_plant(mode=None, T=8.0, t_brake=6.0, k=1e5, cdamp=300.0, tau_ext=0.0, gz_ratio=0.5, cx=None):
     """4 equal wheels, straight. Model at 100 Hz (MotorModel.step / step_board's common load share), plant at 1 kHz:
     rigid velocity joint limited to the URDF 1.5 N m, no slip, a wall (spring k, damper) at x = 0 and a constant
     per-wheel load tau_ext. The effort shows gz_ratio of the vehicle's inertial torque (sim: ~0.5). Returns rows
     (t, w, x)."""
     cfg, c, var = yaml_cfg()
+    c = dict(c, **(cx or {}))                                 # cx: extra config (class K)
     ms = [mm.Motor(var, c, DT) for _ in range(4)]
     r = c.get('wheel_radius', 0.04); m = c.get('vehicle_mass_kg', 14.96); Jv = m * r * r / 4
     Je = c.get('wheel_inertia', 1.45e-4) + Jv
@@ -475,13 +490,13 @@ class G_PassiveLoad(unittest.TestCase):
             self.assertLess(reb, 0.04)            # (was 0.86 m)
 
     def test_constant_load_steady_state(self):
-        m = motor(); Rm, R, Ko = m.consts(); kb = Ko * Ko / R
+        m = motor(); Rm, R, Ko = m.consts(); gp = getattr(m, 'gbp', 1.0); kb = gp * Ko * Ko / R
         tau = 0.128                                               # 5 deg slope per wheel (motor_model.yaml note)
         rows = wall_plant(mm.BRAKE, T=6.0, t_brake=0.0, k=0.0, tau_ext=tau)
-        w_exp = -(tau - Ko * m.I0) / (kb + Ko * m.cv)
+        w_exp = -(tau - gp * Ko * m.I0) / (kb + gp * Ko * m.cv)
         print(f'  BRAKE on a 0.128 N m load: {rows[-1][1]:.3f} rad/s (hand calc {w_exp:.3f})')
         self.assertAlmostEqual(rows[-1][1], w_exp, delta=0.02 * abs(w_exp))
-        rows = wall_plant(mm.BRAKE, T=3.0, t_brake=0.0, k=0.0, tau_ext=0.9 * Ko * m.I0)
+        rows = wall_plant(mm.BRAKE, T=3.0, t_brake=0.0, k=0.0, tau_ext=0.9 * gp * Ko * m.I0)
         self.assertEqual(rows[-1][1], 0.0)                        # below the friction: held (stiction)
 
 
@@ -539,7 +554,7 @@ class H_CurrentFeasible(unittest.TestCase):
 
 
 def held_plant(segs, grade_deg=0.0, P0=(0.0,) * 4, delta=0.002, mode='motion', imu=True, var=None, V=V_BATT,
-               gz_ratio=0.5):
+               gz_ratio=0.5, cx=None):
     """4 wheels, straight, the node's DRIVE common-load path (filt with w_meas / request, mean load, step), plant at
     1 kHz: rigid velocity joint (|effort| <= 1.5 N m), no slip, slope load tg (+ = against forward) and a per-wheel
     preload P0 that the rigid servos hold at standstill and that is released by delta (m) of travel (the wind-up of
@@ -547,7 +562,7 @@ def held_plant(segs, grade_deg=0.0, P0=(0.0,) * 4, delta=0.002, mode='motion', i
     The joint effort shows the external torque + gz_ratio of the vehicle's inertial torque. segs: (seconds, request
     rad/s). Returns rows (t, req, w, x, [i], tau_L, tau_av) and the motors."""
     cfg, c, v0 = yaml_cfg()
-    c = dict(c, standstill_load=mode)
+    c = dict(c, standstill_load=mode, **(cx or {}))         # cx: extra config (class K)
     ms = [mm.Motor(var or v0, c, DT) for _ in range(4)]
     r = c.get('wheel_radius', 0.04); m = c.get('vehicle_mass_kg', 14.96); Jv = m * r * r / 4
     Je = c.get('wheel_inertia', 1.45e-4) + Jv
@@ -934,6 +949,243 @@ class J_TerrainLoad(unittest.TestCase):
         self.assertEqual(s.get('att_src'), 'gt')
         self.assertAlmostEqual(n.m[0].g_static, K * math.sin(th), delta=2e-4)
         n._gt_stop(); n.destroy_node()
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# K  roll-back (module doc "Roll-back" in motor_model.py)
+FROZEN = {'thermal_capacitance_j_per_k': 1e12}      # winding temperature fixed: R, Ko constant -> exact hand calcs
+
+
+def rb_hand(m, G, V=V_BATT):
+    """hand calc, full duty in the hold direction: G = G_b Ko ((V + Ko u) / R + I0 + cv u) -> (u_eq >= 0, tau_hold)"""
+    Rm, R, Ko = m.consts()
+    hold = m.gb * Ko * (V / R + m.I0)
+    return max(0.0, (G - hold) / (m.gb * (Ko * Ko / R + Ko * m.cv))), hold
+
+
+def slope_load(deg, c=None):
+    c = c or yaml_cfg()[1]
+    return c.get('vehicle_mass_kg', 14.96) / 4 * 9.81 * c.get('wheel_radius', 0.04) * math.sin(math.radians(deg))
+
+
+def k_script(t, rnd):
+    if t < 3: return [6.0] * 4
+    if t < 6: return [4.0, 7.5, 4.0, 7.5]
+    if t < 7: return [0.0] * 4
+    if t < 10: return [-5.0] * 4
+    if t < 12: return [7.5] * 4
+    return [rnd.uniform(-8, 8)] * 4
+
+
+def k_node(mod, steps=1500, pitch_deg=0.0, rb=None, modes=None, rigid=False, script=k_script, seed=7, frozen=False):
+    """MotorModel node on a scripted input (D-like: blended wheel speed + noise efforts + a kerb 10-12 s, or rigid =
+    the wheel turns at the model's command, efforts 0), IMU pitched nose-up by pitch_deg (att_src imu: never the gz
+    ground truth), optional board modes(t) -> string. rb: force roll-back on / off. Returns the published records."""
+    import rclpy
+    from rclpy.time import Time
+    from sensor_msgs.msg import Imu, JointState
+    from std_msgs.msg import String
+    if not rclpy.ok():
+        rclpy.init(args=['--ros-args', '-p', f'config:={CFG}', '--log-level', 'error'])
+    n = mod.MotorModel()
+    n.att_src = 'imu'
+    if frozen: n.c.update(FROZEN)
+    if rb is not None and hasattr(n, 'rb_on'):
+        n.rb_on = rb
+        for mo in n.m: mo.init_rollback(dict(mo.c, rollback=rb))
+    T = [1_000_000_000]
+    clock = types.SimpleNamespace(now=lambda: Time(nanoseconds=T[0]))
+    n.get_clock = lambda: clock
+    rec = []
+    n.pub.publish = lambda m: rec.append(('w', list(m.data)))
+    n.pub_b.publish = lambda m: rec.append(('b', m.voltage, m.current, m.percentage))
+    n.pub_s.publish = lambda m: rec.append(('s', m.data))
+    rnd = random.Random(seed)
+    names = n.W + n.ST + n.LI + n.WI
+    imu = Imu(); q = q_axis((0, 1, 0), -math.radians(pitch_deg))
+    imu.orientation.x, imu.orientation.y, imu.orientation.z, imu.orientation.w = q
+    w = [0.0] * 4; out = [0.0] * 4
+    for k in range(steps):
+        t = k * 0.01
+        req = script(t, rnd)
+        if k % 2 == 0:
+            n.on_cmd(types.SimpleNamespace(data=req))
+        if rigid:
+            w = list(out); eff = [0.0] * 4; pos = [0.0] * len(names)
+        else:
+            kerb = 10 <= t < 12
+            w = [0.0 if kerb else (0.7 * wi + 0.3 * oi + rnd.gauss(0, 0.02)) for wi, oi in zip(w, out)]
+            eff = [rnd.gauss(0.05, 0.3) + (1.2 if kerb else 0.0) for _ in range(4)]
+            pos = [rnd.uniform(-0.2, 0.2) for _ in names]
+        n.on_js(JointState(name=names, position=pos, velocity=w + [0.0] * (len(names) - 4),
+                           effort=eff + [0.0] * (len(names) - 4)))
+        n.on_imu(imu)
+        if modes is not None:
+            md = modes(t)
+            if md: n.on_board_mode(String(data=md))
+        T[0] += 10_000_000
+        n.step()
+        o = [r for r in rec[-3:] if r[0] == 'w']
+        out = o[-1][1] if o else out
+    n.destroy_node()
+    return rec
+
+
+class K_RollBack(unittest.TestCase):
+    def test_backdrive_gain(self):
+        """G_b = k_m / eta_bg by hand from the yaml (Coulomb mesh per stage), overrides, switch off -> gbp exactly 1"""
+        cfg, c, var = yaml_cfg()
+        eg, n = c.get('gearbox_mesh_efficiency', 0.6), c.get('gearbox_stages', 3)
+        ebg = (2 - 1 / eg ** (1 / n)) ** n
+        res = {}
+        for vn in ('jgb37_520_12v_330rpm', 'jgb37_520_12v_330rpm_eta06'):
+            m = mm.Motor(cfg['variants'][vn], c, DT); Rm, R, Ko = m.consts()
+            gb = min(1.0, m.eta / eg) / ebg
+            u, hold = rb_hand(m, 0.0)
+            K = c.get('vehicle_mass_kg', 14.96) / 4 * 9.81 * c.get('wheel_radius', 0.04)
+            res[vn] = gb
+            print(f'  {vn}: eta {m.eta:.3f}, mesh {eg} x {n} stages -> eta_bg {ebg:.3f}, k_m {min(1, m.eta / eg):.3f}, '
+                  f'G_b {gb:.3f}; hold at full duty {hold:.3f} N m ({math.degrees(math.asin(min(1, hold / K))):.1f} deg),'
+                  f' forward stall {m.eta * Ko * (V_BATT / R - m.I0):.3f}, BRAKE hold {gb * Ko * m.I0:.4f} N m')
+            self.assertAlmostEqual(m.gb, gb, places=12); self.assertEqual(m.gbp, m.gb); self.assertTrue(m.rb_on)
+            self.assertLess(m.eta * Ko * (V_BATT / R - m.I0), hold)          # dead band: stall < back-drive hold
+        self.assertAlmostEqual(res['jgb37_520_12v_330rpm'], 0.917, delta=0.002)
+        self.assertAlmostEqual(res['jgb37_520_12v_330rpm_eta06'], 1.852, delta=0.002)
+        m = motor()
+        m.init_rollback(dict(m.c, backdrive_efficiency=0.8)); self.assertAlmostEqual(m.gb, m.k_m / 0.8, places=12)
+        m.init_rollback(dict(m.c, backdrive_in_passive=False)); self.assertTrue(m.rb_on); self.assertEqual(m.gbp, 1.0)
+        m.init_rollback(dict(m.c, rollback=False)); self.assertFalse(m.rb_on); self.assertEqual(m.gbp, 1.0)
+
+    def drive(self, grade, segs, var=None, cx=None):
+        rows, ms = held_plant(segs, grade, var=var, cx=dict(FROZEN, **(cx or {})))
+        m = ms[0]; Rm, R, Ko = m.consts()
+        u, hold = rb_hand(m, slope_load(grade))
+        return rows, m, u, hold, R, Ko
+
+    def test_drive_full_command(self):
+        """uphill full command (7.5 rad/s) on 20 / 25 deg: -> -u_eq (hand), plugging current (V + Ko u) / R, terminal
+        voltage = V; 10 deg: held in the dead band (default mesh), rolled back with mesh 0.8; eta06 holds 25 deg"""
+        cfg = yaml_cfg()[0]
+        for grade, cx, var, held in ((20.0, None, None, False), (25.0, None, None, False), (10.0, None, None, True),
+                                     (10.0, {'gearbox_mesh_efficiency': 0.8}, None, False),
+                                     (25.0, None, cfg['variants']['jgb37_520_12v_330rpm_eta06'], True)):
+            rows, m, u, hold, R, Ko = self.drive(grade, [(1.0, 0.0), (8.0, 7.5)], var, cx)
+            w, x, i = rows[-1][2], rows[-1][3], rows[-1][4][0]
+            print(f'  {grade:.0f} deg full command{" " + str(cx) if cx else ""}{" eta06" if var else ""}: load '
+                  f'{slope_load(grade):.3f} N m vs hold {hold:.3f} (G_b {m.gb:.3f}): w {w:+.3f} rad/s (hand '
+                  f'{-u:+.3f}), x {x:+.3f} m, I {i:.3f} A (hand {(V_BATT + Ko * u) / R:.3f})')
+            if held:
+                self.assertEqual(u, 0.0); self.assertEqual(w, 0.0); self.assertLess(abs(x), 0.002)
+                continue
+            self.assertGreater(u, 1.0)
+            self.assertAlmostEqual(w, -u, delta=0.01 * u + 0.02)
+            self.assertAlmostEqual(i, (V_BATT + Ko * abs(w)) / R, delta=0.01)
+            # full duty: terminal voltage = V at the wheel speed the step used (the plant's previous sample)
+            self.assertAlmostEqual(Ko * rows[-2][2] + i * R, V_BATT, delta=1e-6)
+            self.assertTrue(m.limited); self.assertAlmostEqual(m.w_line, -u, delta=1e-6)
+
+    def test_drive_zero_command_and_downhill(self):
+        """zero command (the board PI winds up to full duty): 25 deg -> the same -u_eq; 3 deg -> held (below the
+        forward stall: no creep at all). Downhill request -7.5 on 25 deg: gravity beats full braking -> -u_eq; on
+        10 deg the brake holds the request exactly."""
+        for grade, req, kind in ((25.0, 0.0, 'eq'), (3.0, 0.0, 'held'), (25.0, -7.5, 'eq'), (10.0, -7.5, 'req')):
+            rows, m, u, hold, R, Ko = self.drive(grade, [(9.0, req)])
+            w, x = rows[-1][2], rows[-1][3]
+            print(f'  {grade:.0f} deg request {req:+.1f}: w {w:+.3f} (hand {-u if kind == "eq" else req if kind == "req" else 0:+.3f})'
+                  f', x {x * 1e3:+.1f} mm, I {rows[-1][4][0]:.3f} A')
+            if kind == 'eq':
+                self.assertGreater(u, 7.5)
+                self.assertAlmostEqual(w, -u, delta=0.01 * u)
+            elif kind == 'held':
+                self.assertEqual(w, 0.0); self.assertEqual(x, 0.0)
+                self.assertLess(slope_load(grade), m.eta * Ko * (V_BATT / R - m.I0))   # justified: below stall
+            else:
+                self.assertAlmostEqual(w, req, delta=0.01)
+
+    def test_brake_disable(self):
+        """BRAKE (shorted) 25 / 3 deg: terminal speed (G - G_b Ko I0) / (G_b (Ko^2/R + Ko cv)); a load below the
+        friction G_b Ko I0 holds; DISABLE (open) 3 deg: free roll, acceleration (G - G_b Ko I0) / J_tot"""
+        for grade in (25.0, 3.0):
+            G = slope_load(grade)
+            rows = wall_plant(mm.BRAKE, T=8.0, t_brake=0.0, k=0.0, tau_ext=G, cx=FROZEN)
+            m = motor(); Rm, R, Ko = m.consts(); gp = m.gbp
+            w_exp = -(G - gp * Ko * m.I0) / (gp * (Ko * Ko / R + Ko * m.cv))
+            print(f'  BRAKE {grade:.0f} deg: w {rows[-1][1]:+.3f} rad/s (hand {w_exp:+.3f}, gain {gp:.3f}; '
+                  f'gain 1 = old: {-(G - Ko * m.I0) * R / Ko ** 2:+.3f})')
+            self.assertAlmostEqual(rows[-1][1], w_exp, delta=0.01 * abs(w_exp))
+        m = motor(); Rm, R, Ko = m.consts()
+        rows = wall_plant(mm.BRAKE, T=3.0, t_brake=0.0, k=0.0, tau_ext=0.95 * m.gbp * Ko * m.I0, cx=FROZEN)
+        self.assertEqual(rows[-1][1], 0.0)
+        G = slope_load(3.0)
+        rows = wall_plant(mm.DISABLE, T=1.0, t_brake=0.0, k=0.0, tau_ext=G, cx=FROZEN)
+        a = (rows[99][1] - rows[49][1]) / 0.5; a_exp = -(G - m.gbp * Ko * m.I0) / m.Jtot
+        print(f'  DISABLE 3 deg: accel {a:+.2f} rad/s^2 (hand {a_exp:+.2f})')
+        self.assertAlmostEqual(a, a_exp, delta=0.03 * abs(a_exp))
+
+    def test_kerb_never_rolls_back(self):
+        """a wall / kerb reaction (0.9 N m per wheel, > the hold) is not gravity: DRIVE into the wall is identical
+        with and without roll-back"""
+        a = wall_plant(None, T=6.0); b = wall_plant(None, T=6.0, cx={'rollback': False})
+        self.assertGreater(a[-1][2], 0.0003)
+        self.assertEqual(a, b)
+
+    def test_flat_drive_identical_to_pre_rollback(self):
+        """level IMU, DRIVE script (straight, arc, stop, reverse, kerb 1.2 N m, random): wheel commands and battery
+        bit-identical to the pre-rollback model; state identical but for the new diag keys"""
+        ref = load('mm_preroll', MM_PREROLL_PATH)
+        a = k_node(ref, pitch_deg=0.0); b = k_node(mm, pitch_deg=0.0)
+        strip = lambda rec: [(r[0], json.dumps({k: v for k, v in json.loads(r[1]).items() if k not in ('rollback', 'g_static')}))   # noqa: E731
+                             if r[0] == 's' else r for r in rec]
+        self.assertTrue(any(r[0] == 's' and 'rollback' in r[1] for r in b))
+        self.assertGreater(sum(1 for r in a if r[0] == 'w'), 1400)
+        self.assertEqual(strip(a), strip(b))
+
+    def test_rollback_false_identical(self):
+        """rollback: false == the pre-rollback model on a 20 deg slope with DRIVE -> BRAKE -> DISABLE -> DRIVE (node,
+        every record), and on a Motor fuzz (step / passive, random slope loads); rollback on differs (sanity)"""
+        ref = load('mm_preroll2', MM_PREROLL_PATH)
+        modes = lambda t: 'DRIVE' if t < 4 else 'BRAKE' if t < 7 else 'DISABLE' if t < 9 else 'DRIVE'   # noqa: E731
+        a = k_node(ref, pitch_deg=20.0, modes=modes); b = k_node(mm, pitch_deg=20.0, modes=modes, rb=False)
+        c = k_node(mm, pitch_deg=20.0, modes=modes)
+        self.assertEqual(a, b)
+        self.assertNotEqual([r for r in a if r[0] == 'w'], [r for r in c if r[0] == 'w'])
+        cfg, cc, var = yaml_cfg(); cf = dict(cc, rollback=False)
+        rnd = random.Random(11); n_cmp = 0
+        for _ in range(200):
+            m0, m1 = ref.Motor(var, cf, DT), mm.Motor(var, cf, DT)
+            for _ in range(30):
+                g = rnd.uniform(-0.8, 0.8); wm = rnd.uniform(-30, 30); e = rnd.uniform(-2, 2)
+                req = rnd.choice([0.0, rnd.uniform(-10, 10)]); V = rnd.uniform(9, 12.6)
+                md = rnd.choice([mm.DRIVE, mm.DRIVE, mm.BRAKE, mm.DISABLE])
+                outs = []
+                for mo in (m0, m1):
+                    mo.g_static = g
+                    mo.filt(DT, e, wm, req)
+                    o = mo.step(DT, req, wm, V) if md == mm.DRIVE else mo.passive(DT, md, wm)
+                    outs.append((o, mo.w_c, mo.i, mo.T, mo.p_batt, mo.tau_L))
+                self.assertEqual(outs[0], outs[1]); n_cmp += 1
+        print(f'  rollback false: node 20 deg DRIVE/BRAKE/DISABLE {len(a)} records identical; Motor fuzz {n_cmp} steps identical')
+
+    def test_node_wiring(self):
+        """node, IMU 20 deg nose-up, zero command, rigid wheel: the output rolls back to -u_eq (hand calc at the
+        battery voltage), plugging current, diag rollback / g_static; 5 deg: held"""
+        for pitch, rolls in ((20.0, True), (5.0, False)):
+            rec = k_node(mm, steps=900, pitch_deg=pitch, rigid=True, script=lambda t, rnd: [0.0] * 4, frozen=True)
+            st = [json.loads(r[1]) for r in rec if r[0] == 's'][-1]
+            w = [r for r in rec if r[0] == 'w'][-1][1]
+            m = motor(); Rm, R, Ko = m.consts()
+            G = st['g_static'][0]
+            u, hold = rb_hand(m, G, V=st['v_batt'])
+            print(f'  node {pitch:.0f} deg zero command: g_static {G:.4f} (hand {slope_load(pitch):.4f}), cmd '
+                  f'{[round(v, 3) for v in w]} (hand {-u:+.3f}), rollback {st["rollback"]}, I {st["i_motor"]}')
+            self.assertAlmostEqual(G, slope_load(pitch), delta=2e-4)
+            if rolls:
+                for v, i, rb in zip(w, st['i_motor'], st['rollback']):
+                    self.assertAlmostEqual(v, -u, delta=0.02 * u)
+                    self.assertGreater(rb, 0.0)
+                    self.assertAlmostEqual(i, (st['v_batt'] + Ko * u) / R, delta=0.03)
+            else:
+                self.assertEqual(w, [0.0] * 4); self.assertEqual(st['rollback'], [0.0] * 4)
 
 
 if __name__ == '__main__':

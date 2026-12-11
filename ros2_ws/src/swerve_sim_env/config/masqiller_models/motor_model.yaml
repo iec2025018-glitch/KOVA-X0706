@@ -81,8 +81,23 @@ motor_model:
   electrical_time_constant_s: 0.002   # first-order lag on the output. Conservative: L/R of a 520 can is ~0.2-0.5 ms (2-5 mH / 10 ohm); 2 ms kept until the bench test measures L and R (sysid)
   # false: a load above stall torque stops the wheel but never drives it backwards. With true, the kerb impact
   # (fight-saturated effort spike) made the model reverse the wheels and the robot bounced off the kerb. Cost: on
-  # a slope steeper than the stall torque allows, the sim holds instead of rolling back.
+  # a slope steeper than the stall torque allows, the sim holds instead of rolling back (fixed by rollback below,
+  # which uses only the gravity load).
   allow_backdrive: false
+  # roll-back (motor_model.py doc "Roll-back", 11 Dec 2026): gravity (the contact-plane slope load, never the measured
+  # effort: kerbs / walls do not push back) beyond what the motor holds at full duty pushes the wheel back at the
+  # quasi-static equilibrium speed, in DRIVE (any request incl. 0: the board PI saturates) and, with the back-driven
+  # gearbox gain, in BRAKE / DISABLE. false = the old model exactly (the slope-steeper-than-stall hold above).
+  rollback: true
+  # back-driven gain G_b = k_m / eta_bg: eta_bg = (2 - 1/eta_s)^n, eta_s = mesh^(1/n) (Coulomb mesh per stage, Sim &
+  # Ramos arXiv:2011.02506 eq. 15 / Simscape gear losses), k_m = eta / mesh (the rest of the vendor eta is a motor
+  # torque deficit that acts both ways). 330 rpm: G_b 0.917 (hold at full duty 0.385 N m = 15.2 deg at 15 kg,
+  # 12.2 V; forward stall 4.3 deg; held in between = the gearbox dead band), _eta06: 1.852 (31.8 deg).
+  gearbox_mesh_efficiency: 0.6  # uncalibrated: assumption (the "real spur gearbox ~0.5-0.65" note below, _eta06);
+                                # 0.7 -> G_b 0.64 (hold 10.5 deg), 0.8 -> 0.47 (7.7 deg): the bench decides
+  gearbox_stages: 3             # uncalibrated: assumption (18.8 = 2.66^3); 2..5 stages -> eta_bg 0.50..0.57
+  backdrive_efficiency: auto    # auto = from the two above; a number sets eta_bg directly (bench back-drive test)
+  backdrive_in_passive: true    # G_b also on the BRAKE / DISABLE motor torques (always back-driven); false = old (1.0)
   drive_floor_margin: 0.3       # rad/s: at full forward drive, never command more than this below the real speed
   track_window: 3.0             # rad/s: the model's speed state stays within this of the measured wheel speed
 

@@ -5,10 +5,12 @@ ekf_and_sources(sim, sources, ...) returns (ekf parameter dict, [Node, ...]) for
            (robot_localization stops reading odomN at the first missing index).
   imu_fusion  start imu_fusion.py (/imu/data_fused from /imu/{a,b,c}/data) unless it already runs elsewhere.
 Also usable stand-alone from a test harness (eval: ekf_name / output topic / publish_tf overrides).
-Accelerometer calibration (04_accel_offset.patch, opt-in, env MASQ_IMU_ACCEL_CAL=true, sim only): imu_fusion gets
-acc_bias = the imu_{a,b,c} turn-on offsets of the sim URDF (masqiller_gazebo.xacro <mean>, chip frames) plus a
-residual (env MASQ_IMU_ACCEL_CAL_RESIDUAL, m/s^2, default 0.02), i.e. what masqiller_calibration calib_imu.py gives
-the real robot through calibration_params.yaml. Without it the offsets read as tilt in /imu/attitude_fused.
+Accelerometer calibration (04_accel_offset.patch, sim only; default ON since the imufix of 11 Dec, env
+MASQ_IMU_ACCEL_CAL=false turns it off): imu_fusion gets acc_bias = the imu_{a,b,c} turn-on offsets of the sim URDF
+(masqiller_gazebo.xacro <mean>, chip frames) plus a residual (env MASQ_IMU_ACCEL_CAL_RESIDUAL, m/s^2, default 0.02),
+i.e. what masqiller_calibration calib_imu.py gives the real robot through calibration_params.yaml. Without it the
+offsets read as tilt in /imu/attitude_fused (loc ramp5: pitch +0.72 deg, roll -0.42 deg on flat and slope alike).
+sim_acc_cal() is also used by masqiller_tests/loc/eval_stack.launch.py (it starts its own imu_fusion).
 """
 import os
 
@@ -20,8 +22,8 @@ PKG = 'masqiller_localization'
 
 
 def sim_acc_cal(sim):
-    """{'acc_bias': [9 floats]} for imu_fusion when MASQ_IMU_ACCEL_CAL=true in sim, else {}."""
-    if not sim or os.environ.get('MASQ_IMU_ACCEL_CAL', 'false').strip().lower() != 'true':
+    """{'acc_bias': [9 floats]} for imu_fusion in sim unless MASQ_IMU_ACCEL_CAL=false (default true), else {}."""
+    if not sim or os.environ.get('MASQ_IMU_ACCEL_CAL', 'true').strip().lower() != 'true':
         return {}
     import random
     import re

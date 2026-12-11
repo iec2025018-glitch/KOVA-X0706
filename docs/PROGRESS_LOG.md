@@ -2164,3 +2164,13 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - swaps live: imufix, guardcal, roll-back (sha-checked, backups);
   - runs the offline tests;
   - re-check lanes: slope ladders b5, loc ramp6, stab dyn b5, critic eta06 gate b5, safety b5, regress quick b5.
+
+## 22:58 — resume queue done (22:56); 3 fixes live (22:57); re-checks running
+- **regress quick b4: 229 PASS, 0 FAIL** (34 new metrics). The effort_rest tau_load is back at baseline after the terrain-plane fix.
+- **critic0fix gate (eta0.297, min_speed 0.005, step 5, downhill free 2.5): 1/10** (was 0/10). Goal 1 now succeeds; the robot no longer sinks (it moves 1.2–3.7 m per leg). Legs that need switchbacks still fail with 105.
+  This is the planner limit the analysis predicted, so the direction-aware (zig-zag) global planner is what's needed (DEFERRED). Valid run: RTF 0.22–0.30, ctrl 9.85 Hz.
+- RQ2 eta06: 0/19 escapes (max dx 0.088 m). The C8 start pitch of 11.6° is beyond even the eta06 climb (~6°), so this is true capability.
+- Rubicon spots A2/R/B/C b4 (post terrain-load fix): rc 0 (to compare in the final review).
+- **22:57: imufix, guardcal (warn 18 / stop 8) and roll-back applied live** (sha-checked, backups). Checks run by hand afterwards: test_board_mode 42/42 OK, test_guardcal PASS, imufix already applied.
+  (The script's own test step didn't run: set -u breaks the ROS setup.bash. Fix noted for future scripts.)
+- Re-check lanes started 22:57: slope ladders b5, loc ramp6, stab dyn b5, critic eta06 gate b5, safety b5, regress quick b5.

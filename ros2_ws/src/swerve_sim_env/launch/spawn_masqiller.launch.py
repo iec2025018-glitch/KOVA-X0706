@@ -519,9 +519,10 @@ def setup(context):
     att_remap = [('/imu/data', att_topic)] if att_topic != '/imu/data' else []
     # accel_comp: remove the wheel-odometry body acceleration before the gravity tilt. Only valid when the IMU reads
     # the true acceleration (kinematic); with gz (0.4x) it over-compensates (imu_check/SWITCH_PLAN.md replay: 1.06 deg)
-    # imu_accel_cal (04_accel_offset.patch): the filter gets the accelerometer offset as its calibration, as the real
-    # robot does after its one-time level / two-heading calibration; without it the drawn turn-on offset (BMI055
-    # +-70 mg, 1 sigma) reads as up to several degrees of tilt on level ground. residual = calibration error left.
+    # imu_accel_cal (04_accel_offset.patch; default true since the imufix of 11 Dec): the filter gets the accelerometer
+    # offset as its calibration, as the real robot does after its one-time level / two-heading calibration; without it
+    # the drawn turn-on offset (BMI055 +-70 mg, 1 sigma) reads as up to several degrees of tilt on level ground (loc
+    # ramp5: drawn [-0.020 -0.395 +0.466] m/s2 -> /imu/data_filtered roll -2.2 deg). residual = calibration error left.
     filt_p = {'accel_comp': arg('imu_accel_source').strip().lower() == 'kinematic'}
     drawn = masq_sensor_noise.DRAWN.get('imu', {}).get('accel')
     if arg('imu_accel_cal') == 'true' and drawn:
@@ -687,12 +688,15 @@ def generate_launch_description():
                                           'filtered | fused (/imu/attitude_fused from localization.launch.py)'),
         DeclareLaunchArgument('imu_filter', default_value='auto',
                               description='attitude from imu_complementary.py on /imu/data_filtered (leveler uses it): auto (on with sensor_noise) | true | false'),
-        DeclareLaunchArgument('imu_accel_cal', default_value=os.environ.get('MASQ_IMU_ACCEL_CAL', 'false'),
-                              description='true: imu_complementary.py (and imu_fusion via the same env MASQ_IMU_ACCEL_CAL in '
+        DeclareLaunchArgument('imu_accel_cal', default_value=os.environ.get('MASQ_IMU_ACCEL_CAL', 'true'),
+                              description='true (default since the imufix of 11 Dec; env MASQ_IMU_ACCEL_CAL): '
+                                          'imu_complementary.py (and imu_fusion via the same env MASQ_IMU_ACCEL_CAL in '
                                           'masqiller_localization) remove the accelerometer offsets, i.e. a calibrated IMU '
-                                          '(04_accel_offset.patch); false = uncalibrated (offsets read as tilt)'),
-        DeclareLaunchArgument('imu_accel_cal_residual', default_value='0.02',
-                              description='with imu_accel_cal: calibration error left per axis (m/s^2, 1 sigma; 0.02 = 2 mg)'),
+                                          'as the real robot after its calibration (04_accel_offset.patch); false = '
+                                          'uncalibrated (offsets read as tilt: loc ramp5 roll -2.2 deg)'),
+        DeclareLaunchArgument('imu_accel_cal_residual', default_value=os.environ.get('MASQ_IMU_ACCEL_CAL_RESIDUAL', '0.02'),
+                              description='with imu_accel_cal: calibration error left per axis (m/s^2, 1 sigma; 0.02 = 2 mg '
+                                          '= 0.12 deg tilt; env MASQ_IMU_ACCEL_CAL_RESIDUAL, as imu_fusion uses)'),
         DeclareLaunchArgument('motor_model', default_value='false',
                               description='A5: true = wheel commands pass through the DC-motor + battery model (motor_model.py)'),
         DeclareLaunchArgument('fault_injection', default_value='false',

@@ -14,6 +14,22 @@ Limits per edge (static slope angle at tip-over), limits_source:
                   front/back: 3.5 deg). Valid for the 14.96 kg CAD robot only (11 Dec: electronics cost up to 1 deg).
 A7 checked the model against the sim tilt test within 0.6 deg.
 
+Limit frame (guardcal, 11 Dec 2026), limit_frame:
+  body (default)  the margin compares the IMU body tilt with the BODY tilt at tip-over: phi = ground tip angle + the body's
+                  lean against the ground at the tip posture (downhill springs loaded / on the bump stop, uphill springs
+                  at free hang, plus the lean the lifts make), minus lean_kappa (0.3) x the spring part of that lean,
+                  minus limit_offset_deg (0). From the URDF on a width x lift(downhill corners of the edge) x
+                  lift(uphill corners) grid, envelope over steering 0 / 90 deg (steer_envelope), computed in a
+                  background thread after the description arrives (until then the 'ground' limits below are used).
+                  Why: the URDF limit is a ground-slope angle but the IMU measures ground slope + suspension lean (up to
+                  6.9 deg narrow), so 'ground' was 3.2-10.6 deg conservative at the measured tips, and with uneven lifts
+                  (levelling) its mean-lift lookup is not the posture that tips. Calibration (22 sim tip traces: LB
+                  tilt b4, A7 elec large / small, A7 no-electronics narrow / mid / wide; staging_guardcal/calib): limit
+                  <= measured body tilt at tip in every case (by 2.4-5.7 deg), and the margin never exceeds the
+                  measured remaining slope (deg) while it is <= 15 (kappa 0.3; kappa 0 = exact at tip, up to 1.8 deg
+                  over in that band). Margin units: degrees of body tilt (~ degrees of slope).
+  ground          the previous behaviour, bit-identical: ground-slope tip angle at the mean lift vs the IMU tilt.
+
 Guard (sits between the commands and the driver; launch remaps the driver's inputs to *_safe):
   margin >= warn_deg          pass everything
   stop_deg <= margin < warn   scale speed (1 -> min_scale), block narrowing, refuse direction changes larger
@@ -40,6 +56,8 @@ State strings gain '+entry_cap', '+spin_lean', '+lat_acc' when one of them chang
 import math
 import os
 import sys
+import threading
+import time
 
 import rclpy
 from rclpy.node import Node
@@ -64,6 +82,138 @@ def interp(x, xs, ys):
     return ys[-1]
 
 
+# ---------------- body-frame tip limits (limit_frame body)
+CORNERS = tip_model.CORNERS
+# (downhill corners, uphill corners) of each edge
+EDGE_CORNERS = {'+x': (('front_left', 'front_right'), ('rear_left', 'rear_right')),
+                '-x': (('rear_left', 'rear_right'), ('front_left', 'front_right')),
+                '+y': (('front_left', 'rear_left'), ('front_right', 'rear_right')),
+                '-y': (('front_right', 'rear_right'), ('front_left', 'rear_left'))}
+AXES = {'+x': (1.0, 0.0, 0.0), '-x': (-1.0, 0.0, 0.0), '+y': (0.0, 1.0, 0.0), '-y': (0.0, -1.0, 0.0)}
+
+
+class BodyTipModel(tip_model.TipModel):
+    """tip_model.TipModel plus per-corner lifts ({corner: lift} wherever a lift is taken), a steering angle for all
+    modules, and tip_full(): the ground tip angle (= tip_deg for uniform lifts, steer 0), the body tilt at tip and the
+    spring part of the body's lean at the tip posture. tip_model.py itself is unchanged."""
+    steer = 0.0
+
+    def _q(self, w, h, s):
+        if not isinstance(h, dict) and not self.steer:
+            return super()._q(w, h, s)
+        hh = h if isinstance(h, dict) else {c: h for c in CORNERS}
+        q = {'width_left_joint': w, 'width_right_joint': w}
+        for c in CORNERS:
+            q[f'{c}_lift_joint'] = hh[c]
+            q[f'{c}_suspension_joint'] = s[c]
+            if self.steer:
+                q[f'{c}_steer_joint'] = self.steer
+        for _ in range(3):
+            for n, (master, k, off) in self.mimic.items():
+                if master in q:
+                    q[n] = k * q[master] + off
+        return q
+
+    def tip_full(self, w, lift, edge, iters=30):
+        """(ground tip deg, body tilt toward the edge at tip deg, spring lean at tip deg); same iteration as tip_deg"""
+        np = tip_model.np
+        ax = np.array(AXES[edge])
+        s0, _, _ = self._static(w, lift)
+        down, up = EDGE_CORNERS[edge]
+        th = math.radians(40.0)
+        n = dd = s = None
+        for _ in range(iters):
+            if self.sprung:
+                W = self.mass * tip_model.G * math.cos(th)
+                cg, T = self._cog(self._q(w, lift, s0))
+                pa, pb = (T[f'{c}_wheel'][1] for c in down)
+                e = pb - pa
+                t = float(np.clip(((cg - pa) @ e) / (e @ e), 0, 1))
+                s = {down[0]: self._s(down[0], W * (1 - t)), down[1]: self._s(down[1], W * t)}
+                s.update({c: self._s(c, 0.0) for c in up})
+            else:
+                s = dict(s0)
+            cg, T = self._cog(self._q(w, lift, s))
+            n = np.array([0, 0, 1.0])
+            for _ in range(6):
+                P = self._contacts(T, n)
+                pts = np.array([P[c] for c in CORNERS])
+                coef, *_ = np.linalg.lstsq(np.c_[pts[:, 0], pts[:, 1], np.ones(4)], pts[:, 2], rcond=None)
+                n = np.array([-coef[0], -coef[1], 1.0])
+                n /= np.linalg.norm(n)
+            P = self._contacts(T, n)
+            rel = cg - 0.5 * (P[down[0]] + P[down[1]])
+            hgt = rel @ n
+            dd = ax - (ax @ n) * n
+            dd /= np.linalg.norm(dd)
+            th_new = math.atan2(-((rel - hgt * n) @ dd), hgt)
+            done = abs(th_new - th) < 1e-7
+            th = th_new
+            if done:
+                break
+        g = -math.cos(th) * n + math.sin(th) * dd                 # gravity at tip, body frame
+        body = math.degrees(math.atan2(float(g @ ax), float(-g[2])))
+        span = float((0.5 * (P[down[0]] + P[down[1]]) - 0.5 * (P[up[0]] + P[up[1]])) @ ax)
+        ds = 0.5 * (s[down[0]] + s[down[1]]) - 0.5 * (s[up[0]] + s[up[1]])
+        lam_sp = math.degrees(math.atan2(ds, abs(span))) if self.sprung else 0.0
+        return math.degrees(th), body, lam_sp
+
+    def body_limit(self, w, l_down, l_up, edge, kappa=0.3, steers=(0.0, math.pi / 2)):
+        """body-tilt limit (deg) toward `edge`: min over `steers` of (body tilt at tip - kappa * spring lean at tip)"""
+        down, up = EDGE_CORNERS[edge]
+        lifts = {c: (l_down if c in down else l_up) for c in CORNERS}
+        out = []
+        for st in steers:
+            self.steer = st
+            try:
+                _, body, lam = self.tip_full(w, lifts, edge)
+            finally:
+                self.steer = 0.0
+            out.append(body - kappa * lam)
+        return min(out)
+
+
+def body_table(mdl, widths, lifts_down, lifts_up, kappa=0.3, steers=(0.0, math.pi / 2), pause=0.0):
+    """{edge: grid[width][lift_down][lift_up]} of body-tilt limits (deg); pause (s) after each grid point lets the
+    node's callbacks run while this is built in a background thread"""
+    def one(w, ld, lu, e):
+        v = mdl.body_limit(w, ld, lu, e, kappa, steers)
+        if pause:
+            time.sleep(pause)
+        return v
+    return {e: [[[one(w, ld, lu, e) for lu in lifts_up] for ld in lifts_down] for w in widths] for e in tip_model.EDGES}
+
+
+def trilinear(xs, ys, zs, grid, x, y, z):
+    """grid[i][j][k] at (xs[i], ys[j], zs[k]); clamps outside the grid"""
+    def locate(v, q):
+        if len(v) == 1 or q <= v[0]:
+            return 0, 0.0
+        for i in range(1, len(v)):
+            if q <= v[i]:
+                return i - 1, (q - v[i - 1]) / (v[i] - v[i - 1])
+        return len(v) - 2, 1.0
+    i, fx = locate(xs, x)
+    j, fy = locate(ys, y)
+    k, fz = locate(zs, z)
+    i1, j1, k1 = min(i + 1, len(xs) - 1), min(j + 1, len(ys) - 1), min(k + 1, len(zs) - 1)
+
+    def at(a, b):
+        return grid[a][b][k] * (1 - fz) + grid[a][b][k1] * fz
+    lo = at(i, j) * (1 - fy) + at(i, j1) * fy
+    hi = at(i1, j) * (1 - fy) + at(i1, j1) * fy
+    return lo * (1 - fx) + hi * fx
+
+
+def edge_lifts(lifts, edge, mean):
+    """(mean lift of the edge's downhill corners, of its uphill corners); lifts = FL FR RL RR or None"""
+    if lifts is None:
+        return mean, mean
+    d = dict(zip(CORNERS, lifts))
+    down, up = EDGE_CORNERS[edge]
+    return 0.5 * (d[down[0]] + d[down[1]]), 0.5 * (d[up[0]] + d[up[1]])
+
+
 class Guard(Node):
     def __init__(self):
         super().__init__('stability_guard')
@@ -72,8 +222,8 @@ class Guard(Node):
         self.hy0 = P('half_track_home', 0.238)
         self.h0 = P('cog_height_lift0', 0.1749)
         self.dh = P('cog_height_per_lift', 0.42)
-        self.warn = P('warn_deg', 15.0)
-        self.stop = P('stop_deg', 5.0)
+        self.warn = P('warn_deg', 18.0)   # 11 Dec: body-frame limits are accurate; 18/8 keep the old guard's >= 8 deg real reserve at stop
+        self.stop = P('stop_deg', 8.0)
         self.min_scale = P('min_scale', 0.3)
         self.max_turn = math.radians(P('max_turn_deg', 30.0))
         self.enabled = P('enabled', True)
@@ -82,6 +232,13 @@ class Guard(Node):
         self.grid_h = list(P('limit_lifts', [0.0, 0.02, 0.04, 0.06, 0.08]))
         self.desc_timeout = P('description_timeout', 30.0)
         self.table = None                    # {edge: grid[width][lift]} once computed from the URDF
+        # guardcal: body-frame limits (limit_frame body); 'ground' = the previous behaviour
+        self.frame = P('limit_frame', 'body')                 # body | ground
+        self.kappa = P('lean_kappa', 0.3)
+        self.steer_env = P('steer_envelope', True)
+        self.grid_hu = list(P('limit_lifts_up', [0.0, 0.04, 0.08]))
+        self.lim_off = P('limit_offset_deg', 0.0)
+        self.table_body = None               # {edge: grid[width][lift_down][lift_up]} (body tilt at tip, deg)
         # dynamic limits (load-balancing study), all off by default
         self.entry_cap = P('entry_speed_cap', 0.0)
         self.entry_track = P('entry_track_max', 0.300)
@@ -126,6 +283,15 @@ class Guard(Node):
             self.create_timer(1.0, self.check_description)
         self.get_logger().info(f'limits_source {self.source}: fixed params until the URDF limits are computed'
                                if self.source == 'urdf' else 'limits_source params (fixed 10 Dec values)')
+        if self.frame not in ('body', 'ground'):
+            self.get_logger().warning(f"limit_frame '{self.frame}' unknown: using 'ground'")
+            self.frame = 'ground'
+        if self.frame == 'body' and self.source != 'urdf':
+            self.get_logger().warning("limit_frame body needs limits_source urdf: using 'ground'")
+            self.frame = 'ground'
+        self.get_logger().info(f'limit_frame {self.frame}' + (
+            f' (lean_kappa {self.kappa}, steer_envelope {self.steer_env}, limit_offset_deg {self.lim_off}; '
+            'ground limits until the body table is computed)' if self.frame == 'body' else ''))
 
     # ---------------- limits from the URDF
     def on_description(self, m):
@@ -152,6 +318,28 @@ class Guard(Node):
         except Exception as e:  # noqa: BLE001
             self.get_logger().warning(f'URDF limits failed ({e}); keeping the fixed params')
             self.table = False
+            return
+        if self.frame == 'body':
+            threading.Thread(target=self.build_body, args=(m.data, mimic), daemon=True).start()
+
+    def build_body(self, xml, mimic):
+        """background: body-frame limit table (~600 tip solutions, several s); swapped in when complete"""
+        try:
+            t0 = time.time()
+            mdl = BodyTipModel(xml, mimic)
+            steers = (0.0, math.pi / 2) if self.steer_env else (0.0,)
+            tab = body_table(mdl, self.grid_w, self.grid_h, self.grid_hu, self.kappa, steers, pause=0.002)
+            if self.lim_off:
+                tab = {e: [[[v - self.lim_off for v in r2] for r2 in r1] for r1 in g] for e, g in tab.items()}
+            iw = self.grid_w.index(0.0) if 0.0 in self.grid_w else 0
+            self.table_body = tab
+            self.get_logger().info(
+                f'body-frame limits ready ({time.time() - t0:.1f} s): body tilt deg at tip, uniform lift 0 / max, '
+                'narrow / home / wide: ' + '; '.join(
+                    f'{e} ' + ' '.join(f'{tab[e][i][0][0]:.1f}/{tab[e][i][-1][-1]:.1f}' for i in (0, iw, -1))
+                    for e in tip_model.EDGES))
+        except Exception as e:  # noqa: BLE001
+            self.get_logger().warning(f'body-frame limits failed ({e}); keeping the ground-frame limits')
 
     def check_description(self):
         if self.table is None and (self.get_clock().now() - self.t_start).nanoseconds * 1e-9 > self.desc_timeout:
@@ -235,10 +423,15 @@ class Guard(Node):
         edges = (((1, 0), self.hx, 3.5, '+x'), ((-1, 0), self.hx, 3.5, '-x'), ((0, 1), hy, side_loss, '+y'),
                  ((0, -1), hy, side_loss, '-y'))
         worst = 90.0
+        tb = self.table_body if self.frame == 'body' else None
         for (nx, ny), d, loss, e in edges:
             # tip angle about this edge: gravity's component toward the edge vs the vertical, compared with
-            # the static limit: from the URDF table, else atan(d/h) (rigid) minus the measured compliance loss
-            if self.table:
+            # the static limit: body frame (guardcal) once computed, else from the URDF table, else atan(d/h) (rigid)
+            # minus the measured compliance loss
+            if tb:
+                ld, lu = edge_lifts(self.lifts, e, self.lift)
+                lim = trilinear(self.grid_w, self.grid_h, self.grid_hu, tb[e], self.width, ld, lu)
+            elif self.table:
                 lim = tip_model.bilinear(self.grid_w, self.grid_h, self.table[e], self.width, self.lift)
             else:
                 lim = math.degrees(math.atan2(d, h)) - loss

@@ -9,6 +9,8 @@ test separately, unchanged. Here:
     e_slip_lidar  /odom_slip + /lidar_odom + gyro
     e_slip_vis    /odom_slip + /visual_odom + gyro
     fused         /odom_slip + /lidar_odom + /visual_odom + gyro      (= localization_mode:=fused)
+imu_fusion gets fused_localization.sim_acc_cal(True) (accelerometer calibration, default on; MASQ_IMU_ACCEL_CAL=false
+  turns it off), as the production localization launch does.
 args: depth_topic, extra_params (JSON dict of parameter overrides per node name)
 """
 import json
@@ -34,8 +36,14 @@ def setup(context):
     st = {'use_sim_time': True}
     extra = json.loads(arg('extra_params') or '{}')
     cfg = os.path.join(get_package_share_directory('masqiller_localization'), 'config', 'localization_sources.yaml')
+    # accelerometer calibration as localization.launch.py gives it (fused_localization.sim_acc_cal: URDF chip offsets +
+    # residual, default on, env MASQ_IMU_ACCEL_CAL=false = off). Without it the a/b/c offsets read as tilt in
+    # /imu/attitude_fused (ramp5: pitch +0.72 deg, roll -0.42 deg) even when the env asks for calibration.
+    cal = fused_localization.sim_acc_cal(True)
+    if cal:
+        print('[eval_stack] imu_fusion acc_bias (chip frames, m/s2): ' + ' '.join(f'{b:+.3f}' for b in cal['acc_bias']))
     nodes = [Node(package='masqiller_description', executable='imu_fusion.py', name='imu_fusion', output='screen',
-                  parameters=[cfg, st, extra.get('imu_fusion', {})])]
+                  parameters=[cfg, st, cal, extra.get('imu_fusion', {})])]
     for exe, name in (('slip_odometry.py', 'slip_odometry'), ('lidar_odometry.py', 'lidar_odometry'),
                       ('visual_odometry.py', 'visual_odometry')):
         p = dict(extra.get(name, {}))
