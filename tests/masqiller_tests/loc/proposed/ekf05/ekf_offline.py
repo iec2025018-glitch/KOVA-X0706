@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Offline replay of robot_localization's EKF (ekf_node, two_d_mode) on recorded loc runs, for config studies.
 
-  python3 -B ekf_offline.py <TAG> [--validate] [--study] [--json out.json]
+  python3 -B ekf_offline.py <TAG> [--synthetic] [--validate] [--compare [--json out.json]]
+
+  --validate  replay the configs the run used and print live vs replay metrics for every EKF variant
+  --compare   before/after table: each variant now, + patch 03 (emulated), + patch 05, + both
 
 Re-implements what ekf_node does with our configs (robot_localization 3.x, ekf.cpp / filter_base.cpp / ros_filter.cpp):
   * state in 2D mode: x y yaw vx vy vyaw ax ay (z, roll, pitch, vz, vroll, vpitch, az pinned to 0, as forceTwoD does);
@@ -155,6 +158,32 @@ def current(sources=('slip', 'lidar', 'visual')):
     return dict(odom=[S_[s] for s in sources], imu=dict(topic='/imu/data_fused', bias_sub=0.0, var_scale=1.0))
 
 
+def proposed(sources=('slip', 'lidar', 'visual')):
+    """ekf_fused.yaml with patch 05: /lidar_odom fused as an absolute pose (x, y, yaw; LO publishes it in odom),
+    plus its vx, vy twist as a fallback while the pose is gated out; everything else unchanged."""
+    S_ = {'slip': src('/odom_slip', twist_thr=6.0),
+          'lidar': src('/lidar_odom', twist=('vx', 'vy'), pose=('x', 'y', 'yaw'), twist_thr=4.0, pose_thr=5.0),
+          'visual': src('/visual_odom', twist_thr=4.0)}
+    return dict(odom=[S_[s] for s in sources], imu=dict(topic='/imu/data_fused', bias_sub=0.0, var_scale=1.0))
+
+
+def default_cfg():
+    """masqiller_navigation ekf.yaml (default EKF): /odom twist + /imu/data yaw rate, no gates."""
+    return dict(odom=[src('/odom')], imu=dict(topic='/imu/data', bias_sub=0.0, var_scale=1.0))
+
+
+def boot_bias(inp, gt, topic='/imu/data_fused', margin=0.3):
+    """patch 03 emulation: mean gyro z over the boot rest period (before the ground truth first moves). Patch 03 learns
+    it per unit from the raw a/b/c streams; the mean of the fused stream at rest is the same quantity."""
+    v = np.hypot(np.gradient(gt[:, 1], gt[:, 0]), np.gradient(gt[:, 2], gt[:, 0]))
+    w = np.abs(np.gradient(np.unwrap(gt[:, 6]), gt[:, 0]))
+    moving = gt[(v > 0.02) | (w > 0.02), 0]
+    g = inp[topic]
+    t_move = moving[moving > g[0, 0] + 0.5][0] if len(moving) else g[-1, 0]
+    sel = g[:, 0] < t_move - margin
+    return float(g[sel, 3].mean()), float(g[sel, 0].max() - g[sel, 0].min()) if sel.sum() else 0.0
+
+
 def run(inp, cfg, q=None):
     ev = []
     for s in cfg['odom']:
@@ -198,7 +227,9 @@ def run(inp, cfg, q=None):
 
 def windows(tag):
     gt, pose, tw, info, pats, segs, ws = analyze.load(os.path.join(LOC, 'data', f'{tag}.jsonl'))
-    return gt, pose, analyze.windows(pats, segs)
+    wins = analyze.windows(pats, segs)
+    main = [w for w in wins if w[0] == 'SEG:main'] or [('SEG:main', float(gt[0, 0]), float(gt[-1, 0]))]
+    return gt, pose, main
 
 
 def score(gt, traj, wins, which=('SEG:main',)):
@@ -208,6 +239,55 @@ def score(gt, traj, wins, which=('SEG:main',)):
             m = analyze.metrics(gt, traj, t0, t1)
             out[name] = {k: m[k] for k in ('drift10', 'drift10_max', 'yaw10', 'yaw_end', 'end_m')}
     return out
+
+
+VARIANTS = {'e_slip': ('slip',), 'e_slip_lidar': ('slip', 'lidar'), 'e_slip_vis': ('slip', 'visual'),
+            'fused': ('slip', 'lidar', 'visual')}
+SINGLE = {'/odom': 'wheel odom', '/odom_slip': 'slip odom', '/lidar_odom': 'LO alone', '/visual_odom': 'VO alone'}
+
+
+def compare(tag, inp, gt, pose, wins):
+    """before/after table: live single sources, then each EKF variant now / + patch 03 / + patch 05 / + 03 + 05."""
+    res = {'single': {}, 'ekf': {}}
+    for topic, name in SINGLE.items():
+        if topic in pose and len(pose[topic]) > 20:
+            res['single'][name] = score(gt, pose[topic], wins)['SEG:main']
+    b03, span = boot_bias(inp, gt)
+    res['boot_bias'] = [round(b03, 5), round(span, 2)]
+    have = {k for k, v in inp.items() if len(v)}
+    for var, srcs in VARIANTS.items():
+        if not all({'slip': '/odom_slip', 'lidar': '/lidar_odom', 'visual': '/visual_odom'}[s] in have for s in srcs):
+            continue
+        row = {}
+        for name, mk, b in (('now', current, 0.0), ('p03', current, b03), ('p05', proposed, 0.0), ('p03+p05', proposed, b03)):
+            c = mk(srcs)
+            c['imu']['bias_sub'] = b
+            traj, st = run(inp, c)
+            row[name] = dict(score(gt, traj, wins)['SEG:main'], rejected=st['rejected'])
+        res['ekf'][var] = row
+    if '/odom' in have and '/imu/data' in have:
+        bd, _ = boot_bias(inp, gt, '/imu/data')
+        row = {}
+        for name, b in (('now', 0.0), ('p03', bd)):
+            c = default_cfg()
+            c['imu']['bias_sub'] = b
+            traj, st = run(inp, c)
+            row[name] = score(gt, traj, wins)['SEG:main']
+        res['default_ekf'] = row
+    return res
+
+
+def print_compare(tag, res):
+    print(f"\n{tag}: SEG:main, drift10 m/10m | yaw10 deg | yaw_end deg   (patch 03 emulated: boot-rest gyro mean "
+          f"{res['boot_bias'][0]:+.5f} rad/s over {res['boot_bias'][1]} s)")
+    for k, m in res['single'].items():
+        print(f"  {k:14s} {m['drift10']:6.3f} | {m['yaw10']:5.2f} | {m['yaw_end']:7.2f}")
+    for var, row in res['ekf'].items():
+        print(f"  {var:14s} " + '   '.join(f"{n}: {m['drift10']:6.3f} | {m['yaw10']:5.2f} | {m['yaw_end']:7.2f}"
+                                          for n, m in row.items()))
+    if 'default_ekf' in res:
+        print('  default EKF    ' + '   '.join(f"{n}: {m['drift10']:6.3f} | {m['yaw10']:5.2f} | {m['yaw_end']:7.2f}"
+                                             for n, m in res['default_ekf'].items()))
 
 
 if __name__ == '__main__':
@@ -227,3 +307,12 @@ if __name__ == '__main__':
             a = score(gt, pose[topic], wins)['SEG:main']
             b = score(gt, traj, wins)['SEG:main']
             print(f'{name:13s} live  {a}\n{"":13s} replay {b}  rej {st["rejected"]}')
+        if '/odometry/filtered' in pose and len(inp.get('/odom', [])) and len(inp.get('/imu/data', [])):
+            traj, st = run(inp, default_cfg())
+            print(f"{'default':13s} live  {score(gt, pose['/odometry/filtered'], wins)['SEG:main']}\n{'':13s} replay "
+                  f"{score(gt, traj, wins)['SEG:main']}")
+    if '--compare' in sys.argv:
+        res = compare(tag, inp, gt, pose, wins)
+        print_compare(tag, res)
+        if '--json' in sys.argv:
+            json.dump(res, open(sys.argv[sys.argv.index('--json') + 1], 'w'), indent=1)

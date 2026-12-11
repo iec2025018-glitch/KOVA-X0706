@@ -1,0 +1,119 @@
+{
+ "single": {
+  "wheel odom": {
+   "drift10": 0.046,
+   "drift10_max": 0.1,
+   "yaw10": 0.86,
+   "yaw_end": 2.92,
+   "end_m": 0.145
+  },
+  "slip odom": {
+   "drift10": 0.048,
+   "drift10_max": 0.105,
+   "yaw10": 0.88,
+   "yaw_end": 3.01,
+   "end_m": 0.15
+  },
+  "LO alone": {
+   "drift10": 0.013,
+   "drift10_max": 0.032,
+   "yaw10": 0.04,
+   "yaw_end": 0.05,
+   "end_m": 0.027
+  }
+ },
+ "ekf": {
+  "e_slip": {
+   "now": {
+    "drift10": 0.342,
+    "drift10_max": 0.587,
+    "yaw10": 7.23,
+    "yaw_end": 24.62,
+    "end_m": 0.53,
+    "rejected": {
+     "/odom_slip/tw": 11
+    }
+   },
+   "p03": {
+    "drift10": 0.009,
+    "drift10_max": 0.024,
+    "yaw10": 0.11,
+    "yaw_end": 0.34,
+    "end_m": 0.024,
+    "rejected": {
+     "/odom_slip/tw": 11
+    }
+   },
+   "p05": {
+    "drift10": 0.342,
+    "drift10_max": 0.587,
+    "yaw10": 7.23,
+    "yaw_end": 24.62,
+    "end_m": 0.53,
+    "rejected": {
+     "/odom_slip/tw": 11
+    }
+   },
+   "p03+p05": {
+    "drift10": 0.009,
+    "drift10_max": 0.024,
+    "yaw10": 0.11,
+    "yaw_end": 0.34,
+    "end_m": 0.024,
+    "rejected": {
+     "/odom_slip/tw": 11
+    }
+   }
+  },
+  "e_slip_lidar": {
+   "now": {
+    "drift10": 0.343,
+    "drift10_max": 0.582,
+    "yaw10": 7.17,
+    "yaw_end": 24.44,
+    "end_m": 0.503,
+    "rejected": {
+     "/lidar_odom/tw": 53,
+     "/odom_slip/tw": 11
+    }
+   },
+   "p03": {
+    "drift10": 0.015,
+    "drift10_max": 0.059,
+    "yaw10": 0.13,
+    "yaw_end": 0.38,
+    "end_m": 0.063,
+    "rejected": {
+     "/lidar_odom/tw": 57,
+     "/odom_slip/tw": 11
+    }
+   },
+   "p05": {
+    "drift10": 0.013,
+    "drift10_max": 0.042,
+    "yaw10": 0.05,
+    "yaw_end": 0.04,
+    "end_m": 0.026,
+    "rejected": {
+     "/odom_slip/tw": 11,
+     "/lidar_odom/tw": 2
+    }
+   },
+   "p03+p05": {
+    "drift10": 0.014,
+    "drift10_max": 0.043,
+    "yaw10": 0.04,
+    "yaw_end": 0.04,
+    "end_m": 0.026,
+    "rejected": {
+     "/odom_slip/tw": 11,
+     "/lidar_odom/tw": 2
+    }
+   }
+  }
+ },
+ "boot_bias": [
+  0.00397,
+  4.12
+ ]
+}

@@ -1,0 +1,198 @@
+{
+ "single": {
+  "wheel odom": {
+   "drift10": 0.574,
+   "drift10_max": 0.574,
+   "yaw10": 0.1,
+   "yaw_end": 0.1,
+   "end_m": 0.181
+  },
+  "slip odom": {
+   "drift10": 0.574,
+   "drift10_max": 0.574,
+   "yaw10": 1.19,
+   "yaw_end": 1.19,
+   "end_m": 0.181
+  },
+  "LO alone": {
+   "drift10": 0.106,
+   "drift10_max": 0.106,
+   "yaw10": 0.01,
+   "yaw_end": 0.01,
+   "end_m": 0.033
+  },
+  "VO alone": {
+   "drift10": 8.271,
+   "drift10_max": 8.271,
+   "yaw10": 0.0,
+   "yaw_end": -0.0,
+   "end_m": 0.061
+  }
+ },
+ "ekf": {
+  "e_slip": {
+   "now": {
+    "drift10": 0.718,
+    "drift10_max": 0.718,
+    "yaw10": 60.6,
+    "yaw_end": 60.6,
+    "end_m": 0.226,
+    "rejected": {}
+   },
+   "p03": {
+    "drift10": 0.572,
+    "drift10_max": 0.572,
+    "yaw10": 3.42,
+    "yaw_end": 3.42,
+    "end_m": 0.18,
+    "rejected": {}
+   },
+   "p05": {
+    "drift10": 0.718,
+    "drift10_max": 0.718,
+    "yaw10": 60.6,
+    "yaw_end": 60.6,
+    "end_m": 0.226,
+    "rejected": {}
+   },
+   "p03+p05": {
+    "drift10": 0.572,
+    "drift10_max": 0.572,
+    "yaw10": 3.42,
+    "yaw_end": 3.42,
+    "end_m": 0.18,
+    "rejected": {}
+   }
+  },
+  "e_slip_lidar": {
+   "now": {
+    "drift10": 0.598,
+    "drift10_max": 0.598,
+    "yaw10": 60.04,
+    "yaw_end": 60.04,
+    "end_m": 0.188,
+    "rejected": {}
+   },
+   "p03": {
+    "drift10": 0.125,
+    "drift10_max": 0.125,
+    "yaw10": 3.4,
+    "yaw_end": 3.4,
+    "end_m": 0.039,
+    "rejected": {}
+   },
+   "p05": {
+    "drift10": 0.102,
+    "drift10_max": 0.102,
+    "yaw10": 0.0,
+    "yaw_end": -0.0,
+    "end_m": 0.032,
+    "rejected": {}
+   },
+   "p03+p05": {
+    "drift10": 0.102,
+    "drift10_max": 0.102,
+    "yaw10": 0.01,
+    "yaw_end": -0.01,
+    "end_m": 0.032,
+    "rejected": {}
+   }
+  },
+  "e_slip_vis": {
+   "now": {
+    "drift10": 0.715,
+    "drift10_max": 0.715,
+    "yaw10": 60.58,
+    "yaw_end": 60.58,
+    "end_m": 0.225,
+    "rejected": {
+     "/visual_odom/tw": 2
+    }
+   },
+   "p03": {
+    "drift10": 0.57,
+    "drift10_max": 0.57,
+    "yaw10": 3.41,
+    "yaw_end": 3.41,
+    "end_m": 0.179,
+    "rejected": {}
+   },
+   "p05": {
+    "drift10": 0.715,
+    "drift10_max": 0.715,
+    "yaw10": 60.58,
+    "yaw_end": 60.58,
+    "end_m": 0.225,
+    "rejected": {
+     "/visual_odom/tw": 2
+    }
+   },
+   "p03+p05": {
+    "drift10": 0.57,
+    "drift10_max": 0.57,
+    "yaw10": 3.41,
+    "yaw_end": 3.41,
+    "end_m": 0.179,
+    "rejected": {}
+   }
+  },
+  "fused": {
+   "now": {
+    "drift10": 0.596,
+    "drift10_max": 0.596,
+    "yaw10": 60.02,
+    "yaw_end": 60.02,
+    "end_m": 0.188,
+    "rejected": {
+     "/visual_odom/tw": 2
+    }
+   },
+   "p03": {
+    "drift10": 0.124,
+    "drift10_max": 0.124,
+    "yaw10": 3.4,
+    "yaw_end": 3.4,
+    "end_m": 0.039,
+    "rejected": {}
+   },
+   "p05": {
+    "drift10": 0.102,
+    "drift10_max": 0.102,
+    "yaw10": 0.0,
+    "yaw_end": -0.0,
+    "end_m": 0.032,
+    "rejected": {
+     "/visual_odom/tw": 2
+    }
+   },
+   "p03+p05": {
+    "drift10": 0.102,
+    "drift10_max": 0.102,
+    "yaw10": 0.01,
+    "yaw_end": -0.01,
+    "end_m": 0.032,
+    "rejected": {}
+   }
+  }
+ },
+ "boot_bias": [
+  0.00378,
+  4.25
+ ],
+ "default_ekf": {
+  "now": {
+   "drift10": 2.898,
+   "drift10_max": 2.898,
+   "yaw10": 59.93,
+   "yaw_end": -59.93,
+   "end_m": 0.912
+  },
+  "p03": {
+   "drift10": 0.574,
+   "drift10_max": 0.574,
+   "yaw10": 1.02,
+   "yaw_end": -1.02,
+   "end_m": 0.181
+  }
+ }
+}

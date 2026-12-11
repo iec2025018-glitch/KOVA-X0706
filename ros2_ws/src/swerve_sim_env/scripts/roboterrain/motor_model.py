@@ -199,7 +199,11 @@ class Motor:
     def _power_heat(self, dt, w_meas, Rm, R, Ko):
         """battery-side power of self.i at the wheel's real speed, winding heating"""
         c = self.c
-        p = (Ko * w_meas + self.i * R) * self.i              # electrical power into motor + driver
+        # electrical power at the bridge = battery power x eta_d (duty * V * i): the terminal voltage Ko w + i R (R
+        # includes the driver resistance) plus the fixed driver / brush drop in the current's direction (11 Dec,
+        # bms audit: the drop was left out, i.e. L298N battery draw ~1.9 V x |I| low; 0 for the vnh5019 preset and the
+        # datasheet variants, so the default model is unchanged)
+        p = (Ko * w_meas + self.i * R) * self.i + (self.drop + self.vb) * abs(self.i)
         eta_d = c.get('driver_efficiency', 0.95)
         self.p_batt = p / eta_d if p > 0 else (p * eta_d if c.get('regen', False) else 0.0)
         self.p_cu = self.i ** 2 * Rm
@@ -352,6 +356,7 @@ class MotorModel(Node):
         self.bat = Battery(cfg['battery']); self.chem = cfg['battery'].get('chemistry', 'li-ion')
         self.W = c['wheel_joints']; self.ST = c['steer_joints']; self.LI = c['lift_joints']; self.WI = c['width_joints']
         self.req = None; self.js = {}; self.t_prev = None; self.k = 0
+        self.warned_low = self.warned_cut = False     # one-time battery warnings (warn_battery)
         self.loads = dict(wheels=0.0, servos=0.0, lifts=0.0, electronics=0.0)
         self.pub = self.create_publisher(Float64MultiArray, '/wheel_controller/motor', 10)
         self.pub_b = self.create_publisher(BatteryState, '/battery_state', 10)
@@ -595,8 +600,33 @@ class MotorModel(Node):
         if self.bat.cut: p_w = p_servo = p_lift = p_el = 0.0
         self.loads = dict(wheels=p_w / vb, servos=p_servo / vb, lifts=p_lift / vb, electronics=p_el / vb)
         self.bat.step(dt, sum(self.loads.values()))
+        self.warn_battery(now, out)
         self.k += 1
         if self.k % self.diag_every == 0: self.publish_diag(now, out)
+
+    def warn_battery(self, now, out):
+        """One-time log warnings (11 Dec, bms audit): the pack first under its cut-off (LV: cutoff_v_per_cell, or SoC
+        0) and the BMS latch cutting every motor for the rest of the run. Before this a cut showed only as bms_cut in
+        /motor_model/state, and a dead drive looked like a planner / terrain failure."""
+        b = self.bat
+        if (b.t_low > 0 or b.cut) and not self.warned_low:
+            self.warned_low = True
+            self.get_logger().warning(f'battery LV: pack {b.v:.2f} V < cut-off '
+                                      f'{b.ns * b.b.get("cutoff_v_per_cell", 2.8):.2f} V (or SoC 0); '
+                                      f'BMS latches in {b.b.get("cutoff_delay_s", 1.0):.1f} s if it stays. '
+                                      + self.battery_snapshot(now, out))
+        if b.cut and not self.warned_cut:
+            self.warned_cut = True
+            self.get_logger().warning('BMS CUT latched: every motor / load at 0 V for the rest of the run. '
+                                      + self.battery_snapshot(now, out))
+
+    def battery_snapshot(self, now, out):
+        b = self.bat
+        return (f't={now:.2f} V={b.v:.2f} I={b.i:.2f} A soc={b.soc:.3f} '
+                f'loads_a={json.dumps({k: round(v, 2) for k, v in self.loads.items()})} '
+                f'w_meas={[round(self.g(w)[0], 2) for w in self.W]} req={[round(v, 2) for v in (self.req or [])]} '
+                f'cmd={[round(v, 2) for v in (out or [])]} i_motor={[round(m.i, 2) for m in self.m]} '
+                f'p_batt_w={[round(m.p_batt, 1) for m in self.m]} board_mode={self.bm_now}')
 
     def publish_diag(self, now, out):
         b = self.bat; bs = BatteryState()

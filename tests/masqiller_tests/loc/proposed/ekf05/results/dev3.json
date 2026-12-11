@@ -1,0 +1,212 @@
+{
+ "single": {
+  "wheel odom": {
+   "drift10": 0.053,
+   "drift10_max": 0.124,
+   "yaw10": 0.96,
+   "yaw_end": 3.53,
+   "end_m": 0.189
+  },
+  "slip odom": {
+   "drift10": 0.056,
+   "drift10_max": 0.135,
+   "yaw10": 1.02,
+   "yaw_end": 3.73,
+   "end_m": 0.2
+  },
+  "LO alone": {
+   "drift10": 0.011,
+   "drift10_max": 0.025,
+   "yaw10": 0.04,
+   "yaw_end": -0.01,
+   "end_m": 0.032
+  },
+  "VO alone": {
+   "drift10": 0.037,
+   "drift10_max": 0.062,
+   "yaw10": 0.26,
+   "yaw_end": -0.52,
+   "end_m": 0.035
+  }
+ },
+ "ekf": {
+  "e_slip": {
+   "now": {
+    "drift10": 0.337,
+    "drift10_max": 0.577,
+    "yaw10": 7.16,
+    "yaw_end": 24.45,
+    "end_m": 0.517,
+    "rejected": {}
+   },
+   "p03": {
+    "drift10": 0.029,
+    "drift10_max": 0.065,
+    "yaw10": 0.61,
+    "yaw_end": 2.09,
+    "end_m": 0.044,
+    "rejected": {}
+   },
+   "p05": {
+    "drift10": 0.337,
+    "drift10_max": 0.577,
+    "yaw10": 7.16,
+    "yaw_end": 24.45,
+    "end_m": 0.517,
+    "rejected": {}
+   },
+   "p03+p05": {
+    "drift10": 0.029,
+    "drift10_max": 0.065,
+    "yaw10": 0.61,
+    "yaw_end": 2.09,
+    "end_m": 0.044,
+    "rejected": {}
+   }
+  },
+  "e_slip_lidar": {
+   "now": {
+    "drift10": 0.333,
+    "drift10_max": 0.572,
+    "yaw10": 7.1,
+    "yaw_end": 24.28,
+    "end_m": 0.501,
+    "rejected": {
+     "/lidar_odom/tw": 58
+    }
+   },
+   "p03": {
+    "drift10": 0.03,
+    "drift10_max": 0.071,
+    "yaw10": 0.61,
+    "yaw_end": 2.11,
+    "end_m": 0.056,
+    "rejected": {
+     "/lidar_odom/tw": 58
+    }
+   },
+   "p05": {
+    "drift10": 0.011,
+    "drift10_max": 0.026,
+    "yaw10": 0.04,
+    "yaw_end": 0.01,
+    "end_m": 0.028,
+    "rejected": {}
+   },
+   "p03+p05": {
+    "drift10": 0.011,
+    "drift10_max": 0.026,
+    "yaw10": 0.05,
+    "yaw_end": -0.0,
+    "end_m": 0.028,
+    "rejected": {}
+   }
+  },
+  "e_slip_vis": {
+   "now": {
+    "drift10": 0.323,
+    "drift10_max": 0.535,
+    "yaw10": 7.15,
+    "yaw_end": 24.41,
+    "end_m": 0.542,
+    "rejected": {
+     "/visual_odom/tw": 40
+    }
+   },
+   "p03": {
+    "drift10": 0.042,
+    "drift10_max": 0.1,
+    "yaw10": 0.61,
+    "yaw_end": 2.09,
+    "end_m": 0.069,
+    "rejected": {
+     "/visual_odom/tw": 40
+    }
+   },
+   "p05": {
+    "drift10": 0.323,
+    "drift10_max": 0.535,
+    "yaw10": 7.15,
+    "yaw_end": 24.41,
+    "end_m": 0.542,
+    "rejected": {
+     "/visual_odom/tw": 40
+    }
+   },
+   "p03+p05": {
+    "drift10": 0.042,
+    "drift10_max": 0.1,
+    "yaw10": 0.61,
+    "yaw_end": 2.09,
+    "end_m": 0.069,
+    "rejected": {
+     "/visual_odom/tw": 40
+    }
+   }
+  },
+  "fused": {
+   "now": {
+    "drift10": 0.322,
+    "drift10_max": 0.534,
+    "yaw10": 7.09,
+    "yaw_end": 24.24,
+    "end_m": 0.541,
+    "rejected": {
+     "/visual_odom/tw": 41,
+     "/lidar_odom/tw": 59
+    }
+   },
+   "p03": {
+    "drift10": 0.041,
+    "drift10_max": 0.101,
+    "yaw10": 0.61,
+    "yaw_end": 2.11,
+    "end_m": 0.082,
+    "rejected": {
+     "/visual_odom/tw": 41,
+     "/lidar_odom/tw": 58
+    }
+   },
+   "p05": {
+    "drift10": 0.011,
+    "drift10_max": 0.025,
+    "yaw10": 0.04,
+    "yaw_end": 0.01,
+    "end_m": 0.028,
+    "rejected": {
+     "/visual_odom/tw": 41
+    }
+   },
+   "p03+p05": {
+    "drift10": 0.011,
+    "drift10_max": 0.026,
+    "yaw10": 0.05,
+    "yaw_end": -0.0,
+    "end_m": 0.028,
+    "rejected": {
+     "/visual_odom/tw": 41
+    }
+   }
+  }
+ },
+ "boot_bias": [
+  0.00369,
+  4.05
+ ],
+ "default_ekf": {
+  "now": {
+   "drift10": 1.34,
+   "drift10_max": 2.271,
+   "yaw10": 28.93,
+   "yaw_end": 98.85,
+   "end_m": 1.667
+  },
+  "p03": {
+   "drift10": 0.009,
+   "drift10_max": 0.018,
+   "yaw10": 0.09,
+   "yaw_end": 0.08,
+   "end_m": 0.014
+  }
+ }
+}

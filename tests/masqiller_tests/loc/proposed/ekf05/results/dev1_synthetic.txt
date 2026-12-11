@@ -1,0 +1,15 @@
+e_slip        live  {'drift10': 0.335, 'drift10_max': 0.575, 'yaw10': 7.13, 'yaw_end': 24.39, 'end_m': 0.517}
+              replay {'drift10': 0.342, 'drift10_max': 0.587, 'yaw10': 7.23, 'yaw_end': 24.62, 'end_m': 0.53}  rej {'/odom_slip/tw': 11}
+e_slip_lidar  live  {'drift10': 0.338, 'drift10_max': 0.58, 'yaw10': 7.08, 'yaw_end': 24.22, 'end_m': 0.478}
+              replay {'drift10': 0.343, 'drift10_max': 0.582, 'yaw10': 7.17, 'yaw_end': 24.44, 'end_m': 0.503}  rej {'/lidar_odom/tw': 53, '/odom_slip/tw': 11}
+e_slip_vis    live  {'drift10': 0.335, 'drift10_max': 0.576, 'yaw10': 7.13, 'yaw_end': 24.37, 'end_m': 0.517}
+              replay {'drift10': 0.342, 'drift10_max': 0.587, 'yaw10': 7.23, 'yaw_end': 24.62, 'end_m': 0.53}  rej {'/odom_slip/tw': 11}
+fused         live  {'drift10': 0.339, 'drift10_max': 0.575, 'yaw10': 7.08, 'yaw_end': 24.2, 'end_m': 0.478}
+              replay {'drift10': 0.343, 'drift10_max': 0.582, 'yaw10': 7.17, 'yaw_end': 24.44, 'end_m': 0.503}  rej {'/lidar_odom/tw': 53, '/odom_slip/tw': 11}
+
+dev1: SEG:main, drift10 m/10m | yaw10 deg | yaw_end deg   (patch 03 emulated: boot-rest gyro mean +0.00397 rad/s over 4.12 s)
+  wheel odom      0.046 |  0.86 |    2.92
+  slip odom       0.048 |  0.88 |    3.01
+  LO alone        0.013 |  0.04 |    0.05
+  e_slip         now:  0.342 |  7.23 |   24.62   p03:  0.009 |  0.11 |    0.34   p05:  0.342 |  7.23 |   24.62   p03+p05:  0.009 |  0.11 |    0.34
+  e_slip_lidar   now:  0.343 |  7.17 |   24.44   p03:  0.015 |  0.13 |    0.38   p05:  0.013 |  0.05 |    0.04   p03+p05:  0.014 |  0.04 |    0.04

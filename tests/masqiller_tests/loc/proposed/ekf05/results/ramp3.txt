@@ -1,0 +1,21 @@
+e_slip        live  {'drift10': 0.709, 'drift10_max': 0.709, 'yaw10': 68.34, 'yaw_end': 68.34, 'end_m': 0.223}
+              replay {'drift10': 0.709, 'drift10_max': 0.709, 'yaw10': 68.35, 'yaw_end': 68.35, 'end_m': 0.223}  rej {}
+e_slip_lidar  live  {'drift10': 0.642, 'drift10_max': 0.642, 'yaw10': 67.66, 'yaw_end': 67.66, 'end_m': 0.202}
+              replay {'drift10': 0.642, 'drift10_max': 0.642, 'yaw10': 67.67, 'yaw_end': 67.67, 'end_m': 0.202}  rej {}
+e_slip_vis    live  {'drift10': 1.163, 'drift10_max': 1.163, 'yaw10': 68.21, 'yaw_end': 68.21, 'end_m': 0.366}
+              replay {'drift10': 1.164, 'drift10_max': 1.164, 'yaw10': 68.22, 'yaw_end': 68.22, 'end_m': 0.366}  rej {}
+fused         live  {'drift10': 1.259, 'drift10_max': 1.259, 'yaw10': 67.53, 'yaw_end': 67.53, 'end_m': 0.396}
+              replay {'drift10': 1.259, 'drift10_max': 1.259, 'yaw10': 67.54, 'yaw_end': 67.54, 'end_m': 0.397}  rej {}
+default       live  {'drift10': 2.342, 'drift10_max': 2.342, 'yaw10': 0.3, 'yaw_end': 0.3, 'end_m': 0.737}
+              replay {'drift10': 2.512, 'drift10_max': 2.512, 'yaw10': 0.78, 'yaw_end': -0.78, 'end_m': 0.791}
+
+ramp3: SEG:main, drift10 m/10m | yaw10 deg | yaw_end deg   (patch 03 emulated: boot-rest gyro mean +0.00374 rad/s over 3.7 s)
+  wheel odom      0.579 |  0.10 |    0.10
+  slip odom       0.579 |  1.38 |    1.38
+  LO alone        0.091 |  0.03 |    0.03
+  VO alone        0.033 |  0.16 |   -0.16
+  e_slip         now:  0.709 | 68.35 |   68.35   p03:  0.577 |  4.67 |    4.67   p05:  0.709 | 68.35 |   68.35   p03+p05:  0.577 |  4.67 |    4.67
+  e_slip_lidar   now:  0.642 | 67.67 |   67.67   p03:  0.160 |  4.60 |    4.60   p05:  0.090 |  0.03 |    0.03   p03+p05:  0.090 |  0.02 |    0.02
+  e_slip_vis     now:  1.164 | 68.22 |   68.22   p03:  0.116 |  4.66 |    4.66   p05:  1.164 | 68.22 |   68.22   p03+p05:  0.116 |  4.66 |    4.66
+  fused          now:  1.259 | 67.54 |   67.54   p03:  0.122 |  4.59 |    4.59   p05:  0.090 |  0.03 |    0.03   p03+p05:  0.090 |  0.02 |    0.02
+  default EKF    now:  2.512 |  0.78 |   -0.78   p03:  0.579 |  2.59 |   -2.59
