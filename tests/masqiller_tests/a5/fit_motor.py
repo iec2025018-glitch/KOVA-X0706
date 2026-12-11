@@ -568,7 +568,10 @@ def hardware_handoff(o):
     return '\n'.join(s)
 
 
-def max_slope_deg(o_or_var, mass=15.4, r=0.040, v_batt=12.0, r_drv=0.05, drop=0.0, ilim=12.0):
+ROBOT_MASS_KG = 15.587   # URDF + electronics, large 5000 mAh pack (was 15.4 with the 2200 mAh pack)
+
+
+def max_slope_deg(o_or_var, mass=ROBOT_MASS_KG, r=0.040, v_batt=12.0, r_drv=0.05, drop=0.0, ilim=12.0):
     """Hand value: steepest slope the four motors can hold (stall torque at the battery voltage, VNH5019 defaults)."""
     if 'R' in o_or_var:
         R = o_or_var['R']['value']; Ko = o_or_var['Ko']['value']; I0 = o_or_var['I0']['value']; eta = o_or_var['_eta_used']['value']
@@ -637,7 +640,7 @@ if __name__ == '__main__':
         print(f'  {a.name}: {_flow(v)}')
         print(hardware_handoff(o))
         ms, ts = max_slope_deg(o)
-        print(f'# hand check: 4-wheel stall holds {ms:.1f} deg (stall {ts:.3f} N m per wheel at 12.0 V, VNH5019, 15.4 kg)')
+        print(f'# hand check: 4-wheel stall holds {ms:.1f} deg (stall {ts:.3f} N m per wheel at 12.0 V, VNH5019, {ROBOT_MASS_KG} kg)')
         if a.write:
             write_variant(a.write, v, a.name, a.activate); print(f'written to {a.write} (variant {a.name}{", active" if a.activate else ""})')
         sys.exit(0)

@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, 'results')
 ZONES = yaml.safe_load(open(os.path.join(HERE, 'soil_zones.yaml')))
 BEDS = {z['name']: z for z in ZONES['zones']}
-WT = (14.96 + 0.42) * tm.G
+WT = (14.96 + 0.42) * tm.G     # runs before 11 Dec (battery small); newer results carry mass_kg (soil_tests.py)
 
 
 def soil_obj(name):
@@ -33,6 +33,8 @@ def main(tags):
     import matplotlib.pyplot as plt
     runs = {t: json.load(open(os.path.join(RES, f'results_{t}.json'))) for t in tags}
     main_run = runs[tags[0]]
+    global WT
+    WT = float(main_run.get('mass_kg', WT / tm.G)) * tm.G
     summ = {}
     dp = main_run['tests'].get('dp', {})
     if dp:

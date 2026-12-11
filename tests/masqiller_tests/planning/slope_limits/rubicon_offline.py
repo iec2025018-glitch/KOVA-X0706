@@ -162,7 +162,7 @@ def main():
     print('goal slopes (deg):', ' '.join(f'{S[rc(g)]:.1f}' for g in GOALS))
     rows = []
     for name, tag in (('jgb37_520_12v_330rpm', 'eta0.297'), ('jgb37_520_12v_330rpm_eta06', 'eta0.6')):
-        L = msl.limits(msl.constants(var[name]), 15.38, 0.04, 11.1, 0.05, 0.015, 0.3, 0.1, 60.0)
+        L = msl.limits(msl.constants(var[name]), msl.ROBOT_MASS_KG, 0.04, 11.1, 0.05, 0.015, 0.3, 0.1, 60.0)
         V2 = msl.limits_v2(L)
         up = L['climb']
         models = {

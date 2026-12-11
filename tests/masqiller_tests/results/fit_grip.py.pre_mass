@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Tyre / ground grip sysid: static and kinetic mu per surface (luggage-scale pull), rolling resistance, optional
+slip-ratio curve (drawbar pull) and tilt-board mu.
+
+  python3 fit_grip.py DIR            # fits every surface found in DIR/grip_pull.csv (+ drawbar.csv, grip_tilt.csv)
+  python3 fit_grip.py --selftest     # synthetic field day, Monte-Carlo coverage
+
+Files (PROCEDURES.md section 4; templates in sysid/templates):
+  grip_pull.csv   surface, test, force_kg [, accel_mps2]
+                  test = static  (wheels locked, luggage-scale PEAK when the robot starts to slide)
+                         kinetic (wheels locked, steady reading while sliding slowly; accel_mps2 if not steady)
+                         rolling (wheels free, drivetrain disengaged / coast, steady slow tow)
+                         lateral (modules steered 90 deg, pull along the axles: lateral static mu)
+                  meta: robot_mass_kg, robot_mass_sigma_kg, scale_gain_sigma (after the water-bottle check)
+  drawbar.csv     surface, pull_kg, body_speed_mps, wheel_speed_rads   (robot drives against the scale + bungee)
+                  meta: wheel_radius_m
+  grip_tilt.csv   surface, slide_angle_deg   (board tilt test, wheels locked)
+Sim mapping (grip_presets.yaml / masq_grip.py): mu = mu2 = Coulomb mu of the wheel contact (DART: static = kinetic),
+slip_longitudinal c: s = c Fx/Fz until Fx/Fz = mu. The exporter uses the drawbar mu (traction limit) if measured,
+else the static pull mu; the kinetic mu and the rolling resistance are reported (the sim has no rolling resistance).
+"""
+import argparse, math, os, sys
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from sysid_core import linfit, read_csv, write_csv, vs, save_result, fmt, coverage, wmean, report, G
+
+R_WHEEL = 0.040
+
+
+def _mu(F_kg, W_kg, sW, sg, acc=None, mass=None):
+    """mean force / weight, with scatter, robot-weight and scale-gain uncertainty."""
+    F = np.asarray(F_kg, float)
+    if acc is not None and np.any(np.isfinite(acc)):
+        a = np.asarray(acc, float); r = linfit(np.c_[np.ones(len(F)), a], F * G)
+        m0, s0 = r['p'][0] / G, r['se'][0] / G                      # force at zero acceleration
+    else:
+        m0, s0 = wmean(F) if len(F) > 1 else (float(F[0]), 0.02 + 0.01 * float(F[0]))
+    mu = m0 / W_kg
+    return vs(mu, mu * math.sqrt((s0 / m0) ** 2 + (sW / W_kg) ** 2 + sg ** 2), '', f'n={len(F)}')
+
+
+def fit_pull(c, meta):
+    W = float(meta.get('robot_mass_kg', 15.4)); sW = float(meta.get('robot_mass_sigma_kg', 0.05)); sg = float(meta.get('scale_gain_sigma', 0.01))
+    surf = np.array(c['surface']); test = np.array(c['test']); F = np.asarray(c['force_kg'])
+    acc = np.asarray(c['accel_mps2']) if 'accel_mps2' in c else None
+    out = {}
+    for s in dict.fromkeys(surf):
+        d = {}
+        for t, key in (('static', 'mu_static'), ('kinetic', 'mu_kinetic'), ('rolling', 'c_rr'), ('lateral', 'mu_lateral')):
+            m = (surf == s) & (test == t)
+            if m.any():
+                d[key] = _mu(F[m], W, sW, sg, acc[m] if (acc is not None and t == 'kinetic') else None)
+        out[s] = d
+    return out
+
+
+def fit_drawbar(c, meta):
+    r_w = float(meta.get('wheel_radius_m', R_WHEEL)); W = float(meta.get('robot_mass_kg', 15.4))
+    surf = np.array(c['surface']); out = {}
+    for s in dict.fromkeys(surf):
+        m = surf == s
+        k = np.asarray(c['pull_kg'])[m] / W; v = np.asarray(c['body_speed_mps'])[m]; w = np.asarray(c['wheel_speed_rads'])[m]
+        slip = 1 - v / (w * r_w)
+        held = v > 0.02                                   # still moving forward against the pull
+        kmax = k[held].max() if held.any() else 0.0
+        lost = k[~held & (k > kmax)]
+        if len(lost):                                    # traction limit between the last held and the first lost step
+            hi = lost.min(); mu = (kmax + hi) / 2; smu = (hi - kmax) / math.sqrt(12)
+        else:
+            mu, smu = kmax, 0.05 * kmax                  # never lost: a lower bound (motor/torque limited)
+        lin = held & (k <= 0.8 * mu)
+        # slip at zero pull (rolling radius / sensor offset) is a free intercept: s = s0 + c k
+        rr = linfit(np.c_[k[lin], np.ones(lin.sum())], slip[lin]) if lin.sum() >= 3 else None
+        s0 = float(rr['p'][1]) if rr else 0.0
+        out[s] = dict(mu_drawbar=vs(mu, smu, '', 'DP_max / W (bracketed by the last held / first lost pull)' + ('' if len(lost) else '; LOWER BOUND')),
+                      slip_longitudinal=vs(rr['p'][0], rr['se'][0], '', 's = c DP/W below 0.8 mu') if rr else None,
+                      slip_zero_pull=round(s0, 4), rows=[dict(dp_w=round(float(a), 3), slip=round(float(b), 4), held=bool(h)) for a, b, h in zip(k, slip, held)])
+    return out
+
+
+def fit_tilt(c):
+    surf = np.array(c['surface']); a = np.radians(np.asarray(c['slide_angle_deg'])); out = {}
+    for s in dict.fromkeys(surf):
+        m = surf == s; mu = np.tan(a[m]); mm, sm = wmean(mu) if m.sum() > 1 else (float(mu[0]), 0.03)
+        out[s] = dict(mu_tilt=vs(mm, max(sm, 0.01), '', f'tan(slide angle), n={int(m.sum())}'))
+    return out
+
+
+def fit_dir(d, verbose=True):
+    res = {}
+    p = os.path.join(d, 'grip_pull.csv')
+    if os.path.exists(p):
+        for s, v in fit_pull(*read_csv(p)).items(): res.setdefault(s, {}).update(v)
+    p = os.path.join(d, 'drawbar.csv')
+    if os.path.exists(p):
+        for s, v in fit_drawbar(*read_csv(p)).items(): res.setdefault(s, {}).update(v)
+    p = os.path.join(d, 'grip_tilt.csv')
+    if os.path.exists(p):
+        for s, v in fit_tilt(read_csv(p)[0]).items(): res.setdefault(s, {}).update(v)
+    if verbose:
+        for s, v in res.items():
+            report(f'grip: {s}', {k: x for k, x in v.items() if isinstance(x, dict)})
+    return res
+
+
+# ---------------------------------------------------------------- synthetic field day
+TRUTH = dict(asphalt=dict(mus=0.78, muk=0.70, crr=0.015, c=0.12), grass=dict(mus=0.42, muk=0.37, crr=0.08, c=0.6),
+             packed_dirt=dict(mus=0.58, muk=0.52, crr=0.03, c=0.40))
+
+
+def synth(seed=0, outdir=None, W=15.4):
+    rng = np.random.default_rng(seed); g_sys = 1 + rng.normal(0, 0.01); W_meas = W + rng.normal(0, 0.03)
+    scale = lambda kg: round(kg * g_sys + rng.normal(0, 0.02 + 0.01 * kg), 2)       # human pull: ~1 % + 20 g
+    pull = dict(surface=[], test=[], force_kg=[])
+    for s, t in TRUTH.items():
+        for test, mu, n in (('static', t['mus'], 5), ('kinetic', t['muk'], 5), ('rolling', t['crr'], 5)):
+            for _ in range(n):
+                pull['surface'].append(s); pull['test'].append(test)
+                pull['force_kg'].append(scale(W * mu * (1 + rng.normal(0, 0.03))))     # surface patch variation 3 %
+    db = dict(surface=[], pull_kg=[], body_speed_mps=[], wheel_speed_rads=[])
+    for s, t in TRUTH.items():
+        for k in np.arange(0, 1.0, 0.05):
+            w = 7.5; mu = t['muk'] if False else t['mus']
+            if k < mu:
+                sl = t['c'] * k; v = w * R_WHEEL * (1 - sl) * (1 + rng.normal(0, 0.02))   # tape marks + video: 2 %
+            else:
+                v = -0.05
+            db['surface'].append(s); db['pull_kg'].append(scale(k * W)); db['body_speed_mps'].append(v); db['wheel_speed_rads'].append(w * (1 + rng.normal(0, 0.005)))
+            if k >= mu: break
+    meta = dict(robot_mass_kg=round(W_meas, 3), robot_mass_sigma_kg=0.03, scale_gain_sigma=0.01, wheel_radius_m=R_WHEEL)
+    if outdir:
+        write_csv(os.path.join(outdir, 'grip_pull.csv'), pull, meta, 'synthetic'); write_csv(os.path.join(outdir, 'drawbar.csv'), db, meta, 'synthetic')
+    return (pull, meta), (db, meta)
+
+
+def selftest(n_mc=200, verbose=True):
+    keys = [('mu_static', 'mus'), ('mu_kinetic', 'muk'), ('c_rr', 'crr'), ('mu_drawbar', 'mus'), ('slip_longitudinal', 'c')]
+    E = {(s, k): [] for s in TRUTH for k, _ in keys}; S = {(s, k): [] for s in TRUTH for k, _ in keys}
+    first = None
+    for sd in range(n_mc + 1):
+        (p, m), (db, m2) = synth(sd)
+        r = fit_pull(p, m)
+        for s, v in fit_drawbar(db, m2).items(): r[s].update(v)
+        if sd == 0: first = r; continue
+        for s in TRUTH:
+            for k, _ in keys:
+                E[(s, k)].append(r[s][k]['value']); S[(s, k)].append(r[s][k]['sigma'])
+    rows = []
+    for s, t in TRUTH.items():
+        for k, tk in keys:
+            e, sg = first[s][k]['value'], first[s][k]['sigma']; c1, c2 = coverage(t[tk], E[(s, k)], S[(s, k)])
+            rows.append(dict(param=f'{s} {k}', truth=t[tk], est=e, sigma=sg, z=(e - t[tk]) / sg, cov1=c1, cov2=c2))
+    if verbose:
+        for r in rows: print(f"{r['param']:30s} truth {r['truth']:7.4g}  est {fmt(r['est'], r['sigma']):>18s}  z {r['z']:5.2f}  cov {r['cov1']:.2f}/{r['cov2']:.2f}")
+    return dict(ok=all(abs(r['z']) < 2.5 and r['cov2'] >= 0.85 for r in rows), rows=rows)
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('dir', nargs='?'); ap.add_argument('--selftest', action='store_true'); ap.add_argument('--save', default='grip_fit')
+    a = ap.parse_args()
+    if a.selftest or not a.dir:
+        r = selftest(); save_result('grip_selftest', r); print('SELFTEST', 'PASS' if r['ok'] else 'FAIL'); sys.exit(0 if r['ok'] else 1)
+    print('saved', save_result(a.save, fit_dir(a.dir)))

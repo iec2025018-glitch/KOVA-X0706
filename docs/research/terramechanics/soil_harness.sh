@@ -9,7 +9,7 @@ SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 DOM=24; TAG=${TAG:?set TAG}; PART=soil_$TAG; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART
 export GZ_IP=${GZ_IP:-127.0.0.1} ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}   # survive Wi-Fi drops
-export MASQILLER_ELECTRONICS=true          # + 0.42 kg electronics (URDF option)
+export MASQILLER_ELECTRONICS=true          # + electronics (URDF option): 0.42 kg battery small / 0.63 kg large (MASQILLER_BATTERY)
 MINMEM=${MINMEM:-7500}
 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh $MINMEM || exit 1   # shared machine-wide launch gate
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env

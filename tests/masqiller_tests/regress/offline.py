@@ -332,7 +332,9 @@ def sec_xacro():
     share = os.path.join(WS_SRC, 'masqiller_description')
     xa = os.path.join(share, 'urdf', 'masqiller.urdf.xacro')
     configs = {'v1': ['sensor_mount:=v1'], 'v2': ['sensor_mount:=v2'],
-               'v2_electronics': ['sensor_mount:=v2', 'electronics:=true']}
+               # battery pinned: the 15.377 kg baseline is the 2200 mAh pack; the bundle makes large (15.587) the
+               # default, which bundle/checks/check_battery.py covers. Both xacros accept battery:=small.
+               'v2_electronics': ['sensor_mount:=v2', 'electronics:=true', 'battery:=small']}
     for name, args in configs.items():
         pre = f'offline.xacro.{name}.'
         p = subprocess.run(['xacro', xa, 'sim:=true'] + args, capture_output=True, text=True, timeout=120)

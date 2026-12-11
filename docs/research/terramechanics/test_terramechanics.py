@@ -17,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def test_masqiller_load():
-    assert W == pytest.approx((14.96 + 0.42) * 9.80665 / 4)
+    # explicit extra_kg: the default follows MASQILLER_BATTERY once followup.patch makes it battery-aware
+    assert tm.masqiller_load(0.42) == pytest.approx((14.96 + 0.42) * 9.80665 / 4)
 
 
 def test_shear_limits():

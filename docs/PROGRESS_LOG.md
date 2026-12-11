@@ -1960,3 +1960,17 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - add tests;
   - add any affected runs to the re-validation queue.
 - If confirmed, some "stuck/stall" conclusions with the motor model on gentle ground will need re-running. The slope limits come from hand calcs, which the ladders matched.
+
+## 11 Dec 16:29 — Bundle follow-ups done (agent)
+- **fastsim:** masq_params.py never actually found the URDF spring tags; it always used hardcoded defaults. It now reads the explicit spring (K, D, q_ref), with a fallback.
+  - Old URDF: output byte-identical.
+  - Bundled URDF: q_ref −0.016426.
+- **motor_slope_limits.py** emits `unseen_cost 60`, plus `--out-dir`/`--base-dir`.
+- **Mass constants** updated to 15.587 kg or battery-aware in:
+  - the slope tools;
+  - soil tests and plots;
+  - the grip and motor fitters;
+  - regress offline, pinned to battery:=small so its baseline holds.
+  - **Flagged:** motor_model.yaml vehicle_mass 14.96 (passed to the self-lock agent) and lb_model.py's frozen small-battery URDF.
+- **Exit codes:** fixed in chain_rerun3.sh and run.sh.
+- **`bundle/followup.patch`** (dry-run OK): overlays regenerated at 15.587 kg (limits drop 0.1–0.2°) and a battery-aware soil load. It is applied right after apply_bundle.sh.

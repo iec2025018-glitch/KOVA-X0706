@@ -15,6 +15,7 @@ import csv
 import json
 import math
 import os
+import re
 import sys
 import threading
 import time
@@ -43,7 +44,22 @@ TESTS = os.environ.get('TESTS', 'rest,dp,slope,strip').split(',')
 ZONES = yaml.safe_load(open(os.path.expanduser('~/swerve_metrics/research/terramechanics/soil_zones.yaml')))
 C = ['front_left', 'front_right', 'rear_left', 'rear_right']
 R = 0.040
-MASS = 14.96 + 0.42
+def robot_mass():
+    """URDF robot mass with electronics:=true (soil_harness.sh exports it): 14.96 kg + electronics 0.42 kg with the
+    3S 2200 mAh pack (battery small) or 0.63 kg with the 3S 5000 mAh pack (large; URDF 15.587 kg). Battery: env
+    MASQILLER_BATTERY, else the default of ~/ros2_ws's xacro (before the bundle: small; after: optenv ... large)."""
+    bat = os.environ.get('MASQILLER_BATTERY')
+    if not bat:
+        try:
+            txt = open(os.path.expanduser('~/ros2_ws/src/masqiller_description/urdf/masqiller.urdf.xacro')).read()
+            m = re.search(r'<xacro:arg name="battery" default="(?:\$\(optenv MASQILLER_BATTERY )?(\w+)', txt)
+            bat = m.group(1) if m else 'small'
+        except OSError:
+            bat = 'small'
+    return 14.96 + (0.42 if bat == 'small' else 0.63), bat
+
+
+MASS, BATTERY = robot_mass()
 WT = MASS * tm.G
 os.makedirs(OUT, exist_ok=True)
 
@@ -226,7 +242,7 @@ def main():
     rig.spin(3.0)
     pt = rig.pose_times
     rate = (len(pt) - 1) / (pt[-1] - pt[0]) if len(pt) > 2 and pt[-1] > pt[0] else None
-    res = dict(tag=TAG, world=WORLD, pose_info_hz_sim=rate, tests={})
+    res = dict(tag=TAG, world=WORLD, pose_info_hz_sim=rate, mass_kg=MASS, battery=BATTERY, tests={})
     t_wall0 = time.time()
     beds_dp = os.environ.get('DP_BEDS', 'bed_compact,bed_firm,bed_clay,bed_loose,rigid').split(',')
     beds_slope = os.environ.get('SLOPE_BEDS', 'bed_compact,bed_firm,rigid').split(',')

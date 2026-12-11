@@ -1,6 +1,6 @@
 #!/bin/bash
 # harness.sh <world.sdf> <world_name> <x> <y> <z> <yaw> <test.py> [args]
-# Like ../harness_w.sh, but: goes through the shared sim_gate, fixed ROS_DOMAIN_ID 101 and GZ_PARTITION stab_<TAG>,
+# Like ../harness_w.sh, but: goes through the shared sim_gate, fixed ROS_DOMAIN_ID 21 and GZ_PARTITION stab_<TAG>,
 # and cleans up ONLY by explicit PIDs whose /proc/<pid>/environ carries both this domain and this partition
 # (no pkill -f / pgrep -f). Env: TAG (required), SENSORS, LAUNCH_EXTRA, ROBOT_ENV ("VAR=val ..." for the spawn,
 # e.g. MASQILLER_ELECTRONICS=true), SIDECAR (a python script run in the background next to the test).
@@ -8,7 +8,7 @@ TAG=${TAG:?TAG}; S=$HOME/swerve_metrics/masqiller_tests/stab101/logs; mkdir -p $
 SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 ~/swerve_metrics/masqiller_tests/sim_gate.sh 7500 || exit 1
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
-export ROS_DOMAIN_ID=101 GZ_PARTITION=stab_$TAG
+export ROS_DOMAIN_ID=21 GZ_PARTITION=stab_$TAG
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
@@ -18,7 +18,7 @@ cleanup() {
   for g in $R $SC $C $W; do kill -9 -$g 2>/dev/null; done
   for d in /proc/[0-9]*; do p=${d#/proc/}
     [ "$p" = "$$" ] && continue
-    if grep -qz "^ROS_DOMAIN_ID=101$" $d/environ 2>/dev/null && grep -qz "^GZ_PARTITION=stab_$TAG$" $d/environ 2>/dev/null; then
+    if grep -qz "^ROS_DOMAIN_ID=21$" $d/environ 2>/dev/null && grep -qz "^GZ_PARTITION=stab_$TAG$" $d/environ 2>/dev/null; then
       kill -9 $p 2>/dev/null && echo "cleanup: killed $p $(tr '\0' ' ' < $d/cmdline 2>/dev/null | cut -c1-80)"
     fi
   done

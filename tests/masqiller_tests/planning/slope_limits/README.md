@@ -100,3 +100,20 @@ cure is a terrain-layer cost for unseen cells (C++ change, not done) or a goal t
 under Inverter/reactive nodes, so it needs a custom node); rerun5 caps goals at 120 sim-s meanwhile.
 
 **Re-validation**: `planning/rerun5/queue_prio.sh` (not started; acceptance criteria A1-A5 in its header).
+
+## Follow-ups to the fix bundle (11 Dec ~16:30; backups: results/*.pre_followup, results/*.pre_mass)
+* **`unseen_cost`** (constant `UNSEEN_COST_GLOBAL = 60.0` in motor_slope_limits.py): bundle (h) gives terrain_layer
+  cells the D435i has not seen a cost of 60 instead of free in the GLOBAL costmap (Smac 2D travel x1.48 at
+  `cost_travel_multiplier` 2: plans prefer seen terrain but can still explore; 0 = off). `--write-v2` now emits it
+  into the `_dir` and `_critic` overlays' `global_costmap.terrain_layer` (plus the two header comment lines), so a
+  regeneration no longer drops it. The v1 overlays (`--write`) do not get it (the bundle did not add it there).
+* **`--out-dir DIR` / `--base-dir DIR`**: write the overlays somewhere else / read `nav2_params.yaml` (the `_critic`
+  critic list) from another config dir. Default both = the live `~/ros2_ws/src/masqiller_navigation/config`.
+  Check against the bundle without touching the live config:
+  `python3 motor_slope_limits.py --write-v2 --mass 15.38 --out-dir /tmp/x --base-dir ~/ros2_ws_bundle/src/masqiller_navigation/config`
+  (byte-identical to the bundled `_dir`/`_critic` files except their stale "Hand-added ... does not emit it yet" line).
+* **Mass** (`ROBOT_MASS_KG = 15.587`): default `--mass` was 15.38 (electronics with the 2200 mAh pack); the bundle's
+  default large 5000 mAh pack makes the robot 15.587 kg. Effect if regenerated: climb@0.1 2.6 -> 2.5 deg (eta 0.297),
+  6.1 -> 6.0 (eta 0.6), hold -0.1, downhill free/max 7.6/12.0 -> 7.5/11.8, foreaft caps -0.1..-0.2 deg. The bundled
+  overlays still say m 15.38; bundle/followup.patch carries the 15.587 regeneration. `rubicon_offline.py` uses the same
+  constant.

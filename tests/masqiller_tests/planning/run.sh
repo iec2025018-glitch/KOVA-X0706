@@ -11,5 +11,5 @@ case $WK in
   *) echo "world?"; exit 2;;
 esac
 export TAG PART=${PART:-plan1}
-./harness.sh $SDF $WN $X $Y $Z $YAW $P/$TEST > $P/results/$TAG.txt 2>&1
-echo "rc=$? $(grep -c '^REPORT' $P/results/$TAG.txt) report(s) in results/$TAG.txt"
+./harness.sh $SDF $WN $X $Y $Z $YAW $P/$TEST > $P/results/$TAG.txt 2>&1; rc=$?
+echo "rc=$rc $(grep -c '^REPORT' $P/results/$TAG.txt) report(s) in results/$TAG.txt"
