@@ -1974,3 +1974,18 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - **Flagged:** motor_model.yaml vehicle_mass 14.96 (passed to the self-lock agent) and lb_model.py's frozen small-battery URDF.
 - **Exit codes:** fixed in chain_rerun3.sh and run.sh.
 - **`bundle/followup.patch`** (dry-run OK): overlays regenerated at 15.587 kg (limits drop 0.1–0.2°) and a battery-aware soil load. It is applied right after apply_bundle.sh.
+
+## 16:32 — last queued sims finished; review of the re-runs
+**Done**
+- All sims and queues are finished (scheduler printed "ALL_GROUPS_DONE: ready for RL" at 16:28). **RL stays ON HOLD**; the user said not to start it.
+- 3-wheel fault test: the resume run (fault3w_r2) completed the missing stuck/naive case. All 7 cases now have data (rc 0, 16:28).
+- LB drive chain4: done (side 15/20 narrow + traction cases). On side 20 the LB/level configs hold the roll at 5.8° vs 25.3° off, with margin 20.5 vs 3.4.
+- Domain remaps: all 3 pending remaps applied (stab101 101→21, LB 108→29, reconfig 111→34). Watcher finished, nothing left.
+**Problems found**
+- stab101 dyn (rc 139): the segfault happened at exit, after DONE, so the data was written. **But the spin_15/arc_15 data is invalid:** the robot was teleported level (no roll) onto the 15° board and tipped while settling (rest roll 104°).
+  entry_20 did not reach the board top (v 0.009 m/s). That is expected: this motor stalls at about 10°, so a 20° side board is beyond it. It is not a harness bug.
+- rock_hit3 (Yosemite): travel 0.18 m in 15 s (v 0.012 m/s). spin_gate3: yaw 0 in every case, wheel current 1.17 A peak. Both look like the suspected **motor-model standstill self-lock** (an agent is fixing it in the bundle copy).
+- mix4 (reconfig): reactive reached x 9.89 m (22 stuck onsets) and fixed_home x 0.98 m. Both rows are valid but failed; they will be re-checked after the motor fix.
+**Fixes**
+- dyn_test.py: teleport now sets roll = board angle (15°), with base_footprint 10 mm above the board's contact plane (same method as the LB placement fix). Added a placed_ok flag (not tipped, still on the board), so a bad placement can't be reported as a result. Backup: results/dyn_test.py.pre_rollplace.
+  It will be re-run after the bundle is applied, because the motor fix changes these cases.

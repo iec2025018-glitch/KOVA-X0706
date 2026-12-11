@@ -1,0 +1,181 @@
+# A5 "actuators are real motors": wheel DC gear-motor + battery model for masqiller (motor_model.py).
+#
+# STATUS: every number below is `uncalibrated: datasheet` (vendor listing) or `uncalibrated: placeholder`
+# (engineering guess, no vendor number). Calibrate with ~/swerve_metrics/masqiller_tests/a5/fit_motor.py on bench
+# data (procedure: a5/BENCH_PROCEDURE.md); the fit prints a `bench_fit` variant block to paste under `variants:`.
+#
+# Units: SI unless the key says otherwise (rpm, kgcm, mA, Ah, degC). Torques / speeds are at the gearbox OUTPUT
+# shaft (= wheel; masqiller drives the wheel directly from the gearbox shaft).
+#
+# Variant switch: `variant:` below, or the node parameter `variant` (ros2 run ... --ros-args -p variant:=...).
+
+motor_model:
+  enabled: true                 # false = pass-through (still integrates the battery for the other loads)
+  variant: jgb37_520_12v_330rpm # see `variants:`. Real robot (user, 10 Dec 2026): JGB37-520 DC12V 330 rpm.
+  rate_hz: 100.0                # model / output rate (wheel controller runs at 100 Hz)
+  wheel_joints: [front_left_wheel_joint, front_right_wheel_joint, rear_left_wheel_joint, rear_right_wheel_joint]
+  steer_joints: [front_left_steer_joint, front_right_steer_joint, rear_left_steer_joint, rear_right_steer_joint]
+  lift_joints: [front_left_lift_joint, front_right_lift_joint, rear_left_lift_joint, rear_right_lift_joint]
+  width_joints: [width_left_joint, width_right_joint]
+
+  # --- how the sim joint effort is read (VERIFIED in sim 2026-12-10, a5/results/a5_off_step.csv) ---
+  # /joint_states effort = torque the joint applies to the wheel along its axis (JointTransmittedWrench):
+  # + while accelerating forward, - while braking, so effort * velocity > 0 = motoring, < 0 = braking.
+  effort_sign: 1.0
+  # CORRECTED 11 Dec 2026: static loads ARE reported in full (5 deg board, robot held: mean wheel effort 0.128 N m
+  # = m g r sin(5 deg) / 4 exactly; results/motor_diag.txt). Only the inertial part is ~0.5 x. So the effort is used
+  # unscaled and only the inertial correction is scaled (inertial_effort_ratio). effort_scale 2.0 had doubled every
+  # slope / kerb load and made the motors stall on 5 deg.
+  # Original note: sum of the four wheel efforts / r is only ~0.5 x m a in this sim: 0.43-0.54 over 26 accel / decel windows at
+  # +-15 rad/s^2 with m = 14.96 kg, but 0.37-0.41 with payload_kg:=6 (DART transmitted wrench under the velocity
+  # servo). It is scaled back here. The vehicle inertia itself comes from the URDF mass, not from the effort, so
+  # this only affects external loads (kerb, slope). Re-check after physics / URDF changes (a5/summarize.py).
+  effort_scale: 1.0
+  inertial_effort_ratio: 0.5     # share of the vehicle's inertial torque that shows in the sim effort (a5 data 0.43-0.54)
+  # common: every wheel uses the mean (request-direction) effort of all four as its load. The sim's rigid wheel
+  #   velocity servos make the front and rear wheels fight (about +1.35 / -1.35 N m seen while accelerating and
+  #   for ~1 s after it). That cancels in the sum, so the mean is the real traction load per wheel. Per-wheel
+  #   effort feedback on a rigid servo chatters.
+  # wheel: each wheel uses its own effort (only useful with compliant / effort-controlled wheel joints).
+  load_sharing: common
+  # low-pass on the measured effort and (identically) on the commanded acceleration it contains. Slow on purpose:
+  # the 4-wheel effort sum is a small difference of fight-saturated (+-1.4 N m) wheel efforts and is only right
+  # on average; 0.08 s let a 2.3 Hz speed staircase through with payload_kg:=6 (a5_on_raw_p6 first run).
+  effort_filter_s: 0.3           # NUMERICAL smoothing of the fight-saturated effort sum, NOT a motor time constant:
+                                # real JGB37-520 open-loop tau ~0.156 s (sysid, 11 Dec), closed-loop tens of ms. Kept at 0.3
+                                # because lower values leak the 2.3 Hz staircase; do not read it as motor dynamics.
+  gravity_feedforward: false     # 11 Dec, opt-in until the live check: slope load (m/4 g r sin, from /imu/data) bypasses
+                                # effort_filter_s; only the residual is filtered. Off: the 0.3 s filter gives 9-15 cm of
+                                # free climb at each slope entry (fastsim). Steady state is identical either way.
+  ratio_preserving_limit: true  # 11 Dec: unequal requests (arc/spin) are limited by one common fraction so swerve speed
+                                # ratios survive the limit (per-wheel clipping broke them -> servo fight -> stall on flat)
+  effort_delay_steps: 2          # model steps the commanded acceleration is delayed before the inertial correction
+  effort_clip: 3.0              # N m, after effort_scale (2 x the URDF 1.5 N m bound)
+
+  # --- inertia the model accelerates (vehicle share is in the sim, rotor is not) ---
+  wheel_radius: 0.040
+  vehicle_mass_kg: 14.96        # per-wheel share J = m r^2 / 4 (+ wheel + rotor) is the inertia the motor accelerates
+  vehicle_mass_from_urdf: true  # sum the link masses of /robot_description instead (includes payload_kg)
+  wheel_inertia: 1.45e-4        # kg m^2, wheel link iyy in the URDF (0.223 kg)
+  rotor_inertia: 1.5e-6         # kg m^2 at the MOTOR shaft, 520-size armature (uncalibrated: placeholder;
+                                #   bench: no-load spin-up time constant, fit_motor.py)
+  electrical_time_constant_s: 0.002   # first-order lag on the output. Conservative: L/R of a 520 can is ~0.2-0.5 ms (2-5 mH / 10 ohm); 2 ms kept until the bench test measures L and R (sysid)
+  # false: a load above stall torque stops the wheel but never drives it backwards. With true, the kerb impact
+  # (fight-saturated effort spike) made the model reverse the wheels and the robot bounced off the kerb. Cost: on
+  # a slope steeper than the stall torque allows, the sim holds instead of rolling back.
+  allow_backdrive: false
+  drive_floor_margin: 0.3       # rad/s: at full forward drive, never command more than this below the real speed
+  track_window: 3.0             # rad/s: the model's speed state stays within this of the measured wheel speed
+
+  # --- motor driver (H-bridge) ---
+  # Driver: L298N (user, 11 Dec 2026), one H-bridge channel per motor, 2 boards. Bipolar output stage: datasheet
+  # VCEsat(H)+VCEsat(L) ~2.55 V typ at 1 A, ~3.2 V at 2 A  ->  drop = 1.9 V + 0.65 ohm * I  (uncalibrated: datasheet)
+  driver_resistance_ohm: 0.65
+  driver_drop_v: 1.9
+  driver: vnh5019                 # preset from `drivers:` below (overrides the three values above/below)
+  driver_efficiency: 0.95       # battery-side power = motor electrical power / this
+  current_limit_a: 2.0          # L298N 2 A continuous per channel (datasheet); > JGB37 stall 1.2 A, so inactive at 12 V
+  regen: false                  # true: braking power flows back into the battery (most cheap drivers: some, small)
+
+  # --- winding thermal model (single node) ---
+  ambient_c: 25.0
+  thermal_resistance_k_per_w: 15.0   # winding -> ambient (uncalibrated: placeholder for a 520 can)
+  thermal_capacitance_j_per_k: 15.0  # armature + part of the can; tau = 225 s (uncalibrated: placeholder)
+  copper_tempco: 0.00393             # 1/K, copper resistance
+  magnet_tempco: -0.002              # 1/K, ferrite magnet Kt drop
+  max_winding_c: 120.0               # class-E insulation; only flagged in /motor_model/state
+
+  # --- other battery loads (all uncalibrated: placeholder) ---
+  electronics_w: 22.0            # Jetson Orin Nano ~15 W typ (7-25 W) + D435i ~3.5 W + RPLIDAR A1 ~2.5 W + Teensy/IMUs/ToF ~1 W (user compute choice 11 Dec 2026; uncalibrated: datasheet)
+  servo_supply_v: 6.0           # steering hobby servos through a BEC
+  servo_bec_efficiency: 0.85
+  servo_idle_a: 0.010           # per servo
+  servo_stall_a: 2.5            # per servo at servo_stall_nm (hobby servo, 6 V)
+  servo_stall_nm: 1.2           # = URDF steer effort
+  lift_moving_w: 4.0            # per NEMA17 lift while it moves (chopper driver, ~1 A run current)
+  lift_hold_w: 1.0              # per lift while energised and still (hold current)
+  width_moving_w: 4.0           # track-width belt motor while it moves
+  move_threshold: 0.0005        # m/s, lift / width joint "moving"
+
+  diag_rate_hz: 10.0            # /battery_state and /motor_model/state
+
+battery:
+  # 3S LiPo (user, 11 Dec 2026), 11.1 V nominal, 12.6 V full. Capacity not known: the large 3S 5000 mAh pack is used
+  # (URDF battery:=large, 0.40 kg side pocket; masqiller.urdf.xacro default since the post-group-3 bundle).
+  chemistry: lipo
+  cells_series: 3
+  capacity_ah: 5.0              # best case per user 11 Dec; replace with the real pack
+  initial_soc: 0.90
+  # IR (uncalibrated: hobby-vendor guides): a fresh LiPo cell of this size reads ~1-5 mOhm (3 mOhm taken), e.g.
+  # rchelicopterfun.com/lipo-internal-resistance.html (1-4 mOhm/cell new at 22 C), chinahobbyline.com "what is a good IR
+  # for a battery" (2-5 mOhm high-performance packs; > 20 mOhm = tired). Pack 3 x 3 = 9 mOhm + the unchanged 30 mOhm of
+  # wiring / XT60 / switch -> 0.04 (was 0.06 = 3 x 10 + 30 for the 2.2 Ah placeholder). The polarisation branch scales
+  # ~1/capacity: 0.03 x 2.2 / 5.0 = 0.013 -> 0.015. Aged packs rise toward the old values; measure the real pack.
+  r0_ohm: 0.04                  # LiPo pack ohmic: 3 x ~3 mOhm cells + ~30 mOhm wiring / connectors
+  r1_ohm: 0.015                 # polarisation RC branch (set 0 to disable)
+  tau1_s: 20.0
+  cutoff_v_per_cell: 3.3        # LiPo safe cut (no BMS on a hobby LiPo: firmware must cut here) ...
+  cutoff_delay_s: 1.0           # ... held this long; then it latches off: motors / loads get 0 V
+  # open-circuit voltage per cell vs state of charge (generic hobby LiPo at 25 degC, low rate)
+  ocv_soc:    [0.00, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00]
+  ocv_v_cell: [3.27, 3.61, 3.69, 3.73, 3.77, 3.80, 3.84, 3.87, 3.95, 4.02, 4.11, 4.20]
+
+# --------------------------------------------------------------------------------------------------------------
+# JGB37-520 12 V brushed spur gear motors (37 mm gearbox, 520 can, base motor ~6000 rpm no-load at 12 V).
+# Every entry: uncalibrated: datasheet.
+# Sources
+#   [OI] OpenImpulse "JGB37-520 Gearmotor Selector" table (ratio, rpm, stall current, stall torque) for 6/12/24 V
+#        https://www.openimpulse.com/blog/jgb37-520-gearmotor-selector/
+#   [SE] Seeed 108990017 "Geared Motor ASLONG-JGB37-520 (107RPM)": 12 V, no-load 107 rpm / 60 mA,
+#        load 0.84 kg.cm / 150 mA, stall 3 kg.cm / 1.2 A, ratio 56
+#        https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/2106/108990017_Web.pdf
+#   [RE] RAM e-shop JGB37-520 107 rpm with Hall encoder: no-load 107 rpm / 0.1 A, rated 85 rpm 1.2 kg.cm 0.2 A,
+#        stall 4.8 kg.cm / 1.2 A, ratio 56, 3.6 W
+#        https://www.ram-e-shop.com/shop/dc-jgb37520-self-balance-12v-jgb37-520-self-balancing-geared-motor-12vdc-107-rpm-torque-4-8-kg-cm-with-hall-encoder-9322
+#   [RB] Robu.in JGB37-520 12 V 200 rpm: rated 0.45 kg.cm, stall 1.8 kg.cm
+#        https://robu.in/product/jgb37-520-dc12v-200rpm-min-miniature-forward-and-reverse-brushed-dc-speed-reducer-motor
+# No-load current is only published for the 107 rpm motor (60 mA [SE], 100 mA [RE]); the same 520 can is used for
+# every ratio, so 0.08 A is used throughout (uncalibrated: datasheet-derived).
+#
+# How the model uses these: R = V_nom / I_stall; Ke = Kt = (V_nom - I0 R) / (N w0); the effective gearbox efficiency
+# eta = tau_stall / (Kt N (I_stall - I0)). NOTE the vendor stall torques give eta ~ 0.27 for every ratio, i.e. they
+# scale one motor stall torque (~0.06 kg.cm) by the ratio. A real 5-stage spur gearbox is ~0.5-0.65, so the true
+# stall torque is likely ~2x the listed one (or the stall current is higher than 1.2 A). Set `efficiency_override`
+# (e.g. 0.6) to derive tau_stall from Kt N eta (I_stall - I0) instead. Bench data decides (fit_motor.py).
+#
+# DEFAULT = 330 rpm (the real motor, since 10 Dec 2026). Earlier default 200 rpm (1:30): its 20.9 rad/s no-load speed covers the driver cap of 15 rad/s (143 rpm) and matches the
+# URDF wheel velocity limit 20 rad/s; 107 rpm (11.2 rad/s) could not reach the cap, 319 rpm wastes torque.
+# --------------------------------------------------------------------------------------------------------------
+variants:
+  jgb37_520_12v_960rpm: {v_nom: 12.0, ratio: 6.25, no_load_rpm: 960, no_load_current_a: 0.08, stall_torque_kgcm: 0.4, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
+  jgb37_520_12v_600rpm: {v_nom: 12.0, ratio: 10.0, no_load_rpm: 600, no_load_current_a: 0.08, stall_torque_kgcm: 0.6, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
+  jgb37_520_12v_319rpm: {v_nom: 12.0, ratio: 18.8, no_load_rpm: 319, no_load_current_a: 0.08, stall_torque_kgcm: 1.1, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE (Core Electronics lists 100 mA no-load for 319 rpm)"}
+  # The robot's actual motor (label "JGB37520 DC12V330RPM", lot 2025-10-22): ratio 1:18.8 like the 319 rpm listing,
+  # vendor stall 1.1 kg.cm (uncalibrated: datasheet). _eta06 = same motor with a physical gearbox efficiency 0.6.
+  jgb37_520_12v_330rpm: {v_nom: 12.0, ratio: 18.8, no_load_rpm: 330, no_load_current_a: 0.08, stall_torque_kgcm: 1.1, stall_current_a: 1.2, uncalibrated: datasheet, source: "user label 330 rpm; torque/current from OI 319 rpm (1:18.8)"}
+  jgb37_520_12v_330rpm_eta06: {v_nom: 12.0, ratio: 18.8, no_load_rpm: 330, no_load_current_a: 0.08, stall_torque_kgcm: 1.1, stall_current_a: 1.2, efficiency_override: 0.6, uncalibrated: datasheet, source: "330 rpm with gear efficiency 0.6 (what-if)"}
+  jgb37_520_12v_200rpm: {v_nom: 12.0, ratio: 30.0, no_load_rpm: 200, no_load_current_a: 0.08, stall_torque_kgcm: 1.8, stall_current_a: 1.2, rated_torque_kgcm: 0.45, uncalibrated: datasheet, source: "OI + RB; I0 from SE/RE"}
+  jgb37_520_12v_200rpm_eta06: {v_nom: 12.0, ratio: 30.0, no_load_rpm: 200, no_load_current_a: 0.08, stall_torque_kgcm: 1.8, stall_current_a: 1.2, efficiency_override: 0.6, uncalibrated: datasheet, source: "200 rpm with a physical gear efficiency 0.6 -> stall ~0.39 N m (what-if)"}
+  jgb37_520_12v_107rpm: {v_nom: 12.0, ratio: 56.0, no_load_rpm: 107, no_load_current_a: 0.06, stall_torque_kgcm: 3.0, stall_current_a: 1.2, rated_torque_kgcm: 0.84, rated_current_a: 0.15, uncalibrated: datasheet, source: "SE (OI agrees)"}
+  jgb37_520_12v_107rpm_enc: {v_nom: 12.0, ratio: 56.0, no_load_rpm: 107, no_load_current_a: 0.10, stall_torque_kgcm: 4.8, stall_current_a: 1.2, rated_torque_kgcm: 1.2, rated_current_a: 0.20, uncalibrated: datasheet, source: "RE (Hall-encoder version, 3.6 W)"}
+  jgb37_520_12v_66rpm:  {v_nom: 12.0, ratio: 90.0, no_load_rpm: 66, no_load_current_a: 0.08, stall_torque_kgcm: 5.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
+  jgb37_520_12v_45rpm:  {v_nom: 12.0, ratio: 131.0, no_load_rpm: 45, no_load_current_a: 0.08, stall_torque_kgcm: 7.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
+  jgb37_520_12v_35rpm:  {v_nom: 12.0, ratio: 168.0, no_load_rpm: 35, no_load_current_a: 0.08, stall_torque_kgcm: 10.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
+  jgb37_520_12v_22rpm:  {v_nom: 12.0, ratio: 270.0, no_load_rpm: 22, no_load_current_a: 0.08, stall_torque_kgcm: 16.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
+  jgb37_520_12v_12rpm:  {v_nom: 12.0, ratio: 506.0, no_load_rpm: 12, no_load_current_a: 0.08, stall_torque_kgcm: 30.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
+  jgb37_520_12v_7rpm:   {v_nom: 12.0, ratio: 810.0, no_load_rpm: 7, no_load_current_a: 0.08, stall_torque_kgcm: 48.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
+  # paste the `bench_fit` block printed by a5/fit_motor.py here and set `variant: bench_fit`
+
+# --------------------------------------------------------------------------------------------------------------
+# Motor driver presets (select with motor_model.driver). All uncalibrated: datasheet.
+drivers:
+  l298n:      # bipolar H-bridge: VCEsat(H)+VCEsat(L) ~2.55 V typ at 1 A, ~3.2 V at 2 A; 2 A/channel; no current sense
+    driver_drop_v: 1.9
+    driver_resistance_ohm: 0.65
+    current_limit_a: 2.0
+  vnh5019:    # Pololu Dual VNH5019 (chosen 11 Dec 2026): MOSFET bridge, RDS(on) 18 mOhm/leg typ at 25 degC (2 legs in the
+              # path, x1.4 hot) -> ~0.05 Ohm; 12 A continuous, 30 A peak; 5.5-24 V; current sense 0.14 V/A; PWM <= 20 kHz.
+              # The VNH2SP30 "Monster Moto" module is electrically equivalent (19 mOhm/leg, 14 A).
+    driver_drop_v: 0.0
+    driver_resistance_ohm: 0.05
+    current_limit_a: 12.0

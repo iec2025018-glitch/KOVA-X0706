@@ -78,10 +78,14 @@ def spin(sec, fn=None, cmd=None):
             return
 
 
-def set_pose(x, y, z, yaw=0.0):
+def set_pose(x, y, z, yaw=0.0, roll=0.0):
+    """teleport; roll (rad, about +x) lays the robot parallel to a C2 side board (rises toward +y).
+    Was level-only: a level drop onto the 15 deg board tipped the robot (rest roll 104 deg, run 15:49 invalid)."""
     req = Pose(); req.name = 'masqiller'
     req.position.x, req.position.y, req.position.z = x, y, z
-    req.orientation.w, req.orientation.z = math.cos(yaw / 2), math.sin(yaw / 2)
+    cr, sr, cy, sy = math.cos(roll / 2), math.sin(roll / 2), math.cos(yaw / 2), math.sin(yaw / 2)
+    req.orientation.w, req.orientation.x = cr * cy, sr * cy
+    req.orientation.y, req.orientation.z = sr * sy, cr * sy
     return gz.request(f'/world/{W}/set_pose', req, Pose, Boolean, 3000)[0]
 
 
@@ -200,8 +204,14 @@ def run(case, conf):
         trace = S0 + E + H
     else:
         y = 17.5 if case == 'spin_15' else 17.75
-        set_pose(0.85, y, 0.342 + (y - 17.5) * math.tan(math.radians(15)))
+        a15 = math.radians(15)
+        # base_footprint on the board's contact plane (midline height 0.61 sin15 = 0.158 m) + 10 mm, rolled to the slope
+        set_pose(0.85, y, 0.61 * math.sin(a15) + (y - 17.5) * math.tan(a15) + 0.010, roll=a15)
         R = []; collect(25.0, (0, 0, 0), R)
+        rr = abs(R[-1]['roll'])
+        rep['placed_ok'] = bool(rr <= 25.0 and abs(R[-1]['y'] - y) < 0.15)   # not tipped, still on the board (leveller may take roll to ~0)
+        if not rep['placed_ok']:
+            print(f'PLACE FAILED {case}: rest roll {rr:.1f} deg', flush=True)
         if case == 'spin_15':
             req = (0, 0, 1.0)
             stop = lambda q: abs(unwrap_turn(M)) >= math.pi or abs(q['roll']) > 60
