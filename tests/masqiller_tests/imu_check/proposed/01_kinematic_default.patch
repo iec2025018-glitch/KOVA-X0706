@@ -1,0 +1,130 @@
+diff -ru a/masqiller_recovery/scripts/terrain_proprioception.py b/masqiller_recovery/scripts/terrain_proprioception.py
+--- a/masqiller_recovery/scripts/terrain_proprioception.py
++++ b/masqiller_recovery/scripts/terrain_proprioception.py
+@@ -377,8 +377,10 @@
+         # slowest gripping wheel: k_i = rim_i / (EKF contact speed along the wheel), driven wheels not at full droop,
+         # only while the motors drive (not brake). A rigid body cannot outrun a driven wheel that grips.
+         # skid reference. The motors cannot brake the body faster than a_body_max (+ gravity on a slope) unless
+-        # something else stops it, and then the IMU sees the hit (gz under-reads ramps with gripping wheels, but
+-        # impulsive stops still show > impact_acc). Wheel odometry dropping faster than that while braking, with no
++        # something else stops it, and then the IMU sees the hit (> impact_acc). With a true-reading IMU (real BMI088,
++        # sim imu_accel_source:=kinematic) ordinary 0.6 m/s^2 ramp stops also peak at 1.00-1.13 m/s^2 raw (50 Hz
++        # command ripple): harmless, the skid trigger below also needs a command step (imu_check/SWITCH_PLAN.md).
++        # Wheel odometry dropping faster than that while braking, with no
+         # impact, means the wheels locked and the body slides on: from then on the reference is the body speed
+         # decayed by the IMU's measured deceleration (accurate while sliding: no wheel torque), clamped to
+         # [a_slide_min, a_lim], until the wheels catch up, the IMU sees an impact or skid_max_s passes.
+diff -ru a/swerve_sim_env/launch/spawn_masqiller.launch.py b/swerve_sim_env/launch/spawn_masqiller.launch.py
+--- a/swerve_sim_env/launch/spawn_masqiller.launch.py
++++ b/swerve_sim_env/launch/spawn_masqiller.launch.py
+@@ -259,7 +259,8 @@
+ 
+ 
+ def add_kinematic_imu(urdf, source, cutoff='', debug_csv='', notes=None):
+-    """imu_accel_source: gz (default, untouched) | kinematic | diagnose. kinematic adds the KinematicImu model
++    """imu_accel_source: kinematic (default since SWITCH_PLAN) | gz (old: one DART sample per output, aliases the 50 Hz
++    wheel-command impulses: 0.2x-7.8x the true acceleration by sampling phase) | diagnose. kinematic adds the KinematicImu model
+     plugin (swerve_sim_env src/masqiller/kinematic_imu.cc): every gz IMU of the robot then takes its acceleration
+     from d/dt of the sensor point's true velocity at the physics rate, low-passed to the BMI088 accelerometer
+     bandwidth (normal mode: ODR 100 Hz -> 40 Hz, 200 Hz -> 80 Hz), instead of one per-step DART sample; gravity,
+@@ -476,8 +477,11 @@
+                                                                             or att_src == 'filtered'))
+     att_topic = ATT_TOPICS[att_src] if att_src else ('/imu/data_filtered' if filt else '/imu/data')
+     att_remap = [('/imu/data', att_topic)] if att_topic != '/imu/data' else []
++    # accel_comp: remove the wheel-odometry body acceleration before the gravity tilt. Only valid when the IMU reads
++    # the true acceleration (kinematic); with gz (0.4x) it over-compensates (imu_check/SWITCH_PLAN.md replay: 1.06 deg)
+     imu_filt = [Node(package='swerve_sim_env', executable='imu_complementary.py', output='screen',
+-                     parameters=[sim])] if filt else []
++                     parameters=[sim, {'accel_comp': arg('imu_accel_source').strip().lower() == 'kinematic'}])
++                ] if filt else []
+     # leveler_profile (opt-in, default = unchanged): load_balance = load-space twist, lean to the polygon centre on gentle ground and share lift travel by tip margin on slopes (lean_mode margin),
+     # traction mode, width hint (~/swerve_metrics/research/load_balancing); leveler_imu: the leveller's IMU topic
+     # (e.g. /imu/data_fused: tilt then comes from the accelerometer, the fused message has no orientation)
+@@ -599,10 +603,11 @@
+                               description='A6 wheel-ground preset from config/masqiller_models/grip_presets.yaml (default = mu 1.0, no slip model)'),
+         DeclareLaunchArgument('sensor_noise', default_value='off',
+                               description='A8 sensor noise level: off | datasheet | x2 (config/masqiller_models/sensor_noise.yaml)'),
+-        DeclareLaunchArgument('imu_accel_source', default_value='gz',
+-                              description='IMU accelerometer source: gz (one DART sample per output, as before) | kinematic '
+-                                          '(d/dt of the true sensor-point velocity every physics step, BMI088 low-pass; '
+-                                          'KinematicImu plugin) | diagnose (plugin logs only)'),
++        DeclareLaunchArgument('imu_accel_source', default_value='kinematic',
++                              description='IMU accelerometer source: kinematic (default: d/dt of the true sensor-point velocity '
++                                          'every physics step, BMI088 low-pass; KinematicImu plugin, needs '
++                                          'GZ_SIM_SYSTEM_PLUGIN_PATH to include swerve_sim_env/lib) | gz (one DART sample per '
++                                          'output, the pre-switch behaviour: 0.2x-7.8x aliasing) | diagnose (plugin logs only)'),
+         DeclareLaunchArgument('imu_accel_cutoff', default_value='',
+                               description='with imu_accel_source:=kinematic: low-pass cutoff in Hz (empty = BMI088 table by ODR, < 0 = none)'),
+         DeclareLaunchArgument('imu_accel_debug_csv', default_value='',
+diff -ru a/swerve_sim_env/scripts/roboterrain/imu_complementary.py b/swerve_sim_env/scripts/roboterrain/imu_complementary.py
+--- a/swerve_sim_env/scripts/roboterrain/imu_complementary.py
++++ b/swerve_sim_env/scripts/roboterrain/imu_complementary.py
+@@ -11,6 +11,14 @@
+ then tracked online by an integral term on the gravity error (Mahony-style, gain bias_ki).
+ Params: alpha_tau (s, accel correction time constant, default 1.0), accel_gate (fraction of g, 0.15),
+         calib_s (2.0), bias_ki (0.02), in_topic, out_topic.
++Linear-acceleration compensation (accel_comp, default false): the |a| gate cannot see horizontal braking
++(0.65 m/s^2 changes |f| by 0.02 m/s^2 = 0.002 g), so with a correctly reading accelerometer every start/stop leans
++the estimate by up to ~1.5 deg. With accel_comp the body acceleration from wheel odometry (odom_topic twist:
++d/dt low-passed accel_comp_tau + w x v, as slip_odometry.py att_comp) is subtracted before the gravity tilt; the
++correction is skipped while that acceleration exceeds accel_comp_max (wheel lock / skid: odometry is wrong).
++Only enable it when the accelerometer reads the true acceleration (real robot; sim imu_accel_source:=kinematic):
++offline replay (masqiller_tests/imu_check/SWITCH_PLAN.md) kinematic 1.56 -> 0.34 deg max while moving, but
++gz (0.4x under-read) 0.79 -> 1.06 deg. The published linear_acceleration is the raw one either way.
+ """
+ import math
+ import rclpy
+@@ -36,17 +44,44 @@
+         self.ki = self.declare_parameter('bias_ki', 0.02).value
+         tin = self.declare_parameter('in_topic', '/imu/data').value
+         tout = self.declare_parameter('out_topic', '/imu/data_filtered').value
++        self.comp = bool(self.declare_parameter('accel_comp', False).value)
++        odom_topic = self.declare_parameter('odom_topic', '/odom').value
++        self.comp_tau = self.declare_parameter('accel_comp_tau', 0.08).value      # s, as slip_odometry.py
++        self.comp_max = self.declare_parameter('accel_comp_max', 1.5).value       # m/s^2
++        self.a_body = [0.0, 0.0]
++        self.t_ab = None
++        self.v_prev = None
+         self.pub = self.create_publisher(Imu, tout, 20)
+         self.create_subscription(Imu, tin, self.on_imu, 50)
++        if self.comp:
++            from nav_msgs.msg import Odometry
++            self.create_subscription(Odometry, odom_topic, self.on_odom, 20)
+         self.r = self.p = self.y = 0.0
+         self.t = None
+         self.t0 = None
+         self.b = [0.0, 0.0, 0.0]
+         self.acc = [0.0, 0.0, 0.0, 0]
+ 
++    def on_odom(self, m):
++        """body-frame acceleration of base_footprint from the wheel twist (imu_link is mounted rpy 0)"""
++        t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
++        vx, vy, wz = m.twist.twist.linear.x, m.twist.twist.linear.y, m.twist.twist.angular.z
++        if self.v_prev is not None and t > self.v_prev[2]:
++            dt = t - self.v_prev[2]
++            ax = (vx - self.v_prev[0]) / dt - wz * vy
++            ay = (vy - self.v_prev[1]) / dt + wz * vx
++            k = min(1.0, dt / self.comp_tau)
++            self.a_body = [self.a_body[0] + k * (ax - self.a_body[0]), self.a_body[1] + k * (ay - self.a_body[1])]
++            self.t_ab = t
++        self.v_prev = (vx, vy, t)
++
+     def on_imu(self, m):
+         t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+         ax, ay, az = m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z
++        comp_ok = True
++        if self.comp and self.t_ab is not None and abs(t - self.t_ab) < 0.1:
++            ax, ay = ax - self.a_body[0], ay - self.a_body[1]
++            comp_ok = math.hypot(*self.a_body) <= self.comp_max
+         ra, pa = math.atan2(ay, az), math.atan2(-ax, math.hypot(ay, az))
+         if self.t is None:                                   # initialise from gravity
+             self.r, self.p, self.t, self.t0 = ra, pa, t, t
+@@ -67,7 +102,7 @@
+         self.r += dt * (gx + sr * tp * gy + cr * tp * gz)
+         self.p += dt * (cr * gy - sr * gz)
+         self.y += dt * ((sr * gy + cr * gz) / cp if abs(cp) > 1e-3 else 0.0)
+-        if abs(math.sqrt(ax * ax + ay * ay + az * az) - G) < self.gate * G:
++        if comp_ok and abs(math.sqrt(ax * ax + ay * ay + az * az) - G) < self.gate * G:
+             a = dt / (self.tau + dt)
+             er, ep = ra - self.r, pa - self.p
+             self.r += a * er

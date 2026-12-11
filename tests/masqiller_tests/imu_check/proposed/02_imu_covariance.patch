@@ -1,0 +1,113 @@
+diff -ruN a/swerve_sim_env/cmake/roboterrain.cmake b/swerve_sim_env/cmake/roboterrain.cmake
+--- a/swerve_sim_env/cmake/roboterrain.cmake
++++ b/swerve_sim_env/cmake/roboterrain.cmake
+@@ -27,6 +27,7 @@
+   scripts/roboterrain/mimic_follower.py
+   scripts/roboterrain/lift_actuator.py
+   scripts/roboterrain/imu_complementary.py
++  scripts/roboterrain/imu_cov_fill.py
+   scripts/roboterrain/motor_model.py
+   scripts/roboterrain/fault_injector.py
+   scripts/roboterrain/stepper_model.py
+diff -ruN a/swerve_sim_env/launch/spawn_masqiller.launch.py b/swerve_sim_env/launch/spawn_masqiller.launch.py
+--- a/swerve_sim_env/launch/spawn_masqiller.launch.py
++++ b/swerve_sim_env/launch/spawn_masqiller.launch.py
+@@ -362,6 +362,15 @@
+                      'commands via teensy_emulator.py')
+         # own file: ~/.ros/masqiller_sim/bridge.yaml is shared by every launch on this machine (other domains)
+         bridge = OUT / f'bridge_timing_{os.getpid()}.yaml'
++    # imu_covariance (default bmi088): with sensor_noise:=off the gz IMU message carries all-zero covariances and
++    # robot_localization clamps them to 1e-9 (gyro over-trusted). The bridge then publishes <topic>_gz and
++    # imu_cov_fill.py republishes <topic> with BMI088 values in the blocks that are all zero (others untouched).
++    cov_topics = []
++    if arg('imu_covariance').strip().lower() not in ('', 'off', 'false'):
++        for b in bridge_src:
++            if b.get('ros_topic_name') in ('/imu/data', TRUE + '/imu/data'):
++                cov_topics.append(b['ros_topic_name'])
++                b['ros_topic_name'] += '_gz'
+     bridge.write_text(yaml.safe_dump(bridge_src, sort_keys=False))
+     if followers:
+         cy = yaml.safe_load(ctrl.read_text())
+@@ -382,6 +391,8 @@
+                             '-x', arg('x'), '-y', arg('y'), '-z', arg('z'), '-Y', arg('yaw')])
+     br = Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
+               parameters=[{'config_file': str(bridge)}, sim])
++    cov_fill = [Node(package='swerve_sim_env', executable='imu_cov_fill.py', output='screen',
++                     parameters=[sim, {'in_topic': t + '_gz', 'out_topic': t}]) for t in cov_topics]
+ 
+     def spawner(name, ros_args=()):
+         return Node(package='controller_manager', executable='spawner', output='screen',
+@@ -514,7 +525,7 @@
+     elif want('sensor_delay') and present and sd:
+         extras.append(Node(package='swerve_sim_env', executable='sensor_delay.py', output='screen', parameters=[sim, sd]))
+         msg += f"; sensor_delay.py: {len(sd['topics'])} topics -> *{sd['suffix']}"
+-    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + timing_nodes + tof_relay + extras + [
++    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + cov_fill + timing_nodes + tof_relay + extras + [
+             RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + motor + stepper + faults))] \
+         + safety_nodes(arg, sim, motor_on) + soil_nodes(arg, sim, js_true)
+ 
+@@ -610,6 +621,9 @@
+                                           'output, the pre-switch behaviour: 0.2x-7.8x aliasing) | diagnose (plugin logs only)'),
+         DeclareLaunchArgument('imu_accel_cutoff', default_value='',
+                               description='with imu_accel_source:=kinematic: low-pass cutoff in Hz (empty = BMI088 table by ODR, < 0 = none)'),
++        DeclareLaunchArgument('imu_covariance', default_value='bmi088',
++                              description='bmi088: imu_cov_fill.py fills the all-zero /imu/data covariances (BMI088 datasheet, '
++                                          '100 Hz) | off: bridge output as before'),
+         DeclareLaunchArgument('imu_accel_debug_csv', default_value='',
+                               description='with imu_accel_source:=kinematic|diagnose: per-physics-step log (dart / kinematic / output accel)'),
+         DeclareLaunchArgument('tof_output', default_value='cone_min',
+diff -ruN a/swerve_sim_env/scripts/roboterrain/imu_cov_fill.py b/swerve_sim_env/scripts/roboterrain/imu_cov_fill.py
+--- a/swerve_sim_env/scripts/roboterrain/imu_cov_fill.py
++++ b/swerve_sim_env/scripts/roboterrain/imu_cov_fill.py
+@@ -0,0 +1,51 @@
++#!/usr/bin/env python3
++"""Fill the covariances the gz IMU bridge leaves at zero (sensor_noise:=off has no noise model to take them from).
++
++in_topic (bridge output, e.g. /imu/data_gz) -> out_topic (/imu/data), every field copied; a covariance block whose
++diagonal is all zero is replaced by the diagonal below. Non-zero blocks (gz noise model present) and -1 markers
++(no estimate) are passed through untouched, so orientation_covariance[0] semantics stay as they are.
++
++Defaults: Bosch BMI088 (BST-BMI088-DS001 rev 1.3, Tables 4/5), per-sample white noise at the 100 Hz output rate,
++sigma = noise density * sqrt(rate) (the convention masq_sensor_noise.py uses for the gz <noise> stddev):
++  gyro  0.014 deg/s/sqrt(Hz) -> 2.443e-4 rad/s/sqrt(Hz) x 10 = 2.44e-3 rad/s  -> 5.97e-6 (rad/s)^2
++  accel 160 ug/sqrt(Hz) x/y, 190 z -> 0.0157 / 0.0186 m/s^2         -> 2.46e-4, 2.46e-4, 3.47e-4 (m/s^2)^2
++  orientation: left at 0 (gz orientation is ground truth; nothing fuses it)
++"""
++import rclpy
++from rclpy.node import Node
++from rclpy.qos import qos_profile_sensor_data
++from sensor_msgs.msg import Imu
++
++
++class CovFill(Node):
++    def __init__(self):
++        super().__init__('imu_cov_fill')
++        P = lambda n, v: self.declare_parameter(n, v).value  # noqa: E731
++        self.gyro = list(P('gyro_var', [5.97e-6, 5.97e-6, 5.97e-6]))
++        self.acc = list(P('accel_var', [2.46e-4, 2.46e-4, 3.47e-4]))
++        self.ori = list(P('orientation_var', [0.0, 0.0, 0.0]))
++        self.pub = self.create_publisher(Imu, P('out_topic', '/imu/data'), qos_profile_sensor_data)
++        self.create_subscription(Imu, P('in_topic', '/imu/data_gz'), self.on_imu, qos_profile_sensor_data)
++
++    @staticmethod
++    def fill(cov, diag):
++        if cov[0] < 0 or any(cov[i] != 0.0 for i in (0, 4, 8)) or not any(diag):
++            return cov
++        c = [0.0] * 9
++        c[0], c[4], c[8] = diag
++        return c
++
++    def on_imu(self, m):
++        m.angular_velocity_covariance = self.fill(m.angular_velocity_covariance, self.gyro)
++        m.linear_acceleration_covariance = self.fill(m.linear_acceleration_covariance, self.acc)
++        m.orientation_covariance = self.fill(m.orientation_covariance, self.ori)
++        self.pub.publish(m)
++
++
++def main():
++    rclpy.init()
++    rclpy.spin(CovFill())
++
++
++if __name__ == '__main__':
++    main()
