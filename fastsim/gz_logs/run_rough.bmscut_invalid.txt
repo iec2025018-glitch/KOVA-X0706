@@ -1,0 +1,12 @@
+world up after 8s
+controllers active: 6/6
+REPORT {"out": "/home/asus_kash/swerve_metrics/fastsim/gz_logs/rough_rubicon.jsonl", "start": [16.486, -6.499541058327263, -2.496423988354613, 3.867716855758397, 0.7003283102549629, -0.07444581488314846, 0.09760466277523341, 0.7031866098741821], "end": [39.492, -6.279943710686779, -1.9092023023231004, 3.7852658556117573, 0.7204991444478412, 0.04641465454696518, 0.06618489997759737, 0.6887279736646176]}
+terminate called after throwing an instance of 'pybind11::error_already_set'
+  what():  TypeError: catching classes that do not inherit from BaseException is not allowed
+
+At:
+  /opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py(116): cb_deserialize
+
+./harness_w.sh: line 21: 16606 Aborted                    (core dumped) WORLD=$WN python3 "$@"
+./harness_w.sh: line 25: 15711 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1
+ROUGH_DONE rc=134

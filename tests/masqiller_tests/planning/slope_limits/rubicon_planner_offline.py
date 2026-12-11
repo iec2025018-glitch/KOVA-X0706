@@ -7,6 +7,10 @@ legs (START -> g1 -> ... -> g10), in the binary format of test_lattice_planner.c
   int32 w h; float64 ox oy res; float32 gx[w*h]; float32 gy[w*h] (rows = y); int32 n; n x float64 (sx sy gx gy)
 Then (default) runs the test binary on it:
   python3 rubicon_planner_offline.py [--out FILE] [--uphill 2.0] [--fallback 2.5] [--no-run]
+       [--legs 'sx,sy:gx,gy;...'] [--params 'lattice_reach=4,sample_step=0.025,...'] [--overlay]
+--legs replaces the gate chain (e.g. legs from the logged ground-truth positions of a gate run); --params is passed as
+RUBICON_PARAMS (keys: see test_lattice_planner.cpp); --overlay = the live _planner overlay's search parameters
+(reach 4, sample_step 0.025, uphill_weight 2, downhill_weight 1) instead of the PlannerParams defaults.
 Rocks / stumps are separate meshes and are NOT in the heightmap (the sim costmap marks them).
 """
 import argparse
@@ -31,6 +35,9 @@ def main():
     ap.add_argument('--uphill', default=None)
     ap.add_argument('--fallback', default=None)
     ap.add_argument('--no-run', action='store_true')
+    ap.add_argument('--legs', default=None)
+    ap.add_argument('--params', default=None)
+    ap.add_argument('--overlay', action='store_true')
     a = ap.parse_args()
     H = ro.load()
     x0, x1, y0, y1 = -18.0, -2.0, -8.0, 8.0
@@ -53,6 +60,9 @@ def main():
     print(f'grid {w} x {h} @ {res} m: slope median {np.nanmedian(S):.1f}, p90 {np.nanpercentile(S, 90):.1f}, '
           f'max {np.nanmax(S):.1f} deg')
     legs = [(ro.START, ro.GOALS[0])] + list(zip(ro.GOALS[:-1], ro.GOALS[1:]))
+    if a.legs:
+        legs = [tuple(tuple(float(v) for v in pt.split(',')) for pt in leg.split(':'))
+                for leg in a.legs.split(';') if leg.strip()]
     with open(a.out, 'wb') as f:
         f.write(struct.pack('<iiddd', w, h, x0, y0, res))
         f.write(mgx.astype('<f4').tobytes())
@@ -68,6 +78,13 @@ def main():
         env['RUBICON_UPHILL'] = a.uphill
     if a.fallback:
         env['RUBICON_FALLBACK'] = a.fallback
+    kv = []
+    if a.overlay:
+        kv.append('lattice_reach=4,sample_step=0.025,uphill_weight=2,downhill_weight=1')
+    if a.params:
+        kv.append(a.params)
+    if kv:
+        env['RUBICON_PARAMS'] = ','.join(kv)
     out = subprocess.run([TEST, '--gtest_filter=Lattice.RubiconOffline'], env=env, capture_output=True, text=True)
     print('\n'.join(l for l in out.stdout.splitlines() if l.startswith('RUBICON')))
 
