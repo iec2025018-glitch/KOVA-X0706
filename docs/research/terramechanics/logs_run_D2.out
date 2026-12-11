@@ -17,3 +17,5 @@ ready: pose True js True
 NodeShare::RecvSrvResponse(): Error removing request handler
 strip {'progress_m': 4.472, 'yaw_deg': 1.33, 'y_drift_m': 0.034, 'max_passes': {'front_left': 1.0, 'front_right': 1.0, 'rear_left': 1.0, 'rear_right': 1.0}, 'max_z_mm': {'front_left': 0.0, 'front_right': 0.0, 'rear_left': 0.0, 'rear_right': 0.0}, 'escaped': True, 'escaped_all': True, 'strip_s': 30.0}
 REPORT {"tag": "D2", "done": ["strip"]}
+./soil_harness.sh: line 35: 475181 Killed                     setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1
+./soil_harness.sh: line 36: 475348 Killed                     setsid ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN x:=$X y:=$Y z:=$Z yaw:=$YAW sensors:=${SENSORS:-false} ${LAUNCH_EXTRA:-} > $S/spawn_$TAG.log 2>&1

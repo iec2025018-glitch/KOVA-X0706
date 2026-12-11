@@ -1317,3 +1317,31 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
   3. Model option: a spring-damper with no DART joint damping, with q_ref −0.016426.
   - The agent's edit to `soil_contact.py` was blocked by the permission check, so I have **not** applied it; it waits for the user's go-ahead.
   - Items 2 and 3 change controller and robot-model behaviour, so they wait for the post-group-3 bundle with the IMU/gyro switch, followed by re-validation at 1 ms and 2 ms.
+
+## 11 Dec 12:05 — Gyro-bias fix ready (not applied); ramp1 stall is a motor limit
+**Gyro bias.**
+- **Default EKF:** fuses raw `/imu/data` with its −0.0116 rad/s turn-on bias. robot_localization has no gyro-bias state, so nothing removes it.
+- **`/imu/data_fused` variants:** keep +0.0040 rad/s because `imu_fusion.py`'s standing-still test never passes. BMI088 unit b reads ||a|−g| = 0.27 m/s², inside the datasheet spec but above the 0.25 limit, so the bias is never learnt. Replaying dev1 through the unchanged code reproduces +0.00402 rad/s. SWITCH_PLAN §3 was wrong on this and is now corrected.
+- **Fix:** `imu_check/proposed/03_gyro_bias.patch`. It applies on its own and stacked on 01+02.
+  - boot calibration: 3 s gyro average while standing still;
+  - online re-learning at every stop (5 s time constant);
+  - standing-still detection from wheel odometry plus gyro/accel variance;
+  - gyro covariance 1e-2 until calibrated;
+  - `localization.launch.py gyro_bias:=true` adds an `imu_bias` node in front of the default EKF.
+- **Validated by re-integrating dev1** (the method first reproduces the measured 0.985 and 0.332 m/10 m):
+
+  | Path | Drift per 10 m | Yaw per 10 m |
+  |---|---|---|
+  | Default, now | 0.985 m | 20.6° |
+  | Fused, now | 0.33 m | 7.1° |
+  | Default, patched | 0.010 m | 0.24° |
+  | Fused, patched | 0.008 m | 0.16° |
+
+- **EKF weighting stays as is.** Gyro weight is about 98.5 %; once the bias is gone, moving weight to the wheels makes it worse (0.025 m/10 m at 0.5 weight). The robot must stop occasionally so the bias keeps being re-learnt.
+- Applied after group 3, with patches 01/02/03 together, then re-validation: loc, Nav2 gates, slip, regress.
+
+**ramp1 (sand, 10°) stall is the motor, not the chassis.**
+- The ramp is flush at its foot, all 4 wheels were on the ramp, and wheel speed fell 0.30 → 0 within 1 s, then BLOCKED with zero slip.
+- 10° needs 25.5 N of drive force; the motor gives 10.8 N at η 0.297 and 21.6 N at η 0.6. Sand grip (about 50 N) was not the limit.
+- The ~0.2 m climbed before stopping matches the 0.3 s load-filter free climb.
+- The loc ramp scenario will be re-run with a climbable ramp (≤4° at η 0.297, ≤8° at η 0.6) and a stall timeout, together with the VO fix. The VO diagnostic sim is queued.
