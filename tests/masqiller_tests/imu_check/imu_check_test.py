@@ -4,7 +4,7 @@
 Sub-commands (selftest: offline check of the analysis maths on synthetic data):
   run      --source S --out F.npz   drive the profile below in a running sim and record /imu/data,
                                     /imu/data_filtered, /imu/a/data (if present) and the gz ground-truth model pose
-                                    (/gt/poses = /world/<w>/dynamic_pose/info bridged by run_imu_check.sh)
+                                    (gz-transport /world/<w>/dynamic_pose/info, subscribed directly)
   analyze  --run S=F.npz ... [--steps diagnose_steps.csv.gz] --table table.md --json results.json
                                     metrics + pass criteria per source; Markdown table (RESULTS.md is written by hand
                                     from it, with the interpretation)
@@ -157,7 +157,6 @@ def cmd_run(a):
     from geometry_msgs.msg import Twist
     from sensor_msgs.msg import Imu
     from std_msgs.msg import String
-    from tf2_msgs.msg import TFMessage
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
     from cmd_keepalive import CmdKeepAlive
 
@@ -182,20 +181,27 @@ def cmd_run(a):
                 meta['imu_a_frame'] = m.header.frame_id
         return cb
 
+    # GT straight from gz-transport: the ros_gz Pose_V -> TFMessage bridge drops the pose names (child_frame_id ''),
+    # so the model cannot be picked out of /world/<w>/dynamic_pose/info on the ROS side (found 11 Dec, first run)
+    from gz.transport import Node as GzNode
+    from gz.msgs.pose_v_pb2 import Pose_V
+
     def on_gt(m):
-        for tr in m.transforms:
-            if not meta['frames_seen'] or len(meta['frames_seen']) < 80:
-                if tr.child_frame_id not in meta['frames_seen']:
-                    meta['frames_seen'].append(tr.child_frame_id)
-            if tr.child_frame_id == a.model:
-                st = tr.header.stamp.sec + tr.header.stamp.nanosec * 1e-9
-                p, q = tr.transform.translation, tr.transform.rotation
+        st = m.header.stamp.sec + m.header.stamp.nsec * 1e-9
+        for pz in m.pose:
+            if len(meta['frames_seen']) < 60 and pz.name not in meta['frames_seen']:
+                meta['frames_seen'].append(pz.name)
+            if pz.name == a.model:
+                p, q = pz.position, pz.orientation
                 rec['gt'].append((st, p.x, p.y, p.z, q.x, q.y, q.z, q.w))
+    gzn = GzNode()
+    if not gzn.subscribe(Pose_V, f'/world/{a.world}/dynamic_pose/info', on_gt):
+        print('IMU_CHECK_RUN_FAILED gz subscribe', flush=True)
+        return 2
 
     n.create_subscription(Imu, '/imu/data', on_imu('imu'), be)
     n.create_subscription(Imu, '/imu/data_filtered', on_imu('filt'), be)
     n.create_subscription(Imu, '/imu/a/data', on_imu('imu_a'), be)
-    n.create_subscription(TFMessage, '/gt/poses', on_gt, be)
     n.create_subscription(String, '/robot_description', lambda m: urdf.__setitem__('xml', m.data), latched)
     pub = n.create_publisher(Twist, '/cmd_vel', 10)
     ka = CmdKeepAlive(pub)
@@ -620,7 +626,7 @@ def cmd_selftest(a):
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd', required=True)
     r = sp.add_parser('run'); r.add_argument('--source', required=True); r.add_argument('--out', required=True)
-    r.add_argument('--model', default='masqiller')
+    r.add_argument('--model', default='masqiller'); r.add_argument('--world', default='validation_courses')
     z = sp.add_parser('analyze'); z.add_argument('--run', action='append', required=True)
     z.add_argument('--steps'); z.add_argument('--json'); z.add_argument('--table')
     sp.add_parser('selftest')

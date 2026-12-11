@@ -319,3 +319,81 @@ Live and replay agree within 0.03 s; the differences come from the live node's 5
 arrival. Zero false alarms live. pit_wheel_in now has full GT (logger running before the drive): FL is already in the
 pit at the start (HANGING 0.5 s before the drive), and the robot stalls against the pit edge at 0.65 s. BLOCKED
 follows at 0.78 s, +0.13 s after the GT stall.
+
+## Realistic timing (timing model, 11 Dec ~05:00, offline): 4-8 false alarms -> 0
+
+Spec (PROGRESS_LOG 11 Dec ~03:30): replaying the slip data through the timing layer (research/timing_model,
+`slip_timing_replay.shift_rows`: /joint_states read() lateness U(0, 10 ms) + 1 ms jitter, IMU frame wait U(0, 10 ms)
++ link U(2, 5) ms + 3 ms filter + 1 % loss, EKF +20 ms; on top of the Teensy/encoder/VNH5019 `degrade` layer) gave
+false STUCK / SLIPPING in normal driving. Gates: 0 false alarms with ideal and realistic timing, stuck/stall
+latency < 0.5 s, timing-off matrix bit-identical, regress offline all PASS.
+
+Tool: `timing_check.py` (every data set, per file = per sim clock; configs ideal / degraded / ideal_timing /
+timing / timing_x2 = every delay doubled + 40 ms encoder window + 2 % drops, seeds 1-3; `--nostamp` = the detector
+as before, `--keep js,imu,ekf` = which sample stamps the replay passes). Outputs `results/timing/` (tc_<set>_<tag>,
+`table.py`, `dump_timing.py`, `run_all.sh`, identity checks `final_identity.txt`).
+
+**Root causes** (per-tick dumps, `dump_timing.py`; attribution by stamp source):
+1. Encoder windows on jittered times (v330 / v06 slope_5: all 4 wheels STUCK for 0.4-0.5 s at 0.2 m/s uphill). The
+   replay fed the Teensy emulation (`Degrader`) the Jetson receipt times, so each 20 ms count window was really
+   10-30 ms long: single-window wheel speed 0.14-0.29 m/s for a true 0.2 (+-45 %; unit test: 0.084 m/s worst error vs
+   < 0.016 on the sample clock). The degraded wheel odometry (and the EKF built from it) jumped; with load > 0.25 on
+   the slope the jumps tripped STUCK. The real Teensy counts on its own clock (firmware: speed = counts / window,
+   computed on the Teensy, as teensy_emulator.py does), so this was a replay/emulation error, not a robot problem.
+   Fix: `Core.on_js(..., stamp, sample_t)`: the Degrader closes windows on the sample clock; the detector itself
+   still sees only the read() time (the robot's /joint_states header stamp), as on the robot.
+2. IMU observer integrated over receipt intervals (v06 slope_10 / slope_15: all 4 wheels SLIPPING 0.34-0.4 s while
+   driving at 0.2 m/s). The receipt intervals jitter 0-20 ms (frame wait + link, two samples can share one frame);
+   the gz IMU carries large 50 Hz-phase accel impulses, so accel x jittered dt random-walks the observer away from
+   the EKF (innovation 0.07-0.16 m/s within 0.3 s). It then decoupled as "stopped" (|v_obs| < 0.06) and the ground
+   reference fell to ~0 at full wheel speed -> slip -0.7. Fix: `Core.on_imu(..., stamp)` / `Observer.imu(..., ts)`
+   integrate over the sample stamps (the robot's IMU messages are Teensy-stamped); gates and holds stay on receipt
+   time; an older-than-last sample is ignored. Unit test: innovation 0.019 m/s stamped vs 0.061-0.071 receipt-timed.
+   Neither fix alone is enough: js only leaves 2 false alarms (v06 seed 3), imu only 4-8.
+3. Found on the way: the previous slip agent's partial work (`w_for_ekf`: rims held d_ekf = EKF receipt - header
+   older to match the EKF twist) is net harmful. Its fresh gyro yaw rate then leads the older rims on spin ramps
+   (slip -0.4 -> false SLIPPING in the flat / mu05_spin spins with 2x delays). It also adds +0.01-0.04 s stall
+   latency, and the robot's EKF stamp semantics are unverified. Aligning the gyro too fixed the spin ramps but not
+   the rest (extra gyro delay 15 / 35 ms gave 2-4 false alarms in v330L). It is now opt-in `ekf_time_align: false`
+   (code kept, documented); the default uses the newest rims and gyro, as before.
+
+No threshold was changed. New parameter `ekf_time_align` (default false, yaml added). With timing off every change is
+a no-op: matrices v330 / v330L / v06 (all 4 configs x 3 seeds) are bit-identical to the 03:23 baselines (json and
+txt).
+
+False alarms in normal driving per seed (1, 2, 3), and max latency (stuck: vs the GT stuck event; stall: vs the GT
+stall, any scenario):
+
+| config | data | before: FA | before: stuck / stall max [s] | after: FA | after: stuck / stall max [s] |
+|---|---|---|---|---|---|
+| ideal (timing off) | v330+v330s / v330L / v06 | 0 / 0 / 0 | 0.345 / 0.236; 0.225 / 0.225; - / 0.124 | 0 / 0 / 0 (identical) | same |
+| degraded (Teensy, no timing) | all | 0 | 0.345 / 0.216; 0.245 / 0.245; - / 0.144 | 0 (identical) | same |
+| ideal_timing (sim inputs + timing) | all | 0 | 0.347 / 0.198; 0.245 / 0.245; - / 0.144 | 0 | 0.347 / 0.198; 0.245 / 0.245; - / 0.144 |
+| **timing (realistic)** | v330+v330s | **4, 4, 0** | 0.347 / 0.258 | **0, 0, 0** | 0.347 / 0.218 |
+| **timing (realistic)** | v330L | 0, 0, 0 | 0.265 / 0.265 | 0, 0, 0 | 0.245 / 0.245 |
+| **timing (realistic)** | v06 | **8, 4, 0** | - / 0.164 | **0, 0, 0** | - / 0.144 |
+| timing_x2 (stress) | v330+v330s | 5, 4, 0 | 0.347 / 0.298 | 0, 0, 0 | 0.347 / 0.261 |
+| timing_x2 (stress) | v330L | 0, 4, 0 | 0.285 / 0.285 | 0, 0, 0 | 0.265 / 0.265 |
+| timing_x2 (stress) | v06 | 4, 11, 0 | - / 0.204 | 0, 0, 0 | - / 0.197 |
+
+(The 0.345-0.347 s max is pit_drive_in, the same in every config.) False alarms before the event in the stuck
+scenarios: 0 everywhere after. True-slip detection under realistic timing is now that of the degraded inputs
+(v330 20/52, v330L 14-16/48 vs 14/48 degraded, v06 4/20, latency median 0.20-0.21 s). Before, the jitter noise both
+added "detections" and false slip alarms (7-12 per seed in v330, 8 in v06). The ideal_timing row (sim-truth inputs
+with only the delays) was already 0 before. The false alarms needed the encoder emulation on jittered times or
+the IMU path.
+
+Intermediate state for reference (partial work as found, stamps on every input): realistic 1 false alarm (v06
+seed 3, the observer drift of cause 2); timing_x2 2-4 per seed in v06 (spin ramps, cause 3).
+
+Checks: `test_detector.py` 11/11 PASS, including two new tests (`test_degrader_encoder_windows_on_sample_clock`,
+`test_observer_imu_stamps_under_link_jitter`). Regress offline (final code): 152 PASS, 0 FAIL / WARN
+(regress/reports/20261211_055943.md). The timing agent's own `research/timing_model/slip_timing_replay.py` (v330)
+re-run: 0 false alarms in every config incl. timing_x2 (was 4 / 4-5); its old json is backed up.
+Firmware / robot requirements from this: the Teensy computes wheel speed from counts over its own window (never the
+Jetson from position deltas at read() time); IMU messages carry the Teensy sample stamp (header), not the receipt
+time. Live node: the IMU header stamp is now used (stamps up to 50 ms ahead of the node clock accepted, as only
+differences are used); no rebuild needed (symlink install).
+Backups: results/terrain_proprioception.py.pre_slipTiming (partial work as found), .pre_slipTiming_gyroalign,
+.pre_slipTiming_ekfalign (intermediate), analyze.py / test_detector.py / terrain_proprioception.yaml /
+slip_RESULTS.md / slip_timing.json `.pre_slipTiming`.

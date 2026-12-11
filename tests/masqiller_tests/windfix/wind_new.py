@@ -16,6 +16,8 @@ from gz.msgs.pose_v_pb2 import Pose_V
 from cmd_keepalive import CmdKeepAlive
 W = os.environ['WORLD']
 ST = {}; ST_LOCK = threading.Lock()
+CP_Z = 0.28   # m above base_footprint origin (ground level), see WR.set below
+
 def on_pose(msg):
     for p in msg.pose:
         if p.name == 'masqiller':
@@ -51,7 +53,9 @@ WR = LinkWrench(W)          # raises (no REPORT) if the world has no ApplyLinkWr
 WR.subscribe(Pose_V, f'/world/{W}/pose/info', on_pose)
 print(f'wind: ApplyLinkWrench connected after {WR.connect_s:.2f} s', file=sys.stderr, flush=True)
 def wind(F):
-    WR.set(fy=F)            # F = 0 -> clear
+    # wind acts at the centre of pressure of the body side area: main body box 0.40 x 0.326 m (0.13 m^2, the drag area
+    # above), centre 0.12 + 0.16 = 0.28 m above base_footprint (URDF base_footprint_joint z 0.12, collision box z 0.16)
+    WR.set(fy=F, offset=(0.0, 0.0, CP_Z))   # F = 0 -> clear
 rclpy.init(); n = Node('wind', parameter_overrides=[Parameter('use_sim_time', value=True)])
 pub = n.create_publisher(Twist, '/cmd_vel', 10)
 ka = CmdKeepAlive(pub)   # keeps /cmd_vel alive while gt() blocks

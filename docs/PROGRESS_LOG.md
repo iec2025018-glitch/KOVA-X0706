@@ -1035,3 +1035,17 @@ RL then starts without asking again (memory: rl-start-condition).
 - Plain Nav2 cannot see the 60 mm kerb (below the lidar plane), plans across it, and the robot climbs onto it. Wheel slip on the kerb then corrupts odometry: 2 "succeeded" goals are really 1.1–1.3 m off, and the last 4 goals abort.
 - With the terrain layer every goal is reached. Clean run (re-run after the Wi-Fi drop; no network errors in its logs).
 - SLAM (A1M8 lidar, flat map) started 05:51; walled map next.
+
+## 11 Dec 06:20 — slip detector: 0 false alarms under realistic timing (B5/D3 hardening DONE)
+- **Before:** realistic sensor timing gave 4–8 false alarms per seed in normal driving (2x stress: up to 11).
+- **After:** 0 in every config (ideal / realistic / 2x stress × 3 data sets × seeds 1–3). Stuck latency ≤ 0.347 s, stall ≤ 0.245 s. No detection threshold was changed. Timing-off results are bit-identical. Regress offline: all PASS. 11/11 detector tests pass.
+- **Root causes:**
+  1. The replay's encoder emulation timed its 20 ms count windows with jittered receive times (each window really 10–30 ms), so wheel speed read 0.14–0.29 m/s for a true 0.2 m/s and tripped STUCK. Now windows close on the sample clock, as the real Teensy does.
+  2. The IMU velocity observer integrated over receive intervals and drifted 0.07–0.16 m/s, then reported SLIPPING at full speed. This would also have happened on the real robot. It now integrates over IMU sample timestamps.
+  3. An earlier partial fix (EKF time alignment) was net harmful under 2x timing. Kept in the code but off by default (`ekf_time_align: false`).
+- **Firmware requirements this implies (for the real robot):** (a) the Teensy computes wheel speed itself, as counts over its own window; (b) IMU messages carry the Teensy sample time in the header, not the receive time.
+- Files: `masqiller_recovery/scripts/terrain_proprioception.py`, `config/terrain_proprioception.yaml`, `masqiller_tests/slip/{analyze.py,test_detector.py,timing_check.py,RESULTS.md}`; backups `results/*.pre_slipTiming`.
+
+## 11 Dec 06:20 — wind test: root cause found (force applied at ground level)
+- The robot's body link is merged into `base_footprint`, whose origin is at ground level, so the "wind" pushed at tyre contact height: no roll moment, and 83 N is below grip (~147 N), so exactly 0 roll and 0 drift. Proof: +80 N upward lifted the robot 12.2 mm (springs predict 10.5 mm); a 400 N one-shot slid it 596 mm. Forces arrive; they were at the wrong height.
+- Fix: the wind acts at the side-area centre of pressure, 0.28 m above `base_footprint` (body box 0.40 × 0.326 m = 0.13 m², matching the 0.14 m² drag area). Also a reliable gz-transport publisher (`masqiller_tests/gz_wrench.py`) replaced the one-shot `gz topic -p`. Expected roll at 30 m/s ≈ 3.3°. Verification run queued; `wind.py` is replaced only after that run passes.

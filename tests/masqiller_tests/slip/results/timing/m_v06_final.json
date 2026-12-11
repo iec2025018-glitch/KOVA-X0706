@@ -1,0 +1,4834 @@
+{
+ "ideal": [
+  {
+   "seed": 1,
+   "summary": {
+    "n_stuck": 1,
+    "detected": 1,
+    "max_latency": null,
+    "latencies": {
+     "mu05_flat": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 0,
+    "normal_drive_s": 86.7,
+    "slip": {
+     "n_gt": 20,
+     "detected": 4,
+     "class_ok": 4,
+     "max_latency": 0.192,
+     "median_latency": 0.192,
+     "missed": [
+      [
+       "flat",
+       "front_left",
+       18.9,
+       0.3,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       7.78,
+       0.23,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       8.14,
+       0.16,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_right",
+       7.78,
+       0.25,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       12.55,
+       0.33,
+       "skid"
+      ]
+     ],
+     "false_slip": []
+    }
+   },
+   "scenarios": [
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 18.9,
+        "dur": 0.3,
+        "kind": "skid",
+        "peak": 0.67,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 7.78,
+        "dur": 0.23,
+        "kind": "skid",
+        "peak": 0.96,
+        "body_v": 0.025,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.14,
+        "dur": 0.16,
+        "kind": "skid",
+        "peak": 0.71,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 7.78,
+        "dur": 0.25,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.023,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 4,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.8,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.849,
+     "first": {
+      "BLOCKED": 6.966
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.97,
+       2.74,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.97,
+       2.74,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.97,
+       2.74,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.97,
+       2.74,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.117,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.357,
+     "first": {
+      "BLOCKED": 6.481
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.48,
+       3.26,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.48,
+       3.26,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.48,
+       3.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.48,
+       3.26,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.124,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "mu05_flat",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "SLIPPING": 10.819
+     },
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.192,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.192,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.192,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.192,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 16,
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.192,
+      "median_latency": 0.192
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       10.82,
+       0.58,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       10.82,
+       0.58,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       10.82,
+       0.58,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       10.82,
+       0.58,
+       "slip"
+      ]
+     ],
+     "false_alarms": 0,
+     "detect": 10.819,
+     "latency": null,
+     "any_alarm_latency": null,
+     "file": "v06.jsonl"
+    }
+   ]
+  }
+ ],
+ "degraded": [
+  {
+   "seed": 1,
+   "summary": {
+    "n_stuck": 1,
+    "detected": 1,
+    "max_latency": null,
+    "latencies": {
+     "mu05_flat": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 0,
+    "normal_drive_s": 86.7,
+    "slip": {
+     "n_gt": 20,
+     "detected": 4,
+     "class_ok": 4,
+     "max_latency": 0.212,
+     "median_latency": 0.212,
+     "missed": [
+      [
+       "flat",
+       "front_left",
+       18.9,
+       0.3,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       7.78,
+       0.23,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       8.14,
+       0.16,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_right",
+       7.78,
+       0.25,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       12.55,
+       0.33,
+       "skid"
+      ]
+     ],
+     "false_slip": []
+    }
+   },
+   "scenarios": [
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 18.9,
+        "dur": 0.3,
+        "kind": "skid",
+        "peak": 0.67,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 7.78,
+        "dur": 0.23,
+        "kind": "skid",
+        "peak": 0.96,
+        "body_v": 0.025,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.14,
+        "dur": 0.16,
+        "kind": "skid",
+        "peak": 0.71,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 7.78,
+        "dur": 0.25,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.023,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 4,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.8,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.849,
+     "first": {
+      "BLOCKED": 6.986
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.137,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.357,
+     "first": {
+      "BLOCKED": 6.501
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.144,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "mu05_flat",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "SLIPPING": 10.839
+     },
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 16,
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.212,
+      "median_latency": 0.212
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ]
+     ],
+     "false_alarms": 0,
+     "detect": 10.839,
+     "latency": null,
+     "any_alarm_latency": null,
+     "file": "v06.jsonl"
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "summary": {
+    "n_stuck": 1,
+    "detected": 1,
+    "max_latency": null,
+    "latencies": {
+     "mu05_flat": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 0,
+    "normal_drive_s": 86.7,
+    "slip": {
+     "n_gt": 20,
+     "detected": 4,
+     "class_ok": 4,
+     "max_latency": 0.212,
+     "median_latency": 0.212,
+     "missed": [
+      [
+       "flat",
+       "front_left",
+       18.9,
+       0.3,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       7.78,
+       0.23,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       8.14,
+       0.16,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_right",
+       7.78,
+       0.25,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       12.55,
+       0.33,
+       "skid"
+      ]
+     ],
+     "false_slip": []
+    }
+   },
+   "scenarios": [
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 18.9,
+        "dur": 0.3,
+        "kind": "skid",
+        "peak": 0.67,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 7.78,
+        "dur": 0.23,
+        "kind": "skid",
+        "peak": 0.96,
+        "body_v": 0.025,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.14,
+        "dur": 0.16,
+        "kind": "skid",
+        "peak": 0.71,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 7.78,
+        "dur": 0.25,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.023,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 4,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.8,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.849,
+     "first": {
+      "BLOCKED": 6.986
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.137,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.357,
+     "first": {
+      "BLOCKED": 6.501
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.144,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "mu05_flat",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "SLIPPING": 10.839
+     },
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 16,
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.212,
+      "median_latency": 0.212
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ]
+     ],
+     "false_alarms": 0,
+     "detect": 10.839,
+     "latency": null,
+     "any_alarm_latency": null,
+     "file": "v06.jsonl"
+    }
+   ]
+  },
+  {
+   "seed": 3,
+   "summary": {
+    "n_stuck": 1,
+    "detected": 1,
+    "max_latency": null,
+    "latencies": {
+     "mu05_flat": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 0,
+    "normal_drive_s": 86.7,
+    "slip": {
+     "n_gt": 20,
+     "detected": 4,
+     "class_ok": 4,
+     "max_latency": 0.212,
+     "median_latency": 0.212,
+     "missed": [
+      [
+       "flat",
+       "front_left",
+       18.9,
+       0.3,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       7.78,
+       0.23,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       8.14,
+       0.16,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_right",
+       7.78,
+       0.25,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       12.55,
+       0.33,
+       "skid"
+      ]
+     ],
+     "false_slip": []
+    }
+   },
+   "scenarios": [
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 18.9,
+        "dur": 0.3,
+        "kind": "skid",
+        "peak": 0.67,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 7.78,
+        "dur": 0.23,
+        "kind": "skid",
+        "peak": 0.96,
+        "body_v": 0.025,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.14,
+        "dur": 0.16,
+        "kind": "skid",
+        "peak": 0.71,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 7.78,
+        "dur": 0.25,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.023,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 4,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.8,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.849,
+     "first": {
+      "BLOCKED": 6.986
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.137,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.357,
+     "first": {
+      "BLOCKED": 6.501
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.144,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "mu05_flat",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "SLIPPING": 10.839
+     },
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 16,
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.212,
+      "median_latency": 0.212
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ]
+     ],
+     "false_alarms": 0,
+     "detect": 10.839,
+     "latency": null,
+     "any_alarm_latency": null,
+     "file": "v06.jsonl"
+    }
+   ]
+  }
+ ],
+ "L298N_ideal": [
+  {
+   "seed": 1,
+   "summary": {
+    "n_stuck": 1,
+    "detected": 1,
+    "max_latency": null,
+    "latencies": {
+     "mu05_flat": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 0,
+    "normal_drive_s": 86.7,
+    "slip": {
+     "n_gt": 20,
+     "detected": 4,
+     "class_ok": 4,
+     "max_latency": 0.192,
+     "median_latency": 0.192,
+     "missed": [
+      [
+       "flat",
+       "front_left",
+       18.9,
+       0.3,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       7.78,
+       0.23,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       8.14,
+       0.16,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_right",
+       7.78,
+       0.25,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       12.55,
+       0.33,
+       "skid"
+      ]
+     ],
+     "false_slip": []
+    }
+   },
+   "scenarios": [
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 18.9,
+        "dur": 0.3,
+        "kind": "skid",
+        "peak": 0.67,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 7.78,
+        "dur": 0.23,
+        "kind": "skid",
+        "peak": 0.96,
+        "body_v": 0.025,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.14,
+        "dur": 0.16,
+        "kind": "skid",
+        "peak": 0.71,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 7.78,
+        "dur": 0.25,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.023,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 4,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.8,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.849,
+     "first": {
+      "BLOCKED": 6.966
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.97,
+       2.74,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.97,
+       2.74,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.97,
+       2.74,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.97,
+       2.74,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.117,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.357,
+     "first": {
+      "BLOCKED": 6.481
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.48,
+       3.26,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.48,
+       3.26,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.48,
+       3.26,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.48,
+       3.26,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.124,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "mu05_flat",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "SLIPPING": 10.819
+     },
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.192,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.192,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.192,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.192,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 16,
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.192,
+      "median_latency": 0.192
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       10.82,
+       0.58,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       10.82,
+       0.58,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       10.82,
+       0.58,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       10.82,
+       0.58,
+       "slip"
+      ]
+     ],
+     "false_alarms": 0,
+     "detect": 10.819,
+     "latency": null,
+     "any_alarm_latency": null,
+     "file": "v06.jsonl"
+    }
+   ]
+  }
+ ],
+ "L298N_degraded": [
+  {
+   "seed": 1,
+   "summary": {
+    "n_stuck": 1,
+    "detected": 1,
+    "max_latency": null,
+    "latencies": {
+     "mu05_flat": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 0,
+    "normal_drive_s": 86.7,
+    "slip": {
+     "n_gt": 20,
+     "detected": 4,
+     "class_ok": 4,
+     "max_latency": 0.212,
+     "median_latency": 0.212,
+     "missed": [
+      [
+       "flat",
+       "front_left",
+       18.9,
+       0.3,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       7.78,
+       0.23,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       8.14,
+       0.16,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_right",
+       7.78,
+       0.25,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       12.55,
+       0.33,
+       "skid"
+      ]
+     ],
+     "false_slip": []
+    }
+   },
+   "scenarios": [
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 18.9,
+        "dur": 0.3,
+        "kind": "skid",
+        "peak": 0.67,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 7.78,
+        "dur": 0.23,
+        "kind": "skid",
+        "peak": 0.96,
+        "body_v": 0.025,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.14,
+        "dur": 0.16,
+        "kind": "skid",
+        "peak": 0.71,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 7.78,
+        "dur": 0.25,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.023,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 4,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.8,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.849,
+     "first": {
+      "BLOCKED": 6.986
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.137,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.357,
+     "first": {
+      "BLOCKED": 6.501
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.144,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "mu05_flat",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "SLIPPING": 10.839
+     },
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 16,
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.212,
+      "median_latency": 0.212
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ]
+     ],
+     "false_alarms": 0,
+     "detect": 10.839,
+     "latency": null,
+     "any_alarm_latency": null,
+     "file": "v06.jsonl"
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "summary": {
+    "n_stuck": 1,
+    "detected": 1,
+    "max_latency": null,
+    "latencies": {
+     "mu05_flat": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 0,
+    "normal_drive_s": 86.7,
+    "slip": {
+     "n_gt": 20,
+     "detected": 4,
+     "class_ok": 4,
+     "max_latency": 0.212,
+     "median_latency": 0.212,
+     "missed": [
+      [
+       "flat",
+       "front_left",
+       18.9,
+       0.3,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       7.78,
+       0.23,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       8.14,
+       0.16,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_right",
+       7.78,
+       0.25,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       12.55,
+       0.33,
+       "skid"
+      ]
+     ],
+     "false_slip": []
+    }
+   },
+   "scenarios": [
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 18.9,
+        "dur": 0.3,
+        "kind": "skid",
+        "peak": 0.67,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 7.78,
+        "dur": 0.23,
+        "kind": "skid",
+        "peak": 0.96,
+        "body_v": 0.025,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.14,
+        "dur": 0.16,
+        "kind": "skid",
+        "peak": 0.71,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 7.78,
+        "dur": 0.25,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.023,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 4,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.8,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.849,
+     "first": {
+      "BLOCKED": 6.986
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.137,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.357,
+     "first": {
+      "BLOCKED": 6.501
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.144,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "mu05_flat",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "SLIPPING": 10.839
+     },
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 16,
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.212,
+      "median_latency": 0.212
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ]
+     ],
+     "false_alarms": 0,
+     "detect": 10.839,
+     "latency": null,
+     "any_alarm_latency": null,
+     "file": "v06.jsonl"
+    }
+   ]
+  },
+  {
+   "seed": 3,
+   "summary": {
+    "n_stuck": 1,
+    "detected": 1,
+    "max_latency": null,
+    "latencies": {
+     "mu05_flat": null
+    },
+    "false_alarms_normal": 0,
+    "false_alarm_s_normal": 0,
+    "false_alarms_before_event": 0,
+    "normal_drive_s": 86.7,
+    "slip": {
+     "n_gt": 20,
+     "detected": 4,
+     "class_ok": 4,
+     "max_latency": 0.212,
+     "median_latency": 0.212,
+     "missed": [
+      [
+       "flat",
+       "front_left",
+       18.9,
+       0.3,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       7.78,
+       0.23,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_left",
+       8.14,
+       0.16,
+       "skid"
+      ],
+      [
+       "flat",
+       "rear_right",
+       7.78,
+       0.25,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "front_right",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_left",
+       12.55,
+       0.33,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       3.45,
+       0.26,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       8.02,
+       0.27,
+       "skid"
+      ],
+      [
+       "mu05_flat",
+       "rear_right",
+       12.55,
+       0.33,
+       "skid"
+      ]
+     ],
+     "false_slip": []
+    }
+   },
+   "scenarios": [
+    {
+     "scenario": "flat",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 18.9,
+        "dur": 0.3,
+        "kind": "skid",
+        "peak": 0.67,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 7.78,
+        "dur": 0.23,
+        "kind": "skid",
+        "peak": 0.96,
+        "body_v": 0.025,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.14,
+        "dur": 0.16,
+        "kind": "skid",
+        "peak": 0.71,
+        "body_v": 0.081,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 7.78,
+        "dur": 0.25,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.023,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 4,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 25.8,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_5",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {},
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [],
+     "alarm_episodes": 0,
+     "true_stall_episodes": 0,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_10",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.849,
+     "first": {
+      "BLOCKED": 6.986
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.99,
+       2.72,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.137,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "slope_15",
+     "expect": "none",
+     "gt_event": null,
+     "gt_stall": 6.357,
+     "first": {
+      "BLOCKED": 6.501
+     },
+     "slip": {
+      "gt_episodes": [],
+      "false_slip": [],
+      "n_gt": 0,
+      "n_detected": 0,
+      "n_correct_class": 0,
+      "max_latency": null,
+      "median_latency": null
+     },
+     "episodes": [
+      [
+       "front_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "front_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_left",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ],
+      [
+       "rear_right",
+       "BLOCKED",
+       6.5,
+       3.24,
+       "stall"
+      ]
+     ],
+     "stall_latency": 0.144,
+     "alarm_episodes": 4,
+     "true_stall_episodes": 4,
+     "false_alarms": 0,
+     "false_alarm_s": 0,
+     "false_stuck_s": 0,
+     "drive_s": 20.3,
+     "file": "v06.jsonl"
+    },
+    {
+     "scenario": "mu05_flat",
+     "expect": "SLIPPING",
+     "gt_max_speed": 0.3,
+     "gt_event": null,
+     "gt_stall": null,
+     "first": {
+      "SLIPPING": 10.839
+     },
+     "slip": {
+      "gt_episodes": [
+       {
+        "wheel": "front_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "front_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "front_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_left",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_left",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 3.45,
+        "dur": 0.26,
+        "kind": "skid",
+        "peak": 0.94,
+        "body_v": 0.065,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 8.02,
+        "dur": 0.27,
+        "kind": "skid",
+        "peak": 0.95,
+        "body_v": 0.064,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       },
+       {
+        "wheel": "rear_right",
+        "t": 10.63,
+        "dur": 0.52,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.127,
+        "detected": "SLIPPING",
+        "latency": 0.212,
+        "states": [
+         "SLIPPING"
+        ],
+        "class_ok": true
+       },
+       {
+        "wheel": "rear_right",
+        "t": 12.55,
+        "dur": 0.33,
+        "kind": "skid",
+        "peak": 1.0,
+        "body_v": 0.082,
+        "detected": null,
+        "latency": null,
+        "states": [],
+        "class_ok": false
+       }
+      ],
+      "false_slip": [],
+      "n_gt": 16,
+      "n_detected": 4,
+      "n_correct_class": 4,
+      "max_latency": 0.212,
+      "median_latency": 0.212
+     },
+     "episodes": [
+      [
+       "front_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "front_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_left",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ],
+      [
+       "rear_right",
+       "SLIPPING",
+       10.84,
+       0.54,
+       "slip"
+      ]
+     ],
+     "false_alarms": 0,
+     "detect": 10.839,
+     "latency": null,
+     "any_alarm_latency": null,
+     "file": "v06.jsonl"
+    }
+   ]
+  }
+ ]
+}

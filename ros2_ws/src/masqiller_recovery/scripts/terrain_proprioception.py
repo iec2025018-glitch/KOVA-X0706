@@ -113,11 +113,10 @@ DEFAULTS = dict(
     recouple_hold=0.25,       # s
     decouple_max_s=30.0,
     lsq_rms_ok=0.015,         # m/s: wheel odometry self-consistent
-    gyro_delay_s=0.0,         # s: hold the gyro yaw rate back by this much against the wheel speeds (0 = newest).
-                              # The encoder speed is a window average, held until the next window closes, and older
-                              # on arrival than the gyro (window + link + read() vs frame wait + link + filter). On a
-                              # spin ramp the gyro then leads the rims and the contact-speed slip reads up to -0.4
-                              # (timing model x2, 40 ms window). ~enc_window + 5 ms when the firmware window is long.
+    ekf_time_align=False,     # hold the rim speeds (and the gyro yaw rate) d_ekf = EKF receipt - header stamp older,
+                              # to match the EKF twist's time of validity. Off: measured net harmful under the timing
+                              # model (slip/RESULTS.md, 11 Dec timing section: false SLIPPING on spin ramps with the
+                              # 2x delays, +0.01-0.04 s stall latency) and the robot's EKF stamp semantics are unverified
     gravity=9.80665,
     stuck_states=('STUCK', 'HANGING'),
     # wheel current -> torque (torque_source 'current'): tau = (|I| - current_i0) * current_kout, tau_max =
@@ -848,9 +847,9 @@ class Core:
     def imu_aligned(s, t):
         """Latest IMU values, with the yaw rate time-aligned to the rest of the ground reference: the contact speed is
         EKF twist + gyro yaw x lever arm, compared with the rim speed held against the EKF (w_for_ekf, d_ekf older).
-        So the gyro is taken d_ekf older as well (a fresh gyro against EKF-aligned rims leads them on a spin ramp:
-        slip -0.4, false SLIPPING), plus gyro_delay_s for the encoder-window age. Both 0 (timing off): the newest."""
-        d = s.P['gyro_delay_s'] + (max(0.0, s.ekf[0] - s.ekf[2]) if s.ekf is not None else 0.0)
+        So with ekf_time_align the gyro is taken d_ekf older as well (a fresh gyro against EKF-aligned rims leads them
+        on a spin ramp: slip -0.4, false SLIPPING). Default (ekf_time_align off) or d_ekf = 0: the newest."""
+        d = max(0.0, s.ekf[0] - s.ekf[2]) if s.ekf is not None and s.P['ekf_time_align'] else 0.0
         if d <= 1e-6 or not s.wz_hist:
             return s.imu[1]
         wz = next((w for tw, w in reversed(s.wz_hist) if tw <= t - d), s.wz_hist[0][1])
@@ -860,9 +859,12 @@ class Core:
         """Wheel speeds to hold against the EKF twist. The EKF reaches us d_ekf = receipt - header stamp late; the
         wheel speeds it was built from are that much older than the ones we hold. So take the newest wheel sample
         not after (receipt of the newest joint state - d_ekf). With no known EKF delay (stamp = receipt) that is the
-        newest sample, as before; slip is then not inflated by the EKF lag while the robot accelerates."""
+        newest sample, as before; slip is then not inflated by the EKF lag while the robot accelerates.
+        Only with ekf_time_align (default off): else the newest wheel speeds, as before."""
         if s.ekf is None or s.js is None or not s.w_hist:
             return None
+        if not s.P['ekf_time_align']:
+            return s.js['w']
         d_ekf = s.ekf[0] - s.ekf[2]
         if d_ekf <= 1e-6:
             return s.js['w']

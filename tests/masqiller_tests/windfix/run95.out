@@ -1,1 +1,65 @@
 05:20:41 waiting for sim gate
+05:54:17 sim_gate: waiting (mem 4473/5000 MB, sims 4/4)
+05:54:47 sim_gate: waiting (mem 4778/5000 MB, sims 4/4)
+05:55:17 sim_gate: waiting (mem 4679/5000 MB, sims 4/4)
+05:55:47 sim_gate: waiting (mem 5160/5000 MB, sims 4/4)
+05:56:18 sim_gate: waiting (mem 5132/5000 MB, sims 4/4)
+05:56:48 sim_gate: go (mem 6280 MB, sims running 3)
+05:56:48 gate go
+world up after 8s
+controllers active: 6/6
+--- probe
+base_footprint link id 27
+connected after 0.05 s
+name LINK fy83: CLI dy 0.00 mm, dz 0.00 mm, roll -0.000->-0.000 deg | STREAM dy 0.00 mm, dz -0.00 mm, roll -0.000->-0.000 deg | after clear roll -0.000
+id LINK fy83: CLI dy 0.00 mm, dz 0.00 mm, roll -0.000->-0.000 deg | STREAM dy 0.00 mm, dz -0.00 mm, roll -0.000->-0.000 deg | after clear roll -0.000
+name MODEL fy83: CLI dy 0.00 mm, dz 0.00 mm, roll -0.000->-0.000 deg | STREAM dy 0.00 mm, dz -0.00 mm, roll -0.000->-0.000 deg | after clear roll -0.000
+name LINK fz+80: CLI dy 0.00 mm, dz 12.22 mm, roll -0.000->-0.000 deg | STREAM dy 0.00 mm, dz 12.22 mm, roll -0.000->-0.000 deg | after clear roll -0.000
+wheel LINK fy40: CLI dy 0.00 mm, dz 0.00 mm, roll -0.000->-0.000 deg | STREAM dy 0.00 mm, dz -0.00 mm, roll -0.000->-0.000 deg | after clear roll -0.000
+oneshot name LINK fy400 x200: CLI dy 595.90 mm, dz 0.00 mm, roll -0.000->-0.000 deg | STREAM dy 595.89 mm, dz -0.00 mm, roll -0.000->-0.000 deg | after clear roll -0.000
+PROBE_DONE
+probe rc 0
+--- wind_new
+wind: ApplyLinkWrench connected after 0.05 s
+wind diag rest_10ms: roll -0.000 -> -0.000 deg, z 0.0000 -> 0.0000 m, dy 0.00 mm
+wind diag rest_20ms: roll -0.000 -> -0.000 deg, z 0.0000 -> 0.0000 m, dy 0.00 mm
+wind diag rest_30ms: roll -0.000 -> -0.000 deg, z 0.0000 -> 0.0000 m, dy 0.00 mm
+wind diag drive: roll 0.000 deg at the end
+REPORT {"rest_10ms": {"force_N": 9.2, "drift_mm": 0.0, "roll_deg": -0.0, "max_roll_deg": 0.0}, "rest_20ms": {"force_N": 37.0, "drift_mm": 0.0, "roll_deg": -0.0, "max_roll_deg": 0.0}, "rest_30ms": {"force_N": 83.2, "drift_mm": 0.0, "roll_deg": -0.0, "max_roll_deg": 0.0}, "drive_0.3_wind_20ms": {"force_N": 37.0, "forward_m": 1.106, "side_drift_mm": 0.0, "heading_change_deg": 0.0}}
+wind_new rc 0
+--- world log: ApplyLinkWrench lines
+(2026-12-11 05:56:51.666) [info] [ApplyLinkWrench.cc:209] Listening to instantaneous wrench commands in [/world/masqiller_test/wrench]
+(2026-12-11 05:56:51.667) [info] [ApplyLinkWrench.cc:220] Listening to persistent wrench commands in [/world/masqiller_test/wrench/persistent]
+(2026-12-11 05:56:51.667) [info] [ApplyLinkWrench.cc:231] Listening to wrench clear commands in [/world/masqiller_test/wrench/clear]
+(2026-12-11 05:56:51.667) [debug] [SystemManager.cc:80] Loaded system [gz::sim::systems::ApplyLinkWrench] for entity [1]
+(2026-12-11 05:57:18.799) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 05:57:38.786) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+(2026-12-11 05:57:51.903) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 05:58:09.653) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+(2026-12-11 05:58:22.926) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 05:58:40.936) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [26]
+(2026-12-11 05:58:54.259) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 05:59:12.139) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+(2026-12-11 05:59:24.482) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 05:59:42.544) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [115]
+(2026-12-11 06:00:47.500) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 06:01:26.398) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+(2026-12-11 06:01:32.316) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 06:02:10.075) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+(2026-12-11 06:02:15.566) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+(2026-12-11 06:02:50.621) [debug] [ApplyLinkWrench.cc:259] Clearing persistent wrench for entity [27]
+(2026-12-11 06:02:56.206) [debug] [ApplyLinkWrench.cc:347] Queueing persistent wrench:
+wrench {
+applying-lines: 200
+(2026-12-11 05:59:56.419) [debug] [ApplyLinkWrench.cc:293] Applying wrench [0 400 0 0 0 0] with force offset [0 0 0] to entity [27] for 1 time step.
+(2026-12-11 05:59:56.419) [debug] [ApplyLinkWrench.cc:293] Applying wrench [0 400 0 0 0 0] with force offset [0 0 0] to entity [27] for 1 time step.
+cleanup: 77329 77330 77577 78576 78621 78624 79063 79064 79065 79066
+RUN95_DONE

@@ -1,0 +1,2425 @@
+{
+ "ekf_lag": 0.02,
+ "files": [
+  "/home/asus_kash/swerve_metrics/masqiller_tests/slip/data/v330.jsonl"
+ ],
+ "results": {
+  "ideal": [
+   {
+    "seed": 1,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.208,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.152,
+      "ditch_axle_in": 0.113,
+      "step_60": 0.208,
+      "step_75": 0.156,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 6,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.161,
+      "median_latency": 0.161,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   }
+  ],
+  "degraded": [
+   {
+    "seed": 1,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.216,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.153,
+      "step_60": 0.208,
+      "step_75": 0.216,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 5,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.181,
+      "median_latency": 0.181,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "flat",
+        "front_right",
+        "SLIPPING",
+        21.56,
+        0.98,
+        0.08
+       ],
+       [
+        "flat",
+        "rear_right",
+        "SLIPPING",
+        21.56,
+        0.98,
+        0.07
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   },
+   {
+    "seed": 2,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.216,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.153,
+      "step_60": 0.208,
+      "step_75": 0.216,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 5,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.181,
+      "median_latency": 0.181,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "flat",
+        "front_right",
+        "SLIPPING",
+        21.56,
+        0.98,
+        0.08
+       ],
+       [
+        "flat",
+        "rear_right",
+        "SLIPPING",
+        21.56,
+        0.98,
+        0.07
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   }
+  ],
+  "timing": [
+   {
+    "seed": 1,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.228,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.173,
+      "step_60": 0.228,
+      "step_75": 0.176,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 4,
+     "false_alarm_s_normal": 2.16,
+     "false_alarms_before_event": 6,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.186,
+      "median_latency": 0.186,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "flat",
+        "front_right",
+        "SLIPPING",
+        22.0,
+        0.22,
+        0.06
+       ],
+       [
+        "flat",
+        "rear_right",
+        "SLIPPING",
+        22.0,
+        0.6,
+        0.07
+       ],
+       [
+        "slope_5",
+        "front_left",
+        "STUCK",
+        5.16,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_5",
+        "front_right",
+        "STUCK",
+        5.16,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_5",
+        "rear_left",
+        "STUCK",
+        5.16,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_5",
+        "rear_right",
+        "STUCK",
+        5.16,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_10",
+        "rear_left",
+        "SLIPPING",
+        5.61,
+        0.22,
+        0.07
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "SLIPPING",
+        5.04,
+        0.24,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "SLIPPING",
+        5.04,
+        0.24,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "SLIPPING",
+        5.04,
+        0.24,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "SLIPPING",
+        5.04,
+        0.24,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": [
+     [
+      "slope_5",
+      [
+       "front_left",
+       "STUCK",
+       5.16,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "front_right",
+       "STUCK",
+       5.16,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "rear_left",
+       "STUCK",
+       5.16,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "rear_right",
+       "STUCK",
+       5.16,
+       0.54,
+       "false"
+      ]
+     ]
+    ]
+   },
+   {
+    "seed": 2,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.236,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.173,
+      "step_60": 0.208,
+      "step_75": 0.236,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 4,
+     "false_alarm_s_normal": 2.2,
+     "false_alarms_before_event": 5,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.186,
+      "median_latency": 0.186,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "flat",
+        "front_right",
+        "SLIPPING",
+        22.0,
+        0.56,
+        0.08
+       ],
+       [
+        "flat",
+        "rear_right",
+        "SLIPPING",
+        19.96,
+        2.6,
+        0.07
+       ],
+       [
+        "slope_5",
+        "rear_left",
+        "STUCK",
+        5.16,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_5",
+        "rear_right",
+        "STUCK",
+        5.16,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_5",
+        "front_left",
+        "STUCK",
+        5.16,
+        0.56,
+        0.02
+       ],
+       [
+        "slope_5",
+        "front_right",
+        "STUCK",
+        5.16,
+        0.56,
+        0.02
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": [
+     [
+      "slope_5",
+      [
+       "rear_left",
+       "STUCK",
+       5.16,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "rear_right",
+       "STUCK",
+       5.16,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "front_left",
+       "STUCK",
+       5.16,
+       0.56,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "front_right",
+       "STUCK",
+       5.16,
+       0.56,
+       "false"
+      ]
+     ]
+    ]
+   }
+  ],
+  "timing_x2": [
+   {
+    "seed": 1,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.193,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.192,
+      "ditch_axle_in": 0.193,
+      "step_60": 0.168,
+      "step_75": 0.176,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 5,
+     "false_alarm_s_normal": 2.58,
+     "false_alarms_before_event": 4,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.206,
+      "median_latency": 0.206,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "slope_5",
+        "front_left",
+        "STUCK",
+        5.12,
+        0.54,
+        0.03
+       ],
+       [
+        "slope_5",
+        "front_right",
+        "STUCK",
+        5.12,
+        0.54,
+        0.03
+       ],
+       [
+        "slope_5",
+        "rear_left",
+        "STUCK",
+        5.12,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_5",
+        "rear_right",
+        "STUCK",
+        5.12,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "SLIPPING",
+        11.56,
+        0.42,
+        0.04
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": [
+     [
+      "slope_5",
+      [
+       "front_left",
+       "STUCK",
+       5.12,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "front_right",
+       "STUCK",
+       5.12,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "rear_left",
+       "STUCK",
+       5.12,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "rear_right",
+       "STUCK",
+       5.12,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_15",
+      [
+       "rear_left",
+       "SLIPPING",
+       11.56,
+       0.42,
+       "false"
+      ]
+     ]
+    ]
+   },
+   {
+    "seed": 2,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.196,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.192,
+      "ditch_axle_in": 0.173,
+      "step_60": 0.168,
+      "step_75": 0.196,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 4,
+     "false_alarm_s_normal": 2.16,
+     "false_alarms_before_event": 4,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.201,
+      "median_latency": 0.201,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "flat",
+        "front_right",
+        "SLIPPING",
+        20.34,
+        1.38,
+        0.08
+       ],
+       [
+        "flat",
+        "rear_right",
+        "SLIPPING",
+        20.34,
+        2.3,
+        0.07
+       ],
+       [
+        "slope_5",
+        "front_left",
+        "STUCK",
+        5.12,
+        0.54,
+        0.03
+       ],
+       [
+        "slope_5",
+        "front_right",
+        "STUCK",
+        5.12,
+        0.54,
+        0.03
+       ],
+       [
+        "slope_5",
+        "rear_left",
+        "STUCK",
+        5.12,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_5",
+        "rear_right",
+        "STUCK",
+        5.12,
+        0.54,
+        0.02
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.16,
+        0.14,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": [
+     [
+      "slope_5",
+      [
+       "front_left",
+       "STUCK",
+       5.12,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "front_right",
+       "STUCK",
+       5.12,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "rear_left",
+       "STUCK",
+       5.12,
+       0.54,
+       "false"
+      ]
+     ],
+     [
+      "slope_5",
+      [
+       "rear_right",
+       "STUCK",
+       5.12,
+       0.54,
+       "false"
+      ]
+     ]
+    ]
+   }
+  ],
+  "deg+js_cycle": [
+   {
+    "seed": 1,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.208,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.173,
+      "step_60": 0.208,
+      "step_75": 0.176,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 5,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.186,
+      "median_latency": 0.186,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   },
+   {
+    "seed": 2,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.208,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.153,
+      "step_60": 0.208,
+      "step_75": 0.176,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 5,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.181,
+      "median_latency": 0.181,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "flat",
+        "front_right",
+        "SLIPPING",
+        21.66,
+        0.88,
+        0.08
+       ],
+       [
+        "flat",
+        "rear_right",
+        "SLIPPING",
+        21.66,
+        0.88,
+        0.07
+       ],
+       [
+        "slope_10",
+        "front_left",
+        "SLIPPING",
+        5.59,
+        0.2,
+        0.07
+       ],
+       [
+        "slope_10",
+        "front_right",
+        "SLIPPING",
+        5.59,
+        0.2,
+        0.1
+       ],
+       [
+        "slope_10",
+        "rear_left",
+        "SLIPPING",
+        5.59,
+        0.2,
+        0.07
+       ],
+       [
+        "slope_10",
+        "rear_right",
+        "SLIPPING",
+        5.59,
+        0.2,
+        0.07
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.0,
+        0.3,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.0,
+        0.3,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.0,
+        0.3,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.0,
+        0.3,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   }
+  ],
+  "deg+imu_path": [
+   {
+    "seed": 1,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.216,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.153,
+      "step_60": 0.208,
+      "step_75": 0.216,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 6,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.181,
+      "median_latency": 0.181,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.0,
+        0.28,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.0,
+        0.28,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.0,
+        0.28,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.0,
+        0.28,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   },
+   {
+    "seed": 2,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.216,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.153,
+      "step_60": 0.208,
+      "step_75": 0.216,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 6,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.181,
+      "median_latency": 0.181,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   }
+  ],
+  "deg+ekf_lag": [
+   {
+    "seed": 1,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.216,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.153,
+      "step_60": 0.208,
+      "step_75": 0.216,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 6,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.181,
+      "median_latency": 0.181,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "flat",
+        "front_right",
+        "SLIPPING",
+        21.56,
+        0.98,
+        0.08
+       ],
+       [
+        "flat",
+        "rear_right",
+        "SLIPPING",
+        21.56,
+        0.98,
+        0.07
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   },
+   {
+    "seed": 2,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.216,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.153,
+      "step_60": 0.208,
+      "step_75": 0.216,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 6,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.181,
+      "median_latency": 0.181,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.34,
+        0.0
+       ],
+       [
+        "flat",
+        "front_right",
+        "SLIPPING",
+        21.56,
+        0.98,
+        0.08
+       ],
+       [
+        "flat",
+        "rear_right",
+        "SLIPPING",
+        21.56,
+        0.98,
+        0.07
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   }
+  ],
+  "deg+ekf_lag_x2": [
+   {
+    "seed": 1,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.216,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.153,
+      "step_60": 0.208,
+      "step_75": 0.216,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 6,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.181,
+      "median_latency": 0.181,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "flat",
+        "front_right",
+        "SLIPPING",
+        22.0,
+        0.64,
+        0.08
+       ],
+       [
+        "flat",
+        "rear_right",
+        "SLIPPING",
+        22.0,
+        0.64,
+        0.07
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   },
+   {
+    "seed": 2,
+    "summary": {
+     "n_stuck": 8,
+     "detected": 6,
+     "max_latency": 0.216,
+     "latencies": {
+      "pit_drive_in": null,
+      "pit_wheel_in": -0.499,
+      "ditch_250": 0.172,
+      "ditch_axle_in": 0.153,
+      "step_60": 0.208,
+      "step_75": 0.216,
+      "low_mu": null,
+      "low_mu_centre": null
+     },
+     "false_alarms_normal": 0,
+     "false_alarm_s_normal": 0,
+     "false_alarms_before_event": 6,
+     "normal_drive_s": 103.1,
+     "slip": {
+      "n_gt": 9,
+      "detected": 4,
+      "class_ok": 4,
+      "max_latency": 0.181,
+      "median_latency": 0.181,
+      "missed": [
+       [
+        "flat",
+        "front_left",
+        13.66,
+        0.18,
+        "spin"
+       ],
+       [
+        "flat",
+        "front_left",
+        18.93,
+        0.25,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_left",
+        13.25,
+        0.34,
+        "spin"
+       ],
+       [
+        "flat",
+        "rear_left",
+        19.01,
+        0.17,
+        "skid"
+       ],
+       [
+        "flat",
+        "rear_right",
+        13.25,
+        0.22,
+        "spin"
+       ]
+      ],
+      "false_slip": [
+       [
+        "step_75",
+        "front_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "front_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_left",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "step_75",
+        "rear_right",
+        "SLIPPING",
+        11.69,
+        0.36,
+        0.0
+       ],
+       [
+        "slope_15",
+        "front_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.16
+       ],
+       [
+        "slope_15",
+        "front_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.17
+       ],
+       [
+        "slope_15",
+        "rear_left",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ],
+       [
+        "slope_15",
+        "rear_right",
+        "STUCK",
+        5.02,
+        0.26,
+        0.14
+       ]
+      ]
+     }
+    },
+    "false_alarm_episodes": []
+   }
+  ]
+ }
+}
