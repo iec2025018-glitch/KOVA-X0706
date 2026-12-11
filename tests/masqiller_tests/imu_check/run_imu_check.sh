@@ -48,9 +48,9 @@ run_one() {
     export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json
     setsid gz sim -r -s --headless-rendering $SDF > $L/world_$SRC.log 2>&1 &
     W=$!
-    setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock \
-      /world/$WN/dynamic_pose/info@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V \
-      --ros-args -r /world/$WN/dynamic_pose/info:=/gt/poses > $L/bridge_$SRC.log 2>&1 &
+    # only /clock is bridged: the GT pose is read by the test straight from gz-transport (the ros_gz Pose_V ->
+    # TFMessage bridge drops the pose names)
+    setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $L/bridge_$SRC.log 2>&1 &
     end=$((SECONDS+400))
     until timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" || [ $SECONDS -gt $end ]; do
       sleep 3; kill -0 $W 2>/dev/null || { echo "[$SRC] WORLD DIED"; exit 1; }

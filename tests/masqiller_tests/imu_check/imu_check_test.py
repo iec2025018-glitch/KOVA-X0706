@@ -338,8 +338,12 @@ def analyze_imu(meta, d, key, phases):
     fs = 100.0; tg = np.arange(t0, t1, 1 / fs)
     f_gt, w_gt, Rg, pos = gt_on_grid(gt, tg, off)
     f_gt_lp, w_gt_lp = lowpass(f_gt, fs), lowpass(w_gt, fs)
-    f_im, w_im = interp(tg, imu[:, 0], imu[:, 1:4]), interp(tg, imu[:, 0], imu[:, 4:7])
-    f_im_lp, w_im_lp = lowpass(f_im, fs), lowpass(w_im, fs)
+    # low-pass at the stream's own rate BEFORE resampling to the 100 Hz grid: a 200 Hz BMI088 stream (80 Hz
+    # bandwidth) still carries the 50 Hz wheel-command ripple, which picking every 2nd sample would alias to DC
+    # (found 11 Dec: imu_a read 1.31x GT in the analysis while its raw plateau mean matched GT)
+    fs_n = 1.0 / float(np.median(np.diff(imu[:, 0])))
+    f_im_lp = interp(tg, imu[:, 0], lowpass(imu[:, 1:4], fs_n))
+    w_im_lp = interp(tg, imu[:, 0], lowpass(imu[:, 4:7], fs_n))
     roll_gt, pitch_gt = mat_rp(Rg)
     W = {k: window(phases, k, 2.0, trim=0.2) for k in ('rest_flat', 'hold_slope')}
     out = {'n': int(len(imu)), 'rate_hz': (len(imu) - 1) / (imu[-1, 0] - imu[0, 0]),
@@ -496,7 +500,7 @@ def fmt(v, nd=3):
 ROWS = [  # (label, key, criterion or None, digits)
     ('/imu/data rate (Hz)', 'rate_hz', 'rate_hz', 1),
     ('At-rest accel std, flat (m/s², worst axis)', 'rest_flat_accel_std', 'rest_accel_std', 4),
-    ('At-rest accel std, 10° board (m/s²)', 'rest_slope_accel_std', 'rest_accel_std', 4),
+    ('At-rest accel std, on the 10° board (m/s²)', 'rest_slope_accel_std', 'rest_accel_std', 4),
     ('At-rest abs(f) error vs g, flat (%)', 'rest_flat_g_err_pct', 'rest_g_err_pct', 2),
     ('Gravity tilt error vs GT, flat (°)', 'rest_flat_tilt_err_deg', 'rest_tilt_err_deg', 3),
     ('Gravity tilt error vs GT, 10° board (°)', 'rest_slope_tilt_err_deg', 'rest_tilt_err_deg', 3),

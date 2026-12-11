@@ -1078,3 +1078,15 @@ RL then starts without asking again (memory: rl-start-condition).
 - `planning/nav_test.py` used `TAG` (rough-terrain params file name) without importing it → `NameError` on the rubicon/yosemite branch. gate_rubicon1 died at 06:39 with no result. A lint pass (pyflakes) over every planning test finds no other undefined names.
 - Fix: import `TAG` from `common.py` (backup `results/nav_test.py.pre_tag`). gate_yosemite_gentle was still waiting at the sim gate, so it loads the fixed file.
 - gate_rubicon1 re-run queued with planning priority, right after the current planning queue (`planning/rerun/queue_prio.sh`; the elevation runs, which share domain 88, keep waiting for it).
+
+## 11 Dec 07:00 — A8 IMU check rebuilt and run (lost in the reboot): kinematic IMU passes 14/14, Gazebo's under-reads 2.5×
+- New durable check: `masqiller_tests/imu_check/` (runner, test, RESULTS.md). Lane C1 slope_10 with your 330 rpm motor; rest, drive/stop, climb, descent, spins; ground truth from Gazebo poses.
+| | gz (current default) | kinematic | diagnose |
+|---|---|---|---|
+| stop decel IMU/GT (0.85–1.15) | **0.39 FAIL** | 1.00 | 0.39 FAIL |
+| 5 Hz accel error, flat (≤ 0.15 m/s²) | **0.160 FAIL** | 0.012 | 0.161 FAIL |
+| 5 Hz accel error, descent | **0.151 FAIL** | 0.015 | 0.152 FAIL |
+| criteria failed (of 14) | 3 | **0** | 3 |
+- Cause confirmed: Gazebo's 100 Hz IMU samples a 50 Hz impulse train; depending on phase it reads 0.21–0.23× or 7.8× the true acceleration (explains past 0.38× / 6.7× readings). The 3-IMU BMI088 stream is fixed the same way. Gravity, at-rest values, gyro and orientation are identical in all modes.
+- Side findings: the complementary filter does not compensate real acceleration (with correct accel, braking shows up as up to 1.56° of false tilt; still passes); `/imu/data` publishes all-zero covariances (EKF over-trusts it).
+- **Decision (mine):** do NOT flip the default mid-campaign. The stability guard, skid gate, impact gate and leveller were tuned on the under-reading signal, and switching now would change the behaviour of half-finished study groups. Instead: an offline audit agent is preparing the switch plan now (every accel consumer, threshold retunes from the recorded data, BMI088 covariances). The switch plus re-validation runs will be done as one step after the group 3 sims, before RL.
