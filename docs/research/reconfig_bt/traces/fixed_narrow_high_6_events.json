@@ -1,0 +1,125 @@
+[
+{
+"t": 422.0,
+"e": "margin_critical",
+"d": 7.9
+},
+{
+"t": 423.7,
+"e": "margin_recovered",
+"d": 17.5
+},
+{
+"t": 425.6,
+"e": "margin_critical",
+"d": 7.9
+},
+{
+"t": 427.6,
+"e": "margin_recovered",
+"d": 16.9
+},
+{
+"t": 429.8,
+"e": "margin_critical",
+"d": 8.0
+},
+{
+"t": 431.6,
+"e": "margin_recovered",
+"d": 16.7
+},
+{
+"t": 458.5,
+"e": "margin_critical",
+"d": 6.2
+},
+{
+"t": 459.8,
+"e": "margin_recovered",
+"d": 16.2
+},
+{
+"t": 460.7,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 461.4,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 461.4,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 466.5,
+"e": "extract_fail",
+"d": "reverse"
+},
+{
+"t": 466.5,
+"e": "extract_start",
+"d": "push_pull"
+},
+{
+"t": 476.6,
+"e": "extract_fail",
+"d": "push_pull"
+},
+{
+"t": 476.6,
+"e": "extract_start",
+"d": "unload_reverse"
+},
+{
+"t": 490.7,
+"e": "extract_fail",
+"d": "unload_reverse"
+},
+{
+"t": 490.7,
+"e": "extract_start",
+"d": "traction_vector"
+},
+{
+"t": 504.8,
+"e": "extract_fail",
+"d": "traction_vector"
+},
+{
+"t": 504.8,
+"e": "mission_failed",
+"d": "extraction_exhausted"
+}
+]
