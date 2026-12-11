@@ -1395,3 +1395,15 @@ All fixes were made by an agent, with backups `results/*.pre_<fix>` and atomic e
 - `loc_run.py` keeps a colour frame only if a noisy-depth frame is stamped within 0.02 s, which only 12 % of frames manage; raw depth would give 40 %.
 - This likely starves the frame matching and VO as well. dev1 also ran with 4 sims at once.
 - Root cause and fix still pending from the VO agent.
+
+## 11 Dec 11:15 — Camera/VO root cause fixed; localisation re-runs queued
+- **Cause:** colour and depth were paired only when a colour frame arrived, requiring a depth stamp within 0.02 s. The matching depth always arrives later (bridge + `depth_noise.py`), and the previous one is 33 ms older, so no pair was ever formed: dev1 and ramp1 saved 0 frames, and VO published nothing.
+- **Diagnostic sim (clean, 6/6 controllers):** gz renders 30 Hz; on the ROS side, colour 12.9 Hz, raw depth 9.8 Hz, noisy depth 5.1 Hz.
+- **Fix:** pair on whichever frame arrives second.
+  - `loc_run.py` (agent): offline test 20/20 frames, old logic 0/20.
+  - `visual_odometry.py` patch, applied by me: VO only runs with the opt-in `localization_mode:=fused`, which only loc tests use, and never produced output before, so no other campaign changes. Exec bit kept. Backup `results/visual_odometry.py.pre_framepair`.
+- **D435i at 10 Hz** (`sensor_rates:=d435i:10`) for the re-run. The ROS side cannot sustain 30 Hz under load, so a steady 10 Hz is the representative test rather than 1.5 Hz of surviving pairs.
+- **ramp:** `make_arena.py` now takes `ramp_deg` (default 10, byte-identical to the existing world). New `worlds/loc_arena_asphalt_ramp4.sdf`: 4° is climbable at η 0.297; 10° is not, even at η 0.6.
+- **Queued** `loc/chain_rerun2.sh`:
+  - dev2: square + figure-8 on asphalt, with VO, bag and frames;
+  - ramp2: sand, 4° ramp.

@@ -101,7 +101,7 @@ def box(name, x, y, z, sx, sy, sz, color='0.6 0.6 0.6', pitch=0.0, tex=None):
 '''
 
 
-def world(kind, tex_path, mesh_path):
+def world(kind, tex_path, mesh_path, ramp_deg=10.0):
     m = []
     H = 1.8
     m.append(box('wall_n', 0, 9, H / 2, 24.2, 0.2, H, '0.7 0.7 0.68'))
@@ -113,11 +113,11 @@ def world(kind, tex_path, mesh_path):
     for i, (x, y, sx, sy) in enumerate(((-9.5, 6.0, 1.2, 0.8), (10.0, -7.0, 0.8, 1.6), (0.5, 7.8, 2.0, 0.6))):
         m.append(box(f'crate_{i}', x, y, 0.5, sx, sy, 1.0, '0.45 0.55 0.35'))
     # ramp: 5 m at 10 deg, 1.6 m wide, low edge at x = -8.5, y = -6 (board 0.1 m thick, top surface flush at the edge)
-    a = math.radians(10.0)
+    a = math.radians(ramp_deg)   # 11 Dec: parameter (10 deg is beyond the JGB37-520 330 rpm at eta 0.297/0.6)
     L, th = 5.0, 0.1
     cx = -8.5 + L / 2 * math.cos(a) + th / 2 * math.sin(a)
     cz = L / 2 * math.sin(a) - th / 2 * math.cos(a)
-    m.append(box('ramp_10deg', cx, -6.0, cz, L, 1.6, th, pitch=-a, tex=tex_path))
+    m.append(box(f'ramp_{ramp_deg:g}deg', cx, -6.0, cz, L, 1.6, th, pitch=-a, tex=tex_path))
     top = L * math.sin(a)
     x_top = -8.5 + L * math.cos(a)
     m.append(box('ramp_platform', x_top + 1.0, -6.0, top / 2, 2.0, 1.6, top, tex=tex_path))
