@@ -1534,3 +1534,19 @@ dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and t
 - **Prepared `imu_check/proposed/04_accel_offset.patch`** (opt-in; needs 01). It feeds the calibrated accel offsets to the filters, as the real robot's IMU calibration would (bench accel-bias results ≤ 0.0009 m/s²).
   - Offline: `data_filtered` pitch +2.97° → −0.02°, roll −4.75° → +0.07°; `attitude_fused` with 03 + 04: −0.09° / −0.01°.
 - **Decision:** 04 goes into the post-group-3 IMU bundle (01–04). Sensor noise defaults to off and only the loc/IMU-check runs enable it, so no group-3 campaign sees the phantom tilt. On noise-enabled runs before the bundle, the leveller and guard can see up to ~5° of phantom tilt (5.8° in dev2).
+
+## 11 Dec 12:30 — Safety suite with board output modes, board-fault latching and single LIMITED scaling: PASS, one anomaly
+| Test | Hard-stop latency | Time to wheels zero | Distance | Board mode | Notes |
+|---|---|---|---|---|---|
+| T1 cmd watchdog | 0.263 s | 0.496 s | 11.7 cm | DRIVE, target 0, 40 rad/s² ramp | expected ≈0.46 s |
+| T1b heartbeat loss | 0.104 s | 0.866 s | 12.6 cm | BRAKE | |
+| T2 software E-stop | 0.025 s | 0.785 s | 10.2 cm | BRAKE | reset OK |
+| T2b hardware E-stop | 0.024 s | 1.674 s | 26.2 cm | DISABLE, coast | reset OK |
+| T5 DIAG | 0.022 s | 1.69 s | 26.3 cm | DISABLE | reset "cleared: board_fault; CLEAR_FAULTS sent", OK |
+
+- **T4:** wall contact at 3.70 s, trip 2.60 s after contact (2.87 s expected at the measured 1.156 A stall).
+  - The **board latched first** ("board latch: rear_right over-current"), and the supervisor took it up via `/hardware/heartbeat`.
+  - Current reads 0 A in BRAKE, I²t falls below re-arm in 0.75 s, and the reset is accepted after 1.75 s.
+- **T3:** started clean. WARN at 3.47 V/cell, LIMITED at 3.38 V/cell (speed 0.298 → 0.14 m/s = 0.5×, single-scaled), FAULT/battery_stop at 3.30 V/cell, hard stop.
+- **Real-robot takeaway:** with the firmware fix, Teensy-side stops brake in about 0.8–0.9 s / 10–13 cm from 0.3 m/s. A hardware E-stop or DIAG fault coasts about 1.7 s / 26 cm. The Jetson cmd watchdog actively stops in about 0.5 s / 12 cm.
+- **Anomaly:** T4 `wheel_after_trip_rads` = 11.9 rad/s one second after the trip, faster than the 7.5 rad/s drive speed. Suspected passive-mode artifact: filtered (0.3 s) effort used as the load after the wall preload releases. The agent is investigating.
