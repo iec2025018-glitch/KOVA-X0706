@@ -2202,3 +2202,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - p2/p3 fixes found in the sims: unseen-ground fill, IMU attitude disc, PathAngleCritic (stops MPPI driving backwards out of the D435i view), replan BT with proximity 0.5. Details in planning/slope_limits/README.md "planner (12 Dec)".
 - Critic slow-segment loophole fixed (score_slow_segments, tests 11/11); planner gtests 15 cases.
 - Resumed: bundle/planner_resume.sh (ideal gate p5, then regress quick, must stay 229/0). Auto-sync restarted.
+
+## 03:47 (12 Dec) — 3 lanes in parallel (user: "keep running agents in parallel")
+- Lane 1 (queue, domain 88/plan1): ideal planner gate p5 (3/3 so far), then regress quick.
+- Lane 2 (agent, domain 39/plan2): goal-by-goal diagnosis of the real-motor planner gate (3/10) and the eta06 one (5/10). Each failure is classified as physically impossible for this motor (proved with the offline planner) or fixable. Fixable ones get fixed, then re-gates p6 (+ regress). It also resolves the eta06 critic-parameter mismatch (generator vs hand-kept yaml).
+- Lane 3 (agent, domain 43/plan3): new Nav2 gates on RoboTerrain Maze / Inspection / Island, ideal + real motor (the open question; started now because the user asked for parallel work).
+- Supporting change: planning/harness.sh takes PLAN_DOMAIN (default 88, unchanged behaviour), so planning campaigns can run in parallel without sharing a ROS domain. Atomic replace; backup results/planning_harness.sh.pre_plandomain; DOMAINS.md updated (39, 43).
+- Checked: planner gtests 14 pass + 1 skip (needs RUBICON_GRAD; covered by the offline script, 10/10 legs planned); critic gtests 10/10 incl. the slow-segment test (README said 11; corrected).

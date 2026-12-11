@@ -173,4 +173,4 @@ gate scored 1/10 (b4fix) although switchback routes exist for every leg.
 **Critic loophole fixed** (`masqiller_slope_critic` slope_model.cpp evalSegment): segments slower than `min_speed`
 are now scored against the HOLD limit (uphill limit at 0 m/s) instead of skipped; `score_slow_segments: false`
 restores the old skip; segments shorter than `slow_min_dist` (1 mm) have no direction and are not scored.
-Applies to every critic overlay (default on). Tests 11/11.
+Applies to every critic overlay (default on). Tests 10/10 (incl. Model.SlowSegmentsSeeTheHoldLimit).

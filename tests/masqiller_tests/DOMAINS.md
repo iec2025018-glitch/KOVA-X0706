@@ -107,3 +107,6 @@ Either one also protects the fixed SIL UDP port 47112 (sil_run.sh `SIL_UDP`), wh
 
 ## Backups of edited files
 In `masqiller_tests/results/*.pre_domain`. Names carry a prefix to tell apart files that share a basename, e.g. `loc_harness.sh.pre_domain`, `steer_enc_harness.sh.pre_domain`, `sysid_harness.sh.pre_domain`, `reconfig_harness.sh.pre_domain`, `timing_harness.sh.pre_domain`, `calib_common.sh.pre_domain`, `fw_sil_run.sh.pre_domain`, `nav_run.sh.pre_domain`, `a7_run.sh.pre_domain`.
+
+## 12 Dec: planning/harness.sh PLAN_DOMAIN (default 88)
+Parallel planning campaigns: planner follow-up agent PLAN_DOMAIN=39 PART=plan2; RoboTerrain Maze/Inspection/Island gate agent PLAN_DOMAIN=43 PART=plan3. 88/plan1 stays with bundle/planner_resume.sh.
