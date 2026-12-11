@@ -2092,3 +2092,24 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - Launched before 19:46 and still running (caveat, kept): stab dyn b3 (19:32), slip v330b3 (19:16), mixb4 (19:20).
   - Not launched yet, so they get the fix: L4 slope2dir gates, loc ramp5, lane L5 (slope ladders, RQ2), the redo Rubicon gates, critic0fix.
 - **bundle/post_queue.sh queued** (waits for both queues): rough_set A2/R/B/C b4 + regress quick b4 (effort_rest must be ~0.2548/0.1279).
+
+## 22:11 — machine restart at 22:04 (orderly shutdown 22:02); review of everything that finished; resume queue
+**Restart:** the machine restarted at 22:04. Journal: an orderly shutdown at 22:02, not an OOM or crash. It killed the detached queues and my watchers/auto-sync.
+- Restarted: the GitHub auto-sync loop (30 min) and bundle/resume_after_reboot.sh (22:08).
+  - A: RQ2 eta06 (killed at 8/19; no resume support → full re-run into results_b3_eta06.csv), then the Rubicon spots A2/R/B/C b4.
+  - B: regress quick b4.
+  - C: the critic0fix gate.
+**Results (all lanes L1–L6, RA/RB/RC and mixb4 finished before the restart, except L5's RQ2 eta06)**
+- LB tilt b4 (all 10 cases, valid; rc 139 = segfault at exit after DONE): roll narrow, off tips at 28.1°. level/lb/lb_fused: no tip, they slide at ~35° (the table limit). roll mid and pitch: max, no tip.
+- stab101 dyn b3 (rc 139 at exit; placement fix worked, placed_ok in all 4 cases, no tip): spin_15 guard off turned 181.6°, guard on blocked the spin (no_spin). arc_15: no motion with guard off or on → agent diagnosing. (Launched before the 19:46 motor fix.)
+- Slope ladders 330/eta06 b3: outcomes identical to before (330: slow 5°, stall from 10°; eta06: success 5°, stall 10–25°, borderline slow at 20°). **But creep is 0 even at 25°**: the motor model can only cut the speed to 0, and the velocity controller then holds with up to 1.5 N·m. That is an unphysical hold for this backdrivable spur-gear motor → agent staging a roll-back model.
+- RQ2 m330: 0/19 escapes (dx 6–75 mm). The C8 trap starts at 11.6° pitch, beyond this motor's ~10° stall: a true capability result.
+- Nav2 gates (the new keepup check: controller 9.7–10.1 Hz at RTF 0.07–0.34, so the low-RTF fix is validated):
+  - yos_road_motor 7/7 valid. rubicon ideal b4 8/10 (b3 9/10; agent checking whether the now-working guard caused it).
+  - slope2dir eta06 3/10, slope2dir 330 0/10.
+  - slope2critic eta06 b4 3/4 + 1 invalid (RTF fell to 0.03 just before the restart) → re-run.
+- Localisation ramp5 (2.5°, full 31 m, completed): FUSED 5 mm end error, LO 4 mm, VO 31 mm, default EKF / wheel odom 1.25 m (sand slip). fused_prod b4 rc 0.
+  **Attitude offsets:** /imu/data_filtered roll −2.20° constant, /imu/attitude_fused pitch +0.72°/roll −0.42° → agent.
+- Reconfig mixb4: anticipatory and fixed_narrow_high both stop at x 9.93 of 11.5 m (the 5° slope, beyond this motor). reactive 2.75, fixed_home 0.98. (Launched before the motor fix.)
+- slip v330b3: GT episodes detected 12–14 of 46, class ok, false alarms 0–4. Same picture as before.
+- soil B b4, loc dev5, rough_set F b3: rc 0.
