@@ -1509,3 +1509,28 @@ dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and t
   | T2b / T5 | ≈1.93 s (coast) |
   | T4 | latches from whichever side trips first; cooldown ≈2 s |
   | T3 | LIMITED ≈0.115 m/s, then board LV + `battery_stop`, BRAKE ≈0.6 s |
+
+## 11 Dec 12:20 — VO and attitude root causes: DDS frame drops, uncalibrated accel offsets
+**VO: 92 % of camera frames were dropped in transport, not by the algorithm.**
+- The bag's colour/depth camera_info stamps are identical (offset 0), so the source is fine.
+- VO processed 93 of 1089 frames (median gap 0.9 s), saw 61° of the robot's 836° of turning, and held its pose through the gaps. That explains yaw 94.8°/10 m and coverage 0.43.
+- **Mechanism:** about 1 MB images on best-effort QoS overflow the default Fast DDS shared-memory segment and socket buffers under load.
+  - Reproduced without a sim at load 24–51: default transport delivered 1/80 pairs (VO processed 12/350 frames); a large-buffer profile delivered 80/80 (350/350).
+- **The algorithm is fine.** Replaying saved pairs through `VisualOdomCore`:
+  - gaps ≤ 0.5 s: 100 % success, error 0.4–1.5 % of distance, yaw ≤ 0.02°;
+  - gaps ≥ 1 s: 7 % success.
+  - Texture: ~240 corners per keyframe. Camera pitch 30.00° and height 0.504 m match the URDF.
+- **Fix:** `loc/fastdds_large_data.xml`, opt-in via `FASTDDS_DEFAULT_PROFILES_FILE`; the same applies to the realsense → VO link on the Jetson. `visual_odometry.py` now warns when processed frames fall far below arrivals (backup `.pre_pairdiag`, +x checked).
+- **Re-runs queued** (`loc/chain_rerun3.sh`, after ramp2): dev3 and ramp3 with the profile.
+- **Caveat for re-validation:** the elevation mapper's depth stream likely loses frames the same way under load, so camera-based perception in earlier gates (Yosemite vegetation, Rubicon) ran on a thinned depth stream. Applying the profile to all perception runs goes into the post-group-3 bundle, then the gates are re-validated.
+
+**Attitude bias: uncalibrated accelerometer turn-on offsets.**
+- **`/imu/data_filtered`:** the drawn offset (−0.50, −0.85, −0.04) m/s² predicts roll −4.96° / pitch +2.93°, matching the measurement. Mounts and frames are correct.
+- **`/imu/attitude_fused`:** two sources.
+  - The unit a/b accel offsets give +0.9° pitch / −0.5° roll.
+  - The gyro offsets that are never learnt give +0.6° pitch / +0.4° roll.
+  - Unit c is voted out for good (gyro-y offset over the gate).
+  - Patch 03 fixes the gyro part (pitch +1.57° → +0.68°).
+- **Prepared `imu_check/proposed/04_accel_offset.patch`** (opt-in; needs 01). It feeds the calibrated accel offsets to the filters, as the real robot's IMU calibration would (bench accel-bias results ≤ 0.0009 m/s²).
+  - Offline: `data_filtered` pitch +2.97° → −0.02°, roll −4.75° → +0.07°; `attitude_fused` with 03 + 04: −0.09° / −0.01°.
+- **Decision:** 04 goes into the post-group-3 IMU bundle (01–04). Sensor noise defaults to off and only the loc/IMU-check runs enable it, so no group-3 campaign sees the phantom tilt. On noise-enabled runs before the bundle, the leveller and guard can see up to ~5° of phantom tilt (5.8° in dev2).

@@ -490,3 +490,52 @@ The first IMU-only version of the patch, without the tight post-calibration gate
 - drift is below 0.05 m/10 m on asphalt.
 
 `regress` `vc.ekf.*` baselines change: accept them with a note.
+
+## 8. Patch 4: accelerometer offset calibration (`proposed/04_accel_offset.patch`, prepared 11 Dec, NOT applied)
+
+**Problem (loc dev2, flat asphalt, `sensor_noise:=datasheet`).** `/imu/data` orientation is GT (< 0.03°), but:
+- `/imu/data_filtered` (imu_complementary on the single `/imu/data`): pitch +2.93°, roll −4.98° mean error.
+- `/imu/attitude_fused` (slip_odometry's filter on `/imu/data_fused`): pitch +1.3…1.8°, roll ≈ 0.
+
+**Root causes (offline, `loc` dev2 bag; scripts in `imu_check/accel_offset/`: accbias.py, att_replay.py, health03.py, val04.py).**
+1. `/imu/data_filtered`: the turn-on accel offset drawn per spawn (BMI055 ±70 mg taken as 1σ, mode `mean`):
+   (−0.502, −0.847, −0.041) m/s². On level ground an offset is indistinguishable from tilt: atan gives roll −4.96°,
+   pitch +2.93°, exactly the measured error. Mount (imu_link rpy 0), frame and sign are correct; gyro bias is removed
+   by the start-up calibration. No patch 01–03 touches it (01 = dynamic accel compensation only).
+2. `/imu/attitude_fused`, two parts:
+   - accel offsets of the URDF units (masqiller_gazebo.xacro `<mean>`), fused (−0.157, −0.092) m/s² → +0.9° pitch, −0.5° roll;
+   - unlearnt gyro x/y offsets (0.017, 0.033 rad/s; the §7 stillness test never passes) → +0.6° pitch, +0.4° roll.
+     Roll cancels by coincidence.
+   - Unit c is voted out permanently (FAULTY) by the current code: its body-y gyro offset (−0.016) differs from
+     a/b (0.025, 0.041) by more than the 0.035 rad/s gate. The fused stream is mean(a, b): gyro (0.017, 0.033,
+     0.004), accel (−0.157, −0.092, −0.134); recorded at rest (0.017, 0.033, 0.004) / (−0.15…−0.18, −0.09, −0.11…−0.14).
+   - Mounts are applied exactly once (tf_static: a 0/0/0, b yaw 90°, c pitch −90° yaw −90°; the per-unit body offsets
+     reproduce the fused values).
+
+**Patch 4 (needs 01; with 03 for the fused path; checked: 01+02+03+04 apply cleanly on a copy, launch `--show-args` parses).**
+- `imu_complementary.py`: `acc_bias` (3 values, m/s², imu_link frame; default 0 = unchanged), removed before the tilt.
+- `masq_sensor_noise.py`: keeps the drawn turn-on offsets (`DRAWN`).
+- `spawn_masqiller.launch.py`: `imu_accel_cal:=false|true` (default env `MASQ_IMU_ACCEL_CAL`, else false) passes the
+  drawn accel offset + a residual (`imu_accel_cal_residual`, default 0.02 m/s² = 2 mg) to imu_complementary.
+- `fused_localization.py`: with env `MASQ_IMU_ACCEL_CAL=true` in sim, imu_fusion gets `acc_bias` = the a/b/c URDF
+  offsets + residual (env `MASQ_IMU_ACCEL_CAL_RESIDUAL`), the same parameter calib_imu.py → calibration_params.yaml
+  fills on the real robot.
+- Real robot: the single IMU needs a one-time offset calibration (level + 180° yaw turn on the spot, mean of the two
+  readings; or the BMI055 fast offset compensation). Store it as `acc_bias`.
+
+**Offline before/after on the dev2 recording (error vs GT after t = 20 s, mean / RMS).**
+
+| topic | now | after |
+|---|---|---|
+| `/imu/data_filtered`, patch 4 (exact offset) | pitch +2.97 / 3.11°, roll −4.75 / 4.85° | pitch −0.02 / 0.19°, roll +0.07 / 0.36° |
+| same, offset + 2 mg residual (3 draws) | | pitch −0.17…+0.02°, roll −0.04…0.00° |
+| `/imu/attitude_fused`, patch 3 only | pitch +1.57 / 1.67°, roll −0.15 / 0.57° | pitch +0.68 / 0.71°, roll −0.40 / 0.44° |
+| `/imu/attitude_fused`, patches 3 + 4 | | pitch −0.09 / 0.22°, roll −0.01 / 0.06° |
+
+The replays of the unpatched filters reproduce the recorded topics to 0.01°.
+
+**Why it should not wait for the end of the campaign.** With `sensor_noise` ≠ off and imu_filter `auto`, the
+leveller and stability_guard read `/imu/data_filtered`. They then see a random phantom tilt of σ ≈ 4° per axis,
+redrawn at every spawn (dev2: 5.8° total). That uses up most of the guard's 5° margin and drives the leveller in rest
+mode. Patch 4 is opt-in (default off), so applying it changes no live default. Turning it on with
+`MASQ_IMU_ACCEL_CAL=true` for the noise runs that use the guard or leveller is the user's call.

@@ -1,0 +1,158 @@
+--- a/masqiller_localization/launch/fused_localization.py
++++ b/masqiller_localization/launch/fused_localization.py
+@@ -5,6 +5,10 @@ ekf_and_sources(sim, sources, ...) returns (ekf parameter dict, [Node, ...]) for
+            (robot_localization stops reading odomN at the first missing index).
+   imu_fusion  start imu_fusion.py (/imu/data_fused from /imu/{a,b,c}/data) unless it already runs elsewhere.
+ Also usable stand-alone from a test harness (eval: ekf_name / output topic / publish_tf overrides).
++Accelerometer calibration (04_accel_offset.patch, opt-in, env MASQ_IMU_ACCEL_CAL=true, sim only): imu_fusion gets
++acc_bias = the imu_{a,b,c} turn-on offsets of the sim URDF (masqiller_gazebo.xacro <mean>, chip frames) plus a
++residual (env MASQ_IMU_ACCEL_CAL_RESIDUAL, m/s^2, default 0.02), i.e. what masqiller_calibration calib_imu.py gives
++the real robot through calibration_params.yaml. Without it the offsets read as tilt in /imu/attitude_fused.
+ """
+ import os
+ 
+@@ -13,6 +17,26 @@ from ament_index_python.packages import get_package_share_directory
+ from launch_ros.actions import Node
+ 
+ PKG = 'masqiller_localization'
++
++
++def sim_acc_cal(sim):
++    """{'acc_bias': [9 floats]} for imu_fusion when MASQ_IMU_ACCEL_CAL=true in sim, else {}."""
++    if not sim or os.environ.get('MASQ_IMU_ACCEL_CAL', 'false').strip().lower() != 'true':
++        return {}
++    import random
++    import re
++    xa = open(os.path.join(get_package_share_directory('masqiller_description'), 'urdf', 'masqiller_gazebo.xacro')).read()
++    seed = os.environ.get('MASQ_SENSOR_NOISE_SEED')
++    rng = random.Random(int(seed) + 5 if seed not in (None, '') else None)
++    res = float(os.environ.get('MASQ_IMU_ACCEL_CAL_RESIDUAL', '0.02'))
++    out = []
++    for u in 'abc':
++        blk = re.search(r'<sensor name="imu_%s".*?<linear_acceleration>(.*?)</linear_acceleration>' % u, xa, re.S)
++        if blk is None:
++            return {}
++        means = [float(re.search(r'<%s>.*?<mean>([^<]+)</mean>' % ax, blk.group(1), re.S).group(1)) for ax in 'xyz']
++        out += [m + rng.gauss(0.0, res) for m in means]
++    return {'acc_bias': out}
+ SRC_TOPIC = {'slip': '/odom_slip', 'lidar': '/lidar_odom', 'visual': '/visual_odom'}
+ 
+ 
+@@ -39,7 +63,7 @@ def attitude_nodes(sim=True, imu_fusion=True):
+     cfg = os.path.join(get_package_share_directory(PKG), 'config', 'localization_sources.yaml')
+     st = {'use_sim_time': sim}
+     nodes = [Node(package='masqiller_description', executable='imu_fusion.py', name='imu_fusion', output='screen',
+-                  parameters=[cfg, st])] if imu_fusion else []
++                  parameters=[cfg, st, sim_acc_cal(sim)])] if imu_fusion else []
+     return nodes + [Node(package=PKG, executable='slip_odometry.py', name='slip_odometry', output='screen',
+                          parameters=[cfg, st])]
+ 
+@@ -51,7 +75,7 @@ def ekf_and_sources(sim=True, sources='slip,lidar,visual', imu_fusion=True, dept
+     nodes = []
+     if imu_fusion:
+         nodes.append(Node(package='masqiller_description', executable='imu_fusion.py', name='imu_fusion',
+-                          output='screen', parameters=[cfg, st]))
++                          output='screen', parameters=[cfg, st, sim_acc_cal(sim)]))
+     exe = {'slip': 'slip_odometry.py', 'lidar': 'lidar_odometry.py', 'visual': 'visual_odometry.py'}
+     for s in srcs:
+         extra = {}
+--- a/swerve_sim_env/launch/masq_sensor_noise.py
++++ b/swerve_sim_env/launch/masq_sensor_noise.py
+@@ -23,6 +23,10 @@ import xml.etree.ElementTree as ET
+ 
+ import yaml
+ 
++# turn-on offsets drawn by the last apply() (mode 'mean'), per sensor: {'imu': {'gyro': [x, y, z], 'accel': [x, y, z]}};
++# the spawn launch hands them to the attitude filter as its calibration (imu_accel_cal:=true)
++DRAWN = {}
++
+ GM_PEAK = 0.6174      # Allan-deviation peak of a 1st-order Gauss-Markov process / its stationary sigma (at T = 1.89 tau)
+ ALLAN_FLOOR = 0.664   # Allan floor / bias-instability coefficient B
+ 
+@@ -162,6 +166,7 @@ def sensor_delay_params(level, cfg_dir):
+ 
+ 
+ def apply(root, level, cfg_dir, skip=()):
++    DRAWN.clear()
+     level = (level or 'off').strip().lower()
+     if is_off(level):
+         return ''
+@@ -190,6 +195,7 @@ def apply(root, level, cfg_dir, skip=()):
+             rng = random.Random(int(seed) if seed not in (None, '') else None)
+             ga, aa = _turn_on_bias_axes(g, mode, rng), _turn_on_bias_axes(a, mode, rng)
+             _set_imu_noise(s, ga, aa)
++            DRAWN[c['sdf_sensor']] = {'gyro': [q['mean'] for q in ga], 'accel': [q['mean'] for q in aa]}
+             drawn = (' turn-on bias gyro [' + ' '.join(f"{q['mean']:+.4f}" for q in ga) + '] rad/s accel ['
+                      + ' '.join(f"{q['mean']:+.3f}" for q in aa) + '] m/s2') if mode == 'mean' else ''
+             done.append(f"imu gyro {g['stddev']:.2e} rad/s accel {a['stddev']:.2e} m/s2 "
+--- a/swerve_sim_env/launch/spawn_masqiller.launch.py
++++ b/swerve_sim_env/launch/spawn_masqiller.launch.py
+@@ -490,9 +490,20 @@ def setup(context):
+     att_remap = [('/imu/data', att_topic)] if att_topic != '/imu/data' else []
+     # accel_comp: remove the wheel-odometry body acceleration before the gravity tilt. Only valid when the IMU reads
+     # the true acceleration (kinematic); with gz (0.4x) it over-compensates (imu_check/SWITCH_PLAN.md replay: 1.06 deg)
++    # imu_accel_cal (04_accel_offset.patch): the filter gets the accelerometer offset as its calibration, as the real
++    # robot does after its one-time level / two-heading calibration; without it the drawn turn-on offset (BMI055
++    # +-70 mg, 1 sigma) reads as up to several degrees of tilt on level ground. residual = calibration error left.
++    filt_p = {'accel_comp': arg('imu_accel_source').strip().lower() == 'kinematic'}
++    drawn = masq_sensor_noise.DRAWN.get('imu', {}).get('accel')
++    if arg('imu_accel_cal') == 'true' and drawn:
++        import random
++        seed = os.environ.get('MASQ_SENSOR_NOISE_SEED')
++        rng = random.Random(int(seed) + 4 if seed not in (None, '') else None)
++        res = float(arg('imu_accel_cal_residual'))
++        filt_p['acc_bias'] = [float(b + rng.gauss(0.0, res)) for b in drawn]
++        msg += '; imu_accel_cal: /imu/data_filtered acc_bias [' + ' '.join(f'{b:+.3f}' for b in filt_p['acc_bias']) + '] m/s2'
+     imu_filt = [Node(package='swerve_sim_env', executable='imu_complementary.py', output='screen',
+-                     parameters=[sim, {'accel_comp': arg('imu_accel_source').strip().lower() == 'kinematic'}])
+-                ] if filt else []
++                     parameters=[sim, filt_p])] if filt else []
+     # leveler_profile (opt-in, default = unchanged): load_balance = load-space twist, lean to the polygon centre on gentle ground and share lift travel by tip margin on slopes (lean_mode margin),
+     # traction mode, width hint (~/swerve_metrics/research/load_balancing); leveler_imu: the leveller's IMU topic
+     # (e.g. /imu/data_fused: tilt then comes from the accelerometer, the fused message has no orientation)
+@@ -647,6 +658,12 @@ def generate_launch_description():
+                                           'filtered | fused (/imu/attitude_fused from localization.launch.py)'),
+         DeclareLaunchArgument('imu_filter', default_value='auto',
+                               description='attitude from imu_complementary.py on /imu/data_filtered (leveler uses it): auto (on with sensor_noise) | true | false'),
++        DeclareLaunchArgument('imu_accel_cal', default_value=os.environ.get('MASQ_IMU_ACCEL_CAL', 'false'),
++                              description='true: imu_complementary.py (and imu_fusion via the same env MASQ_IMU_ACCEL_CAL in '
++                                          'masqiller_localization) remove the accelerometer offsets, i.e. a calibrated IMU '
++                                          '(04_accel_offset.patch); false = uncalibrated (offsets read as tilt)'),
++        DeclareLaunchArgument('imu_accel_cal_residual', default_value='0.02',
++                              description='with imu_accel_cal: calibration error left per axis (m/s^2, 1 sigma; 0.02 = 2 mg)'),
+         DeclareLaunchArgument('motor_model', default_value='false',
+                               description='A5: true = wheel commands pass through the DC-motor + battery model (motor_model.py)'),
+         DeclareLaunchArgument('fault_injection', default_value='false',
+--- a/swerve_sim_env/scripts/roboterrain/imu_complementary.py
++++ b/swerve_sim_env/scripts/roboterrain/imu_complementary.py
+@@ -19,6 +19,11 @@ correction is skipped while that acceleration exceeds accel_comp_max (wheel lock
+ Only enable it when the accelerometer reads the true acceleration (real robot; sim imu_accel_source:=kinematic):
+ offline replay (masqiller_tests/imu_check/SWITCH_PLAN.md) kinematic 1.56 -> 0.34 deg max while moving, but
+ gz (0.4x under-read) 0.79 -> 1.06 deg. The published linear_acceleration is the raw one either way.
++Accelerometer offset (acc_bias, m/s^2, imu_link frame, default [] = none): subtracted before the gravity tilt. On
++level ground a zero-g offset is indistinguishable from tilt (roll ~ b_y/g, pitch ~ -b_x/g), so without it an
++uncalibrated BMI055 (+-70 mg) reads several degrees of phantom tilt: loc dev2 drew (-0.502, -0.847, -0.041) m/s^2
++-> roll -4.96 / pitch +2.93 deg measured on flat ground. Real robot: the one-time level / two-heading calibration
++value (or the chip's fast offset compensation); sim: spawn_masqiller imu_accel_cal:=true passes the drawn offset.
+ """
+ import math
+ import rclpy
+@@ -48,6 +53,8 @@ class Comp(Node):
+         odom_topic = self.declare_parameter('odom_topic', '/odom').value
+         self.comp_tau = self.declare_parameter('accel_comp_tau', 0.08).value      # s, as slip_odometry.py
+         self.comp_max = self.declare_parameter('accel_comp_max', 1.5).value       # m/s^2
++        ab = [float(v) for v in (self.declare_parameter('acc_bias', [0.0, 0.0, 0.0]).value or [])]
++        self.ab = ab if len(ab) == 3 else [0.0, 0.0, 0.0]
+         self.a_body = [0.0, 0.0]
+         self.t_ab = None
+         self.v_prev = None
+@@ -77,7 +84,8 @@ class Comp(Node):
+ 
+     def on_imu(self, m):
+         t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+-        ax, ay, az = m.linear_acceleration.x, m.linear_acceleration.y, m.linear_acceleration.z
++        ax, ay, az = (m.linear_acceleration.x - self.ab[0], m.linear_acceleration.y - self.ab[1],
++                      m.linear_acceleration.z - self.ab[2])
+         comp_ok = True
+         if self.comp and self.t_ab is not None and abs(t - self.t_ab) < 0.1:
+             ax, ay = ax - self.a_body[0], ay - self.a_body[1]

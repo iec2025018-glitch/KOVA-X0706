@@ -364,6 +364,9 @@ def main():
             self.t_last_proc = -1e9
             self.t_prev_frame = None
             self.cpu = deque(maxlen=200)
+            # pairing-rate check (loc dev2: 93 of 1089 frames processed, images lost in DDS transport, no warning)
+            self.rx = dict(color=0, depth=0, proc=0)
+            self.rx_win = None
             import tf2_ros
             self.buf = tf2_ros.Buffer()
             self.tfl = tf2_ros.TransformListener(self.buf, self)
@@ -394,6 +397,7 @@ def main():
 
         def on_depth(self, m):
             self.depth.append((self.st(m), m))
+            self.rx['depth'] += 1
             self.try_pair()
 
         def gyro_R(self, t0, t1):
@@ -423,7 +427,28 @@ def main():
 
         def on_color(self, m):
             self.color.append((self.st(m), m))
+            self.rx['color'] += 1
+            self.check_rx(self.st(m))
             self.try_pair()
+
+        def check_rx(self, t):
+            """every 10 s (stamp time): warn when far fewer frames are processed than colour frames arrive (or
+            max_rate allows): colour/depth messages lost or never paired."""
+            if self.core is None or self.rx_win is None or t < self.rx_win[0]:   # not started yet / clock reset
+                self.rx_win = None if self.core is None else (t, dict(self.rx))
+                return
+            dt = t - self.rx_win[0]
+            if dt < 10.0:
+                return
+            d = {k: self.rx[k] - self.rx_win[1][k] for k in self.rx}
+            self.rx_win = (t, dict(self.rx))
+            exp = min(self.kw['max_rate'], d['color'] / dt)
+            if d['proc'] / dt < 0.5 * exp:
+                self.get_logger().warning(
+                    f'visual_odometry: {d["proc"] / dt:.1f} frames/s processed, {exp:.1f} expected (colour '
+                    f'{d["color"] / dt:.1f}/s, depth {d["depth"] / dt:.1f}/s received over {dt:.0f} s): images lost '
+                    'in transport or not paired (large images on best-effort QoS: use a Fast DDS shared-memory '
+                    'profile, FASTDDS_DEFAULT_PROFILES_FILE)')
 
         def try_pair(self):
             """Process a colour frame once a depth within sync_tol has arrived, on whichever of the two arrives
@@ -450,6 +475,7 @@ def main():
             t = self.st(m)
             c0 = time.thread_time()
             self.t_last_proc = t
+            self.rx['proc'] += 1
             gray = decode_image(m)
             depth = decode_image(best[1])
             R = self.gyro_R(self.t_prev_frame, t) if self.t_prev_frame is not None else None
