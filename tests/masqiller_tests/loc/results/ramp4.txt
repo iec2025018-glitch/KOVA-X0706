@@ -1,0 +1,53 @@
+17:11:11 sim_gate: go (mem 6677 MB, sims running 3)
+17:11:11 start ramp4 (mem 6680)
+world up after 8s
+controllers active: 6/6
+segment main: stack up=True topics=['/lidar_odom', '/odom', '/odom_slip', '/odometry/e_odom_fimu', '/odometry/e_slip', '/odometry/e_slip_lidar', '/odometry/e_slip_vis', '/odometry/filtered', '/odometry/fused', '/visual_odom']
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 527, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 502, in main
+    drive_pattern(drv, gt, pat, n.w, speed)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 444, in drive_pattern
+    drv.follow(densify([(gt.get()[1], -6.0), (-6.0, -6.0)]))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 390, in follow
+    s.pub(direction * v_cmd * max(0.3, math.cos(a)), wz)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 348, in pub
+    s.n.cmd.publish(t)
+    ~~~~~~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+Traceback (most recent call last):
+  File "/opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py", line 113, in cb_deserialize
+  File "/usr/lib/python3/dist-packages/google/protobuf/internal/python_message.py", line 513, in init
+TypeError: 'NoneType' object is not callable
+ <_io.TextIOWrapper name='<stderr>' mode='w' encoding='utf-8'>
+Traceback (most recent call last):
+  File "/opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py", line 113, in cb_deserialize
+  File "/usr/lib/python3/dist-packages/google/protobuf/internal/python_message.py", line 513, in init
+TypeError: 'NoneType' object is not callable
+ <_io.TextIOWrapper name='<stderr>' mode='w' encoding='utf-8'>
+Traceback (most recent call last):
+  File "/opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py", line 113, in cb_deserialize
+  File "/usr/lib/python3/dist-packages/google/protobuf/internal/python_message.py", line 513, in init
+TypeError: 'NoneType' object is not callable
+ <_io.TextIOWrapper name='<stderr>' mode='w' encoding='utf-8'>
+Traceback (most recent call last):
+  File "/opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py", line 113, in cb_deserialize
+  File "/usr/lib/python3/dist-packages/google/protobuf/internal/python_message.py", line 513, in init
+TypeError: 'NoneType' object is not callable
+ <_io.TextIOWrapper name='<stderr>' mode='w' encoding='utf-8'>
+terminate called after throwing an instance of 'pybind11::error_already_set'
+  what():  TypeError: catching classes that do not inherit from BaseException is not allowed
+
+At:
+  /opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py(116): cb_deserialize
+
+cleanup (INT): 874671 874672 874708 874780 874813 874815 874817 874818 875042 875043 875044 875045 875046 875047 875568 875610 875611 875612 875668 875716 875718 875721 875722 875723 875724 875725 875726 875727 875739 875741
+17:51:52 done ramp4 rc=124
