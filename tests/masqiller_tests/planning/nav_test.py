@@ -34,7 +34,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import LOGS, gt, start, stop, wrap, yaw_of  # noqa: E402
+from common import LOGS, TAG, gt, start, stop, wrap, yaw_of  # noqa: E402  (TAG: rough-params file name, 11 Dec fix)
 import subprocess  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 from loc_test import BOXES, POSTS  # noqa: E402

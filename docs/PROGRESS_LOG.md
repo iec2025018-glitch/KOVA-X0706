@@ -1073,3 +1073,8 @@ RL then starts without asking again (memory: rl-start-condition).
 - (post_a and post_b show identical stats: both lie on whole multiples of the 5 cm grid from each other, so they rasterize the same way. Checked: not a scoring bug.)
 - SLAM error (≤ 6.3 cm ≈ 1 map cell) is above the near-perfect flat-ground odometry here; the drift-correction test comes in the Rubicon/Yosemite gates with the motor model (gate_rubicon1 started 06:29).
 - **Group 1 so far:** nav_terrain1 ✔, nav_base1 ✔, SLAM flat ✔, SLAM walled ✔. Running: 5 Rubicon/Yosemite gates.
+
+## 11 Dec 06:50 — bug: all Rubicon/Yosemite Nav2 gates crashed at start (fixed)
+- `planning/nav_test.py` used `TAG` (rough-terrain params file name) without importing it → `NameError` on the rubicon/yosemite branch. gate_rubicon1 died at 06:39 with no result. A lint pass (pyflakes) over every planning test finds no other undefined names.
+- Fix: import `TAG` from `common.py` (backup `results/nav_test.py.pre_tag`). gate_yosemite_gentle was still waiting at the sim gate, so it loads the fixed file.
+- gate_rubicon1 re-run queued with planning priority, right after the current planning queue (`planning/rerun/queue_prio.sh`; the elevation runs, which share domain 88, keep waiting for it).
