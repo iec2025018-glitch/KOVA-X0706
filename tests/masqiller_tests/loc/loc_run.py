@@ -455,7 +455,7 @@ def main():
     summary = dict(tag=TAG, world=WORLD, speed=speed, segments=[])
     bag = None
     if os.environ.get('BAG') == '1':
-        bag = start(['ros2', 'bag', 'record', '-s', 'mcap', '-o', os.path.join(DATA, f'{TAG}_bag'), '/scan',
+        bag = start(['ros2', 'bag', 'record', '-s', 'mcap', '-o', os.path.join(DATA, f'{TAG}_bag'), '--topics', '/scan',
                      '/joint_states', '/imu/data_fused', '/imu/data', '/imu/data_filtered', '/odom', '/odom_slip',
                      '/terrain/wheel_states', '/motor_model/state', '/tf_static', '/camera/camera_info',
                      '/camera/depth/camera_info', '/lidar_odom', '/visual_odom', '/imu/attitude_fused'], 'bag')

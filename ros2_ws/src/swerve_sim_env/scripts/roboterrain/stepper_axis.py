@@ -183,7 +183,7 @@ class StepperPlant:
     """
 
     def __init__(self, cpu, microsteps, curve_sps, curve_nm, hold_nm, run_scale, hold_scale, load_to_motor,
-                 rotor_inertia, initial=0.0, lag=True, refractory_s=0.03):
+                 rotor_inertia, initial=0.0, lag=True, refractory_s=0.03, stop_lo=None, stop_hi=None):
         self.cpu = cpu
         self.ms = microsteps
         self.period = 4 * microsteps
@@ -205,6 +205,10 @@ class StepperPlant:
         self.margin = 1.0          # available / required (last cycle)
         self.tau_req = 0.0
         self.tau_av = 0.0
+        # mechanical end stops (joint units; None = none). At a stop the rotor stalls: commanded counts past it are
+        # lost steps (11 Dec: without this the open-loop steer plant ran to 258 deg against a +-90 deg joint)
+        self.stop_lo, self.stop_hi = stop_lo, stop_hi
+        self.stop_hits = 0
 
     def pullout(self, sps):
         xs, ys = self.cs, self.cn
@@ -243,11 +247,22 @@ class StepperPlant:
             lag_motor = math.asin(x) / 50.0                          # 50 rotor teeth: tau = tau_max sin(50 theta)
             sgn = -1 if (tau_load + self.J * alpha) > 0 else 1
             self.lag = sgn * lag_motor / rad_per_count / self.cpu   # in joint units
+        p = self.initial + (emitted + self.lost) / self.cpu
+        for lim, past in ((self.stop_hi, lambda v, l: v > l), (self.stop_lo, lambda v, l: v < l)):
+            if lim is not None and past(p, lim):
+                self.lost -= (p - lim) * self.cpu          # the stalled rotor stays at the stop
+                self.stop_hits += 1
+                p = lim
         return self.position(emitted)
 
     def position(self, emitted=None):
         e = self.prev_emit if emitted is None else emitted
-        return self.initial + (e + self.lost) / self.cpu + self.lag
+        p = self.initial + (e + self.lost) / self.cpu + self.lag
+        if self.stop_hi is not None:
+            p = min(p, self.stop_hi)
+        if self.stop_lo is not None:
+            p = max(p, self.stop_lo)
+        return p
 
 
 # ==================================================================== AS5600 model (sim only)

@@ -29,6 +29,8 @@ setsid gz sim -r -s --headless-rendering $SDF > $S/world_$TAG.log 2>&1 & W=$!
 setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1 &
 end=$((SECONDS+400)); until timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" || [ $SECONDS -gt $end ]; do sleep 3; kill -0 $W || { echo WORLD DIED; cleanup; exit 1; }; done
 echo "world up after ${SECONDS}s"
+# boot logger: records the power-up homing that is over before the test script starts (killed by cleanup)
+setsid python3 $D/stp_boot_logger.py $D/data/${TAG}_stp_boot.jsonl > $S/stpboot_$TAG.log 2>&1 &
 setsid ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN x:=${X:-0} y:=${Y:-0} z:=${Z:-0.12} yaw:=${YAW:-0} \
   sensors:=${SENSORS:-false} odom_tf:=true ${LAUNCH_EXTRA:-} > $S/spawn_$TAG.log 2>&1 &
 NC=6; case " ${LAUNCH_EXTRA:-} " in *" cascade:=false "*) NC=5;; esac

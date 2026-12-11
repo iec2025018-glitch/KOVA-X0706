@@ -6,8 +6,10 @@ Tests (env TESTS, comma list; default rest,dp,slope,strip):
   dp     drawbar pull - slip: persistent horizontal force F = -k W_tot on the root link (k > 0 drawbar load, k < 0 forward
          assist), drive at 0.10 m/s; steady slip s = 1 - v / (omega r) vs the model (sum of wheel DP = k W_tot)
   slope  emulated slope (A6 method): F = (-W sin th, 0, +W (1 - cos th)) on the root link, drive 0.10 m/s
-  strip  RQ2 case: left wheels run into the loose-sand strip, right wheels on rigid floor; drive 0.15 m/s for 20 s
-Output: REPORT {json} line + results_<TAG>.json + trace csv (10 Hz). Env: WORLD, TAG, OUTDIR, DP_BEDS, SLOPE_BEDS.
+  strip  RQ2 case: left wheels run into the loose-sand strip, right wheels on rigid floor; drive 0.15 m/s for STRIP_S s
+         (default 20). escaped = FL wheel past the strip end x -1.0; escaped_all = RL wheel past it too.
+Output: REPORT {json} line + results_<TAG>.json + trace csv (10 Hz). Env: WORLD, TAG, OUTDIR, DP_BEDS, SLOPE_BEDS, STRIP_S.
+Exit: os._exit(0) after the files are written (gz-transport python callbacks during interpreter teardown abort, rc 134).
 """
 import csv
 import json
@@ -319,20 +321,22 @@ def main():
         rig.label = 'strip'
         rig.place(-4.10, 0.0, 0.0, settle=2.0)        # FL wheel (x + 0.14) just inside the strip (x >= -3.95)
         samp = []
-        rig.spin(20.0, vx=0.15, sample=samp)
+        strip_s = float(os.environ.get('STRIP_S', '20'))
+        rig.spin(strip_s, vx=0.15, sample=samp)
         segs = [window_stats(samp[i:i + 20]) for i in range(0, len(samp) - 19, 20)]
         a, b = samp[0], samp[-1]
         maxp = {c: max((s['soil'].get(c, {}).get('passes') or 1.0) for s in samp) for c in C}
         maxz = {c: max((s['soil'].get(c, {}).get('z_mm') or 0.0) for s in samp) for c in C}
         out = dict(progress_m=round(b['pose']['x'] - a['pose']['x'], 3), yaw_deg=round(math.degrees(b['pose']['yaw']), 2),
                    y_drift_m=round(b['pose']['y'] - a['pose']['y'], 3), segments=segs, max_passes=maxp, max_z_mm=maxz,
-                   escaped=b['pose']['x'] + 0.14 > -1.0)
+                   escaped=b['pose']['x'] + 0.14 > -1.0, escaped_all=b['pose']['x'] - 0.14 > -1.0, strip_s=strip_s)
         print('strip', {k: v for k, v in out.items() if k != 'segments'}, flush=True)
         res['tests']['strip'] = out
 
     rig.pub.publish(Twist())
     res['wall_s'] = round(time.time() - t_wall0, 1)
-    json.dump(res, open(os.path.join(OUT, f'results_{TAG}.json'), 'w'), indent=1)
+    with open(os.path.join(OUT, f'results_{TAG}.json'), 'w') as f:
+        json.dump(res, f, indent=1)
     if rig.trace:
         with open(os.path.join(OUT, f'trace_{TAG}.csv'), 'w', newline='') as f:
             keys = sorted({k for r in rig.trace for k in r}, key=lambda k: (k not in ('t', 'label'), k))
@@ -340,8 +344,16 @@ def main():
             w.writeheader()
             w.writerows(rig.trace)
     print('REPORT ' + json.dumps(dict(tag=TAG, done=list(res['tests']))), flush=True)
-    rig.destroy_node()
-    rclpy.shutdown()
+    # gz-transport keeps delivering pose/info on its own thread; letting the interpreter tear down protobuf while a
+    # callback runs raises inside pybind11 -> std::terminate -> SIGABRT (rc 134, run D 2026-12-11). Results are
+    # already on disk, so stop the subscription and leave without interpreter finalisation.
+    try:
+        rig.gz.unsubscribe(f'/world/{WORLD}/pose/info')
+    except Exception:
+        pass
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
 
 
 if __name__ == '__main__':

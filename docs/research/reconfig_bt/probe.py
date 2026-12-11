@@ -121,8 +121,11 @@ def main():
           rig.sleep(sec, cb)
           rig.sleep(2.0, lambda _: rig.cmd())
           g = rig.gt()
-          ok = {'step': g['x'] > 2.2, 'ditch': g['x'] > 1.6, 'side': g['x'] - g0['x'] > 1.2, 'gap': g['x'] > 2.2,
-                'slope': g['x'] > 1.7}[kind]
+          # side: the robot must stay ON the board (no wheel down at floor level, small downhill drift); before
+          # 11 Dec 10:20 a robot that slid off the board onto the floor and drove 1.2 m along it counted as a pass
+          ok = {'step': g['x'] > 2.2, 'ditch': g['x'] > 1.6,
+                'side': g['x'] - g0['x'] > 1.2 and st['minz'] > 0.06 and abs(g['y'] - y) < 0.25,
+                'gap': g['x'] > 2.2, 'slope': g['x'] > 1.7}[kind]
           row = [MOTOR, n, kind, prm, wd, h, round(g['x'], 3), round(g['y'] - y, 3), int(ok), round(st['roll'], 1),
                  round(st['pitch'], 1), round(st['margin'], 1), '|'.join(sorted(st['states'])), round(st['fz'], 3),
                  round(st['minz'], 3), round(time.time() - w0, 1)]

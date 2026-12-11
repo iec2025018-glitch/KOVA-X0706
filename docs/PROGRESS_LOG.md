@@ -1177,3 +1177,57 @@ RL then starts without asking again (memory: rl-start-condition).
   - Reports now include `start_odom` and `ekf_to_goal_m` (the distance Nav2's goal checker saw; map→odom is a static identity in these runs). This separates "stopped short" from "localisation off".
   - The Yosemite road gates use the fix; earlier gate numbers stand as recorded, with this caveat.
 - **lb_harness noise.** A redirect order printed hundreds of harmless "/proc/*/environ: Permission denied" lines. Fixed (`2>/dev/null` before `<`).
+
+## 11 Dec 10:45 — Group 2 result review (localisation, steering encoders, reconfiguration, regression)
+Reviewed by two parallel agents (offline only); my decisions follow each finding.
+
+**Localisation (dev1, 33.8 m square + figure-8 on asphalt).**
+
+| Estimator | Drift per 10 m | Yaw error per 10 m | End error |
+|---|---|---|---|
+| Default EKF | 0.99 m | 20.6° | 1.62 m |
+| EKF variants | 0.33 m | 7.1° | ≈0.5 m |
+| Wheel / slip odometry | 0.046 m | 0.9° | 0.15 m |
+| Lidar odometry (LO) alone | 0.013 m | 0.04° | 0.03 m |
+
+- **Problem:** every EKF is about 7× worse than raw wheel odometry, because of gyro bias.
+  - The default EKF fuses raw `/imu/data`, which carries the datasheet turn-on bias. Its yaw drift is −0.0115 rad/s, matching that bias.
+  - The `/imu/data_fused` variants keep a residual +0.004 rad/s.
+  - The gyro yaw outweighs LO, so adding LO doesn't help.
+  - This likely also explains the EKF drift seen in the Nav2 gates.
+- **Decision:** prepare the fix now (boot-time stationary bias calibration and/or zero-velocity bias tracking, plus EKF re-weighting). It goes in the IMU switch package (`imu_check/proposed/03_gyro_bias.patch`), applied after group 3 and before RL, then re-validated. It is not applied mid-campaign, so group-3 runs stay comparable.
+- **Problem:** VO is invalid. `/visual_odom` never published and FRAMES=1 saved no image frames. Under investigation.
+- **Problem:** the bag was not recorded, because Lyrical `ros2 bag record` needs `--topics`. Fixed in `loc_run.py`.
+- **Problem:** ramp1 (sand) stalled at the ramp foot with all wheels blocked. Motor stall or chassis catch? Under investigation.
+
+**Steering encoders.** Board belief error, closed loop vs open loop (mean/max/final, degrees):
+
+| Test | Closed loop | Open loop |
+|---|---|---|
+| Reversals | 0.84 / 2.2 / 0.4 | 1.16 / 5.1 / 4.8 |
+| Spin | 0.55 / 3.0 / 0.4 | 5.0 / 14.7 / 11.9 |
+| Kerb | 0.54 / 3.7 / 0.8 | 44.7 / 182 / 62 |
+
+- Closed loop caught every slip event; open loop caught none.
+- Kerb odometry error: closed 0.22 m, open 0.69 m, ideal 0.29 m.
+- **Problem → fix:** the stepper plant had no mechanical end stop, so the open-loop kerb angle reached 258°.
+  - Added ±90° steer stops (URDF limit) to `StepperPlant`: excess commanded counts become lost steps, and a `stop_hits` counter is reported.
+  - Verified identical to the old code with no stops, holds at exactly 90.0°, and leaves the stop on reversal without wind-up.
+  - Backups: `results/stepper_axis.py.pre_hardstop`, `stepper_model.py.pre_hardstop`.
+- **Problem → fix:** homing from power-up was never checked (the recorder started after homing). Added a boot logger in the harness.
+- **Re-run queued:** `run_all2.sh` (C_closed2, B_open2).
+
+**Reconfiguration course: the BT result is invalid (harness/BT bugs, not policy).**
+- mix1: all 4 modes failed with `too_many_recoveries`. Two bugs:
+  1. The no_progress window kept reverse samples from the extraction, so driving forward over the same spot read as no progress.
+  2. The slip detector flagged STUCK while the robot stood still changing width.
+- fixed_narrow_high cleared the gap (18 mm) and the rock (86 mm belly clearance), then got a hanging wheel on the slope entry (roll 19.3°).
+- probe1:
+  - 30 mm step crossed only with η 0.6; 45 and 60 mm never crossed.
+  - The 120 mm ditch was not crossed, and lift 80 mm made it worse (margin 5.4°).
+  - Side-slope rows are invalid (rollover before moving; a wheel on the floor was scored as a pass). The scoring is fixed in `probe.py`; the cause is under investigation.
+- **Next:** an agent is fixing the BT window bug and the false STUCK during reconfiguration, then mix2 and probe re-runs.
+
+**Regression quick (05:15 run): 213 PASS, 5 FAIL, 11 NEW.**
+- The 3 wind FAILs are stale baselines from before the wind force was actually applied; they will be re-baselined.
+- The 2 slope v_end FAILs come from a `slope_test.py` bug: it divides by a fixed 2 s while blocking calls stretch the sampling at RTF 0.17. Being fixed; then a regress re-run and `--accept`.

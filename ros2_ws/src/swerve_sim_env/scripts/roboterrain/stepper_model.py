@@ -86,6 +86,8 @@ class StepperModel(Node):
                           max_pos=math.radians(cc['max_deg']), deadband=math.radians(cc['deadband_deg']),
                           loss_threshold=math.radians(cc['loss_threshold_deg']), home_tol=math.radians(cc['home_tol_deg']))
                 fric = 0.0
+                hs = math.radians(float(a.get('hard_stop_deg', 90.0)))   # URDF steer joint limit +-1.5708
+                stops = (-hs, hs)
             else:
                 cpu = fs * ms / a['lead_m']
                 k_load = a['lead_m'] / (2 * math.pi * a['screw_efficiency'])
@@ -95,6 +97,7 @@ class StepperModel(Node):
                 kw = dict(max_vel=cc['max_vel'], max_acc=cc['max_acc'], min_pos=cc['min_m'], max_pos=cc['max_m'],
                           deadband=cc['deadband_m'], loss_threshold=cc['loss_threshold_m'], home_tol=cc['home_tol_m'])
                 fric = float(a.get('sim_friction_n', 0.0))
+                stops = (a.get('hard_stop_lo_m'), a.get('hard_stop_hi_m'))    # none unless configured
             kw.update(corr_gain=cc['corr_gain'], slow_factor=cc['slow_factor'], slow_hold_s=cc['slow_hold_s'],
                       home_samples=cc['home_samples'], enc_fail_limit=cc['enc_fail_limit'])
             ec = a['encoder']
@@ -117,7 +120,8 @@ class StepperModel(Node):
                                      dr['run_current_scale'], dr['hold_current_scale'],
                                      k_load if slip else 0.0, mo['rotor_inertia_kgm2'] if slip else 0.0,
                                      initial=init[i], lag=bool(pl.get('load_lag', True)) and slip,
-                                     refractory_s=float(pl.get('refractory_s', 0.03)))
+                                     refractory_s=float(pl.get('refractory_s', 0.03)),
+                                     stop_lo=stops[0], stop_hi=stops[1])
                 ax = Axis(j, ctl, plant, enc, k_load, float(a.get('effort_sign', 1.0)), float(a.get('effort_scale', 1.0)),
                           float(a.get('effort_filter_s', 0.03)), fric)
                 group.append(ax)
@@ -213,6 +217,7 @@ class StepperModel(Node):
                     enc=[None if ax.ctl.enc_pos is None else round(ax.ctl.enc_pos, 6) for ax in axes],
                     lost_full_steps=[ax.plant.lost / ms for ax in axes],
                     slips=[ax.plant.slip_events for ax in axes],
+                    stop_hits=[ax.plant.stop_hits for ax in axes],
                     loss_events=[ax.ctl.loss_events for ax in axes],
                     resync_full_steps=[round(ax.ctl.lost_counts / ms, 2) for ax in axes],
                     trim_full_steps=[round(ax.ctl.trim_counts / ms, 2) for ax in axes],

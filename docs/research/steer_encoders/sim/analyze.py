@@ -26,6 +26,10 @@ MOD = ['front_left', 'front_right', 'rear_left', 'rear_right']
 
 def load(tag):
     rows = [json.loads(l) for l in open(os.path.join(HERE, 'data', f'{tag}.jsonl')) if l.strip()]
+    boot = os.path.join(HERE, 'data', f'{tag}_stp_boot.jsonl')   # power-up homing, before enc_test.py started
+    if os.path.exists(boot):
+        t_first = min((r[0] for r in rows if r[1] == 'stp'), default=float('inf'))
+        rows = [json.loads(l) for l in open(boot) if l.strip() and json.loads(l)[0] < t_first] + rows
     gt = []
     for l in open(os.path.join(HERE, 'data', f'{tag}_gt.jsonl')):
         if l.strip():

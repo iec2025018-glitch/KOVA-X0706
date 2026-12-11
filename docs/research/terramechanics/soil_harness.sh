@@ -8,6 +8,7 @@ S=$HOME/swerve_metrics/research/terramechanics/logs; mkdir -p $S
 SDF=$1; WN=$2; X=$3; Y=$4; Z=$5; YAW=$6; shift 6
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 DOM=103; TAG=${TAG:?set TAG}; PART=soil_$TAG; export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART
+export GZ_IP=${GZ_IP:-127.0.0.1} ROS_AUTOMATIC_DISCOVERY_RANGE=${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}   # survive Wi-Fi drops
 export MASQILLER_ELECTRONICS=true          # + 0.42 kg electronics (URDF option)
 MINMEM=${MINMEM:-7500}
 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh $MINMEM || exit 1   # shared machine-wide launch gate
@@ -25,9 +26,9 @@ echo "controllers active: $(grep -c 'Configured and activated' $S/spawn_$TAG.log
 WORLD=$WN TAG=$TAG timeout ${TEST_TIMEOUT:-3000} python3 "$@"; rc=$?
 ours() {   # PIDs whose environ has exactly our domain and partition and whose cmdline matches $1 (regex)
   for d in /proc/[0-9]*; do p=${d#/proc/}
-    tr '\0' '\n' < $d/environ 2>/dev/null | grep -qx "ROS_DOMAIN_ID=$DOM" || continue
-    tr '\0' '\n' < $d/environ 2>/dev/null | grep -qx "GZ_PARTITION=$PART" || continue
-    tr '\0' ' ' < $d/cmdline 2>/dev/null | grep -qE "$1" && echo $p
+    tr '\0' '\n' 2>/dev/null < $d/environ | grep -qx "ROS_DOMAIN_ID=$DOM" || continue   # 2>/dev/null first: silences EACCES
+    tr '\0' '\n' 2>/dev/null < $d/environ | grep -qx "GZ_PARTITION=$PART" || continue
+    tr '\0' ' ' 2>/dev/null < $d/cmdline | grep -qE "$1" && echo $p
   done; }
 for p in $(ours "ros2 launch swerve_sim_env spawn_masqiller"); do kill -INT $p 2>/dev/null; done; sleep 3
 for p in $(ours "soil_contact.py|swerve_odometry.py|swerve_driver.py|mimic_follower.py|lift_actuator.py|motor_model.py|corner_leveler.py|parameter_bridge|robot_state_publisher|spawn_masqiller.launch|controller_manager/spawner|masq_grip.py"); do kill -9 $p 2>/dev/null; done

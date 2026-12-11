@@ -326,6 +326,9 @@ def main():
         stop(p)
     out.close()
     rclpy.try_shutdown()
+    # rc 139 at interpreter teardown (run 'off', 2026-12-11) after all data was written: skip finalisation
+    sys.stdout.flush(); sys.stderr.flush()
+    os._exit(0)
 
 
 def pursuit(n, drive, rate, mark, flush, side=1.5, look=0.35, v_max=0.25, k_yaw=1.5):
