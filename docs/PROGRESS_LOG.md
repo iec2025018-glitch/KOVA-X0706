@@ -2231,3 +2231,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Verified by me: test_imu_level 24/24; test_imu_complementary_cal 13/13 with IMU_COMP_ORIG set (published messages byte-identical to the old node in 3 sim setups, so running/future sims are unaffected); test_solvers ALL PASS; bringup launch compiles.
 - Write-up: masqiller_tests/imu_check/IMU_LEVEL_CAL_12DEC.md; procedure CALIBRATION.md §1c. Backups results/*.pre_imulevel.
 - User TODO on hardware (added to the to-do list): check /imu/data_raw z ≈ +9.8 at rest; warm up 15 min; run calib_imu_level.py run --topic /imu/data_raw; calib_merge; launch imu_filter:=true + attitude_source:=filtered; check against an inclinometer.
+
+## 04:26 (12 Dec) — ideal planner gate p5: 5/10 (baseline 8/10) — REGRESSION, handed to the planner agent
+- gate_rubicon1_planner_ideal_p5 (valid, RTF 0.29-0.46): S10 S12 S11 S112 A140 C202 C202 A129 A3 S19. Old ideal baseline gate_rubicon1_b4: S10 A8 S7 S21 A109 S6 S9 S12 S8 S5.
+- So the new planner config helps the real motor (1→3/10) and eta06 (4→5/10), but hurts the ideal motor (8→5/10). The ideal overlay changes 4 things at once (lattice planner, PathAngleCritic, replan BT with proximity 0.5, terrain_layer). The planner agent is finding which one does it; target is ideal ≥ 8/10 while keeping the real-motor gains. The planner overlays stay opt-in (no default config uses them), so nothing else is affected meanwhile.
+- regress quick (lane 1) now running.

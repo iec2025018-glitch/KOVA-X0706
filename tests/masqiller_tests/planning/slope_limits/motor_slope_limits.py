@@ -223,17 +223,56 @@ def planner_block(up_max, up_fallback, soft_frac, down_free, down_max, lat_free,
                       'bt_navigator': {'ros__parameters': {'default_nav_to_pose_bt_xml': bt}}})
 
 
-def overlay_planner(L, V, critics):
+def overlay_planner(L, V, critics, base_fp=None):
     """_critic overlay + SlopeLatticePlanner as GridBased. Hard uphill = cruise limit (0.3 m/s: margin for MPPI
     heading jitter against the critic's speed-dependent limit), fallback = climb at 0.1 m/s when no route exists;
-    downhill / lateral = the critic's values."""
+    downhill / lateral = the critic's values. With base_fp (the base nav2_params FollowPath block) and ROTATION_SHIM
+    on: MPPI wrapped in the RotationShimController (see ROTATION_SHIM)."""
     o = overlay_critic(L, V, critics)
     fp = o['controller_server']['ros__parameters']['FollowPath']
     fp['critics'] = fp['critics'] + ['PathAngleCritic']
     fp['PathAngleCritic'] = dict(PATH_ANGLE)
     crit = fp['MasqillerSlopeCritic']
-    return _deep(o, planner_block(V['up_deg'][2], V['up_deg'][1], 0.5, crit['downhill_free_deg'],
-                                  crit['downhill_max_deg'], V['lat_free'], V['lat_max'], BT_FAILFAST_REPLAN))
+    o = _deep(o, planner_block(V['up_deg'][2], V['up_deg'][1], 0.5, crit['downhill_free_deg'],
+                               crit['downhill_max_deg'], V['lat_free'], V['lat_max'], BT_FAILFAST_REPLAN))
+    if base_fp is not None and ROTATION_SHIM:
+        o = wrap_rotation_shim(o, base_fp)
+    return o
+
+
+# 12 Dec follow-up (FOLLOWUP_12DEC.md): rotate in place, then drive. Real-motor gate traces: on 87 % of the control
+# cycles where MPPI combined rotation with translation and some module's direction came within 20 deg of sideways,
+# the swerve_driver wheel request was 0: the steering joints are limited to +-90 deg (URDF), so a module whose travel
+# direction crosses sideways must swing ~140 deg to the other end, the common steer gate holds every wheel meanwhile,
+# and MPPI's vx sign jitter at standstill restarts the swing every cycle (live probe: modules slewing end to end, wheel
+# request 0 for 30 of 45 s, robot stuck on flat ground; p4 / p4trace goals 3-10). A pure spin keeps every module
+# at its fixed tangent angle (+-30 deg) and a straight leg keeps them near 0, so neither ever swings. Nav2's
+# RotationShimController does exactly that: when the path 0.5 m ahead is > 0.6 rad off the heading (the PathAngleCritic
+# threshold) it spins in place (closed loop) to within 0.3 rad, then hands over to MPPI; at the goal it spins to the
+# goal yaw once inside the xy tolerance (so MPPI's GoalAngleCritic, which turns while still translating, is off).
+# Spin rate 0.4 rad/s = 0.11 m/s at the wheels (the climb speed of the limits), accel 1.0 rad/s^2 (driver ramps at 2).
+# Progress: PoseProgressChecker (a spin of 0.5 rad counts as progress; 180 deg at 0.4 rad/s takes ~8.5 s > 8 s).
+# Since Kilted the primary controller's parameters live under FollowPath.primary_controller: the whole MPPI block
+# (base nav2_params FollowPath merged with this overlay) is copied there; the base keys left at FollowPath level are
+# not declared by the shim and are ignored. Regenerate after any change of the base FollowPath block.
+ROTATION_SHIM = {
+    'plugin': 'nav2_rotation_shim_controller::RotationShimController',
+    'angular_dist_threshold': 0.6, 'angular_disengage_threshold': 0.3, 'forward_sampling_distance': 0.5,
+    'rotate_to_heading_angular_vel': 0.4, 'max_angular_accel': 1.0, 'simulate_ahead_time': 1.0,
+    'rotate_to_goal_heading': True, 'rotate_to_heading_once': False, 'closed_loop': True,
+    'use_path_orientations': False}
+POSE_PROGRESS = {'plugin': 'nav2_controller::PoseProgressChecker', 'required_movement_radius': 0.25,
+                 'required_movement_angle': 0.5, 'movement_time_allowance': 8.0}
+
+
+def wrap_rotation_shim(o, base_fp):
+    import copy
+    cs = o['controller_server']['ros__parameters']
+    primary = _deep(copy.deepcopy(base_fp), cs['FollowPath'])
+    primary.setdefault('GoalAngleCritic', {})['enabled'] = False   # the shim turns to the goal yaw (spin in place)
+    cs['FollowPath'] = dict(ROTATION_SHIM, primary_controller=primary)
+    cs['progress_checker'] = dict(POSE_PROGRESS)
+    return o
 
 
 def write_ideal_planner(a):
@@ -285,13 +324,16 @@ def write_v2(name, L, V, a):
             ('critic', overlay_critic(L, V, critics), "MPPI MasqillerSlopeCritic (package masqiller_slope_critic "
              "MUST be built and sourced, else controller_server fails to configure). Costmap lethal only at the "
              "stability limit (base tables); along-track grades are judged per trajectory by the critic."),
-            ('planner', overlay_planner(L, V, critics), "_critic + direction-aware (switchback) global planner "
+            ('planner', overlay_planner(L, V, critics, base['controller_server']['ros__parameters']['FollowPath']), "_critic + direction-aware (switchback) global planner "
              "SlopeLatticePlanner as GridBased (package masqiller_slope_planner MUST\n# be built and sourced, else "
              f"planner_server fails to configure). Planner uphill {V['up_deg'][2]} (cruise) / fallback "
              f"{V['up_deg'][1]} (climb@{a.v_crawl}); global costmap without the uphill /\n# unseen terms (the "
              f"planner grades direction-aware on its own terrain memory). BT: {BT_FAILFAST_REPLAN}\n# (fail fast "
              "+ IsGoalNearby 0.5 m: 1 Hz replans on legs < 4 m). MPPI + PathAngleCritic (face the travel direction: "
-             "the front D435i must see the leg).")):
+             "the front D435i must see the leg)." + (
+                 "\n# 12 Dec follow-up: MPPI wrapped in the RotationShimController (spin in place to the path "
+                 "heading / goal yaw, then MPPI;\n# FollowPath.primary_controller = the full MPPI block, base "
+                 "GoalAngleCritic off) + PoseProgressChecker (FOLLOWUP_12DEC.md)." if ROTATION_SHIM else ""))):
         if suf not in sufs:
             continue
         p = os.path.join(a.out_dir, f'terrain_motor_{name}_{suf}.yaml')

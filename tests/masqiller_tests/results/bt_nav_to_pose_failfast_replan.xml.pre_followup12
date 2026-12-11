@@ -1,0 +1,72 @@
+<!--
+  masqiller planner (12 Dec 2026): bt_nav_to_pose_failfast.xml with IsGoalNearby proximity_threshold 4.0 -> 0.5 m, used
+  only by the terrain_motor_<variant>_planner overlays. With 4.0 a leg shorter than 4 m was planned ONCE (at the start,
+  with up to 1/4 of the terrain unseen) and only replanned after a failure (gate_rubicon1_slope2planner_p1 goal 1).
+  The direction-aware SlopeLatticePlanner (~50 ms) needs the 1 Hz replan on the growing elevation memory; its path
+  hysteresis keeps consecutive plans on the same route.
+-->
+<!--
+  masqiller slope2 (11 Dec 2026): navigate_to_pose_w_replanning_and_recovery.xml (Nav2 Lyrical default) made to
+  fail fast when no admissible path exists (used by the terrain_motor_<variant>_dir / _critic overlays):
+    * NavigateRecovery retries 6 -> 2, and the recovery round robin is [clear costmaps, short back-up]:
+      Spin aborted at once ("Collision Ahead") on every slope run and Wait 5 s only burns time.
+    * BackUp 0.15 m at 0.10 m/s with time_allowance 8 s (4 s timed out on slopes: JGB37-520 time constant ~2.1 s; 12 Dec).
+  With the overlay's progress checker (0.25 m in 8 s) a stuck goal aborts after about
+  3 x (8 + 8) s + 2 recoveries = ~50 sim-s, instead of 107-160 sim-s (6 x 2 x 15 s + spins/waits/backups).
+  Planner failures that a recovery cannot fix (206 goal in lethal) still abort at once.
+-->
+<root BTCPP_format="4" main_tree_to_execute="NavigateToPoseFailFast">
+  <BehaviorTree ID="NavigateToPoseFailFast">
+    <RecoveryNode number_of_retries="2" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <ProgressCheckerSelector selected_progress_checker="{selected_progress_checker}" default_progress_checker="progress_checker" topic_name="progress_checker_selector"/>
+        <GoalCheckerSelector selected_goal_checker="{selected_goal_checker}" default_goal_checker="general_goal_checker" topic_name="goal_checker_selector"/>
+        <PathHandlerSelector selected_path_handler="{selected_path_handler}" default_path_handler="PathHandler" topic_name="path_handler_selector"/>
+        <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
+        <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+            <Fallback name="FallbackComputePathToPose">
+              <ReactiveSequence name="CheckIfNewPathNeeded">
+                <Inverter>
+                  <GlobalUpdatedGoal/>
+                </Inverter>
+                <IsGoalNearby path="{path}" proximity_threshold="0.5" max_robot_pose_search_dist="1.5"/>
+                <TruncatePathLocal input_path="{path}" output_path="{remaining_path}" distance_forward="-1" distance_backward="0.0" />
+                <ValidatePath path="{remaining_path}"/>
+              </ReactiveSequence>
+              <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}" error_msg="{compute_path_error_msg}"/>
+            </Fallback>
+            <Sequence>
+              <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+              <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+            </Sequence>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="{selected_controller}" error_code_id="{follow_path_error_code}" error_msg="{follow_path_error_msg}" tracking_feedback="{tracking_feedback}"/>
+          <Sequence>
+            <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+            <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+          </Sequence>
+        </RecoveryNode>
+      </PipelineSequence>
+      <Sequence>
+        <Fallback>
+          <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+          <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+        </Fallback>
+        <ReactiveFallback name="RecoveryFallback">
+          <GoalUpdated/>
+          <RoundRobin name="RecoveryActions">
+            <Sequence name="ClearingActions">
+              <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+              <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+            </Sequence>
+            <BackUp backup_dist="0.15" backup_speed="0.10" time_allowance="8.0" error_code_id="{backup_error_code}" error_msg="{backup_error_msg}"/>
+          </RoundRobin>
+        </ReactiveFallback>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

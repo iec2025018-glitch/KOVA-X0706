@@ -1,4 +1,12 @@
 <!--
+  masqiller planner follow-up (12 Dec 2026, FOLLOWUP_12DEC.md): GOAL_OCCUPIED (206) now gets ONE planner recovery
+  (clear the global costmap, plan again) instead of aborting at once. Gate eta06 p4 goal 2 aborted 206 after 6 s: the
+  goal cell was inscribed-marked by the 2D lidar /scan hitting the hillside while the robot rolled 8 deg (trace p4trace:
+  the goal-2 area read 99 from t 18.7 s until the robot looked at it level, t 32 s, then 0-9). A real obstacle is
+  re-marked by the next costmap update, so the retry fails again and the goal still aborts (one ~1 s replan later).
+  WouldAPlannerRecoveryHelp (UNKNOWN, NO_VALID_PATH, TIMEOUT) is unchanged; AreErrorCodesPresent is a Nav2 built-in.
+-->
+<!--
   masqiller planner (12 Dec 2026): bt_nav_to_pose_failfast.xml with IsGoalNearby proximity_threshold 4.0 -> 0.5 m, used
   only by the terrain_motor_<variant>_planner overlays. With 4.0 a leg shorter than 4 m was planned ONCE (at the start,
   with up to 1/4 of the terrain unseen) and only replanned after a failure (gate_rubicon1_slope2planner_p1 goal 1).
@@ -38,7 +46,10 @@
               <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}" error_msg="{compute_path_error_msg}"/>
             </Fallback>
             <Sequence>
-              <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+              <Fallback>
+                <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+                <AreErrorCodesPresent error_code="{compute_path_error_code}" error_codes_to_check="206"/>
+              </Fallback>
               <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
             </Sequence>
           </RecoveryNode>
