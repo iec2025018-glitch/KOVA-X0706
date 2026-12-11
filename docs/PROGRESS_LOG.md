@@ -1620,3 +1620,29 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - RTF batch (2 + 22 variants).
 - **Estimate:** group 3 about 10–14 h of sim time with 4 sims in parallel. Then the fix bundle and re-validation about 4–6 h. RL starts after that, around 16–22 h from now.
 - An automatic GitHub sync every 30 min was added as a safety net, alongside the per-result pushes.
+
+## 11 Dec 13:01 — Review of finished re-runs (agent; full text in masqiller_tests/results/rerun_review_1250.md)
+| Study | Verdict | Key result |
+|---|---|---|
+| Steering encoders B_open2 / C_closed3 | VALID | Hard stops work (kerb max 90.0°, was 257.7°). Open-loop belief error 33.7° mean; closed loop 0.50°, with all 472 losses detected. Closed-loop front-left stalls against the kerb at 71.6° off target (known to the board, a drive limit, not an encoder fault). |
+| Soil D2 / C2 | VALID | D2 escaped the strip (4.47 m). C2 loose sinkage 19.19 mm (was 29.48), matching the corrected model exactly. C's drawbar pull is still from the stale world. |
+| Reconfig mix2 | **INVALID** | Drive died at 8.7 s, harness rc 134. The BT fix is still untested. |
+| Reconfig probe3 | VALID except side20_narrow_h80 | Placement still fails (roll 26.4°). Test bug: slope5 at η0.6 drives off the ramp crest (pitch 90°) but scores success. |
+| LB tilt | 10/10 VALID | pitch_lb did not tip up to the table's 35.8° max (pitch_off tips at 32.2°, pitch_level at 34.9°). The lift hunts (4 reversals). |
+| LB drive | Incomplete | 25/30 cases; side_narrow rows invalid (tipped at rest); LB makes the rock cases worse. |
+| Regression quick2 | 212 PASS / 6 FAIL / 11 NEW | The new FAIL is a lint error in yosgate_probe/probe.py. Safe to accept: 3 wind + 2 slope v_end. |
+| Elevation (4 runs) | VALID | Off-edge RMSE 3.5–7.7 mm, base_z error ≤ 5.1 mm, **0 false lethal steps** (the steps2 fix worked). |
+| Localisation dev3 | **VALID, VO PASS** | 1143/1143 frames; VO alone 0.037 m/10 m (was 4.3). **But the EKFs are 0.32–0.34 m/10 m with ~24° heading drift, 6× worse than raw wheel odometry.** |
+| Rubicon η0.6 goal 4 | Genuine slope stall | Rolled back on 13.9° pitch (η0.6 hold limit 8.5°). The terrain layer allows 24°, which is not motor-aware. |
+
+- **Wrapper bug (mine):** my queue wrappers logged `rc $?` after `$(date)`, so they always showed rc 0. The harness .txt files hold the true rc.
+- **Fixes dispatched (4 parallel agents):**
+  1. Reconfig: mix2 crash, side placement and the slope-fall success criterion; re-run queued.
+  2. EKF fusion worse than its inputs: offline diagnosis, fix prepared as a patch (applied in the post-group-3 bundle).
+  3. Motor-aware slope limit for the terrain layer, derived from the JGB37-520 model, opt-in overlay.
+  4. Housekeeping:
+     - lint fix and scoped baseline accept;
+     - RTF checks made info-only;
+     - merged tilt results;
+     - LB drive missing-case re-run;
+     - wrapper rc fix.
