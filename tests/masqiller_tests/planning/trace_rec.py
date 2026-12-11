@@ -19,7 +19,9 @@ from nav_msgs.msg import OccupancyGrid, Odometry, Path
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
+from sensor_msgs.msg import PointCloud2
 from std_msgs.msg import String
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TAG = os.environ.get('TAG', 'nav')
@@ -53,6 +55,7 @@ class Rec(Node):
         q = QoSProfile(depth=1, reliability=QoSReliabilityPolicy.RELIABLE,
                        durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
         s.create_subscription(OccupancyGrid, '/global_costmap/costmap', s.on_cm, q)
+        s.create_subscription(PointCloud2, '/elevation_map/cells', s.on_cells, rclpy.qos.qos_profile_sensor_data)
         s.gm = [w2m(x, y) for x, y in GOALS]
         threading.Thread(target=s.gt_loop, daemon=True).start()
 
@@ -117,6 +120,23 @@ class Rec(Node):
                         mx = max(mx, m.data[j * W + i])
             out.append(mx)
         s.w(dict(k='cm_goal', t=t, max_cost=out))
+
+    def on_cells(s, m):
+        # every 3 sim-s: the mapper window decimated to 0.1 m cells: [ix, iy, 1000 grad_x, 1000 grad_y] (frame odom)
+        t = s.due('cells', 3.0)
+        if t is None or m.point_step != 36 or m.width * m.height == 0:
+            return
+        a = np.frombuffer(bytes(m.data), dtype=np.float32).reshape(-1, 9)
+        ok = np.isfinite(a[:, 7]) & np.isfinite(a[:, 8])
+        a = a[ok]
+        if len(a) == 0:
+            return
+        ix = np.floor(a[:, 0] / 0.1).astype(int)
+        iy = np.floor(a[:, 1] / 0.1).astype(int)
+        key = ix * 100000 + iy
+        _, first = np.unique(key, return_index=True)
+        rows = [[int(ix[i]), int(iy[i]), int(round(a[i, 7] * 1000)), int(round(a[i, 8] * 1000))] for i in first]
+        s.w(dict(k='cells', t=t, frame=m.header.frame_id, cells=rows))
 
     def gt_loop(s):
         while rclpy.ok():

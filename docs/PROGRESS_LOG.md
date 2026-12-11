@@ -2216,3 +2216,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - DEFERRED.md: planner + critic/BackUp items marked DONE.
 - RL: the user said leave RL for now.
 - fastsim (RL fast simulator) now synced to GitHub. It was missing from the sync; a backup copy of the sync script containing the secret-scan pattern is kept local, in bundle/.
+
+## 03:59 (12 Dec) — deferred item fixed: steer-encoder analyze.py homing figure (C_closed3)
+- Cause: the main log stamps its first 4 rows at t = 0 (before /clock). That made t_first 0, so the boot-homing file was dropped and the homing came from the wrong row (C_closed3 initial 0.07/0.09/-0.29/-0.34° instead of the real power-up 17.4/-32.4/57.4/-7.4°).
+- Fix (research/steer_encoders/sim/analyze.py; backup masqiller_tests/results/steer_enc_analyze.py.pre_bootmerge): drop rows with no valid time (t = 0) and merge the boot file in time order. New homing fields from the boot log only: err_peak_deg, t_settle_1deg_s, err_steady_deg (None when a run has no boot log; pre-test rows contain spawn settling, e.g. A_ideal 5.4° with zero steering commands).
+- C_closed3: peak 2.16°, within 1° after 0.30 s, steady ≤0.50° (B_open2 0.21°). Correction: the earlier review's "under 0.35° within 0.4 s" was slightly wrong; the steady residual is 0.33-0.50°, which matches the closed-loop encoder belief error elsewhere.
+- Checked: all 7 runs, every non-homing metric identical before/after. Output results/analysis_12dec_bootfix.json.

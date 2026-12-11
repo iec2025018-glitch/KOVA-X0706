@@ -26,10 +26,14 @@ MOD = ['front_left', 'front_right', 'rear_left', 'rear_right']
 
 def load(tag):
     rows = [json.loads(l) for l in open(os.path.join(HERE, 'data', f'{tag}.jsonl')) if l.strip()]
+    # rows logged before the first /clock message carry t = 0 (C_closed3: 4 stp rows): they have no valid time, and
+    # their t = 0 made t_first 0 below, which excluded the whole boot file and put the homing at t = 0 (12 Dec fix)
+    if any(r[0] > 0 for r in rows):
+        rows = [r for r in rows if r[0] > 0]
     boot = os.path.join(HERE, 'data', f'{tag}_stp_boot.jsonl')   # power-up homing, before enc_test.py started
     if os.path.exists(boot):
         t_first = min((r[0] for r in rows if r[1] == 'stp'), default=float('inf'))
-        rows = [json.loads(l) for l in open(boot) if l.strip() and json.loads(l)[0] < t_first] + rows
+        rows = [r for r in (json.loads(l) for l in open(boot) if l.strip()) if 0 < r[0] < t_first] + rows
     gt = []
     for l in open(os.path.join(HERE, 'data', f'{tag}_gt.jsonl')):
         if l.strip():
@@ -161,6 +165,21 @@ def metrics(tag, ref_paths=None):
             res['_homing'] = dict(t_homed_s=round(homed[0][0] - t_first, 3),
                                   err_at_homing_deg=[round(math.degrees(a - b), 3) for a, b in zip(h['plant'], h['report'])],
                                   initial_true_deg=[round(math.degrees(v), 2) for v in st[0][2]['steer']['plant']])
+            # belief error (plant - report) during the power-up homing only: the rows of <tag>_stp_boot.jsonl
+            # (before enc_test.py started). Later pre-test rows include spawn settling (A_ideal: 5.4 deg with zero
+            # steering commands), so without a boot file these stay None. Peak during the swing, time after which it
+            # stays < 1 deg (end of the swing) and the steady error after that (C_closed3: ~0.4 deg residual, so a
+            # 0.35 deg threshold is never 'settled').
+            boot = os.path.join(HERE, 'data', f'{tag}_stp_boot.jsonl')
+            t_main = min((r[0] for r in rows if r[1] == 'stp' and r[3] != 'boot'), default=None) \
+                if os.path.exists(boot) else None
+            e = [(r[0] - t_first, max(abs(math.degrees(a - b)) for a, b in zip(r[2]['steer']['plant'], r[2]['steer']['report'])))
+                 for r in st if t_main is not None and r[0] < t_main]
+            late = [t for t, x in e if x >= 1.0]
+            ts = (late[-1] if late else 0.0) if e else None
+            res['_homing']['err_peak_deg'] = round(max(x for _, x in e), 3) if e else None
+            res['_homing']['t_settle_1deg_s'] = round(ts, 3) if e else None
+            res['_homing']['err_steady_deg'] = round(max((x for t, x in e if t > ts), default=0.0), 3) if e else None
     return res, paths
 
 
