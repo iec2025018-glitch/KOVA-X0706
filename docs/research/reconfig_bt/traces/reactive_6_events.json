@@ -1,0 +1,466 @@
+[
+{
+"t": 243.5,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.04
+],
+"measured": [
+-0.0,
+-0.0
+],
+"reasons": [
+"rough"
+]
+}
+},
+{
+"t": 246.9,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 3.4
+}
+},
+{
+"t": 247.9,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+-0.095,
+0.04
+],
+"measured": [
+0.0,
+0.04
+],
+"reasons": [
+"gap",
+"rough",
+"step_down"
+]
+}
+},
+{
+"t": 249.9,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 2.0
+}
+},
+{
+"t": 266.3,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.04
+],
+"measured": [
+-0.0022,
+0.0305
+],
+"reasons": [
+"rough"
+]
+}
+},
+{
+"t": 267.3,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 1.0
+}
+},
+{
+"t": 268.3,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 269.0,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 269.0,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 270.8,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.8,
+"moved": 0.314
+}
+},
+{
+"t": 270.8,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 270.9,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+0.0,
+0.04
+],
+"measured": [
+0.0,
+0.04
+],
+"reasons": [
+"hold",
+"gap",
+"rough"
+]
+}
+},
+{
+"t": 273.1,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 2.2
+}
+},
+{
+"t": 275.1,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 275.7,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 275.7,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 277.4,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.7,
+"moved": 0.292
+}
+},
+{
+"t": 277.4,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 285.4,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 286.1,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 286.1,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 287.9,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.8,
+"moved": 0.315
+}
+},
+{
+"t": 287.9,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 288.0,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.0
+],
+"measured": [
+-0.0,
+0.0
+],
+"reasons": [
+"hold",
+"gap",
+"rough"
+]
+}
+},
+{
+"t": 291.5,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 3.5
+}
+},
+{
+"t": 297.6,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 298.2,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 298.2,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 300.0,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.8,
+"moved": 0.307
+}
+},
+{
+"t": 300.0,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 300.1,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.0144
+],
+"measured": [
+0.0,
+0.0144
+],
+"reasons": [
+"hold",
+"gap",
+"rough"
+]
+}
+},
+{
+"t": 302.5,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 2.4
+}
+},
+{
+"t": 308.6,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 309.3,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 309.3,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 311.1,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.8,
+"moved": 0.314
+}
+},
+{
+"t": 311.1,
+"e": "mission_failed",
+"d": "too_many_recoveries"
+},
+{
+"t": 311.1,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+}
+]

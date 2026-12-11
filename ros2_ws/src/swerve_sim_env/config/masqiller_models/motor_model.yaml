@@ -52,7 +52,19 @@ motor_model:
                                 # wheel's load is the last request-driven motion load (same direction / steer) or the
                                 # IMU slope torque (gravity_imu_topic); reaction = old path (stall current at zero
                                 # command, breakaway deadlock: Rubicon A2 vx 0.2 never moved)
-  hold_speed_eps: 0.05          # rad/s: |w_out| and |w_meas| below this = held
+  # --- gravity (slope) load source: standstill_load motion + gravity_feedforward (11 Dec, terrain-load fix) ---
+  gravity_attitude_source: auto # imu = /imu/data only | gt = Gazebo ground truth (gz /world/<w>/pose/info) only |
+                                # auto = the IMU while it delivers (<= 0.5 s old), else gz ground truth (sensors:=false
+                                # runs have no /imu/data: the slope load was 0 -> free holds). Neither -> 0 + one warning
+  gt_world: ''                  # gz world for the ground truth ('' = discover /world/*/pose/info with gz topic_list)
+  gt_model: masqiller           # gz model name (spawn launch name:=)
+  gt_timeout_s: 2.0             # sim s: older ground truth = none (pose/info may be throttled in wall time)
+  gravity_terrain_plane: true   # the slope load uses the contact plane, not the body attitude: body attitude corrected
+                                # by the plane through the 4 wheel centres (URDF FK of /joint_states width / lift /
+                                # steer / suspension). Body lean on suspension / lifts made the old load m g r
+                                # sin(body pitch) / 4: +19 % on the 10 deg board (body 11.97 deg; regress 18:22)
+  terrain_plane_max_deg: 30.0   # clamp of the body-vs-plane correction (a wheel off the ground / on a step skews the fit)
+  hold_speed_eps: 0.05         # rad/s: |w_out| and |w_meas| below this = held
   hold_steer_tol: 0.15          # rad: steer change after which the last motion load no longer applies
   ratio_preserving_limit: true  # 11 Dec: unequal requests (arc/spin) are limited by one common fraction so swerve speed
                                 # ratios survive the limit (per-wheel clipping broke them -> servo fight -> stall on flat)

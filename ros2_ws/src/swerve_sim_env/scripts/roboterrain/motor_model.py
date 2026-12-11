@@ -58,12 +58,31 @@ preload of a compliant real chassis never builds up beyond what the motors can h
   - request != 0 in the direction and at the steer angle (hold_steer_tol) of the last request-driven motion: the load
     measured in that motion (a real stall at a kerb / too steep a slope stays stalled: no creep cycle);
   - otherwise (zero request, first start, direction or steer changed): the static load only, the slope torque
-    (m/4) g r (slope along the wheel) from the /imu/data attitude (gravity_imu_topic; 0 without an IMU; with
-    gravity_feedforward it is in grav already). Zero command on flat ground -> 0 A; on a slope the active hold
-    current of the firmware's speed PI (gravity share, same current convention as before).
+    (m/4) g r (slope along the wheel, see "Gravity load" below; with gravity_feedforward it is in grav already).
+    Zero command on flat ground -> 0 A; on a slope the active hold current of the firmware's speed PI (gravity
+    share, same current convention as before).
 The reaction is not used, so breakaway is decided by the motion: once the wheel turns, the measured effort is the real
 load (preload released) and the usual 0.3 s path limits it. Moving wheels, the passive (BRAKE / DISABLE) path, the
 current clamp, plugging and the battery model are unchanged; with no hold the output is bit-identical to 'reaction'.
+
+Gravity load (slope_torques; the standstill static load and gravity_feedforward; terrain-load fix, 11 Dec 2026).
+  per wheel  tau_g = -(m/4) r (g_b . u),  g_b = gravity in base_link, u = the wheel's rolling direction ALONG THE
+  CONTACT PLANE (unit, perpendicular to the axle), m = URDF total (vehicle_mass_from_urdf) else vehicle_mass_kg.
+  Attitude source (gravity_attitude_source): imu = /imu/data (sensor-data QoS); gt = Gazebo ground truth, the
+  model's world pose on gz /world/<gt_world>/pose/info (gz-transport; world '' = discovered with topic_list), for
+  the sim only; auto (default) = the IMU while it delivers (<= 0.5 s old), else gt. sensors:=false runs (slope
+  ladders, rough_set, safety) publish no /imu/data, so before this the held wheel's slope load was 0 and holds were
+  free. No source -> 0 and ONE get_logger().warning() (5 s sim after the first need).
+  Contact plane (gravity_terrain_plane, default on): the friction forces that hold the robot act in the contact
+  plane, so only the in-plane gravity component m g sin(grade) loads the wheels; the BODY attitude (IMU / pose)
+  also contains the lean of the body on its suspension springs and lifts (regress 18:22: body 11.97 deg on the
+  10 deg board -> motor load 0.3044 N m = m g r sin(11.97 deg) / 4 instead of 0.2548 = the joint effort). The
+  plane is the least-squares plane through the 4 wheel centres in base_link, from forward kinematics of the URDF
+  chains base_link -> width -> lift -> steer -> suspension -> wheel (robot_description) at the /joint_states
+  positions; for equal wheel radii it is parallel to the contact plane (offset r along its normal). u = axle x n
+  (axle from the FK, so the steer angle is in it). On a flat plane under the body (n = z) this is exactly the old
+  (cos d, sin d) formula. Uneven ground: the mean contact plane of the four wheels; the correction is clamped to
+  terrain_plane_max_deg. No robot_description / wheel chain -> the body attitude (old behaviour).
 
 Model (per wheel, gearbox-output quantities; N ratio, eta gearbox efficiency, T winding temperature)
   R(T)  = R25 (1 + a_cu (T - 25)) + R_driver         Kt(T) = Kt25 (1 + a_mag (T - 25)),  Ko = Kt N
@@ -88,6 +107,8 @@ import copy
 import json
 import math
 import os
+import re
+import time
 from collections import deque
 
 import rclpy
@@ -96,7 +117,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import BatteryState, Imu, JointState
 from std_msgs.msg import Float64MultiArray, String
-from rclpy.qos import QoSProfile, DurabilityPolicy
+from rclpy.qos import QoSProfile, DurabilityPolicy, qos_profile_sensor_data
 
 KGCM = 0.0980665          # N m per kg.cm
 RPM = 2 * math.pi / 60
@@ -110,6 +131,113 @@ def _interp(x, xs, ys):
         if x <= xs[k]:
             f = (x - xs[k - 1]) / (xs[k] - xs[k - 1]); return ys[k - 1] + f * (ys[k] - ys[k - 1])
     return ys[-1]
+
+
+# ---- contact-plane geometry (gravity load, module doc): 3-vectors / 3x3 matrices as tuples / lists
+def _mv(R, v):
+    return [R[0][0] * v[0] + R[0][1] * v[1] + R[0][2] * v[2], R[1][0] * v[0] + R[1][1] * v[1] + R[1][2] * v[2],
+            R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2]]
+
+
+def _mm(A, B):
+    return [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _rpy(r, p, y):
+    """URDF origin rpy -> rotation matrix (Rz(y) Ry(p) Rx(r))"""
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    return [[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+            [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+            [-sp, cp * sr, cp * cr]]
+
+
+def _axis_rot(a, q):
+    """rotation by q about the unit axis a (Rodrigues)"""
+    x, y, z = a; c, s = math.cos(q), math.sin(q); C = 1 - c
+    return [[c + x * x * C, x * y * C - z * s, x * z * C + y * s],
+            [y * x * C + z * s, c + y * y * C, y * z * C - x * s],
+            [z * x * C - y * s, z * y * C + x * s, c + z * z * C]]
+
+
+def _cross(a, b):
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
+def _unit(v):
+    n = math.sqrt(sum(c * c for c in v))
+    return [c / n for c in v] if n > 1e-12 else None
+
+
+class CornerGeometry:
+    """Wheel centres and axles in body_link from the URDF kinematic chains (body_link -> ... -> wheel joint) at the
+    given joint positions (fixed / prismatic / revolute / continuous joints, <mimic> honoured)."""
+
+    def __init__(self, urdf_xml, wheel_joints, body_link='base_link'):
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(urdf_xml)
+        J = {}
+        for j in root.findall('joint'):                       # top-level joints only (not ros2_control / gazebo)
+            p, c = j.find('parent'), j.find('child')
+            if p is None or c is None: continue
+            o = j.find('origin'); a = j.find('axis'); mi = j.find('mimic')
+            xyz = [float(v) for v in (o.get('xyz', '0 0 0') if o is not None else '0 0 0').split()]
+            rpy = [float(v) for v in (o.get('rpy', '0 0 0') if o is not None else '0 0 0').split()]
+            ax = _unit([float(v) for v in (a.get('xyz', '1 0 0') if a is not None else '1 0 0').split()]) or [1.0, 0, 0]
+            J[j.get('name')] = dict(name=j.get('name'), type=j.get('type'), parent=p.get('link'), child=c.get('link'),
+                                    xyz=xyz, R=_rpy(*rpy), axis=ax,
+                                    mimic=(mi.get('joint'), float(mi.get('multiplier', 1.0)), float(mi.get('offset', 0.0)))
+                                    if mi is not None else None)
+        by_child = {d['child']: d for d in J.values()}
+        self.chains = []
+        for wj in wheel_joints:
+            d = J.get(wj)
+            if d is None:
+                raise ValueError(f'wheel joint {wj} not in the URDF')
+            ch, link = [], d['parent']
+            while link != body_link:
+                if link not in by_child:
+                    raise ValueError(f'{wj}: no chain to {body_link}')
+                ch.append(by_child[link]); link = by_child[link]['parent']
+            self.chains.append((ch[::-1], d))
+        self.joints = sorted({e['name'] for ch, _ in self.chains for e in ch})
+
+    @staticmethod
+    def _q(e, pos):
+        if e['mimic'] is not None:
+            m, k, off = e['mimic']; return k * pos(m) + off
+        return pos(e['name'])
+
+    def corners(self, pos):
+        """pos(name) -> joint position. Returns [(centre, axle)] per wheel joint, in body_link."""
+        out = []
+        for ch, wd in self.chains:
+            R = [[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]]; p = [0.0, 0.0, 0.0]
+            for e in ch + [wd]:
+                d = _mv(R, e['xyz']); p = [p[i] + d[i] for i in range(3)]; R = _mm(R, e['R'])
+                if e is wd: break                                 # the wheel's own spin does not move its centre
+                if e['type'] == 'prismatic':
+                    s = self._q(e, pos); d = _mv(R, e['axis']); p = [p[i] + s * d[i] for i in range(3)]
+                elif e['type'] in ('revolute', 'continuous'):
+                    R = _mm(R, _axis_rot(e['axis'], self._q(e, pos)))
+            out.append((p, _mv(R, wd['axis'])))
+        return out
+
+
+def plane_normal(pts, max_deg=90.0):
+    """least-squares plane z = a + b x + c y through the points (body frame); unit normal, +z side. The tilt from z is
+    clamped to max_deg. None if degenerate (< 3 points, collinear)."""
+    n = len(pts)
+    if n < 3: return None
+    mx = sum(p[0] for p in pts) / n; my = sum(p[1] for p in pts) / n; mz = sum(p[2] for p in pts) / n
+    sxx = sum((p[0] - mx) ** 2 for p in pts); syy = sum((p[1] - my) ** 2 for p in pts)
+    sxy = sum((p[0] - mx) * (p[1] - my) for p in pts)
+    sxz = sum((p[0] - mx) * (p[2] - mz) for p in pts); syz = sum((p[1] - my) * (p[2] - mz) for p in pts)
+    det = sxx * syy - sxy * sxy
+    if det < 1e-9: return None
+    b = (sxz * syy - syz * sxy) / det; c = (syz * sxx - sxz * sxy) / det
+    t = math.hypot(b, c); tmax = math.tan(math.radians(min(max_deg, 89.0)))
+    if t > tmax: b, c = b * tmax / t, c * tmax / t
+    return _unit([-b, -c, 1.0])
 
 
 def motor_constants(v):
@@ -158,7 +286,7 @@ class Motor:
         self.sl_on = str(c.get('standstill_load', 'motion')) == 'motion'
         self.hold_eps = float(c.get('hold_speed_eps', 0.05))      # rad/s: |w_meas| and |w_out| below = held
         self.steer_tol = float(c.get('hold_steer_tol', 0.15))     # rad: steer change that makes a motion load stale
-        self.g_static = 0.0    # slope torque from the IMU attitude (node, every step; 0 without IMU)
+        self.g_static = 0.0    # slope torque (node, every step: slope_torques; 0 without an attitude source)
         self.steer = 0.0       # this module's steer angle (node, every step)
         self.mv = None         # (eff_f, acc_f, direction, steer) of the last sample driven by a request
         self.held = False
@@ -205,7 +333,7 @@ class Motor:
                 if abs(req) > 1e-6 and mv is not None and mv[2] == s and abs(self.steer - mv[3]) <= self.steer_tol:
                     self.eff_f, self.acc_f = mv[0], mv[1]        # the load last measured driving this way: a real
                     return                                       # stall stays a stall (no creep cycle)
-                # zero request, or no fresh motion load: the static load only (slope from the IMU attitude; with
+                # zero request, or no fresh motion load: the static load only (slope torque, slope_torques; with
                 # gravity_feedforward it is already in grav, so the filtered residual is 0)
                 self.eff_f, self.acc_f = (0.0 if self.c.get('gravity_feedforward', False) else self.g_static), 0.0
                 return
@@ -429,11 +557,31 @@ class MotorModel(Node):
         self.gff = bool(c.get('gravity_feedforward', False)); self.q = None; self.q_t = None
         # standstill_load motion (module doc) also needs the slope torque (the static load of a held wheel)
         self.sl_on = str(c.get('standstill_load', 'motion')) == 'motion'
+        # gravity load source + contact-plane correction (module doc "Gravity load", terrain-load fix 11 Dec)
+        self.att_src = str(c.get('gravity_attitude_source', 'auto')).strip().lower()
+        if self.att_src not in ('imu', 'gt', 'auto'):
+            self.get_logger().warning(f'gravity_attitude_source {self.att_src!r} unknown: auto'); self.att_src = 'auto'
+        self.gt_world = self.declare_parameter('gt_world', '').value or str(c.get('gt_world', '') or '')
+        self.gt_model = self.declare_parameter('gt_model', '').value or str(c.get('gt_model', 'masqiller'))
+        self.gt = None; self.gt_n = 0; self.gzn = None; self.gt_topics = []; self.gt_failed = False
+        self.gt_thread = None; self.gt_stop_flag = False
+        # pose/info may be throttled in wall time (60 Hz): at a high RTF its sim-time spacing grows, hence 2 s
+        self.gt_timeout = float(c.get('gt_timeout_s', 2.0))
+        self.att_used = None; self.att_need_t = None; self.att_warned = False
+        self.plane_on = bool(c.get('gravity_terrain_plane', True))
+        self.plane_max = float(c.get('terrain_plane_max_deg', 30.0))
+        self.geom = None; self.plane_corr_deg = None; self.mass_from_urdf = bool(c.get('vehicle_mass_from_urdf', True))
         if self.gff or self.sl_on:
-            self.create_subscription(Imu, c.get('gravity_imu_topic', '/imu/data'), self.on_imu, 20)
+            if self.att_src in ('imu', 'auto'):
+                # sensor-data QoS (BEST_EFFORT) matches the bridge (RELIABLE) and imu_cov_fill.py alike
+                self.create_subscription(Imu, c.get('gravity_imu_topic', '/imu/data'), self.on_imu,
+                                         qos_profile_sensor_data)
+            self.get_logger().info(f'gravity load: attitude {self.att_src}, contact plane '
+                                   f'{"on" if self.plane_on else "off (body attitude)"}')
         if self.gff:
             self.get_logger().info('gravity feedforward on (slope load unfiltered)')
-        if c.get('vehicle_mass_from_urdf', True):    # includes the payload_kg box the spawn launch adds
+        if self.mass_from_urdf or (self.plane_on and (self.gff or self.sl_on)):
+            # mass (includes the payload_kg box the spawn launch adds) and / or the wheel-corner geometry
             self.create_subscription(String, '/robot_description', self.on_urdf,
                                      QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.create_timer(self.dt_nom, self.step)
@@ -441,6 +589,17 @@ class MotorModel(Node):
         self.get_logger().info(f'motor model variant {self.var} enabled={self.enabled}: {json.dumps(self.m[0].nominal())}')
 
     def on_urdf(self, m):
+        if self.plane_on and (self.gff or self.sl_on):
+            try:
+                self.geom = CornerGeometry(m.data, self.W, self.c.get('gravity_body_link', 'base_link'))
+                self.get_logger().info(f'contact plane: wheel corners from robot_description ({len(self.geom.joints)} '
+                                       f'chain joints)')
+            except Exception as e:
+                self.geom = None
+                self.get_logger().warning(f'contact plane off (body attitude used): no wheel chains in '
+                                          f'robot_description: {e}')
+        if not self.mass_from_urdf:
+            return
         try:
             import xml.etree.ElementTree as ET
             tot = sum(float(i.find('mass').get('value')) for i in ET.fromstring(m.data).iter('inertial')
@@ -533,18 +692,111 @@ class MotorModel(Node):
         """gravity_feedforward: slope_torques, else 0"""
         return self.slope_torques(now) if self.gff else [0.0] * 4
 
+    def on_gt_pose(self, msg):
+        """gz-transport thread: the model's world orientation from /world/<w>/pose/info (Pose_V)"""
+        for p in msg.pose:
+            if p.name == self.gt_model:
+                o = p.orientation
+                if abs(o.x) + abs(o.y) + abs(o.z) + abs(o.w) > 0.5:
+                    self.gt = ((o.x, o.y, o.z, o.w), self.get_clock().now().nanoseconds * 1e-9); self.gt_n += 1
+                return
+
+    def _gt_start(self):
+        """start (once) the background thread that subscribes to the gz ground-truth pose: gt_world, or every
+        /world/*/pose/info that gz topic_list shows (topic_list blocks ~2 s for discovery: never in the timer
+        callback; retried every 1 s until found). Returns True once subscribed."""
+        if self.gt_topics: return True
+        if self.gt_thread is None and not self.gt_failed:
+            import threading
+            self.gt_stop_flag = False
+            self.gt_thread = threading.Thread(target=self._gt_discover, daemon=True, name='motor_model_gt')
+            self.gt_thread.start()
+        return False
+
+    def _gt_discover(self):
+        try:
+            from gz.transport import Node as GzNode
+            from gz.msgs.pose_v_pb2 import Pose_V
+            gzn = GzNode()
+        except Exception as e:                   # no gz-transport python (real robot): IMU only
+            self.gt_failed = True; self.gt_thread = None
+            self.get_logger().warning(f'gz ground-truth attitude unavailable ({e!r}): slope load needs /imu/data')
+            return
+        while not self.gt_stop_flag:
+            try:
+                tops = ([f'/world/{self.gt_world}/pose/info'] if self.gt_world else
+                        sorted(t for t in gzn.topic_list() if re.fullmatch(r'/world/[^/]+/pose/info', t)))
+                subs = [t for t in tops if gzn.subscribe(Pose_V, t, self.on_gt_pose)]
+            except Exception as e:
+                self.gt_failed = True; self.gt_thread = None
+                self.get_logger().warning(f'gz ground-truth attitude: subscribe failed ({e!r})')
+                return
+            if subs:
+                self.gzn = gzn; self.gt_topics = subs; self.gt_thread = None
+                self.get_logger().info(f'gravity attitude: gz ground truth of model {self.gt_model} on {subs} '
+                                       f'({"used while /imu/data is silent" if self.att_src == "auto" else "always"})')
+                return
+            time.sleep(1.0)
+        self.gt_thread = None
+
+    def _gt_stop(self):
+        self.gt_stop_flag = True                 # a discovery thread still looking ends
+        for t in self.gt_topics:
+            try: self.gzn.unsubscribe(t)
+            except Exception: pass
+        self.gt_topics = []; self.gt = None
+
+    def attitude(self, now):
+        """(quaternion x, y, z, w of base_link in the world, source) from gravity_attitude_source; (None, None) if no
+        source is fresh (IMU <= 0.5 s, ground truth <= gt_timeout_s): then one warning 5 s (sim) after the first need."""
+        if self.att_need_t is None: self.att_need_t = now
+        imu_ok = self.att_src != 'gt' and self.q is not None and now - self.q_t <= 0.5
+        if imu_ok:
+            if self.gt_topics and self.att_src == 'auto' and now - self.q_t <= 0.1 and self.att_used == 'imu':
+                self._gt_stop()                  # the IMU is back for good: no ground-truth parsing
+            self.att_used = 'imu'; return self.q, 'imu'
+        if self.att_src == 'gt' or (self.att_src == 'auto' and now - self.att_need_t > 0.5):
+            self._gt_start()                     # auto: only after 0.5 s without the IMU (sensors:=true never starts it)
+            g = self.gt
+            if g is not None and now - g[1] <= self.gt_timeout:
+                self.att_used = 'gt'; return g[0], 'gt'
+        self.att_used = None
+        if not self.att_warned and now - self.att_need_t > 5.0:
+            self.att_warned = True
+            self.get_logger().warning(
+                f'no gravity attitude (source {self.att_src}: /imu/data '
+                f'{"never received" if self.q is None else "stale"}, gz ground truth '
+                f'{"topics " + str(self.gt_topics) + " silent for model " + self.gt_model if self.gt_topics else "not found"}'
+                f'): slope load 0, a held wheel on a slope draws ~0 A')
+        return None, None
+
     def slope_torques(self, now):
         """per wheel: torque the wheel must give (wheel-forward +) to hold the chassis against gravity along its
-        rolling direction u = (cos d, sin d) in base_link, d = steer joint angle (sim steer offsets are 0). Mass: the
-        URDF total (vehicle_mass_from_urdf: battery, electronics and payload included), else vehicle_mass_kg.
-        No IMU for 0.5 s -> 0."""
-        if self.q is None or now - self.q_t > 0.5:
+        rolling direction in the CONTACT plane (module doc "Gravity load"). Attitude: attitude(); contact plane: the
+        least-squares plane through the 4 wheel centres (CornerGeometry at the /joint_states positions), else the
+        body plane, u = (cos d, sin d, 0), d = steer joint angle. Mass: the URDF total (vehicle_mass_from_urdf:
+        battery, electronics and payload included), else vehicle_mass_kg. No attitude source -> 0."""
+        q, src = self.attitude(now)
+        if q is None:
+            self.plane_corr_deg = None
             return [0.0] * 4
-        x, y, z, w = self.q
+        x, y, z, w = q
         # world -z (gravity) expressed in base_link = third row of R^T scaled: R^T [0,0,-g]
         gx = -9.81 * 2.0 * (x * z - w * y)
         gy = -9.81 * 2.0 * (y * z + w * x)
+        gz = -9.81 * (1.0 - 2.0 * (x * x + y * y))
         r = self.m[0].c.get('wheel_radius', 0.04); mk = self.mass / 4.0
+        if self.geom is not None:
+            cs = self.geom.corners(lambda j: (lambda v: 0.0 if math.isnan(v) else v)(self.js.get(j + '__pos', 0.0)))
+            n = plane_normal([p for p, _ in cs], self.plane_max)
+            if n is not None:
+                self.plane_corr_deg = math.degrees(math.acos(max(-1.0, min(1.0, n[2]))))
+                out = []
+                for _, ax in cs:
+                    u = _unit(_cross(ax, n))
+                    out.append(0.0 if u is None else -mk * r * (gx * u[0] + gy * u[1] + gz * u[2]))
+                return out
+        self.plane_corr_deg = None
         out = []
         for j in self.ST:
             d = self.js.get(j + "__pos", 0.0)
@@ -715,6 +967,9 @@ class MotorModel(Node):
                   tau_load=[round(m.tau_L, 4) for m in self.m], grav=[round(m.grav, 4) for m in self.m], tau_avail=[round(m.tau_av, 4) for m in self.m],
                   w_max=[round(m.w_line, 3) for m in self.m], limited=[m.limited for m in self.m],
                   overtemp=[m.T > mx for m in self.m])
+        if self.sl_on or self.gff:          # gravity load source (terrain-load fix); absent otherwise (D identity)
+            st['att_src'] = self.att_used
+            st['plane_corr_deg'] = None if self.plane_corr_deg is None else round(self.plane_corr_deg, 3)
         if self.bm_now is not None:
             st['board_mode'] = self.bm_now                    # only with a live board model (teensy_sim)
             st['board_ref'] = [round(v, 3) for v in (self.bref or [0.0] * 4)]

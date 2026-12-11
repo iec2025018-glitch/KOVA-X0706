@@ -22,6 +22,12 @@ Paths can be overridden (to test a candidate before installing it): MM_PATH, TS_
      4-wheel preload; zero command -> ~0 A on flat / gravity hold current on 1.16 deg (was stall current), a command
      breaks away (was a deadlock: never moved), slope ladder climb / hold limits unchanged (<= 0.3 deg), a real stall
      stays stalled (no creep), steer / direction change drops the stall memory, node wiring (IMU slope, URDF mass).
+  J  gravity load source (terrain-load fix, 11 Dec: regress 18:22 motor tau_load 0.3044 N m on the 10 deg board =
+     m g r sin(11.97 deg body pitch) / 4, joint effort 0.2548): contact-plane correction with the real URDF (xacro)
+     -- body leaning 2 deg on its suspension / lifts on a 10 deg slope (pitch and roll) -> the load is m g r sin 10 / 4;
+     flat plane under the body -> the old formula exactly; gz ground-truth fallback (no /imu/data, sensors:=false:
+     the slope load was 0) with a real gz.msgs Pose_V; IMU preferred in auto, 'imu' ignores gt, no source -> 0 + one
+     warning; the gz-transport subscription thread (own partition, no sim).
 """
 import importlib.util
 import json
@@ -686,6 +692,248 @@ class I_StandstillLoad(unittest.TestCase):
         self.assertTrue(all(abs(i) < 0.4 for i in i0))
         self.assertAlmostEqual(out[-1][0], 5.0, delta=0.05)
         n.destroy_node()
+
+
+_URDF = {}
+
+
+def real_urdf():
+    """the robot_description the spawn launch builds from (xacro sim:=true; fix_urdf adds no mass / joints)"""
+    if 'x' not in _URDF:
+        import xacro
+        _URDF['x'] = xacro.process_file(f'{SRC}/masqiller_description/urdf/masqiller.urdf.xacro',
+                                        mappings={'sim': 'true'}).toxml()
+    return _URDF['x']
+
+
+def q_axis(axis, ang):
+    s = math.sin(ang / 2)
+    return (axis[0] * s, axis[1] * s, axis[2] * s, math.cos(ang / 2))
+
+
+class J_TerrainLoad(unittest.TestCase):
+    CORNERS = ('front_left', 'front_right', 'rear_left', 'rear_right')
+
+    def node(self, src='auto', plane=True, urdf=True):
+        import rclpy
+        from rclpy.time import Time
+        from std_msgs.msg import String
+        if not rclpy.ok():
+            rclpy.init(args=['--ros-args', '-p', f'config:={CFG}', '--log-level', 'error'])
+        n = mm.MotorModel()
+        n.att_src = src; n.plane_on = plane
+        T = [1_000_000_000]
+        clock = types.SimpleNamespace(now=lambda: Time(nanoseconds=T[0]))
+        n.get_clock = lambda: clock
+        warns = []
+        lg = n.get_logger()
+        n.get_logger = lambda: types.SimpleNamespace(warning=lambda s, **k: warns.append(s), info=lambda s, **k: None,
+                                                     error=lg.error)
+        n.pub.publish = lambda msg: None; n.pub_b.publish = lambda msg: None
+        st = []; n.pub_s.publish = lambda msg: st.append(json.loads(msg.data))
+        if urdf:
+            n.on_urdf(String(data=real_urdf()))
+        n._T, n._warns, n._st = T, warns, st
+        return n
+
+    def js(self, n, pos, steer=0.0):
+        from sensor_msgs.msg import JointState
+        names = list(n.W) + list(n.ST) + list(n.LI) + list(n.WI) + [f'{c}_suspension_joint' for c in self.CORNERS]
+        P = [pos.get(j, steer if j in n.ST else 0.0) for j in names]
+        n.on_js(JointState(name=names, position=P, velocity=[0.0] * len(names), effort=[0.0] * len(names)))
+
+    def imu(self, n, q):
+        from sensor_msgs.msg import Imu
+        m = Imu(); m.orientation.x, m.orientation.y, m.orientation.z, m.orientation.w = q
+        n.on_imu(m)
+
+    def lean_pitch(self, n, d):
+        """suspension positions that put the wheel-centre plane at +d about y relative to the body (front wheels
+        lower: body nose up by d more than the ground): z_i = -x_i tan d"""
+        cs = mm.CornerGeometry(real_urdf(), n.W).corners(lambda j: 0.0)
+        return {f'{c}_suspension_joint': -p[0] * math.tan(d) for c, (p, _) in zip(self.CORNERS, cs)}
+
+    def test_mass_and_geometry(self):
+        n = self.node()
+        self.assertAlmostEqual(n.mass, 14.957, delta=0.01)          # regress m 14.96: the mass did not change
+        self.assertIsNotNone(n.geom)
+        cs = n.geom.corners(lambda j: 0.0)
+        print('  URDF mass %.3f kg, wheel centres in base_link %s' % (n.mass, [[round(v, 4) for v in p] for p, _ in cs]))
+        for (p, a), sx, sy in zip(cs, (1, 1, -1, -1), (1, -1, 1, -1)):
+            self.assertAlmostEqual(p[0], sx * 0.1403, delta=1e-6); self.assertAlmostEqual(p[1], sy * 0.238, delta=1e-6)
+            self.assertAlmostEqual(p[2], -0.08, delta=1e-6)          # base_link 0.12 above the ground, r 0.04
+            self.assertAlmostEqual(a[1], 1.0, delta=1e-9)
+        n.destroy_node()
+
+    def test_pitch_lean_on_10deg(self):
+        """robot facing up a 10 deg slope, body pitched 12 deg (2 deg lean on the suspension, as the regress board):
+        corrected load = m g r sin 10 / 4 (the joint effort), body-attitude load = sin 12 (the 18:22 FAIL)"""
+        th, d = math.radians(10.0), math.radians(2.0)
+        res = {}
+        for plane in (True, False):
+            n = self.node(src='imu', plane=plane)
+            self.js(n, self.lean_pitch(n, d)); self.imu(n, q_axis((0, 1, 0), -(th + d)))
+            res[plane] = n.slope_torques(n.get_clock().now().nanoseconds * 1e-9)
+            if plane: corr = n.plane_corr_deg
+            mass = n.mass
+            n.destroy_node()
+        K = mass / 4 * 9.81 * 0.04
+        print(f'  10 deg slope, body 12 deg: plane {[round(v, 4) for v in res[True]]} (corr {corr:.2f} deg), '
+              f'body {[round(v, 4) for v in res[False]]}; hand sin10 {K * math.sin(th):.4f}, sin12 {K * math.sin(th + d):.4f}')
+        for v in res[True]:
+            self.assertAlmostEqual(v, K * math.sin(th), delta=2e-4)    # + = wheel-forward: holds against gravity
+        for v in res[False]:
+            self.assertAlmostEqual(v, K * math.sin(th + d), delta=2e-4)
+        self.assertAlmostEqual(corr, 2.0, delta=0.01)
+
+    def test_roll_lean_lifts_crab(self):
+        """cross slope 10 deg (left side up), body rolled 12 deg by the lifts (left lifts out 2 deg worth), wheels
+        steered +90 deg (rolling along +y, up the slope): load = m g r sin 10 / 4; crab along the slope (steer 0) ~0"""
+        th, d = math.radians(10.0), math.radians(2.0)
+        n = self.node(src='imu')
+        cs = n.geom.corners(lambda j: 0.0)
+        # plane at -d about x relative to the body: z_i = -y_i tan d; lift axis is -z (positive = wheel down)
+        # wheel centre z_i = z0 - lift_i must be z0' - y_i tan d -> lift_i = y_i tan d + const (all >= 0)
+        base = min(p[1] * math.tan(d) for p, _ in cs)
+        lifts = {f'{c}_lift_joint': p[1] * math.tan(d) - base for c, (p, _) in zip(self.CORNERS, cs)}
+        self.assertTrue(all(0.0 <= v <= 0.08 for v in lifts.values()), lifts)
+        K = n.mass / 4 * 9.81 * 0.04
+        now = lambda: n.get_clock().now().nanoseconds * 1e-9           # noqa: E731
+        self.imu(n, q_axis((1, 0, 0), th + d))
+        self.js(n, lifts, steer=math.pi / 2)
+        up = n.slope_torques(now())
+        self.js(n, lifts, steer=0.0)
+        along = n.slope_torques(now())
+        print(f'  cross slope 10 deg, body roll 12 deg on the lifts: steer 90 {[round(v, 4) for v in up]}, steer 0 '
+              f'{[round(v, 5) for v in along]}, hand {K * math.sin(th):.4f}, corr {n.plane_corr_deg:.2f} deg')
+        for v in up: self.assertAlmostEqual(v, K * math.sin(th), delta=2e-4)
+        for v in along: self.assertAlmostEqual(v, 0.0, delta=2e-4)
+        n.destroy_node()
+
+    def test_flat_plane_is_old_formula(self):
+        """wheel plane parallel to the body (no lean): identical to the body-attitude formula for any attitude/steer"""
+        rnd = random.Random(3)
+        for _ in range(20):
+            ax = [rnd.uniform(-1, 1) for _ in range(3)]; nn = math.sqrt(sum(c * c for c in ax)); ax = [c / nn for c in ax]
+            q = q_axis(ax, rnd.uniform(-0.4, 0.4)); steer = rnd.uniform(-1.5, 1.5)
+            vals = []
+            for plane in (True, False):
+                n = self.node(src='imu', plane=plane)
+                self.imu(n, q); self.js(n, {}, steer=steer)
+                vals.append(n.slope_torques(n.get_clock().now().nanoseconds * 1e-9)); n.destroy_node()
+            for a, b in zip(*vals): self.assertAlmostEqual(a, b, delta=1e-9)
+
+    def gt_msg(self, q, name='masqiller'):
+        from gz.msgs.pose_v_pb2 import Pose_V
+        m = Pose_V()
+        for nm in ('ground_plane', name, 'base_footprint'):
+            p = m.pose.add(); p.name = nm
+            if nm == name:
+                p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w = q
+            else:
+                p.orientation.w = 1.0
+        return m
+
+    def run_held(self, n, segs, q_imu=None, q_gt=None, pos=None):
+        """zero command, the node's step: returns the last state"""
+        for k in range(segs):
+            n.on_cmd(types.SimpleNamespace(data=[0.0] * 4))
+            if q_imu is not None: self.imu(n, q_imu)
+            if q_gt is not None: n.on_gt_pose(self.gt_msg(q_gt))
+            self.js(n, pos or {})
+            n._T[0] += 10_000_000; n.step()
+        return n._st[-1] if n._st else {}
+
+    def test_gt_fallback_no_imu(self):
+        """sensors:=false (no /imu/data): auto falls back to the gz pose (real Pose_V), same plane correction. 10 deg
+        board, body 12 deg: g_static = m g r sin 10 / 4 (> the 330 rpm hold: stall current); 3 deg board, body 4 deg:
+        the gravity hold current (was ~0 A without the IMU: a free hold)"""
+        out = {}
+        for grade, lean in ((10.0, 2.0), (3.0, 1.0)):
+            th, d = math.radians(grade), math.radians(lean)
+            q = q_axis((0, 1, 0), -(th + d))
+            for src in ('auto', 'gt', 'imu'):
+                n = self.node(src=src)
+                started = []
+                n._gt_start = lambda started=started: started.append(1) or True    # no gz-transport here
+                s = self.run_held(n, 600 if src == 'imu' else 100, q_gt=q, pos=self.lean_pitch(n, d))   # warning at 5 s
+                K = n.mass / 4 * 9.81 * 0.04
+                out[(grade, src)] = (n.m[0].g_static, s.get('att_src'), max(abs(i) for i in s['i_motor']),
+                                     bool(started), list(n._warns), s.get('plane_corr_deg'))
+                n.destroy_node()
+        m = motor(); Rm, R, Ko = m.consts()
+        for (grade, src), v in out.items():
+            hold = K * math.sin(math.radians(grade)) / (Ko * m.eta)
+            print(f'  no IMU, {grade:.0f} deg board, {src}: g_static {v[0]:+.4f} N m (hand {K * math.sin(math.radians(grade)):.4f}),'
+                  f' src {v[1]}, plane corr {v[5]} deg, |I| {v[2]:.3f} A (hold {hold:.3f} A, stall {V_BATT / R:.3f} A)')
+            if src == 'imu':
+                self.assertEqual(v[0], 0.0); self.assertIsNone(v[1]); self.assertFalse(v[3])
+                self.assertLess(v[2], 0.1)                              # the old free hold
+                self.assertEqual(len(v[4]), 1)                          # one warning (no source), not repeated
+                self.assertIn('no gravity attitude', v[4][0])
+                continue
+            self.assertAlmostEqual(v[0], K * math.sin(math.radians(grade)), delta=2e-4)
+            self.assertEqual(v[1], 'gt'); self.assertTrue(v[3]); self.assertEqual(v[4], [])
+            if grade == 3.0:
+                self.assertAlmostEqual(v[2], hold, delta=0.03)
+            else:
+                self.assertGreater(v[2], 1.0)                           # beyond the motor: stall current
+
+    def test_imu_preferred_and_gt_model_filter(self):
+        """auto: IMU present -> IMU used, gt never started; other model names in the Pose_V ignored"""
+        th = math.radians(10.0)
+        n = self.node(src='auto')
+        started = []
+        n._gt_start = lambda: started.append(1) or True
+        s = self.run_held(n, 60, q_imu=q_axis((0, 1, 0), -th), q_gt=q_axis((0, 1, 0), -0.5))
+        K = n.mass / 4 * 9.81 * 0.04
+        self.assertEqual(s['att_src'], 'imu'); self.assertFalse(started)
+        self.assertAlmostEqual(n.m[0].g_static, K * math.sin(th), delta=2e-4)
+        n.on_gt_pose(self.gt_msg(q_axis((0, 1, 0), 0.3), name='other_robot'))
+        self.assertAlmostEqual(n.gt[0][1], math.sin(-0.25), delta=1e-9)  # unchanged by the other model
+        n.destroy_node()
+
+    def test_gt_transport_thread(self):
+        """the real gz-transport path in its own partition (no sim): gt_world given -> subscribed off the timer thread;
+        no messages -> one warning after 5 s sim, slope 0"""
+        os.environ['GZ_PARTITION'] = f'motor_model_unittest_{os.getpid()}'
+        n = self.node(src='gt')
+        n.gt_world = 'unit_test_world'
+        import time as _t
+        t0 = _t.monotonic(); s = None
+        for k in range(70):                                         # 7 s sim, state every 10 steps
+            s = self.run_held(n, 10)
+            if k < 10: _t.sleep(0.05)
+        self.assertEqual(n.gt_topics, ['/world/unit_test_world/pose/info'])
+        self.assertIn('att_src', s); self.assertIsNone(s['att_src']); self.assertEqual(n.m[0].g_static, 0.0)
+        self.assertEqual(sum('no gravity attitude' in w for w in n._warns), 1)
+        print(f'  gz thread: subscribed {n.gt_topics} in {_t.monotonic() - t0:.2f} s wall, warning: {n._warns[-1][:90]}...')
+        n._gt_stop(); n.destroy_node()
+
+
+    def test_gt_discovery_end_to_end(self):
+        """auto, no IMU, gt_world '' : the thread discovers /world/<w>/pose/info via topic_list (a fake gz publisher in
+        this test's own partition, real Pose_V), the held load then follows the published attitude"""
+        os.environ['GZ_PARTITION'] = f'motor_model_unittest_{os.getpid()}'
+        from gz.transport import Node as GzNode
+        from gz.msgs.pose_v_pb2 import Pose_V
+        import time as _t
+        gzp = GzNode(); pub = gzp.advertise('/world/fake_e2e/pose/info', Pose_V)
+        th, d = math.radians(5.0), math.radians(1.0)
+        n = self.node(src='auto')
+        pos = self.lean_pitch(n, d); msg = self.gt_msg(q_axis((0, 1, 0), -(th + d)))
+        t0 = _t.monotonic(); s = {}
+        while _t.monotonic() - t0 < 15.0:
+            pub.publish(msg)
+            s = self.run_held(n, 10, pos=pos); _t.sleep(0.02)
+            if s.get('att_src') == 'gt' and n.gt_n > 5: break
+        K = n.mass / 4 * 9.81 * 0.04
+        print(f'  discovery: {n.gt_topics} after {_t.monotonic() - t0:.1f} s wall, g_static {n.m[0].g_static:+.4f} '
+              f'(hand sin5 {K * math.sin(th):.4f}), src {s.get("att_src")}')
+        self.assertEqual(n.gt_topics, ['/world/fake_e2e/pose/info'])
+        self.assertEqual(s.get('att_src'), 'gt')
+        self.assertAlmostEqual(n.m[0].g_static, K * math.sin(th), delta=2e-4)
+        n._gt_stop(); n.destroy_node()
 
 
 if __name__ == '__main__':

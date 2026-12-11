@@ -2079,3 +2079,16 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - vc.effort_rest 5°/10° motor tau_load +19% (0.1522/0.3044 vs 0.1279/0.2548 = m g r sinθ/4). The new standstill slope load takes the BODY attitude from the IMU (includes suspension/lift lean) and the URDF mass.
   Also: with sensors:=false there is no IMU, so the standstill slope load = 0, which gives optimistic holds in the sensor-off slope ladders.
   → Agent fixing in motor_model.py: terrain-plane attitude (corner heights), ground-truth attitude fallback when there is no IMU, and the regression baseline updated for the mass if physically right. It must be in before lane L5's slope ladders launch.
+
+## 19:48 — motor slope load fixed (terrain plane + ground-truth fallback), live 19:46:23
+- **Cause of the regression +19%:** all of it is suspension lean (body pitch 11.97° on the 10° board, 5.94° on 5°; m g r sin(body)/4 = 0.3043/0.1519 vs measured 0.3044/0.1522). Mass ≈ 0% (14.957 kg in that run), so the baseline is unchanged.
+- **Fix (agent), motor_model.py + motor_model.yaml:**
+  - The slope load uses the contact plane: a least-squares plane through the 4 wheel centres from URDF forward kinematics with /joint_states. Only the in-plane gravity loads the wheels.
+  - gravity_attitude_source auto: the IMU when present, otherwise the Gazebo ground-truth pose (gz pose/info, discovered in a background thread). With no source: 0 plus one warning.
+  - The IMU subscription is now sensor-data QoS.
+  - 34/34 tests pass, including body 12° on a 10° slope → 0.2548 (sin10°) and no-IMU GT 3° → 0.798 A (hand calc 0.797).
+  - Backups: results/*.pre_terrainload. Mirrored to the bundle copy; FOLLOWUP_SHAS updated.
+- **Affected earlier runs:** sensors:=false runs since 16:43 had 0 slope load at standstill (free holds), so rough_set A2/R/B/C b3 are affected. Sensor-on runs 18:26–19:46 overstated the hold load by ~19% at 10°.
+  - Launched before 19:46 and still running (caveat, kept): stab dyn b3 (19:32), slip v330b3 (19:16), mixb4 (19:20).
+  - Not launched yet, so they get the fix: L4 slope2dir gates, loc ramp5, lane L5 (slope ladders, RQ2), the redo Rubicon gates, critic0fix.
+- **bundle/post_queue.sh queued** (waits for both queues): rough_set A2/R/B/C b4 + regress quick b4 (effort_rest must be ~0.2548/0.1279).
