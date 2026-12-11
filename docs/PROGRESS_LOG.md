@@ -1563,7 +1563,7 @@ dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and t
   - False alarms are 0 in every configuration (ideal, realistic and 2× stress timing, 3 seeds).
   - Latencies are unchanged or better: stuck max 0.347 s, stall max 0.218 s (realistic).
   - True-slip detection now equals the no-jitter baseline (it had been inflated).
-- **Tests.** `test_detector.py` 11/11 (re-run by me). The timing-replay tool also shows 0 false alarms.
+- **Tests.** `test_detector.py` 14/14 (re-run by me; the agent reported 11/11). The timing-replay tool also shows 0 false alarms.
 - **Firmware requirements:**
   - the Teensy computes wheel speed itself, as counts over its own window;
   - IMU messages carry the Teensy sample timestamp in the header.
