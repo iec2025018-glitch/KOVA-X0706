@@ -1,24 +1,32 @@
-06:33:54 sim_gate: waiting (mem 8661/7500 MB, sims 4/4)
-06:34:24 sim_gate: waiting (mem 8678/7500 MB, sims 4/4)
-06:34:54 sim_gate: waiting (mem 8648/7500 MB, sims 4/4)
-06:35:24 sim_gate: waiting (mem 8684/7500 MB, sims 4/4)
-06:35:54 sim_gate: waiting (mem 8629/7500 MB, sims 4/4)
-06:36:24 sim_gate: waiting (mem 8646/7500 MB, sims 4/4)
-06:36:54 sim_gate: waiting (mem 8712/7500 MB, sims 4/4)
-06:37:24 sim_gate: waiting (mem 8683/7500 MB, sims 4/4)
-06:37:55 sim_gate: waiting (mem 8715/7500 MB, sims 4/4)
-06:38:25 sim_gate: waiting (mem 8608/7500 MB, sims 4/4)
-06:38:55 sim_gate: go (mem 10374 MB, sims running 2)
-06:38:55 start gate_rubicon1 (mem 10374)
+09:40:48 sim_gate: waiting (mem 4021/7500 MB, sims 3/4)
+09:41:18 sim_gate: waiting (mem 4052/7500 MB, sims 3/4)
+09:41:48 sim_gate: waiting (mem 3974/7500 MB, sims 3/4)
+09:42:18 sim_gate: waiting (mem 4006/7500 MB, sims 3/4)
+09:42:48 sim_gate: waiting (mem 4027/7500 MB, sims 3/4)
+09:43:18 sim_gate: waiting (mem 4069/7500 MB, sims 3/4)
+09:43:48 sim_gate: waiting (mem 4052/7500 MB, sims 3/4)
+09:44:19 sim_gate: waiting (mem 4046/7500 MB, sims 3/4)
+09:44:49 sim_gate: waiting (mem 4055/7500 MB, sims 3/4)
+09:45:19 sim_gate: waiting (mem 4026/7500 MB, sims 3/4)
+09:45:49 sim_gate: waiting (mem 3988/7500 MB, sims 3/4)
+09:46:19 sim_gate: waiting (mem 4035/7500 MB, sims 3/4)
+09:46:49 sim_gate: waiting (mem 4010/7500 MB, sims 3/4)
+09:47:19 sim_gate: waiting (mem 4017/7500 MB, sims 3/4)
+09:47:49 sim_gate: waiting (mem 4050/7500 MB, sims 3/4)
+09:48:19 sim_gate: waiting (mem 4031/7500 MB, sims 3/4)
+09:48:49 sim_gate: waiting (mem 4059/7500 MB, sims 3/4)
+09:49:19 sim_gate: waiting (mem 4040/7500 MB, sims 3/4)
+09:49:49 sim_gate: waiting (mem 4142/7500 MB, sims 3/4)
+09:50:20 sim_gate: waiting (mem 4100/7500 MB, sims 3/4)
+09:50:50 sim_gate: go (mem 10266 MB, sims running 2)
+09:50:50 start gate_rubicon1 (mem 10268)
 world up after 8s
 controllers active: 6/6
-Traceback (most recent call last):
-  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 270, in <module>
-    main()
-    ~~~~^^
-  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 120, in main
-    rough = os.path.join(LOGS, f'rough_params_{TAG}.yaml')
-                                               ^^^
-NameError: name 'TAG' is not defined
-cleanup (INT): 159821 159822 159883 160194 160213 160215 160217 160461 160462 160463 160464 160465 161010
-06:39:41 done gate_rubicon1 rc=1
+wrote /home/asus_kash/swerve_metrics/masqiller_tests/planning/logs/rough_params_gate_rubicon1.yaml
+GOAL {"goal_world": [-8.5, 1.5], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 10.3, "wall_s": 41.2, "rtf": 0.25, "path_m": 2.46, "final_gt": [-8.51, 1.392, 3.954], "final_err_m": 0.109, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.043, "final_roll_pitch_deg": [6.1, -1.5], "min_stability_margin_deg": 30.36}
+GOAL {"goal_world": [-6.5, 2.0], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 18.3, "wall_s": 87.7, "rtf": 0.209, "path_m": 2.0, "final_gt": [-6.599, 1.822, 3.782], "final_err_m": 0.203, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.024, "final_roll_pitch_deg": [5.0, 0.7], "min_stability_margin_deg": 31.85}
+GOAL {"goal_world": [-6.5, 0.0], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 8.1, "wall_s": 39.7, "rtf": 0.205, "path_m": 1.79, "final_gt": [-6.499, 0.067, 3.758], "final_err_m": 0.067, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.011, "final_roll_pitch_deg": [5.5, 0.0], "min_stability_margin_deg": 30.44}
+GOAL {"goal_world": [-9.5, 0.0], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 20.3, "wall_s": 95.6, "rtf": 0.213, "path_m": 3.57, "final_gt": [-9.396, -0.12, 4.043], "final_err_m": 0.158, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.106, "final_roll_pitch_deg": [2.4, -1.4], "min_stability_margin_deg": 27.16}
+GOAL {"goal_world": [-10.5, 2.0], "accepted": true, "status": "ABORTED", "error_code": 206, "time_s": 1.4, "wall_s": 8.7, "rtf": 0.164, "path_m": 0.33, "final_gt": [-9.6, 0.198, 4.064], "final_err_m": 2.014, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.072, "final_roll_pitch_deg": [2.4, -0.3], "min_stability_margin_deg": 29.95}
+GOAL {"goal_world": [-11.5, 0.5], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 11.3, "wall_s": 60.9, "rtf": 0.186, "path_m": 1.73, "final_gt": [-11.301, 0.413, 4.235], "final_err_m": 0.217, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.158, "final_roll_pitch_deg": [4.3, 4.3], "min_stability_margin_deg": 31.1}
+GOAL {"goal_world": [-11.0, -1.5], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 8.2, "wall_s": 43.3, "rtf": 0.19, "path_m": 2.01, "final_gt": [-10.85, -1.482, 4.146], "final_err_m": 0.151, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.163, "final_roll_pitch_deg": [9.3, -7.0], "min_stability_margin_deg": 27.15}
