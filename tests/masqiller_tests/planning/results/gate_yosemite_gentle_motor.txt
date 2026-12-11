@@ -3,3 +3,29 @@
 world up after 8s
 controllers active: 6/6
 wrote /home/asus_kash/swerve_metrics/masqiller_tests/planning/logs/rough_params_gate_yosemite_gentle_motor.yaml
+GOAL {"goal_world": [10.7, -2.2], "accepted": true, "timeout": true, "status": "CANCELED", "error_code": 0, "time_s": 202.0, "path_m": 12.04, "final_gt": [12.306, -7.331, 3.934], "final_err_m": 5.376, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.004, "final_roll_pitch_deg": [0.0, 2.6], "min_stability_margin_deg": 30.2}
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 270, in <module>
+    gt_ok = [g for g in ok if g['final_err_m'] < 0.10]
+    ^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 178, in main
+    goal.pose.pose.position.x, goal.pose.pose.position.y = mx, my
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 303, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 889, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException
+cleanup (INT): 227573 227574 227610 227964 227980 227982 227984 228463 228464 228465 228466 228467 228468
+08:25:36 done gate_yosemite_gentle_motor rc=124

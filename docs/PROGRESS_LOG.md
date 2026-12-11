@@ -1108,3 +1108,6 @@ RL then starts without asking again (memory: rl-start-condition).
 - Then the test **hung ~45 min** on goal 2: its timeout counts sim time, and the sim apparently crawled (Nav2's wall-clock replanning continued; its sim-time progress checks almost stopped). Killed at the 50 min harness limit; no report.
 - **Fix:** per-goal wall-clock watchdog (default 4 × the goal timeout; stops the run with a "slow sim" note) and every goal now records its real-time factor (`results/nav_test.py.pre_wallwd`). The motor-model Yosemite run had already started with the old file; the later gates get the fix.
 - An agent is investigating both causes (why goal 1 fails, why the sim slows). Not lowering the gate's standard; if the slope is beyond the fixed motor it will say so with evidence.
+
+## 11 Dec 08:26 — Yosemite gate with the motor model: same failure, same end point
+- gate_yosemite_gentle_motor: goal 1 cancelled at 200 s, 12.0 m of path, ended at (12.31, −7.33): within 15 cm of the ideal-motor run's end point (12.17, −7.30). Two different motor models stopping at the same place points at the planner/costmap steering the robot there, not traction. Then the old-code hang again (this run had started before the watchdog fix). Forwarded to the investigating agent. gate_rubicon1_motor started 08:25 with the watchdog.

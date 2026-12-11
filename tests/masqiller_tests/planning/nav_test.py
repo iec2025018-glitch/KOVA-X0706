@@ -45,11 +45,16 @@ EDGE = '0.5,0.0;-2.5,2.5'
 MODE = os.environ.get('MODE', 'flat')
 GOALS = [tuple(map(float, g.split(','))) for g in os.environ.get('GOALS', EDGE if MODE == 'edge' else DEFAULT).split(';')]
 TIMEOUT = float(os.environ.get('GOAL_TIMEOUT', 150))   # sim seconds per goal
-# Wall-clock watchdog (11 Dec): on Yosemite the sim can crawl (RTF << 1) so the sim-time TIMEOUT never fires and a
-# goal hung for 45 min (gate_yosemite_gentle 06:46-07:33). A goal is cancelled after WALL_TIMEOUT wall seconds
-# (default 4 x TIMEOUT = RTF floor 0.25); the run then stops sending goals (the sim is too slow for valid data) and
-# the report says so. Every goal records its real-time factor 'rtf' (sim s / wall s).
+# Wall-clock watchdog (11 Dec): on Yosemite the sim crawls (gate_yosemite_gentle: RTF 0.09 from the first second, robot
+# idle or driving; goal 1 needed 2189 wall s for its 200 sim s, goal 2 was then cut by the harness TEST_TIMEOUT).
+# A goal is cancelled after WALL_TIMEOUT wall seconds (default 4 x TIMEOUT = RTF floor 0.25); the run then stops
+# sending goals (the sim is too slow for valid data) and the report says so. Every goal records its real-time factor
+# 'rtf' (sim s / wall s).
 WALL_TIMEOUT = float(os.environ.get('GOAL_WALL_TIMEOUT', 4 * TIMEOUT))
+# RTF pre-check (11 Dec, yosgate investigation): the RTF over the 5 sim-s settle before goal 1 (robot idle, full stack)
+# is recorded as 'rtf_settle'. Opt-in MIN_RTF (default 0 = off): below it no goal is sent. Not on by default: short
+# goals stay valid at low RTF (a 20 sim-s flat goal at RTF 0.2 is 100 wall s, far inside the watchdog).
+MIN_RTF = float(os.environ.get('MIN_RTF', 0.0))
 NAV_ARGS = [a for a in os.environ.get('NAV_ARGS', '').split() if a]
 FOOTPRINT_TEST = os.environ.get('FOOTPRINT_TEST', '0') == '1'
 FLAT = MODE in ('flat', 'edge')
@@ -133,7 +138,15 @@ def main():
         while (n.odom is None or not n.ac.server_is_ready()) and time.time() < t_end:
             n.spin_for(0.5)
         rep['up'] = dict(odom=n.odom is not None, action=n.ac.server_is_ready())
+        ts0, tw0 = n.now(), time.time()
         n.spin_for(5.0)            # map, costmaps
+        rep['rtf_settle'] = round((n.now() - ts0) / max(time.time() - tw0, 1e-3), 3)
+        goals = GOALS
+        if rep['rtf_settle'] < MIN_RTF:
+            goals = []
+            rep['stopped_slow_sim'] = dict(after_goal=0, rtf=rep['rtf_settle'], min_rtf=round(MIN_RTF, 3),
+                                           note='sim real-time factor too low for valid navigation data (pre-check)')
+            print('SLOW_SIM ' + json.dumps(rep['stopped_slow_sim']), flush=True)
         if FOOTPRINT_TEST:
             ft = dict(before=n.fp_extent())
             for w in (0.08, -0.10, 0.0):
@@ -156,7 +169,7 @@ def main():
         def m2w(x, y):
             return g0['x'] + c0 * x - s0 * y, g0['y'] + s0 * x + c0 * y
 
-        for wx, wy in GOALS:
+        for wx, wy in goals:
             mx, my = w2m(wx, wy)
             goal = NavigateToPose.Goal()
             goal.pose = PoseStamped()
@@ -255,7 +268,7 @@ def main():
             n.spin_for(1.0)
         ok = [g for g in rep['goals'] if g.get('status') == 'SUCCEEDED']
         gt_ok = [g for g in ok if g['final_err_m'] < 0.10]
-        rep['summary'] = dict(sent=len(GOALS), succeeded=len(ok), succeeded_gt_10cm=len(gt_ok),
+        rep['summary'] = dict(sent=len(GOALS), attempted=len(rep['goals']), succeeded=len(ok), succeeded_gt_10cm=len(gt_ok),
                               total_time_s=round(sum(g.get('time_s', 0) for g in rep['goals']), 1),
                               mean_time_s=round(sum(g['time_s'] for g in ok) / len(ok), 1) if ok else None,
                               mean_final_err_ok_m=round(sum(g['final_err_m'] for g in ok) / len(ok), 3) if ok else None,
@@ -278,7 +291,8 @@ def main():
         log = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logs', f'nav_{os.environ.get("TAG", "nav")}.log')).read()
         rep['log_counts'] = {k: log.count(k) for k in ('timed out', 'is_path_valid', 'Failed to create a plan',
                                                         'Planning algorithm', 'exceeded maximum', 'Collision Ahead',
-                                                        'Control loop missed', 'Optimizer fail', 'terrain_layer')}
+                                                        'Control loop missed', 'Optimizer fail', 'terrain_layer',
+                                                        'Failed to make progress', 'Soft reset triggered')}
     except OSError:
         pass
     print('REPORT ' + json.dumps(rep))

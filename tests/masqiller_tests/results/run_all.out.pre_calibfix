@@ -1,0 +1,183 @@
+05:19:40 sim_gate: go (mem 5764 MB, sims running 3)
+05:19:41 start all truth=/home/asus_kash/ros2_ws/src/masqiller_calibration/test/sim/truth_width.yaml session=/home/asus_kash/swerve_metrics/calibration/sessions/all steps=imubench,intrinsics,square,camera,crab,tilt,steer,wheel,width
+05:20:07 controllers active: 6
+$ /home/asus_kash/ros2_ws/src/masqiller_calibration/scripts/calib_imu.py bench-run --session /home/asus_kash/swerve_metrics/calibration/sessions/all/imu_bench --sim-time --duration 20 --settle 3 --imu-topics a=/calib_sim/jig/a/data,b=/calib_sim/jig/b/data,c=/calib_sim/jig/c/data --jig-cmd python3 /home/asus_kash/ros2_ws/src/masqiller_calibration/test/sim/tools/gz_set_pose.py calib_room imu_jig --face {pose} 20.0 -10.0
+set_pose ok
+NodeShare::RecvSrvResponse(): Error removing request handler
++z: a acc [-0.151 -0.213  9.826] (n 4000)  b acc [0.135 0.332 9.561] (n 4000)  c acc [ 9.974 -0.05  -0.051] (n 4001)
+set_pose ok
+-z: a acc [-0.151 -0.213 -9.813] (n 4000)  b acc [-7.8000e-02 -6.0000e-03 -1.0113e+01] (n 4000)  c acc [-9.587 -0.051 -0.052] (n 4000)
+set_pose ok
++x: a acc [ 9.689e+00 -2.130e-01  7.000e-03] (n 4000)  b acc [-0.251 -9.581 -0.103] (n 4000)  c acc [ 0.194  9.778 -0.052] (n 4000)
+set_pose ok
+-x: a acc [-9.99e+00 -2.13e-01  7.00e-03] (n 4000)  b acc [ 0.307  9.91  -0.451] (n 4001)  c acc [ 0.194 -9.88  -0.053] (n 4001)
+set_pose ok
++y: a acc [-1.500e-01  9.558e+00  6.000e-03] (n 4001)  b acc [ 9.922 -0.113 -0.377] (n 4001)  c acc [ 0.194 -0.051  9.679] (n 3999)
+set_pose ok
+-y: a acc [-1.500e-01 -9.983e+00  6.000e-03] (n 4000)  b acc [-9.865  0.441 -0.175] (n 4000)  c acc [ 0.194 -0.05  -9.784] (n 4000)
+$ /home/asus_kash/ros2_ws/src/masqiller_calibration/scripts/calib_camera_intrinsics.py capture --session /home/asus_kash/swerve_metrics/calibration/sessions/all/camera_jig --name pin --topic /jig/cam_pin/image --count 30 --poses 45 --min-move 0.0 --settle 1.0 --pose-cmd python3 /home/asus_kash/ros2_ws/src/masqiller_calibration/test/sim/tools/jig_board.py pin {i} --sim-time
+set_pose ok
+  kept 1/30 (board at 0.43,0.51 size 0.20)
+set_pose ok
+  kept 2/30 (board at 0.82,0.70 size 0.21)
+set_pose ok
+  kept 3/30 (board at 0.59,0.35 size 0.24)
+set_pose ok
+  kept 4/30 (board at 0.65,0.50 size 0.28)
+set_pose ok
+  view 5: board not found
+set_pose ok
+  view 6: board not found
+set_pose ok
+  kept 5/30 (board at 0.43,0.62 size 0.24)
+set_pose ok
+  kept 6/30 (board at 0.29,0.41 size 0.33)
+set_pose ok
+  kept 7/30 (board at 0.29,0.67 size 0.28)
+set_pose ok
+  kept 8/30 (board at 0.60,0.77 size 0.34)
+set_pose ok
+  kept 9/30 (board at 0.47,0.25 size 0.30)
+set_pose ok
+  kept 10/30 (board at 0.47,0.66 size 0.24)
+set_pose ok
+  kept 11/30 (board at 0.32,0.66 size 0.25)
+set_pose ok
+  kept 12/30 (board at 0.77,0.39 size 0.18)
+set_pose ok
+  kept 13/30 (board at 0.45,0.27 size 0.21)
+set_pose ok
+  kept 14/30 (board at 0.44,0.41 size 0.22)
+set_pose ok
+  kept 15/30 (board at 0.54,0.59 size 0.27)
+set_pose ok
+  kept 16/30 (board at 0.30,0.21 size 0.17)
+set_pose ok
+  kept 17/30 (board at 0.53,0.28 size 0.20)
+set_pose ok
+  kept 18/30 (board at 0.57,0.52 size 0.26)
+set_pose ok
+  kept 19/30 (board at 0.64,0.76 size 0.20)
+set_pose ok
+  view 22: board not found
+set_pose ok
+  view 23: board not found
+set_pose ok
+  kept 20/30 (board at 0.23,0.24 size 0.27)
+set_pose ok
+  kept 21/30 (board at 0.65,0.58 size 0.24)
+set_pose ok
+  kept 22/30 (board at 0.42,0.70 size 0.17)
+set_pose ok
+  kept 23/30 (board at 0.44,0.67 size 0.28)
+set_pose ok
+  kept 24/30 (board at 0.45,0.45 size 0.31)
+set_pose ok
+  kept 25/30 (board at 0.57,0.40 size 0.16)
+set_pose ok
+  kept 26/30 (board at 0.30,0.77 size 0.18)
+set_pose ok
+  view 31: board not found
+set_pose ok
+  kept 27/30 (board at 0.21,0.40 size 0.20)
+set_pose ok
+  kept 28/30 (board at 0.66,0.20 size 0.17)
+set_pose ok
+  kept 29/30 (board at 0.26,0.24 size 0.19)
+set_pose ok
+  kept 30/30 (board at 0.71,0.76 size 0.15)
+30 views saved in /home/asus_kash/swerve_metrics/calibration/sessions/all/camera_jig/pin
+$ /home/asus_kash/ros2_ws/src/masqiller_calibration/scripts/calib_camera_intrinsics.py capture --session /home/asus_kash/swerve_metrics/calibration/sessions/all/camera_jig --name fish --topic /jig/cam_fish/image --count 30 --poses 45 --min-move 0.0 --settle 1.0 --pose-cmd python3 /home/asus_kash/ros2_ws/src/masqiller_calibration/test/sim/tools/jig_board.py fish {i} --sim-time
+set_pose ok
+  kept 1/30 (board at 0.41,0.52 size 0.19)
+set_pose ok
+  view 2: board not found
+set_pose ok
+  kept 2/30 (board at 0.61,0.30 size 0.22)
+set_pose ok
+  kept 3/30 (board at 0.69,0.50 size 0.26)
+set_pose ok
+  view 5: board not found
+set_pose ok
+  view 6: board not found
+set_pose ok
+  kept 4/30 (board at 0.41,0.66 size 0.22)
+set_pose ok
+  kept 5/30 (board at 0.25,0.37 size 0.30)
+set_pose ok
+  kept 6/30 (board at 0.25,0.73 size 0.26)
+set_pose ok
+  view 10: board not found
+set_pose ok
+  kept 7/30 (board at 0.46,0.18 size 0.28)
+set_pose ok
+  kept 8/30 (board at 0.46,0.72 size 0.23)
+set_pose ok
+  kept 9/30 (board at 0.28,0.71 size 0.24)
+set_pose ok
+  kept 10/30 (board at 0.83,0.35 size 0.17)
+set_pose ok
+  kept 11/30 (board at 0.44,0.19 size 0.21)
+set_pose ok
+  kept 12/30 (board at 0.42,0.38 size 0.21)
+set_pose ok
+  kept 13/30 (board at 0.55,0.61 size 0.25)
+set_pose ok
+  kept 14/30 (board at 0.28,0.11 size 0.16)
+set_pose ok
+  kept 15/30 (board at 0.53,0.21 size 0.19)
+set_pose ok
+  kept 16/30 (board at 0.59,0.53 size 0.25)
+set_pose ok
+  kept 17/30 (board at 0.66,0.84 size 0.19)
+set_pose ok
+  view 22: board not found
+set_pose ok
+  view 23: board not found
+set_pose ok
+  kept 18/30 (board at 0.20,0.15 size 0.24)
+set_pose ok
+  kept 19/30 (board at 0.69,0.61 size 0.23)
+set_pose ok
+  kept 20/30 (board at 0.40,0.77 size 0.16)
+set_pose ok
+  kept 21/30 (board at 0.42,0.73 size 0.26)
+set_pose ok
+  kept 22/30 (board at 0.44,0.43 size 0.29)
+set_pose ok
+  kept 23/30 (board at 0.59,0.36 size 0.16)
+set_pose ok
+  kept 24/30 (board at 0.27,0.87 size 0.17)
+set_pose ok
+  view 31: board not found
+set_pose ok
+  kept 25/30 (board at 0.14,0.36 size 0.18)
+set_pose ok
+  view 33: board not found
+set_pose ok
+  view 34: board not found
+set_pose ok
+  kept 26/30 (board at 0.74,0.85 size 0.15)
+set_pose ok
+  kept 27/30 (board at 0.59,0.28 size 0.23)
+set_pose ok
+NodeShare::RecvSrvResponse(): Error removing request handler
+  kept 28/30 (board at 0.26,0.50 size 0.23)
+set_pose ok
+  kept 29/30 (board at 0.65,0.41 size 0.23)
+set_pose ok
+  kept 30/30 (board at 0.82,0.59 size 0.24)
+30 views saved in /home/asus_kash/swerve_metrics/calibration/sessions/all/camera_jig/fish
+$ /home/asus_kash/ros2_ws/src/masqiller_calibration/scripts/calib_lidar.py square-record --session /home/asus_kash/swerve_metrics/calibration/sessions/all --duration 10 --sim-time
+55 scans saved
+Traceback (most recent call last):
+  File "/home/asus_kash/ros2_ws/src/masqiller_calibration/test/sim/robot_session.py", line 108, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/ros2_ws/src/masqiller_calibration/test/sim/robot_session.py", line 74, in main
+    T_wb = truth_pose(node)
+  File "/home/asus_kash/ros2_ws/src/masqiller_calibration/test/sim/robot_session.py", line 44, in truth_pose
+    p = a[:, 1:4].mean(0); q = a[-1, 4:8]
+        ~^^^^^^^^
+IndexError: too many indices for array: array is 1-dimensional, but 2 were indexed
+05:51:31 done all rc=1
