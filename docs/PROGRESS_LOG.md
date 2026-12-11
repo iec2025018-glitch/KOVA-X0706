@@ -2236,3 +2236,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - gate_rubicon1_planner_ideal_p5 (valid, RTF 0.29-0.46): S10 S12 S11 S112 A140 C202 C202 A129 A3 S19. Old ideal baseline gate_rubicon1_b4: S10 A8 S7 S21 A109 S6 S9 S12 S8 S5.
 - So the new planner config helps the real motor (1→3/10) and eta06 (4→5/10), but hurts the ideal motor (8→5/10). The ideal overlay changes 4 things at once (lattice planner, PathAngleCritic, replan BT with proximity 0.5, terrain_layer). The planner agent is finding which one does it; target is ideal ≥ 8/10 while keeping the real-motor gains. The planner overlays stay opt-in (no default config uses them), so nothing else is affected meanwhile.
 - regress quick (lane 1) now running.
+
+## 05:15 (12 Dec) — regress quick 229 PASS / 0 FAIL; network outage stopped both agents; resumed
+- Lane 1 DONE: regress quick after the planner + critic changes: 229 PASS, 0 FAIL, 34 NEW (05:00, report masqiller_tests/regress/reports/20261212_042534.md).
+- ~05:00-05:15: the API was unreachable (EAI_AGAIN). Both sim agents ended mid-work, and the planner agent's runs stopped with it: ideal p6 after 3 goals (incomplete, will be rerun) and real-motor p6 after 1.
+- Already done before the outage: Maze ideal gate gate_rt_maze_ideal_g1 = 7/10 valid (S S S C S S S S C A). Analysis pending.
+- Both agents resumed from their transcripts at 05:15, with instructions to write their notes as they go and run sims with nohup setsid, so another outage loses less.
