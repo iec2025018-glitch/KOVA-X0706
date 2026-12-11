@@ -1803,3 +1803,28 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 
 ## 11 Dec 15:29 — User: do NOT start RL yet
 - RL (Stage G) stays on hold until you explicitly say start. It will not auto-start after group 3, the bundle or re-validation. (The earlier "start without asking" is superseded; memory updated.)
+
+## 11 Dec 15:30 — Review batch 2 (agent; masqiller_tests/results/rerun_review_1520.md) + 3 fix agents dispatched
+- No run logged a battery LV or BMS cut warning.
+- **Rubicon with the motor slope overlay:**
+  - η0.6: 3/6. Goal 4 no longer rolls back, but it fails slowly (about 12 min).
+  - η0.297: **0/10**. The 5.2° all-direction cap makes 54–62 % of the costmap lethal, and goal 1, reachable without the overlay, is rejected. The robot is trapped after goal 2 and each later failure takes about 9 min.
+  - **Verdict:** the cap is too blunt for a swerve robot (it blocks sideways and downhill travel), and failures are too slow.
+  - **Fix agent:** a direction-aware slope limit (MPPI critic on the elevation map), fail-fast settings, and goal 6's 14.5 m drift.
+- **fastsim lite vs Gazebo on rough Rubicon:**
+  - the Gazebo run is VALID;
+  - **lite is NOT validated**: 0.27 m RMS path error, final yaw error +52.7°; spin 71° vs 21°, crab 0.33 vs 0.01 m. Lite over-predicts mobility where the motor limits.
+  - **Fix agent:** calibrate lite against Gazebo (rough + flat), with extra Gazebo trajectories if needed. RL is on hold anyway.
+- **spin_gate:** the run is valid but the A/B is inconclusive, because the metrics read Gazebo's effort cap, not the motor model. Being redesigned.
+- **Reconfig:**
+  - probe4 VALID; all fixes worked. η0.297: gap 2.80 m, side20 1.49 m, slope5 fails. η0.6: gap 2.80, side20 1.50, slope5 ok.
+  - mix3: anticipatory reached 9.89 of 11.5 m (best yet); fixed_narrow_high 5.49 m.
+  - **reactive and fixed_home are INVALID** (the motor model restart never came up). Being fixed, then re-run.
+- **LB drive2: complete, 30/30 cases.** The segfault was at exit (os._exit fix applied).
+  - 4 placement false negatives;
+  - trac_side15|lb never actuated.
+
+  Both are being fixed.
+- **Yosemite:** penetration is under 1.5 mm on both collision checkers, so keep DART with the ode checker. **rock_hit2 is INVALID** despite PASS: it crawled at 0.05 m/s and stopped 1.6–1.9 m short. Being fixed.
+- **RQ2 ideal:** C8 wheel-in-hole 2/10 escapes (plain reverse, rocking); C5 front axle in a ditch 0/9.
+- **stab101 tilt (tilt table):** roll tips at 30.7°/28.0°, pitch at 36.4°/33.5° (lift 0/40 mm), all about 0.5° before prediction. The stability guard's table is about 2.3° conservative.
