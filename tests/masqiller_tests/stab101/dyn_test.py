@@ -52,6 +52,7 @@ n.create_subscription(Odometry, '/odom', lambda m: g.__setitem__(
 n.create_subscription(Float64MultiArray, '/lift_controller/commands', lambda m: g.__setitem__('lcmd', list(m.data)), 20)
 p_w = n.create_publisher(Float64, '/track_width_offset', 10)
 p_v = n.create_publisher(Twist, '/cmd_vel_req', 10)
+p_drv = n.create_publisher(Twist, '/cmd_vel', 10)   # direct to the driver, ONLY in prepare() (no guard running then)
 gz = GzNode(); lock = threading.Lock(); pose = {}
 def on_pose(msg):
     for p in msg.pose:
@@ -114,6 +115,7 @@ def sample(req):
                 gmargin=None if g['margin'] is None else round(g['margin'], 2),
                 lbmargin=round(lb_margin(p.get('roll', 0), p.get('pitch', 0), w, sum(lifts) / 4), 2),
                 state=g['state'], lifts=[round(1e3 * v, 1) for v in lifts],
+                steer=[round(js.get(f'{c}_steer_joint', 0.0), 3) for c in C],
                 lerr=None if g['lcmd'] is None else round(1e3 * max(abs(a - b) for a, b in zip(lifts, g['lcmd'])), 1))
 
 
@@ -143,14 +145,48 @@ def stop_guard(pr):
         pr.kill()
 
 
+def lifts_now():
+    return [js.get(f'{c}_lift_joint', 0.0) for c in C]
+
+
 def prepare():
-    """flat floor staging spot: narrow track, no motion"""
+    """flat floor staging spot: narrow track, steering straight, lifts retracted, no motion.
+    12 Dec fix (b3 run invalid after the first case): the old 3.25 s here left the previous case's slope posture in
+    the lifts (12 mm/s screws, up to 80 mm -> ~40 mm still extended) and the modules at the spin pattern (+-0.87 rad).
+    The slope teleport puts base_footprint 10 mm above the board for lifts at 0, so an extended corner was placed
+    ~30 mm into the 18 mm board: spin_15|on rest roll 15.8 deg with the downhill lifts at 80/38 mm (expected ~6),
+    arc_15 rest pitch +11.9 deg on a pure side slope (expected -3) with lifts and FL steering frozen
+    (lift error 39.9 mm for 35 s, FL steer 0 rad/s at 1.18 of 1.2 N m) -> wheels caught in the board, no motion."""
     set_pose(-5.0, 0.0, 0.12); spin(2.0)
     for _ in range(80):
         p_w.publish(Float64(data=WIDTH)); spin(0.25, cmd=(0, 0, 0))
         if abs(js.get('width_left_joint', 0.0) - WIDTH) < 0.002:
             break
+    # steering back to 0: a slow straight crawl straight to the driver (the guard is not running yet; ~0.1 m on the floor)
+    tw = Twist(); tw.linear.x = 0.05
+    t0 = now(); w0 = time.time()
+    while now() - t0 < 2.0 and time.time() - w0 < 110:
+        p_drv.publish(tw); rclpy.spin_once(n, timeout_sec=0.02)
+    tz = Twist(); t0 = now(); w0 = time.time()
+    while now() - t0 < 1.0 and time.time() - w0 < 70:
+        p_drv.publish(tz); rclpy.spin_once(n, timeout_sec=0.02)
+    # the leveller (lowest corner = ride height 0) retracts the lifts on the flat floor: wait for it
+    t0 = now(); w0 = time.time()
+    while max(lifts_now()) > 0.003 and now() - t0 < 30.0 and time.time() - w0 < 1300:
+        spin(0.25, cmd=(0, 0, 0))
     spin(1.0, cmd=(0, 0, 0))
+    st = [round(js.get(f'{c}_steer_joint', 0.0), 3) for c in C]
+    print(f'prepare: lifts {[round(1e3 * v, 1) for v in lifts_now()]} mm, steer {st} rad', flush=True)
+
+
+def placement_check(q, board_deg):
+    """rest attitude must match the lifts on the board plane (all four wheels on its top surface): roll = board +
+    atan((left - right legs) / contact track), pitch = atan((rear - front) / wheelbase), within 4 deg (suspension)"""
+    L = [v / 1e3 for v in q['lifts']]
+    tr = 2 * (0.238 + WIDTH)
+    r_exp = board_deg + math.degrees(math.atan(((L[0] + L[2]) - (L[1] + L[3])) / 2 / tr))
+    p_exp = math.degrees(math.atan(((L[2] + L[3]) - (L[0] + L[1])) / 2 / 0.2806))
+    return round(r_exp, 2), round(p_exp, 2), abs(q['roll'] - r_exp) <= 4.0 and abs(q['pitch'] - p_exp) <= 4.0
 
 
 def collect(sec, req, S, stop=None, every=0.05):
@@ -206,12 +242,20 @@ def run(case, conf):
         y = 17.5 if case == 'spin_15' else 17.75
         a15 = math.radians(15)
         # base_footprint on the board's contact plane (midline height 0.61 sin15 = 0.158 m) + 10 mm, rolled to the slope
-        set_pose(0.85, y, 0.61 * math.sin(a15) + (y - 17.5) * math.tan(a15) + 0.010, roll=a15)
+        # + any lift still extended (prepare() waits for ~0, this is only the fallback): never place a wheel in the board
+        lmax = max(0.0, max(lifts_now()))
+        rep['place_lifts'] = [round(1e3 * v, 1) for v in lifts_now()]
+        set_pose(0.85, y, 0.61 * math.sin(a15) + (y - 17.5) * math.tan(a15) + 0.010 + lmax, roll=a15)
         R = []; collect(25.0, (0, 0, 0), R)
         rr = abs(R[-1]['roll'])
-        rep['placed_ok'] = bool(rr <= 25.0 and abs(R[-1]['y'] - y) < 0.15)   # not tipped, still on the board (leveller may take roll to ~0)
+        r_exp, p_exp, att_ok = placement_check(R[-1], 15.0)
+        rep.update(rest_pitch=R[-1]['pitch'], rest_roll_expected=r_exp, rest_pitch_expected=p_exp, rest_attitude_ok=att_ok)
+        # not tipped, still on the board (leveller may take roll to ~0), and all wheels on the top surface (attitude
+        # consistent with the lifts: catches wheels caught in the board, which the b3 run reported as 'placed_ok')
+        rep['placed_ok'] = bool(rr <= 25.0 and abs(R[-1]['y'] - y) < 0.15 and att_ok)
         if not rep['placed_ok']:
-            print(f'PLACE FAILED {case}: rest roll {rr:.1f} deg', flush=True)
+            print(f'PLACE FAILED {case}: rest roll {R[-1]["roll"]:.1f} (expected {r_exp}) pitch {R[-1]["pitch"]:.1f} '
+                  f'(expected {p_exp}) deg, lifts {R[-1]["lifts"]} mm', flush=True)
         if case == 'spin_15':
             req = (0, 0, 1.0)
             stop = lambda q: abs(unwrap_turn(M)) >= math.pi or abs(q['roll']) > 60

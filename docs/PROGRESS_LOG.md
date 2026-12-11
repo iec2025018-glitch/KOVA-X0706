@@ -2113,3 +2113,11 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Reconfig mixb4: anticipatory and fixed_narrow_high both stop at x 9.93 of 11.5 m (the 5° slope, beyond this motor). reactive 2.75, fixed_home 0.98. (Launched before the motor fix.)
 - slip v330b3: GT episodes detected 12–14 of 46, class ok, false alarms 0–4. Same picture as before.
 - soil B b4, loc dev5, rough_set F b3: rc 0.
+
+## 22:19 — dyn arc diagnosis (test bug, fixed); Rubicon ideal 8/10 explained; guard limit 0.9° optimistic → calibration agent
+- **stab101 dyn:** prepare() left the previous case's lifts (up to ~40 mm) and spin steering (±0.87 rad) in place, so the teleport put a wheel ~30 mm into the board. The robot jammed: lifts frozen, the steer stalled at its effort limit, and the common steer gate fell back to per-module gating.
+  **spin_15|on, arc_15|off and arc_15|on are invalid**; only spin_15|off (first case, clean) is valid.
+  dyn_test.py fixed: prepare() crawls the steer back to 0 and waits for all lifts < 3 mm. z adds any remaining lift. New placement_check (the rest attitude must match the lifts on the board plane, ±4°). Backup results/dyn_test.py.pre_placefix. → Re-run those 3 cases after the queue (new OUT file).
+- **Rubicon ideal 9/10 → 8/10:** NOT the guard. It passed everything (min margin 22.3° > warn 15). Goal 2 aborted 206 because the traversability layer marked the goal and robot cells lethal (24° / 5 cm step). This goal is marginal in every run, so it is run-to-run terrain-layer variation. Goal 5 fails in all runs (10–12° pitch). No guard change recommended.
+- **Safety finding:** at narrow width the guard's roll limit is 29.0°, but LB tilt b4 tipped at 28.06°, so the limit is 0.9° optimistic. The guard computes rigid-body limits from /robot_description (correct masses) but without suspension lean. stop_deg 5 still leaves ~4° real reserve.
+  → Agent calibrating the per-edge limits against all measured tips (LB b4, A7 large, stab101) and staging a compliance correction.

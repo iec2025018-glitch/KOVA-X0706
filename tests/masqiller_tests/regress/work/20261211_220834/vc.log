@@ -1,0 +1,45 @@
+22:11:30 sim_gate: go (mem 8305 MB, sims running 2)
+world up after 7s
+controllers active: 6/6
+REGRESS {"id": "vc.controllers_active", "value": 6, "detail": "follower_controller, joint_state_broadcaster, lift_controller, steering_controller, wheel_controller, width_controller", "unit": ""}
+stage controllers: 0 s wall, sim t 7.9
+REGRESS {"id": "vc.rate.scan", "value": 1.0, "detail": "55 stamps in 10.0 s sim = 5.5 Hz, nominal 5.5 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.camera.image_raw", "value": 1.0, "detail": "300 stamps in 10.0 s sim = 30.0 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.camera.depth.image_raw", "value": 1.0, "detail": "300 stamps in 10.0 s sim = 30.0 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.camera_rear.image_raw", "value": 1.0, "detail": "150 stamps in 10.0 s sim = 15.0 Hz, nominal 15.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.imu.data", "value": 1.0, "detail": "1000 stamps in 10.0 s sim = 100.0 Hz, nominal 100.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.imu.a.data", "value": 1.0005, "detail": "2001 stamps in 10.0 s sim = 200.1 Hz, nominal 200.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.imu.b.data", "value": 1.0005, "detail": "2001 stamps in 10.0 s sim = 200.1 Hz, nominal 200.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.imu.c.data", "value": 1.0005, "detail": "2001 stamps in 10.0 s sim = 200.1 Hz, nominal 200.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.joint_states", "value": 1.001, "detail": "1001 stamps in 10.0 s sim = 100.1 Hz, nominal 100.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.fl_obstacle", "value": 1.003333, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.fl_cliff", "value": 1.003333, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.fr_obstacle", "value": 1.0, "detail": "300 stamps in 10.0 s sim = 30.0 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.fr_cliff", "value": 1.0, "detail": "300 stamps in 10.0 s sim = 30.0 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.bl_obstacle", "value": 1.003333, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.bl_cliff", "value": 1.003333, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.br_obstacle", "value": 1.003333, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.br_cliff", "value": 1.003333, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rtf_at_rest_with_sensors", "value": 0.18252, "detail": "sim s / wall s during the rate window (info)", "unit": ""}
+stage rates: 66 s wall, sim t 19.9
+REGRESS {"id": "vc.odom_gap.switch_ok", "value": true, "detail": "deactivate True, activate True, gap 1.02 s sim", "unit": ""}
+REGRESS {"id": "vc.odom_gap.odom_resumed", "value": true, "detail": "280 /odom msgs in the 2.8 s after the gap", "unit": ""}
+REGRESS {"id": "vc.odom_gap.nodes_lost", "value": 0, "detail": "all 23 nodes alive", "unit": ""}
+REGRESS {"id": "vc.odom_gap.gap_warning_logged", "value": true, "detail": "\"joint_states gap\" lines in the spawn log 0 -> 1", "unit": ""}
+stage odom_gap: 22 s wall, sim t 23.9
+REGRESS {"id": "vc.ekf.drift_20s_m", "value": 0.0, "detail": "/odometry/filtered over 20.0 s sim at rest", "unit": "m"}
+REGRESS {"id": "vc.ekf.wheel_odom_drift_20s_m", "value": 0.0, "detail": "/odom over the same window", "unit": "m"}
+stage ekf: 130 s wall, sim t 46.9
+REGRESS {"id": "vc.wind.rest_10ms.drift_mm", "value": 0.0, "detail": "9.2 N side force at rest, mu 1 floor", "unit": "mm"}
+REGRESS {"id": "vc.wind.rest_10ms.max_roll_deg", "value": 0.03, "detail": "", "unit": "deg"}
+REGRESS {"id": "vc.wind.rest_20ms.drift_mm", "value": 0.0, "detail": "37.0 N side force at rest, mu 1 floor", "unit": "mm"}
+REGRESS {"id": "vc.wind.rest_20ms.max_roll_deg", "value": 1.41, "detail": "", "unit": "deg"}
+REGRESS {"id": "vc.wind.rest_30ms.drift_mm", "value": 0.1, "detail": "83.2 N side force at rest, mu 1 floor", "unit": "mm"}
+REGRESS {"id": "vc.wind.rest_30ms.max_roll_deg", "value": 3.13, "detail": "", "unit": "deg"}
+REGRESS {"id": "vc.wind.drive_20ms.side_drift_mm", "value": 0.1, "detail": "37.0 N while driving 0.3 m/s for 4 s", "unit": "mm"}
+REGRESS {"id": "vc.wind.drive_20ms.heading_change_deg", "value": 0.0, "detail": "", "unit": "deg"}
+REGRESS {"id": "vc.wind.drive_20ms.forward_m", "value": 1.107, "detail": "distance in 4 s at 0.3 m/s (motor model on)", "unit": "m", "suggest": {"tol": 0.08}}
+stage wind: 192 s wall, sim t 77.6
+REGRESS {"id": "vc.wrench.lowmu_disp_mm", "value": 214.624858, "detail": "side displacement under 83.2 N on mu 0.4; push ~0.42 s sim", "unit": "mm"}
+REGRESS {"id": "vc.wrench.lowmu_accel_mps2", "value": 1.561576, "detail": "quadratic fit of y(t); hand (F - mu m g) / m = 1.64 m/s^2", "unit": "m/s^2"}
+stage wrench: 45 s wall, sim t 85.3
