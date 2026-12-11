@@ -1832,3 +1832,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 ## 11 Dec 15:31 — 3-wheel fault study hit its 5400 s harness timeout (6 of 7 cases done)
 - fault_eval.json has healthy/free/locked/stuck aware and free/locked naive; stuck/naive is missing. The rest of the traceback is shutdown noise after the timeout.
 - Resume queued (`stab101/fault_resume.sh`): it waits for the stab101 queue to finish (same ROS domain 101, so no overlap), then re-runs with TMO 9000. Results are resumable.
+
+## 11 Dec 15:39 — LiPo: best case for now (user)
+- Using the large 3S **5000 mAh** pack (0.40 kg, side pocket; already in the xacro as `battery:=large`) with `capacity_ah: 5.0` and internal resistance reviewed for that size.
+- It goes into the post-group-3 bundle, not mid-campaign, because the battery mass and CG shift change tip angles. The bundle agent was told, and the LB tilt cases are in the re-validation.
+- Stepper motor: PR42HS40-1504-D, already used everywhere. The driver board stays TMC2209 by default; A4988/DRV8825 work with one setting change.

@@ -21,7 +21,7 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from sensor_msgs.msg import Imu, JointState
-from std_msgs.msg import Float64, String
+from std_msgs.msg import Float64, Float64MultiArray, String
 from tf2_ros import TransformBroadcaster
 from gz.transport import Node as GzNode
 from gz.msgs.pose_v_pb2 import Pose_V
@@ -121,7 +121,7 @@ def restart_motor_model(variant='', name='motor_restart', tag=None):
     PIDs: SIGINT, then SIGKILL) and start a new one with the yaml default config (variant '' = the yaml default, as
     the spawn's node). The motor model's BMS cut latches for the node's life, so without this one cut silently kills
     the drive for every later run of a campaign. Returns the new process (stop() it at the end)."""
-    for sig, wait in ((signal.SIGINT, 5.0), (signal.SIGKILL, 2.0)):
+    for sig, wait in ((signal.SIGINT, 10.0), (signal.SIGKILL, 3.0)):    # 10 s: a clean DDS exit, SIGKILL only if hung
         pids = motor_pids()
         if not pids:
             break
@@ -133,10 +133,57 @@ def restart_motor_model(variant='', name='motor_restart', tag=None):
         t0 = time.time()
         while motor_pids() and time.time() - t0 < wait:
             time.sleep(0.2)
+    if motor_pids():
+        raise RuntimeError(f'old motor_model still alive: {motor_pids()}')
     cmd = ['ros2', 'run', 'swerve_sim_env', 'motor_model.py', '--ros-args', '-p', 'use_sim_time:=true']
     if variant:
         cmd += ['-p', f'variant:={variant}']
     return start(cmd, name, tag)
+
+
+def restart_motor_model_healthy(rig, tag, variant='', attempts=3, timeout=90.0, log=print):
+    """restart_motor_model + readiness check (11 Dec, mix3 INVALID: reactive / fixed_home ran 300 s with zero drive
+    because the restarted node never came up: no /clock (no state), no /robot_description (no 'vehicle mass' line),
+    while the readiness loop accepted a STALE /motor_model/state of the old node (soc 0.793) or just timed out and the
+    run went on). Healthy = all of, measured only AFTER the old node is dead + 1.5 s of in-flight messages flushed:
+      - >= 5 fresh /motor_model/state from the new node, sim time t advancing (it receives /clock),
+        ah_used < 0.02 Ah and bms_cut false (a fresh battery, not the old node's state),
+      - its log has 'vehicle mass from robot_description' (it receives the transient-local URDF),
+      - >= 5 /wheel_controller/motor messages (it receives /wheel_controller/commands + /joint_states, and its output
+        is seen by an older participant: the controller hand-off path).
+    Retries `attempts` times with a fresh process. Returns (proc, info) when healthy, (None, reason) otherwise:
+    the caller must then mark the run INVALID and must not drive."""
+    reason = 'not started'
+    for k in range(1, attempts + 1):
+        try:
+            p = restart_motor_model(variant=variant, name='motor_restart', tag=f'{tag}_a{k}')
+        except RuntimeError as e:
+            reason = str(e); log(f'MOTOR MODEL attempt {k}: {reason}'); time.sleep(5.0); continue
+        time.sleep(1.5)                                   # in-flight messages of the old node arrive and are dropped
+        rig.ms = {}; rig.ms_n = 0; rig.ms_t0 = None; rig.motor_out_n = 0
+        t0 = time.time(); urdf = False; ok = False
+        while time.time() - t0 < timeout:
+            rig.cmd(); time.sleep(0.25)
+            if p.poll() is not None:
+                reason = f'motor_model process exited rc {p.returncode}'; break
+            try:
+                urdf = urdf or 'vehicle mass from robot_description' in open(p._log.name).read()
+            except OSError:
+                pass
+            ms = rig.ms
+            t_adv = rig.ms_t0 is not None and (ms.get('t') or 0.0) > rig.ms_t0
+            fresh = (ms.get('ah_used') is not None and ms['ah_used'] < 0.02 and ms.get('bms_cut') is False)
+            ok = rig.ms_n >= 5 and t_adv and fresh and urdf and rig.motor_out_n >= 5
+            if ok:
+                break
+            reason = (f'state msgs {rig.ms_n} (t advancing {t_adv}, fresh battery {fresh}), robot_description {urdf}, '
+                      f'/wheel_controller/motor msgs {rig.motor_out_n} after {time.time() - t0:.0f} s')
+        if ok:
+            return p, dict(attempt=k, soc=ms.get('soc'), v_batt=ms.get('v_batt'), wall_s=round(time.time() - t0, 1))
+        log(f'MOTOR MODEL attempt {k}/{attempts} unhealthy: {reason}')
+        stop(p, wait=10.0)
+        time.sleep(5.0)
+    return None, reason
 
 
 class Rig(Node):
@@ -165,7 +212,10 @@ class Rig(Node):
         self.create_subscription(String, '/reconfig/status', lambda m: self._set('reconf', m.data, True), 10)
         self.create_subscription(String, '/bt/status', lambda m: self._set('bt', m.data, True), 10)
         self.ms = {}                           # latest /motor_model/state (battery, BMS cut, temperatures, limits)
+        self.ms_n = 0; self.ms_t0 = None       # message count / first sim t since the last reset (readiness check)
+        self.motor_out_n = 0                   # /wheel_controller/motor messages (motor model -> wheel controller)
         self.create_subscription(String, '/motor_model/state', self.on_ms, 10)
+        self.create_subscription(Float64MultiArray, '/wheel_controller/motor', self.on_motor_out, 10)
         self.gz = GzNode()
         self.gz.subscribe(Pose_V, f'/world/{WORLD}/pose/info', self.on_pose)
         self.gt_odom = gt_odom
@@ -198,9 +248,16 @@ class Rig(Node):
 
     def on_ms(self, m):
         try:
-            self.ms = json.loads(m.data)
+            d = json.loads(m.data)
         except ValueError:
-            pass
+            return
+        self.ms = d
+        self.ms_n += 1
+        if self.ms_t0 is None:
+            self.ms_t0 = d.get('t')
+
+    def on_motor_out(self, _m):
+        self.motor_out_n += 1
 
     def battery(self):
         """(v_batt, soc, bms_cut) from the motor model; (None, None, None) without one"""

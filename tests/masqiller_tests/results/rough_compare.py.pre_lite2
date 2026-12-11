@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Rough-terrain sim-to-sim check: replay the Gazebo Rubicon command log (gz/rough_traj.py) in lite on the same
+heightmap and compare the pose trajectories and the steering transient.
+
+    python3 rough_compare.py [log.jsonl]     -> results/rough_compare.md / .json
+
+Lite runs the RoboTerrain Rubicon Heightmap.png (513 x 513, 37.5 x 37.5 x 5 m, centred at 0, row 0 = +y) with the
+wheel-envelope dilation. The gz world also has separate rock colliders and a mesh-free DART heightmap; lite has
+neither the rocks nor the chassis/terrain collisions, so contact with rocks shows up as divergence.
+"""
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
+from masq_lite import MasqLite                 # noqa: E402
+from terrain import HeightField, Flat          # noqa: E402
+
+PNG = os.path.expanduser('~/ros2_ws/src/swerve_sim_env/models/roboterrain/rubicon/materials/textures/Heightmap.png')
+LOG = os.path.expanduser('~/swerve_metrics/fastsim/gz_logs/rough_rubicon.jsonl')
+OUT = os.path.join(HERE, 'results')
+
+
+def rpy(qw, qx, qy, qz):
+    roll = math.atan2(2 * (qw * qx + qy * qz), 1 - 2 * (qx * qx + qy * qy))
+    pitch = math.asin(max(-1.0, min(1.0, 2 * (qw * qy - qz * qx))))
+    yaw = math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
+    return roll, pitch, yaw
+
+
+def wrap(a):
+    return (a + np.pi) % (2 * np.pi) - np.pi
+
+
+def main():
+    log = sys.argv[1] if len(sys.argv) > 1 else LOG
+    L = [json.loads(l) for l in open(log)]
+    head = next(l for l in L if 'start' in l); S = [l for l in L if 't' in l]
+    t = np.array([s['t'] for s in S]); t = t - t[0]
+    cmd = np.array([s['cmd'] for s in S], float)
+    P = np.array([s['pose'] for s in S], float)
+    g_xy = P[:, 1:3]; g_z = P[:, 3]; g_rpy = np.array([rpy(*p[4:8]) for p in P])
+    g_steer = np.array([s['steer'] for s in S]); g_w = np.array([s['wheel'] for s in S])
+    p0 = head['start']; r0, pi0, y0 = rpy(*p0[4:8])
+    hf = HeightField(png=PNG, size_x=37.5, size_y=37.5, z_max=5.0)
+    res = {}
+    for name, ter in (('rubicon', hf), ('flat', Flat())):
+        s = MasqLite(1, terrain=ter, passes=2)
+        s.reset(x=g_xy[0, 0], y=g_xy[0, 1], yaw=g_rpy[0, 2])
+        s.step(200)                              # settle (gz settled 6 s before logging)
+        s.pos[0, :2] = g_xy[0]; s.yaw[0] = g_rpy[0, 2]
+        lx, ly, lyaw, lr, lp, lz, lst, lw = [], [], [], [], [], [], [], []
+        k = 0; dt = s.dt; tl = 0.0; n_steps = int(round(t[-1] / dt)) + 1
+        for i in range(n_steps + 1):
+            while k + 1 < len(t) and t[k + 1] <= tl + 1e-9: k += 1
+            s.set_twist(*cmd[k])
+            # sample at the log times
+            lx.append(s.pos[0, 0]); ly.append(s.pos[0, 1]); lyaw.append(s.yaw[0]); lr.append(s.roll[0]); lp.append(s.pitch[0])
+            lz.append(s.z[0]); lst.append(s.delta[0].copy()); lw.append(s.w[0].copy())
+            s.step(); tl += dt
+        tt = np.arange(len(lx)) * dt
+        I = lambda a: np.interp(t, tt, np.asarray(a))
+        Ix = I(lx); Iy = I(ly); Iyaw = np.interp(t, tt, np.unwrap(lyaw)); Ir = I(lr); Ip = I(lp)
+        Ist = np.stack([np.interp(t, tt, np.asarray(lst)[:, j]) for j in range(4)], 1)
+        Iw = np.stack([np.interp(t, tt, np.asarray(lw)[:, j]) for j in range(4)], 1)
+        e_pos = np.hypot(Ix - g_xy[:, 0], Iy - g_xy[:, 1]); e_yaw = np.degrees(wrap(Iyaw - np.unwrap(g_rpy[:, 2])))
+        e_r = np.degrees(Ir - g_rpy[:, 0]); e_p = np.degrees(Ip - g_rpy[:, 1])
+        path_g = np.sum(np.hypot(*np.diff(g_xy, axis=0).T))
+        res[name] = dict(pos_rms=float(np.sqrt(np.mean(e_pos ** 2))), pos_final=float(e_pos[-1]), pos_max=float(e_pos.max()),
+                         yaw_rms=float(np.sqrt(np.mean(e_yaw ** 2))), yaw_final=float(e_yaw[-1]),
+                         roll_rms=float(np.sqrt(np.mean(e_r ** 2))), pitch_rms=float(np.sqrt(np.mean(e_p ** 2))),
+                         gz_path=float(path_g), lite_path=float(np.sum(np.hypot(np.diff(Ix), np.diff(Iy)))),
+                         gz_roll_range=[float(np.degrees(g_rpy[:, 0].min())), float(np.degrees(g_rpy[:, 0].max()))],
+                         gz_pitch_range=[float(np.degrees(g_rpy[:, 1].min())), float(np.degrees(g_rpy[:, 1].max()))],
+                         lite_roll_range=[float(np.degrees(Ir.min())), float(np.degrees(Ir.max()))],
+                         lite_pitch_range=[float(np.degrees(Ip.min())), float(np.degrees(Ip.max()))])
+        res[name]['series'] = dict(t=t[::10].round(2).tolist(), gz_x=g_xy[::10, 0].round(3).tolist(), gz_y=g_xy[::10, 1].round(3).tolist(),
+                                   lite_x=Ix[::10].round(3).tolist(), lite_y=Iy[::10].round(3).tolist(), e_pos=e_pos[::10].round(3).tolist())
+        # per-segment error growth
+        seg = []; ch = np.where(np.any(np.diff(cmd, axis=0) != 0, axis=1))[0] + 1; b = [0] + ch.tolist() + [len(t) - 1]
+        for a_, b_ in zip(b[:-1], b[1:]):
+            seg.append(dict(t0=float(t[a_]), cmd=cmd[a_].tolist(), dpos_gz=float(np.hypot(*(g_xy[b_] - g_xy[a_]))),
+                            dpos_lite=float(np.hypot(Ix[b_] - Ix[a_], Iy[b_] - Iy[a_])),
+                            dyaw_gz=float(np.degrees(np.unwrap(g_rpy[:, 2])[b_] - np.unwrap(g_rpy[:, 2])[a_])),
+                            dyaw_lite=float(np.degrees(Iyaw[b_] - Iyaw[a_]))))
+        res[name]['segments'] = seg
+        if name == 'rubicon':
+            # steering transient: first change to a pure crab command (vx 0 -> vy only): every module 0 -> +-90 deg
+            ks = next(i for i in range(1, len(t)) if cmd[i, 1] != 0 and cmd[i, 0] == 0 and cmd[i - 1, 1] == 0)
+            kend = next((i for i in range(ks + 1, len(t)) if np.any(cmd[i] != cmd[ks])), len(t) - 1)
+            gf = g_steer[kend - 1]; lf = Ist[kend - 1]
+            st = {}
+            for lab, arr, fin in (('gz', g_steer, gf), ('lite', Ist, lf)):
+                a = np.abs(arr[ks:kend]); fa = np.abs(fin)
+                d0 = np.abs(np.abs(arr[ks]) - fa).max()
+                def first(frac):
+                    ok = np.all(np.abs(a - fa) <= (1 - frac) * d0 + 1e-9, axis=1); i = np.argmax(ok)
+                    return float(t[ks + i] - t[ks]) if ok.any() else float('nan')
+                inside = np.all(np.abs(a - fa) < math.radians(2), axis=1)
+                last_out = np.where(~inside)[0]; ts = float(t[ks + last_out[-1] + 1] - t[ks]) if len(last_out) and last_out[-1] + 1 < len(inside) else (0.0 if not len(last_out) else float('nan'))
+                over = float(np.degrees(np.max(np.abs(a) - fa)))
+                st[lab] = dict(t10=first(0.1), t90=first(0.9), settle_2deg=ts, final_deg=np.degrees(fin).round(1).tolist(), overshoot_deg=round(over, 2))
+            st['t_cmd'] = float(t[ks]); res['steer_step'] = st
+            # same comparison for every segment start (time for all modules to reach within 2 deg of their final angle)
+            allst = []
+            for a_, b_ in zip(b[:-1], b[1:]):
+                row = dict(t0=float(t[a_]), cmd=cmd[a_].tolist())
+                for lab, arr in (('gz', g_steer), ('lite', Ist)):
+                    fin = arr[b_ - 1]; inside = np.all(np.abs(arr[a_:b_] - fin) < math.radians(2), axis=1)
+                    lo = np.where(~inside)[0]; row[lab] = float(t[a_ + lo[-1] + 1] - t[a_]) if len(lo) else 0.0
+                    row[lab + '_final'] = np.degrees(fin).round(0).tolist()
+                allst.append(row)
+            res['steer_segments'] = allst
+            res['wheel_speed_rms'] = float(np.sqrt(np.mean((np.abs(Iw) - np.abs(g_w)) ** 2)))
+            # terrain height reference: gz base z minus lite terrain height under the start pose
+            res['gz_start_z'] = float(g_z[0])
+    os.makedirs(OUT, exist_ok=True)
+    json.dump(res, open(os.path.join(OUT, 'rough_compare.json'), 'w'), indent=1)
+    R = res['rubicon']; F = res['flat']; st = res['steer_step']
+    md = ['# Rough terrain: lite vs Gazebo on Rubicon (%.1f s of logged commands)' % t[-1], '',
+          'Gazebo: rt_rubicon.sdf, spawn (-6.5, -2.5) yaw 90 deg, motor model on, DART. Lite: same Heightmap.png (no rock colliders), '
+          'same command log replayed at 100 Hz, 330 rpm / VNH5019, default grip.', '',
+          '| metric | lite on Rubicon heightmap | lite on flat ground (reference) |', '|---|---|---|',
+          '| position error RMS / max / final (m) | %.3f / %.3f / %.3f | %.3f / %.3f / %.3f |' % (R['pos_rms'], R['pos_max'], R['pos_final'], F['pos_rms'], F['pos_max'], F['pos_final']),
+          '| yaw error RMS / final (deg) | %.1f / %+.1f | %.1f / %+.1f |' % (R['yaw_rms'], R['yaw_final'], F['yaw_rms'], F['yaw_final']),
+          '| roll / pitch error RMS (deg) | %.1f / %.1f | %.1f / %.1f |' % (R['roll_rms'], R['pitch_rms'], F['roll_rms'], F['pitch_rms']),
+          '| path length gz / lite (m) | %.2f / %.2f | %.2f / %.2f |' % (R['gz_path'], R['lite_path'], F['gz_path'], F['lite_path']),
+          '| roll range gz / lite (deg) | %s / %s | |' % (np.round(R['gz_roll_range'], 1).tolist(), np.round(R['lite_roll_range'], 1).tolist()),
+          '| pitch range gz / lite (deg) | %s / %s | |' % (np.round(R['gz_pitch_range'], 1).tolist(), np.round(R['lite_pitch_range'], 1).tolist()),
+          '', '### Per command segment (Rubicon)', '', '| t0 (s) | cmd (vx, vy, wz) | distance gz / lite (m) | yaw change gz / lite (deg) |', '|---|---|---|---|']
+    for sg in R['segments']:
+        md.append('| %.1f | %s | %.3f / %.3f | %+.1f / %+.1f |' % (sg['t0'], sg['cmd'], sg['dpos_gz'], sg['dpos_lite'], sg['dyaw_gz'], sg['dyaw_lite']))
+    md += ['', '### Steering step (0 -> crab at t = %.1f s; all four modules)' % st['t_cmd'], '',
+           '| | 10% (s) | 90% (s) | settle within 2 deg (s) | overshoot (deg) | final (deg) |', '|---|---|---|---|---|---|']
+    for lab in ('gz', 'lite'):
+        q = st[lab]; md.append('| %s | %.2f | %.2f | %.2f | %.1f | %s |' % (lab, q['t10'], q['t90'], q['settle_2deg'], q['overshoot_deg'], q['final_deg']))
+    md += ['', '### Steering settle per segment (time for all modules to stay within 2 deg of the segment-end angle)', '',
+           '| t0 (s) | cmd | gz (s) | lite (s) | gz final (deg) | lite final (deg) |', '|---|---|---|---|---|---|']
+    for r in res['steer_segments']:
+        md.append('| %.1f | %s | %.2f | %.2f | %s | %s |' % (r['t0'], r['cmd'], r['gz'], r['lite'], r['gz_final'], r['lite_final']))
+    md += ['', 'Wheel speed |w| RMS difference: %.2f rad/s.' % res['wheel_speed_rms']]
+    open(os.path.join(OUT, 'rough_compare.md'), 'w').write('\n'.join(md) + '\n'); print('\n'.join(md))
+
+
+if __name__ == '__main__':
+    main()

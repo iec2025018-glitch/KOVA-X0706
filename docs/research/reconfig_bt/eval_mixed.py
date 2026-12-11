@@ -16,6 +16,15 @@ motor model's battery BMS cut (latched for the node's life; V = 0 to every motor
 model (FRESH_BATTERY=1: same SoC for every mode, no latch carried over), (2) battery voltage / SoC / BMS cut are in
 the trace, (3) a BMS cut ends the run with outcome 'bms_cut' (invalid, never a success), (4) the process ends with
 os._exit after the CSV is flushed (the gz.transport pybind callback aborted the interpreter at exit: rc 134).
+
+11 Dec (mix3 reactive / fixed_home INVALID: zero drive commands for 300 s, a stale BT 'failed' branch and stale
+battery state in the trace, lifts left at 0.08 m from the previous run). Every process started for those runs
+(restarted motor model, start-configuration stack, mapper, detector, reconfig stack) got no /clock and no
+/robot_description, so nothing ran, while the harness carried on. Now each run is checked and aborted as INVALID
+(outcome 'invalid', valid 0, invalid_reason; never a success) when: the restarted motor model is not healthy after 3
+attempts (rig.restart_motor_model_healthy), the start configuration is not reached, the reconfig stack publishes no
+fresh /reconfig/status of the expected mode within 120 s wall, or the run ends with no drive command at all.
+Stale latched state (reconf / bt / wheel_states) is cleared before every run.
 """
 import csv
 import json
@@ -30,7 +39,7 @@ from geometry_msgs.msg import Twist
 from std_msgs.msg import Float64MultiArray, String
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from rig import Rig, spin_bg, start, stop, qrot, restart_motor_model  # noqa: E402
+from rig import Rig, spin_bg, start, stop, qrot, restart_motor_model_healthy  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 OUT = os.environ.get('OUT', os.path.join(HERE, 'results', 'mixed.csv'))
@@ -92,13 +101,21 @@ def run(rig, watch, mode, rep, writer, tracedir):
     w0, h0 = START_CFG[mode]
     w_wall = time.time()
     rig.cmd()
+    invalid = None                                     # reason string: the run is INVALID (harness / stack start)
+    rig.reconf = rig.bt = rig.wheel_states = None      # no latched state of the previous run in this one
     if os.environ.get('FRESH_BATTERY', '1') == '1':
-        rig.ms = {}
-        restart_motor_model(name='motor_restart', tag=f'{tag}_{os.environ.get("TAG", "x")}')
-        t_w = time.time()
-        while not rig.ms and time.time() - t_w < 60:
-            rig.cmd(); time.sleep(0.2)
-        print('motor model restarted' if rig.ms else 'MOTOR MODEL RESTART: no /motor_model/state', rig.battery(), flush=True)
+        mp, info = restart_motor_model_healthy(rig, f'{tag}_{os.environ.get("TAG", "x")}')
+        if mp is None:
+            invalid = f'motor_model not healthy: {info}'
+        print('motor model restarted healthy' if mp is not None else 'MOTOR MODEL RESTART FAILED (run INVALID)',
+              info, rig.battery(), flush=True)
+    if invalid is None:
+        invalid = drive_run(rig, watch, mode, tag, w0, h0, dx, dy, dyaw)
+    return finish_run(rig, mode, rep, tag, writer, tracedir, w_wall, invalid)
+
+
+def drive_run(rig, watch, mode, tag, w0, h0, dx, dy, dyaw):
+    """steps 1-3 + the recorded run; returns None (valid) or the reason the run is INVALID. Leaves rig._S / trace."""
     # 1) park behind the start and set the start configuration (fixed policy, no BT)
     rig.cmd()
     rig.set_pose(-0.9, 0.0, DECK + 0.14 + max(rig.lifts()), 0.0)
@@ -108,8 +125,12 @@ def run(rig, watch, mode, rep, writer, tracedir):
         rig.cmd()
         wl, wr = rig.width()
         return not (abs(wl - w0) < 0.004 and abs(wr - w0) < 0.004 and all(abs(l - h0) < 0.004 for l in rig.lifts()))
-    rig.sleep(25.0, cfg_ok)
+    reached = rig.sleep(40.0, cfg_ok) is False                 # cfg_ok returns False once the configuration is reached
     stop(p)
+    if not reached:
+        wl, wr = rig.width()
+        return (f'start configuration not reached (w {w0}, h {h0}): width {wl:.3f}/{wr:.3f}, '
+                f'lifts {[round(v, 3) for v in rig.lifts()]}')
     # 2) start pose (perturbed like hand placement), settle
     rig.set_pose(0.0 + dx, dy, DECK + 0.14 + h0, dyaw)
     rig.sleep(3.0, lambda _: rig.cmd())
@@ -119,7 +140,16 @@ def run(rig, watch, mode, rep, writer, tracedir):
              start(['ros2', 'run', 'masqiller_recovery', 'terrain_proprioception.py', '--ros-args', '--params-file',
                     det_cfg(), '-p', 'use_sim_time:=true', '-r', '/odometry/filtered:=/odom'], f'detector_{tag}')]
     rig.sleep(4.0, lambda _: rig.cmd())                 # mapper sees the first frames before the robot moves
+    rig.reconf = rig.bt = None
     procs.append(stack(mode, tag, bt=True))
+    pm = {'anticipatory': 'anticipatory', 'reactive': 'reactive'}.get(mode, 'fixed')
+    t_w = time.time()
+    while time.time() - t_w < 120 and not (isinstance(rig.reconf, dict) and rig.reconf.get('mode') == pm):
+        rig.cmd(); time.sleep(0.25)
+    if not (isinstance(rig.reconf, dict) and rig.reconf.get('mode') == pm):
+        for q in reversed(procs):
+            stop(q)
+        return f'reconfig stack ({pm}) published no /reconfig/status in 120 s wall'
     rig.events = []
     rig.recording = True
     t0 = rig.now()
@@ -129,7 +159,8 @@ def run(rig, watch, mode, rep, writer, tracedir):
                  'tgt_w', 'tgt_h', 'v_lim', 'flags', 'caps', 'branch', 'states', 'slip_max', 'vx_cmd', 'vy_cmd',
                  'belly_rock', 'gap_clear', 'v_batt', 'soc', 'bms_cut'])
     S = dict(done=None, branch=None, min_belly=9.0, min_gap=9.0, last_x=0.0, t_finish=None, vmin=None,
-             soc0=rig.battery()[1], bms=0)
+             soc0=rig.battery()[1], bms=0, max_cmd=0.0)
+    rig._S = S
 
     def cb(_):
         t = rig.now() - t0
@@ -174,6 +205,7 @@ def run(rig, watch, mode, rep, writer, tracedir):
                        round(max(slips), 3) if slips else None, round(watch.cmd[0], 3), round(watch.cmd[1], 3),
                        None if belly is None else round(belly, 4), None if gapc is None else round(gapc, 4)]
                     + list(rig.battery()))
+        S['max_cmd'] = max(S['max_cmd'], abs(watch.cmd[0]), abs(watch.cmd[1]), abs(watch.cmd[2]))
         vb, _, cut = rig.battery()
         if vb is not None:
             S['vmin'] = vb if S['vmin'] is None else min(S['vmin'], vb)
@@ -201,7 +233,23 @@ def run(rig, watch, mode, rep, writer, tracedir):
     for q in reversed(procs):
         stop(q)
     rig.cmd()
-    ev = list(rig.events)
+    if S['max_cmd'] < 1e-3:
+        return 'no drive command (/cmd_vel_safe all zero) for the whole run'
+    return None
+
+
+def finish_run(rig, mode, rep, tag, writer, tracedir, w_wall, invalid):
+    S = getattr(rig, '_S', None) or {}
+    rig._S = None
+    if invalid is not None:
+        print('RUN INVALID', mode, rep, invalid, flush=True)
+    recorded = bool(S)
+    if not S:                                         # aborted before the recording: empty trace
+        S = dict(done='invalid', min_belly=9.0, min_gap=9.0, t_finish=None, vmin=None, soc0=None, bms=0)
+        open(os.path.join(tracedir, f'{tag}.csv'), 'w').write('t,x,y,z,roll,pitch,yaw,margin,guard,slip_max,states\n')
+    elif invalid is not None:
+        S['done'] = 'invalid'
+    ev = list(rig.events) if recorded else []
     # metrics
     rows = list(csv.DictReader(open(os.path.join(tracedir, f'{tag}.csv'))))
     f = lambda v: float(v) if v not in (None, '', 'None') else None  # noqa: E731
@@ -226,7 +274,7 @@ def run(rig, watch, mode, rep, writer, tracedir):
     n = lambda kind: sum(1 for e in bt_events if e.get('e') == kind)  # noqa: E731
     wait_total = sum((e.get('d') or {}).get('waited', 0) for e in bt_events if e.get('e') == 'config_done')
     row = dict(mode=mode, rep=rep, outcome=S['done'],
-               success=int(S['done'] == 'goal' or (S['t_finish'] is not None and S['done'] not in ('tip', 'fell', 'bms_cut'))),
+               success=int(S['done'] == 'goal' or (S['t_finish'] is not None and S['done'] not in ('tip', 'fell', 'bms_cut', 'invalid'))),
                t_finish=None if S['t_finish'] is None else round(S['t_finish'], 1),
                x_end=round(f(rows[-1]['x']), 2) if rows else None,
                min_margin=round(min(margins), 1) if margins else None,
@@ -241,7 +289,8 @@ def run(rig, watch, mode, rep, writer, tracedir):
                guard_stop_s=round(0.1 * sum(1 for r in rows if r['guard'] in ('stop', 'back_out')), 1),
                wall_s=round(time.time() - w_wall, 1),
                bms_cut=S['bms'], v_batt_min=None if S['vmin'] is None else round(S['vmin'], 3),
-               soc_start=None if S['soc0'] is None else round(S['soc0'], 4))
+               soc_start=None if S['soc0'] is None else round(S['soc0'], 4),
+               valid=int(invalid is None and S['done'] != 'bms_cut'), invalid_reason=invalid or '')
     for k, (a, b) in WINDOWS.items():
         sel = lambda r, a=a, b=b: f(r['x']) is not None and a - 0.35 <= f(r['x']) <= b + 0.35
         row[f'{k}_roll'] = peak('roll', sel)
