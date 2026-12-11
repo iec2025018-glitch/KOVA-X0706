@@ -18,17 +18,31 @@ TerrainZones terramechanics (Bekker sinkage + Janosi shear, K = 1 cm vs a ~2.6 c
   - honest verdict per site: FAIL (inside rock) | INVALID (never reached: min clearance > 3 cm) | PASS;
     overall FAIL if any FAIL, else INVALID if any INVALID, else PASS (+ the custom-mesh / ODE checks),
   - os._exit after the REPORT is flushed (exit-time gz/rclpy segfault, rc 139); exit 1 on an exception.
+
+11 Dec 18:30 reach fix (rock_hit3 / rock_hit_b3 scored boulder_meadow + riverbed_rock INVALID "never reached"):
+the "reached" test only looked at the WHEELS, but the wheels are not the first thing to hit a rock. Collision
+primitives in base_footprint (masqiller_sim.urdf, joints at 0): front wheel edge x = +0.180 (z 0..0.08); lift
+carriage boxes x up to +0.207 (27 mm AHEAD of the wheel), |y| 0.185..0.353 (100 mm OUTSIDE the wheel), z 0.10..0.33;
+chassis box x +0.200, z 0.117..0.443. A boulder bulges out above ground, so at 0.1-0.4 m height its face is nearer
+than at wheel height. Offline replay of the b3 traces against the rock collision triangles: boulder_meadow FR
+carriage at 0.000-0.001 m from t = 3.0 s to the end (wheel clearance stuck at 0.059-0.074), riverbed_rock chassis
+front at 0.000 m from t = 3.0 s (travel frozen at 0.209 m, front wheels spinning 7.5 rad/s, rears stalled; wheel
+clearance 0.089-0.092), granite_outcrop FR carriage 0.001 m (wheel 0.020-0.022). All three were blocked by the
+rock; the INVALIDs were a criterion bug. Changes:
+  - per-sample BODY clearance: exact distance from every non-wheel box collision of the URDF (pose from TF live,
+    joint-zero chain offline) to the rock triangles sampled at 1 cm; reached = wheel clearance <= TOUCH (3 cm, as
+    before) OR body clearance <= BODY_TOUCH (1 cm: the 1 cm point lattice over-estimates the distance by < 0.6 cm (edge/sqrt3);
+    observed contact reads 0.000-0.001 m, the last pre-contact samples >= 0.025 m),
+  - FAIL also if a body box is > 3 cm inside the rock (body clearance < -0.03 m),
+  - report: body_clear_min, touch_part (which primitive touched first), v_body/slip now from the pre-contact drive,
+  - RESCORE=<tag> (no ROS / sim needed): re-scores logs/<tag>_<site>_trace.json with this criterion, truncating each
+    trace PUSH_S after the first touch as the live run does, and prints REPORT.
 """
 import json, math, os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
 import numpy as np
 sys.path.insert(0, os.path.expanduser('~/swerve_metrics/masqiller_tests'))
 from yos_ground import Ground
-import rclpy
-from rclpy.node import Node
-from rclpy.parameter import Parameter
-from tf2_ros import Buffer, TransformListener
-from geometry_msgs.msg import Twist
-from sensor_msgs.msg import JointState
 import traceback
 D = os.path.expanduser('~/swerve_metrics/masqiller_tests')
 SITES = json.load(open(D + '/yospen/rock_sites.json'))
@@ -37,7 +51,10 @@ APPROACH_GAP = float(os.environ.get('APPROACH_GAP', '0.20'))   # m, front wheel 
 DRIVE_MAX = float(os.environ.get('DRIVE_MAX', '15.0'))         # s sim, drive budget per site
 PUSH_S = float(os.environ.get('PUSH_S', '3.0'))                # s sim of pushing after the first touch
 TOUCH = 0.03                                                   # m: wheel clearance counted as reaching the rock
+BODY_TOUCH = 0.01                                              # m: chassis / carriage box clearance counted as contact
+BODY_PEN = 0.03                                                # m: a box deeper than this inside the rock = FAIL
 HX_FRONT = 0.1403 + R                                          # base -> front wheel edge (half wheelbase + radius)
+URDF = os.path.expanduser(os.environ.get('URDF', '~/.ros/masqiller_sim/masqiller_sim.urdf'))   # written by the spawn
 _GZ = np.fromfile(os.path.expanduser('~/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/models/yosemite_real/'
                                      'yosemite_terrain/zones/ground_z.f32'), dtype='<f4').reshape(1200, 1200)
 def ground_z(x, y):
@@ -78,14 +95,119 @@ def rock_clearance(RG, c, win=1.2):
     if not m.any(): return None
     return float(np.hypot(RG['X'][sl][m] - c[0], RG['Y'][sl][m] - c[1]).min()) - R
 WJ = [f'{w}_wheel_joint' for w in ('front_left', 'front_right', 'rear_left', 'rear_right')]
-JS = {}
-RGRID = [None]
-def quat_rot(q):
-    x, y, z, w = q
-    return np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
 def rpy_rot(r, p, y):
     cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
     return np.array([[cy*cp, cy*sp*sr-sy*cr, cy*sp*cr+sy*sr], [sy*cp, sy*sp*sr+cy*cr, sy*sp*cr-cy*sr], [-sp, cp*sr, cp*cr]])
+def _org(o):
+    M = np.eye(4)
+    if o is not None:
+        M[:3, :3] = rpy_rot(*map(float, o.get('rpy', '0 0 0').split())); M[:3, 3] = list(map(float, o.get('xyz', '0 0 0').split()))
+    return M
+def body_boxes(path=URDF):
+    """non-wheel box collisions of the spawned URDF: [link, collision origin in link (4x4), half size, link pose in
+    base_footprint with every joint at 0 (4x4; the offline / TF-fallback pose)]"""
+    root = ET.parse(path).getroot(); par = {}
+    for j in root.iter('joint'):
+        p, c = j.find('parent'), j.find('child')
+        if p is not None and c is not None: par[c.get('link')] = (p.get('link'), _org(j.find('origin')))
+    out = []
+    for l in root.iter('link'):
+        for col in l.findall('collision'):
+            g = col.find('geometry')
+            if g is None or g.find('box') is None: continue
+            M, k = np.eye(4), l.get('name')
+            while k in par: M = par[k][1] @ M; k = par[k][0]
+            if k != 'base_footprint': continue
+            out.append([l.get('name'), _org(col.find('origin')), np.array(list(map(float, g.find('box').get('size').split()))) / 2, M])
+    return out
+def rock_points(G, h=0.01):
+    """the rock collision triangles as a <= h-spaced point lattice (barycentric), world frame"""
+    pts = []
+    for a, b, c in G.T:
+        n = max(1, int(math.ceil(max(np.linalg.norm(b - a), np.linalg.norm(c - a), np.linalg.norm(c - b)) / h)))
+        I, J = np.meshgrid(np.arange(n + 1), np.arange(n + 1)); m = I + J <= n
+        u, v = I[m][:, None] / n, J[m][:, None] / n
+        pts.append(a + (b - a) * u + (c - a) * v)
+    return np.concatenate(pts)
+def body_clearance(PW, base, rpy, boxes, link_tf=None, win=0.9):
+    """min signed distance (m; < 0 = inside) from the rock points PW to the body boxes, and the box's link.
+    base/rpy: model (base_footprint) pose; link_tf: {link: 4x4 base_footprint->link} from TF (else joint-zero)."""
+    near = PW[np.hypot(PW[:, 0] - base[0], PW[:, 1] - base[1]) < win]
+    if not len(near): return None, None
+    Pb = (near - np.asarray(base)) @ rpy_rot(*rpy)                    # world -> base_footprint
+    best, part = 9.0, None
+    for link, Co, hs, M0 in boxes:
+        M = ((link_tf or {}).get(link, M0)) @ Co                      # base_footprint -> box frame
+        Q = np.abs((Pb - M[:3, 3]) @ M[:3, :3]) - hs                  # per-axis excess over the half size
+        out = np.linalg.norm(np.maximum(Q, 0), axis=1); ins = np.minimum(Q.max(1), 0)
+        d = float(np.where(out > 0, out, ins).min())
+        if d < best: best, part = d, link
+    return best, part
+def score_site(s, log, rep_s, cont):
+    """verdict of one site from its sample log (shared by the live run and RESCORE)"""
+    t_touch = next((l['t'] for l in log if (l['clear_min'] is not None and l['clear_min'] <= TOUCH) or
+                    (l.get('body_clear') is not None and l['body_clear'] <= BODY_TOUCH)), None)
+    tl = next((l for l in log if l['t'] == t_touch), None)
+    part = None if tl is None else ('wheel' if tl['clear_min'] is not None and tl['clear_min'] <= TOUCH else tl.get('body_part'))
+    d0 = math.hypot(log[0]['base'][0] - s['x'], log[0]['base'][1] - s['y'])
+    d1 = math.hypot(log[-1]['base'][0] - s['x'], log[-1]['base'][1] - s['y'])
+    travel = math.hypot(log[-1]['base'][0] - log[0]['base'][0], log[-1]['base'][1] - log[0]['base'][1])
+    wpen = max([l['wheel_pen_max'] for l in log if l['wheel_pen_max'] is not None], default=None)
+    bpen = max([l['base_below_rock_top'] for l in log if l['base_below_rock_top'] is not None], default=None)
+    bcl = min([l['body_clear'] for l in log if l.get('body_clear') is not None], default=None)
+    fail = (wpen is not None and wpen > 0.03) or (bpen is not None and bpen > 0.03) or (bcl is not None and bcl < -BODY_PEN)
+    dz = log[-1]['base'][2] - log[0]['base'][2]
+    cmin = min([l['clear_min'] for l in log if l['clear_min'] is not None], default=None)
+    reached = t_touch is not None
+    outcome = ('FAIL (inside rock)' if fail else 'never reached the rock' if not reached else
+               ('climbed/over' if dz > 0.05 or bpen is not None else 'blocked at the rock' if travel < 2.5 else 'passed beside'))
+    # slip from the drive samples before the touch: body speed vs mean |wheel speed| * R
+    pre = [l for l in log if t_touch is None or l['t'] <= t_touch]
+    dt = pre[-1]['t'] - pre[0]['t'] if len(pre) > 1 else 0.0
+    v_body = math.hypot(pre[-1]['base'][0] - pre[0]['base'][0], pre[-1]['base'][1] - pre[0]['base'][1]) / dt if dt > 0 else None
+    wv = [abs(v) for l in pre[1:] for v in l['w_rad_s'] if v == v]
+    v_wheel = R * sum(wv) / len(wv) if wv else None
+    rep_s.update(dist_start=round(d0, 2), dist_end=round(d1, 2), travel=round(travel, 2), dz=round(dz, 3), wheel_pen_max=wpen,
+                 base_below_rock_top_max=bpen, contacts=cont, clear_start=log[0]['clear_min'], clear_min=cmin,
+                 body_clear_start=log[0].get('body_clear'), body_clear_min=None if bcl is None else round(bcl, 3),
+                 reached=reached, touch_part=part,
+                 t_touch=None if t_touch is None else round(t_touch - log[0]['t'], 2), drive_s=round(log[-1]['t'] - log[0]['t'], 2),
+                 v_body=None if v_body is None else round(v_body, 3), v_wheel_rim=None if v_wheel is None else round(v_wheel, 3),
+                 slip=None if not (v_body is not None and v_wheel) else round(1 - v_body / v_wheel, 2),
+                 result='FAIL' if fail else ('PASS' if reached else 'INVALID'), outcome=outcome)
+    return rep_s
+if os.environ.get('RESCORE'):          # offline: no ROS, no sim
+    tg, boxes = os.environ['RESCORE'], body_boxes()
+    rep = {'case': 'rescore:' + tg, 'sites': {}, 'params': dict(approach_gap=APPROACH_GAP, push_s=PUSH_S, touch_m=TOUCH,
+           body_touch_m=BODY_TOUCH, body_pen_m=BODY_PEN, vx=0.3, urdf=URDF)}
+    for name, s in SITES.items():
+        f = f'{D}/logs/{tg}_{name}_trace.json'
+        if not os.path.exists(f): continue
+        log, PW = json.load(open(f)), rock_points(Ground(f'rock_{name}'))
+        for l in log:
+            if 'body_clear' not in l:
+                bc, bp = body_clearance(PW, l['base'], l['rpy'], boxes)
+                l['body_clear'], l['body_part'] = (None if bc is None else round(bc, 3)), bp
+        tt = next((l['t'] for l in log if (l['clear_min'] is not None and l['clear_min'] <= TOUCH) or
+                   (l['body_clear'] is not None and l['body_clear'] <= BODY_TOUCH)), None)
+        if tt is not None: log = [l for l in log if l['t'] <= tt + PUSH_S + 0.3]   # the live run stops PUSH_S after the touch
+        rep['sites'][name] = score_site(s, log, {'rock': {k: s[k] for k in ('x', 'y', 'r', 'h', 'mesh', 'cls', 'depth_cm')}}, None)
+    res = [v['result'] for v in rep['sites'].values()]
+    rep['result'] = 'FAIL' if 'FAIL' in res else 'INVALID' if ('INVALID' in res or not res) else 'PASS'
+    print('REPORT ' + json.dumps(rep), flush=True); sys.exit(0)
+import rclpy
+from rclpy.node import Node
+from rclpy.parameter import Parameter
+from tf2_ros import Buffer, TransformListener
+from geometry_msgs.msg import Twist
+from sensor_msgs.msg import JointState
+JS = {}
+RGRID = [None]
+ROCKP = [None]
+BOXES = body_boxes()
+def quat_rot(q):
+    x, y, z, w = q
+    return np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
 rclpy.init(); n = Node('yos_rock_test', parameter_overrides=[Parameter('use_sim_time', value=True)]); buf = Buffer(); TransformListener(buf, n)
 pub = n.create_publisher(Twist, '/cmd_vel', 10)
 def _on_js(m):
@@ -119,6 +241,10 @@ def set_pose(x, y, z, yaw):
     r = subprocess.run(['gz', 'service', '-s', f'/world/{WN}/set_pose', '--reqtype', 'gz.msgs.Pose', '--reptype', 'gz.msgs.Boolean',
                         '--timeout', '3000', '--req', req], capture_output=True, text=True)
     return r.stdout.strip()
+def _tf44(frm, to):
+    tf = buf.lookup_transform(frm, to, rclpy.time.Time()).transform; M = np.eye(4)
+    q = tf.rotation; M[:3, :3] = quat_rot([q.x, q.y, q.z, q.w]); M[:3, 3] = [tf.translation.x, tf.translation.y, tf.translation.z]
+    return M
 def sample(G):
     P, rpy = model_pose(); Rb = rpy_rot(*rpy); out = {'t': round(now(), 2), 'base': [round(v, 3) for v in P], 'rpy': [round(v, 3) for v in rpy], 'wheels': []}
     worst = -9.0
@@ -135,13 +261,20 @@ def sample(G):
     cl = [rock_clearance(RGRID[0], w[:3]) for w in out['wheels']]
     out['clear'] = [None if v is None else round(v, 3) for v in cl]
     out['clear_min'] = min([v for v in out['clear'] if v is not None], default=None)
+    ltf = {}
+    for link in {bx[0] for bx in BOXES}:       # live link poses (lift / width joints); joint-zero chain if TF lacks one
+        try: ltf[link] = _tf44('base_footprint', link)
+        except Exception: pass
+    bc, bp = body_clearance(ROCKP[0], P, rpy, BOXES, ltf)
+    out['body_clear'], out['body_part'] = (None if bc is None else round(bc, 3)), bp
     out['w_rad_s'] = [round(JS.get(j, float('nan')), 2) for j in WJ]
     return out
 topics = [t for t in subprocess.run(['gz', 'topic', '-l'], capture_output=True, text=True).stdout.split() if 'contact' in t.lower()]
 rep = {'case': os.environ.get('CASE'), 'contact_topics': topics, 'sites': {},
-       'params': dict(approach_gap=APPROACH_GAP, drive_max_s=DRIVE_MAX, push_s=PUSH_S, touch_m=TOUCH, vx=0.3)}
+       'params': dict(approach_gap=APPROACH_GAP, drive_max_s=DRIVE_MAX, push_s=PUSH_S, touch_m=TOUCH, body_touch_m=BODY_TOUCH,
+                      body_pen_m=BODY_PEN, vx=0.3)}
 def run_site(name, s):
-    G = Ground(f'rock_{name}'); RGRID[0] = rock_grid(G)
+    G = Ground(f'rock_{name}'); RGRID[0] = rock_grid(G); ROCKP[0] = rock_points(G)
     x, y, z, yaw = s['spawn']
     rep_s = {'rock': {k: s[k] for k in ('x', 'y', 'r', 'h', 'mesh', 'cls', 'depth_cm')}, 'spawn': s['spawn']}
     # place on the site's approach line, APPROACH_GAP short of the rock face (z: ground_z raster + 8 cm drop)
@@ -173,7 +306,8 @@ def run_site(name, s):
         tl = now()
         while now() - tl < 0.25: rclpy.spin_once(n, timeout_sec=0.02)
         log.append(sample(G))
-        if t_touch is None and log[-1]['clear_min'] is not None and log[-1]['clear_min'] <= TOUCH: t_touch = now()
+        if t_touch is None and ((log[-1]['clear_min'] is not None and log[-1]['clear_min'] <= TOUCH) or
+                                (log[-1]['body_clear'] is not None and log[-1]['body_clear'] <= BODY_TOUCH)): t_touch = now()
     CMD['vx'] = 0.0
     spin(1.0)
     for p in procs: p.terminate()
@@ -182,30 +316,7 @@ def run_site(name, s):
     for t in topics:
         txt = open(files[t].name).read()
         cont[t] = {'msgs': txt.count('header'), 'rock_hits': len(re.findall(r'rocks_(granite|riverbed)_\d+_\d+', txt))}
-    d0 = math.hypot(log[0]['base'][0] - s['x'], log[0]['base'][1] - s['y'])
-    d1 = math.hypot(log[-1]['base'][0] - s['x'], log[-1]['base'][1] - s['y'])
-    travel = math.hypot(log[-1]['base'][0] - log[0]['base'][0], log[-1]['base'][1] - log[0]['base'][1])
-    wpen = max([l['wheel_pen_max'] for l in log if l['wheel_pen_max'] is not None], default=None)
-    bpen = max([l['base_below_rock_top'] for l in log if l['base_below_rock_top'] is not None], default=None)
-    fail = (wpen is not None and wpen > 0.03) or (bpen is not None and bpen > 0.03)
-    dz = log[-1]['base'][2] - log[0]['base'][2]
-    cmin = min([l['clear_min'] for l in log if l['clear_min'] is not None], default=None)
-    reached = cmin is not None and cmin <= TOUCH
-    outcome = ('FAIL (inside rock)' if fail else 'never reached the rock' if not reached else
-               ('climbed/over' if dz > 0.05 or bpen is not None else 'blocked at the rock' if travel < 2.5 else 'passed beside'))
-    # slip from the drive samples before the touch: body speed vs mean |wheel speed| * R
-    pre = [l for l in log if t_touch is None or l['t'] <= t_touch]
-    dt = pre[-1]['t'] - pre[0]['t'] if len(pre) > 1 else 0.0
-    v_body = math.hypot(pre[-1]['base'][0] - pre[0]['base'][0], pre[-1]['base'][1] - pre[0]['base'][1]) / dt if dt > 0 else None
-    wv = [abs(v) for l in pre[1:] for v in l['w_rad_s'] if v == v]
-    v_wheel = R * sum(wv) / len(wv) if wv else None
-    rep_s.update(dist_start=round(d0, 2), dist_end=round(d1, 2), travel=round(travel, 2), dz=round(dz, 3), wheel_pen_max=wpen,
-                 base_below_rock_top_max=bpen, contacts=cont, clear_start=log[0]['clear_min'], clear_min=cmin, reached=reached,
-                 t_touch=None if t_touch is None else round(t_touch - t0, 2), drive_s=round(log[-1]['t'] - log[0]['t'], 2),
-                 v_body=None if v_body is None else round(v_body, 3), v_wheel_rim=None if v_wheel is None else round(v_wheel, 3),
-                 slip=None if not (v_body is not None and v_wheel) else round(1 - v_body / v_wheel, 2),
-                 result='FAIL' if fail else ('PASS' if reached else 'INVALID'), outcome=outcome)
-    rep['sites'][name] = rep_s
+    rep['sites'][name] = score_site(s, log, rep_s, cont)
     json.dump(log, open(f'{D}/logs/{TAG}_{name}_trace.json', 'w'))
 try:
     for name, s in SITES.items():

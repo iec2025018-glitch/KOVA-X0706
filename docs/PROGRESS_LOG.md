@@ -2021,3 +2021,25 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - spin_gate_b3: yaw exactly 0.0 in every case, even after the self-lock fix. Suspected measurement bug or wheels fighting each other.
 - loc_ramp4: rc 124 (timeout) again, as ramp3 did. Traceback in gz transport cb_deserialize.
 - Yosemite rock_hit_b3: 2 sites INVALID "never reached". But the travel (0.18–0.21 m) ≈ the 0.20 m placement gap, so the criterion may be too strict. granite_outcrop PASS.
+
+## 18:32 — IMU QoS bug found and fixed; 3 diagnoses done; redo queue started; sim-speed fix in progress
+**Big problem → fix**
+- **imu_cov_fill.py (bundle item a) published /imu/data BEST_EFFORT.** Every RELIABLE subscriber therefore received nothing: motor_model (slope load), stability_guard, corner_leveler, imu_complementary, imu_bias (the EKF gyro-bias fix), mission_bt.
+  Seen as "incompatible QoS" warnings in every sensor-on spawn log since the bundle was applied (16:43).
+  Fix 18:26:33: a RELIABLE publisher, which both kinds of subscriber accept (backup results/imu_cov_fill.py.pre_qosfix). The installed script is a symlink, so new launches get the fix with no rebuild. Hash added to bundle/files/FOLLOWUP_SHAS.
+- Invalid re-validation runs (launched before the fix, sensors on): lb_tilt_all (leveller blind; stopped at 18:27, rc 143), loc dev4/ramp4/fused_prod, gate_rubicon1_b3, gate_rubicon1_slope2critic_eta06_b3, soil_B.
+  Unaffected (sensors off): rough_set A2/R/B, spin_gate, yospen rock, soil A/C. reconf_mix_b3 launched its sim at 18:28:52, after the fix, with no warnings, so it is valid.
+- **bundle/redo_queue.sh started at 18:31** (lanes RA: LB tilt, RB: loc dev5/ramp5/fused b4, RC: soil B, then the Rubicon gates b4 after L4).
+**Diagnoses (agents, offline)**
+- spin_gate yaw 0.0: a **measurement bug**. The test's only yaw source was the IMU gyro, and spin_gate runs with sensors:=false, so there is no IMU (plus the QoS mismatch).
+  spin_gate_test.py now uses the Gazebo ground-truth pose, with the gyro as a cross-check, and marks a case invalid when there are no pose samples. The motor-current numbers were real.
+  → My earlier note that blamed spin_gate3's yaw 0 on the self-lock was wrong for the yaw part.
+- loc ramp4 rc 124: **the motor stalls on the 4° ramp.** Load 0.1023 N·m/wheel vs at most 0.1021 available; winding heating then cuts it to 0.06. ramp2/3 were the same.
+  motor_slope_limits at sim conditions: hold 4.2°, climb 3.9° at 0.1 m/s, 3.2° at 0.3 m/s, 1.8° continuous.
+  loc_run.py now has a stall check, a wall budget and a clean exit. New 2.5° ramp world (24% torque margin). analyze.py has --slope-deg.
+  Usable ramp4 data up to the stall: VO 0.009 m, LO 0.026, fused 0.028, EKF 0.198, wheel odom 0.199.
+- Yosemite rock "never reached": a **scoring bug**. The lift carriage and chassis hit the bulging rock before any wheel does (body clearance 0.000 m).
+  yos_rock_test.py now also checks body clearance (≤ 1 cm) and has an offline RESCORE mode. Re-scored b3 and rock_hit3: **all 3 sites PASS (blocked at the rock)**, so no re-run is needed.
+**Sim speed (DEFERRED #7 biting; the user said to do it if needed)**
+- The real cause: nav_test.py cancels a goal after a fixed WALL time (4 × the sim timeout, i.e. an RTF floor of 0.25) and stops the run. With 4 sims the RTF is about 0.18–0.26.
+  An agent is making the wall timeout adapt to the measured RTF and adding a sim-time keep-up validity check.

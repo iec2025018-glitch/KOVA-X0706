@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Analyse loc_run.py logs: python3 analyze.py data/<TAG>.jsonl [--json out.json] [--calib]
+"""Analyse loc_run.py logs: python3 analyze.py data/<TAG>.jsonl [--json out.json] [--calib] [--slope-deg 4.0]
 
 Per pattern (and per segment) and per estimate:
   dist      ground-truth path length (horizontal), m
@@ -67,6 +67,7 @@ def load(path):
 
 
 ATTD = {}
+SLOPE_DEG = 4.0     # tilt above this = 'slope' (attitude split, zint). 4 deg ramp: 4.0; 2.5 deg ramp: --slope-deg 1.5
 
 
 def attitude(gt, t0, t1, slope_deg=4.0):
@@ -105,7 +106,7 @@ def attitude(gt, t0, t1, slope_deg=4.0):
     return out
 
 
-def zint(gt, t0, t1):
+def zint(gt, t0, t1, slope_deg=4.0):
     """base z integrated from the body-axis speed and the BODY pitch (what a 2D EKF + IMU-pitch z integrator
     does) vs ground-truth z, and the same with the PATH slope (direction of the ground-truth velocity)."""
     g = gt[(gt[:, 0] >= t0) & (gt[:, 0] <= t1)]
@@ -122,9 +123,9 @@ def zint(gt, t0, t1):
     i = int(np.argmax(np.abs(z_gt)))
     return dict(z_gt_max=round(float(z_gt[i]), 4), z_bodypitch_at_max=round(float(z_body[i]), 4),
                 z_err_at_max_mm=round(1000 * float(z_body[i] - z_gt[i]), 1), z_err_end_mm=round(1000 * float(z_body[-1] - z_gt[-1]), 1),
-                body_pitch_on_slope_deg=round(float(np.degrees(np.median(p[np.abs(np.degrees(p)) > 4]))) if (np.abs(np.degrees(p)) > 4).any() else 0.0, 2),
+                body_pitch_on_slope_deg=round(float(np.degrees(np.median(p[np.abs(np.degrees(p)) > slope_deg]))) if (np.abs(np.degrees(p)) > slope_deg).any() else 0.0, 2),
                 path_slope_on_slope_deg=round(float(np.degrees(np.median(np.arctan2(vel[:, 2], np.hypot(vel[:, 0], vel[:, 1]))[
-                    (np.abs(np.degrees(p)) > 4) & (np.hypot(vel[:, 0], vel[:, 1]) > 0.05)]))) if ((np.abs(np.degrees(p)) > 4) & (np.hypot(vel[:, 0], vel[:, 1]) > 0.05)).any() else 0.0, 2))
+                    (np.abs(np.degrees(p)) > slope_deg) & (np.hypot(vel[:, 0], vel[:, 1]) > 0.05)]))) if ((np.abs(np.degrees(p)) > slope_deg) & (np.hypot(vel[:, 0], vel[:, 1]) > 0.05)).any() else 0.0, 2))
 
 
 def windows(pats, segs):
@@ -271,7 +272,10 @@ def calib(gt, tw, t0, t1, H=5.0):
 
 
 def main():
+    global SLOPE_DEG
     path = sys.argv[1]
+    if '--slope-deg' in sys.argv:
+        SLOPE_DEG = float(sys.argv[sys.argv.index('--slope-deg') + 1])
     gt, pose, tw, info, pats, segs, ws = load(path)
     res = {}
     wins = windows(pats, segs)
@@ -300,8 +304,8 @@ def main():
         if '--calib' in sys.argv:
             row['_calib'] = calib(gt, tw, t0, t1)
         if ATTD:
-            row['_attitude'] = attitude(gt, t0, t1)
-            row['_zint'] = zint(gt, t0, t1)
+            row['_attitude'] = attitude(gt, t0, t1, SLOPE_DEG)
+            row['_zint'] = zint(gt, t0, t1, SLOPE_DEG)
         res[name] = row
     # print
     for name, row in res.items():

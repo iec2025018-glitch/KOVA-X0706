@@ -24,7 +24,9 @@ class CovFill(Node):
         self.gyro = list(P('gyro_var', [5.97e-6, 5.97e-6, 5.97e-6]))
         self.acc = list(P('accel_var', [2.46e-4, 2.46e-4, 3.47e-4]))
         self.ori = list(P('orientation_var', [0.0, 0.0, 0.0]))
-        self.pub = self.create_publisher(Imu, P('out_topic', '/imu/data'), qos_profile_sensor_data)
+        # RELIABLE publisher (depth 10): accepted by both reliable (motor_model, stability_guard, mission_bt: depth-only
+        # subscriptions) and best-effort subscribers. A BEST_EFFORT publisher silently starved the reliable ones (11 Dec).
+        self.pub = self.create_publisher(Imu, P('out_topic', '/imu/data'), 10)
         self.create_subscription(Imu, P('in_topic', '/imu/data_gz'), self.on_imu, qos_profile_sensor_data)
 
     @staticmethod
