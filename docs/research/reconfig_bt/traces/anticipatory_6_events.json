@@ -1,0 +1,655 @@
+[
+{
+"t": 18.5,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+-0.0953,
+0.08
+],
+"measured": [
+-0.0,
+-0.0
+],
+"reasons": [
+"gap",
+"rough",
+"step_up"
+]
+}
+},
+{
+"t": 21.9,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 3.4
+}
+},
+{
+"t": 38.7,
+"e": "impassable",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 39.7,
+"e": "impassable",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 41.3,
+"e": "impassable",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 42.3,
+"e": "impassable",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 42.7,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+-0.0953,
+0.0445
+],
+"measured": [
+-0.0953,
+0.04
+],
+"reasons": [
+"gap",
+"rough",
+"step_up"
+]
+}
+},
+{
+"t": 43.3,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 0.6
+}
+},
+{
+"t": 43.7,
+"e": "impassable",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 44.5,
+"e": "impassable",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 44.7,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+-0.0953,
+0.0444
+],
+"measured": [
+-0.0953,
+0.04
+],
+"reasons": [
+"gap",
+"rough",
+"step_up"
+]
+}
+},
+{
+"t": 44.9,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 0.2
+}
+},
+{
+"t": 48.6,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 49.2,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 49.2,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 50.9,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.7,
+"moved": 0.296
+}
+},
+{
+"t": 50.9,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 51.0,
+"e": "wait_config",
+"d": {
+"flow": "narrow_for_gap",
+"target": [
+0.0,
+0.04
+],
+"measured": [
+-0.0,
+0.04
+],
+"reasons": [
+"hold",
+"gap",
+"rough",
+"step_up"
+]
+}
+},
+{
+"t": 53.1,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+-0.095,
+0.049
+],
+"measured": [
+-0.0931,
+0.04
+],
+"reasons": [
+"gap",
+"rough",
+"step_up"
+]
+}
+},
+{
+"t": 53.1,
+"e": "config_done",
+"d": {
+"flow": "narrow_for_gap",
+"waited": 2.1
+}
+},
+{
+"t": 53.9,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 0.8
+}
+},
+{
+"t": 53.9,
+"e": "impassable",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 55.9,
+"e": "attempt",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 70.9,
+"e": "wait_config",
+"d": {
+"flow": "widen_and_lean",
+"target": [
+0.0,
+0.0
+],
+"measured": [
+-0.0,
+0.0397
+],
+"reasons": [
+"rough",
+"side_slope"
+]
+}
+},
+{
+"t": 73.3,
+"e": "config_done",
+"d": {
+"flow": "widen_and_lean",
+"waited": 2.4
+}
+},
+{
+"t": 73.7,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.0145
+],
+"measured": [
+-0.0,
+0.0095
+],
+"reasons": [
+"rough",
+"step_up"
+]
+}
+},
+{
+"t": 74.3,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 0.6
+}
+},
+{
+"t": 81.3,
+"e": "wait_config",
+"d": {
+"flow": "widen_and_lean",
+"target": [
+0.0,
+0.0
+],
+"measured": [
+0.0,
+0.0145
+],
+"reasons": [
+"side_slope"
+]
+}
+},
+{
+"t": 82.5,
+"e": "config_done",
+"d": {
+"flow": "widen_and_lean",
+"waited": 1.2
+}
+},
+{
+"t": 104.3,
+"e": "impassable",
+"d": [
+"climb_limited",
+"height_conflict"
+]
+},
+{
+"t": 106.4,
+"e": "attempt",
+"d": [
+"climb_limited",
+"height_conflict"
+]
+},
+{
+"t": 108.6,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 109.2,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 109.2,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 114.3,
+"e": "extract_fail",
+"d": "reverse"
+},
+{
+"t": 114.3,
+"e": "extract_start",
+"d": "push_pull"
+},
+{
+"t": 124.4,
+"e": "extract_fail",
+"d": "push_pull"
+},
+{
+"t": 124.4,
+"e": "extract_start",
+"d": "unload_reverse"
+},
+{
+"t": 132.4,
+"e": "extract_ok",
+"d": {
+"strategy": "unload_reverse",
+"t": 8.0,
+"moved": 0.282
+}
+},
+{
+"t": 132.4,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 132.5,
+"e": "impassable",
+"d": [
+"climb_limited",
+"height_conflict"
+]
+},
+{
+"t": 136.2,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 136.9,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 136.9,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 138.7,
+"e": "extract_ok",
+"d": {
+"strategy": "reverse",
+"t": 1.8,
+"moved": 0.314
+}
+},
+{
+"t": 138.7,
+"e": "resume",
+"d": {
+"cautious_s": 8.0
+}
+},
+{
+"t": 138.8,
+"e": "impassable",
+"d": [
+"climb_limited",
+"height_conflict"
+]
+},
+{
+"t": 154.1,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.0559
+],
+"measured": [
+0.0,
+0.0
+],
+"reasons": [
+"roll",
+"rough",
+"step_up"
+]
+}
+},
+{
+"t": 158.7,
+"e": "config_done",
+"d": {
+"flow": "raise_for_step",
+"waited": 4.6
+}
+},
+{
+"t": 158.7,
+"e": "impassable",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 160.8,
+"e": "attempt",
+"d": [
+"step_too_high"
+]
+},
+{
+"t": 170.6,
+"e": "stuck",
+"d": {
+"trigger": "blocked",
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+]
+}
+},
+{
+"t": 171.2,
+"e": "classify",
+"d": {
+"cls": "stuck_corner",
+"corners": [
+"front_left",
+"front_right",
+"rear_left",
+"rear_right"
+],
+"states": [
+"BLOCKED",
+"BLOCKED",
+"BLOCKED",
+"BLOCKED"
+],
+"strategies": [
+"reverse",
+"push_pull",
+"unload_reverse",
+"traction_vector"
+]
+}
+},
+{
+"t": 171.2,
+"e": "extract_start",
+"d": "reverse"
+},
+{
+"t": 176.3,
+"e": "extract_fail",
+"d": "reverse"
+},
+{
+"t": 176.3,
+"e": "extract_start",
+"d": "push_pull"
+},
+{
+"t": 186.4,
+"e": "extract_fail",
+"d": "push_pull"
+},
+{
+"t": 186.4,
+"e": "extract_start",
+"d": "unload_reverse"
+},
+{
+"t": 200.5,
+"e": "extract_fail",
+"d": "unload_reverse"
+},
+{
+"t": 200.5,
+"e": "extract_start",
+"d": "traction_vector"
+},
+{
+"t": 214.6,
+"e": "extract_fail",
+"d": "traction_vector"
+},
+{
+"t": 214.6,
+"e": "mission_failed",
+"d": "extraction_exhausted"
+},
+{
+"t": 214.6,
+"e": "wait_config",
+"d": {
+"flow": "raise_for_step",
+"target": [
+0.0,
+0.05
+],
+"measured": [
+-0.0,
+-0.0
+],
+"reasons": [
+"hold",
+"ditch",
+"rough",
+"step_down",
+"step_up"
+]
+}
+}
+]

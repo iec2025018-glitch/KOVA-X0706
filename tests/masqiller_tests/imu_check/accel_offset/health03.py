@@ -8,8 +8,8 @@ def load(path):
     sp = importlib.util.spec_from_file_location('imf_' + str(abs(hash(path))), path); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); return m
 print('URDF gyro offsets (chip):', np.round(BG, 4).tolist())
 for label, path in (('current', '/home/asus_kash/ros2_ws/src/masqiller_description/scripts/imu_fusion.py'),
-                    ('patch03', sys.argv[1]   # imu_fusion.py with 01-03 applied),
-                    ('patch04', sys.argv[2]   # imu_fusion.py with 01-04 applied)):
+                    ('patch03', sys.argv[1]),   # imu_fusion.py with 01-03 applied
+                    ('patch04', sys.argv[2])):  # imu_fusion.py with 01-04 applied
     M = load(path); rng = np.random.default_rng(0)
     core = M.TripleImu(Rm, lev, rate_hz=200.0)
     ts, wz, vx, vy = build(7.2, t[-1], 200.0); still = (np.hypot(vx, vy) < 0.005) & (np.abs(wz) < 0.01)
