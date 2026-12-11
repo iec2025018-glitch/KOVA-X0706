@@ -1478,3 +1478,34 @@ dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and t
 - **Next:** an agent is diagnosing VO accuracy (texture/features, rate, PnP, camera transforms, timestamps) and the attitude biases (mount rotations, frames, the imu_check findings), offline from the dev2 bag and frames.
 - ramp2 (4° on sand) is running next.
 - Sync now excludes `*_frames` image dumps (dev2's 139 were pushed once).
+
+## 11 Dec 12:10 — Supervisor latches board faults; LIMITED single-scaled (hardware and sim); safety re-run launched
+- **Board faults → supervisor (agent):** the supervisor reads `/hardware/heartbeat` (the real `masqiller_system.cpp` DiagnosticStatus: `status`, `vbat_mV`, `<wheel>.flags`). teensy_sim publishes the same integers.
+
+  | Board bit | Supervisor cause |
+  |---|---|
+  | HW_ESTOP | `estop` |
+  | AX_FAULT / ST_FAULT | `board_fault` |
+  | AX/ST_OVERCURRENT | `overcurrent` |
+  | UNDERVOLT | `battery_stop` |
+  | LATCHED + OVERTEMP | `overtemp` |
+  | LATCHED, no other cause | `board_latched` |
+
+  - A reset always sends CLEAR_FAULTS.
+  - A 0.5 s grace mask covers only the bits that were set at reset; a fault the board still holds re-latches, and new faults latch at once.
+  - This replaces this morning's 0.3 s retry. Param `board_faults` (default true).
+- **LIMITED double scaling:** the board's `speed_scale` now caps |target| at max_vel × scale instead of multiplying, so the supervisor's 0.5 is the single planned limit and the board stays a backstop.
+  - Changed in Stage F `firmware.cpp`, `teensy_drive main.cpp`, and the sim (teensy_sim `cap`/`slew`; motor_model cap plus the 40 rad/s² CONFIG ramp).
+  - New Stage F test `test_limit_stage_caps` fails on the old code and passes on the new.
+- **Verified by me:** `test_safety_core` 15/15; `test_board_mode` OK; Stage F host 74/74; teensy_drive 44/44 and 223/223; exec bits intact. Without board topics the motor model is bit-identical.
+- **Firmware source only:** not compiled or flashed (no Teensy toolchain yet).
+- **Safety re-run launched.** Expected:
+
+  | Test | Expected |
+  |---|---|
+  | T1 | ≈0.46 s / 0.11–0.12 m |
+  | T1b | ≈0.99 s |
+  | T2 | ≈0.89 s |
+  | T2b / T5 | ≈1.93 s (coast) |
+  | T4 | latches from whichever side trips first; cooldown ≈2 s |
+  | T3 | LIMITED ≈0.115 m/s, then board LV + `battery_stop`, BRAKE ≈0.6 s |

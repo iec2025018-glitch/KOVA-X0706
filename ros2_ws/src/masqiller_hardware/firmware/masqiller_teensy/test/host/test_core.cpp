@@ -335,6 +335,28 @@ static void test_polarity_and_battery()
   }
 }
 
+static void test_limit_stage_caps()
+{
+  // 11 Dec 2026: the LV / OT limit stage CAPS |target| at max_vel x speed_scale (15 x 0.5 = 7.5 rad/s) instead of
+  // multiplying it: the Jetson supervisor already halves the command, so a multiplication gave 0.25 x
+  std::printf("[battery LIMIT stage: speed_scale caps the wheel target]\n");
+  Rig r;
+  r.run(30);
+  for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, cps(4.0));}
+  r.run(800);
+  r.h.set_vbat_override(10.1);   // 3.37 V/cell: LIMIT (< 3.40), above the 3.30 stop
+  uint32_t t = 0;
+  for (; t < 12000 && !(r.st.faults & (1u << 9)); t += 10) {r.run(10);}   // F_LV_LIMIT
+  r.run(1500);
+  CHECK((r.st.faults & (1u << 9)) && !(r.st.status & P::STATUS_LATCHED), "LIMIT stage after %.2f s, not latched",
+    t / 1000.0);
+  CHECK(std::fabs(r.h.wheel_w(0) - 4.0) < 0.2, "4 rad/s below the cap is not scaled again: %.2f rad/s",
+    r.h.wheel_w(0));
+  for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, cps(12.0));}
+  r.run(1500);
+  CHECK(std::fabs(r.h.wheel_w(0) - 7.5) < 0.3, "12 rad/s capped at max_vel x 0.5 = 7.5: %.2f rad/s", r.h.wheel_w(0));
+}
+
 static void test_imu_and_link()
 {
   std::printf("[BMI088 x3 at 400 Hz, link, I2C budget]\n");
@@ -423,6 +445,7 @@ int main()
   test_wheel_drive_and_heartbeat();
   test_estop();
   test_polarity_and_battery();
+  test_limit_stage_caps();
   test_imu_and_link();
   test_link_frames();
   std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

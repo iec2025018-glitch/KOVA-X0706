@@ -257,7 +257,10 @@ static void control_tick(float dt)
       if (!outputs_disabled) {vnh_brake(k);}
       continue;
     }
-    const float tgt = w.target * o.speed_scale;
+    // speed_scale caps |target| (limit stage = last line of defence; the host's supervisor limit is the planned
+    // one and already scaled the command: multiplying here compounded both to 0.25 x). 11 Dec 2026.
+    const float cap = w.max_vel * o.speed_scale;
+    const float tgt = constrain(w.target, -cap, cap);
     const float step = w.max_acc * dt;
     w.ref += constrain(tgt - w.ref, -step, step);
     const float err = w.ref - w.vel;

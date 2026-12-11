@@ -263,7 +263,11 @@ void Firmware::wheels_tick(float dt, uint32_t now_us)
     w.cs_a = hal_.cs_volts(k) / CS_V_PER_A;
     float duty = 0.0f;
     if (drive && w.mode == MODE_VELOCITY) {
-      const float tgt = clampf(w.target, -w.max_vel, w.max_vel) * o.speed_scale;
+      // speed_scale CAPS the target (LV / OT limit stage: last line of defence) instead of scaling it: the Jetson
+      // supervisor's speed_scale is the planned limit and already slows the robot through swerve_driver, so a
+      // multiplication here compounded both (0.5 x 0.5 = 0.25 x). 11 Dec 2026.
+      const float cap = w.max_vel * o.speed_scale;
+      const float tgt = clampf(w.target, -cap, cap);
       duty = w.pi.step(tgt, w.w, w.cs_a, vbat_adc_, true);
     } else if (drive && w.mode == proto::MODE_DUTY) {
       w.pi.step(0.0f, w.w, w.cs_a, vbat_adc_, false);

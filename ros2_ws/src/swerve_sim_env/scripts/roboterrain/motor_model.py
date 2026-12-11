@@ -22,7 +22,10 @@ Parameters: config (path of motor_model.yaml), variant (overrides the yaml `vari
 
 Board output stage (11 Dec 2026). in /board/output_mode std_msgs/String, published by masqiller_safety teensy_sim.py
 (the Teensy drive board's own SafetyCore + host-link mirror): 'DRIVE' | 'BRAKE' | 'DISABLE' for all four wheels, or
-four comma-separated tokens FL,FR,RL,RR. No message, or none for board_mode_timeout -> DRIVE for every wheel: the
+four comma-separated tokens FL,FR,RL,RR, optionally followed by ';cap=<rad/s>;slew=<rad/s^2>': the board caps
+|target| at cap (CONFIG max_vel x its speed_scale: 7.5 rad/s in its LV / OT limit stage) and ramps its wheel-PI
+reference at slew (CONFIG max_acc, 40 rad/s^2); the model's request is that reference (a hard stop to 0 then takes
+7.5 / 40 = 0.19 s, as on the board, not the motor's ~0.11 s). No message, or none for board_mode_timeout -> DRIVE for every wheel: the
 DRIVE path is the unchanged model below (bit-identical to the model without this input), so every campaign that runs
 without the safety stack is unaffected.
   DRIVE    the VNH5019 is driven by the board's speed PI (a 0 target = active reverse-voltage braking): Motor.step.
@@ -335,6 +338,7 @@ class MotorModel(Node):
         bm_topic = self.declare_parameter('board_mode_topic', '/board/output_mode').value
         self.bm_timeout = float(self.declare_parameter('board_mode_timeout', 0.25).value)
         self.bm, self.bm_t, self.bm_log, self.bm_now = None, None, None, None
+        self.bm_cap = self.bm_slew = self.bref = None
         if bm_topic:
             self.create_subscription(String, bm_topic, self.on_board_mode, 10)
         if fault_topic:      # opt-in fault injection (off by default: nothing below runs without it)
@@ -369,12 +373,32 @@ class MotorModel(Node):
             self.get_logger().info(f'vehicle mass from robot_description: {tot:.2f} kg -> J_tot {self.m[0].Jtot:.5f}')
 
     def on_board_mode(self, m):
-        tok = [t.strip().upper() for t in m.data.split(',')]
+        parts = m.data.split(';')
+        tok = [t.strip().upper() for t in parts[0].split(',')]
         if len(tok) == 1: tok = tok * 4
-        if len(tok) != 4 or any(t not in (DRIVE, BRAKE, DISABLE) for t in tok):
+        try:
+            kv = {k.strip(): float(v) for k, v in (p.split('=', 1) for p in parts[1:] if p.strip())}
+        except ValueError:
+            kv = None
+        if kv is None or len(tok) != 4 or any(t not in (DRIVE, BRAKE, DISABLE) for t in tok):
             self.get_logger().warning(f'board output mode not understood: {m.data!r}', throttle_duration_sec=5.0)
             return
         self.bm, self.bm_t = tok, self.get_clock().now().nanoseconds * 1e-9
+        self.bm_cap, self.bm_slew = kv.get('cap'), kv.get('slew')
+
+    def board_req(self, dt, bm):
+        """the wheel PI's reference on the board: |target| capped at cap (CONFIG max_vel x the board's speed_scale),
+        ramped at slew (CONFIG max_acc); reset to 0 while the wheel is not driven (teensy_drive main.cpp l. 256-262,
+        Stage F wheel_ctrl.cpp ref_s_). Either key absent in the message = that stage off."""
+        if self.bref is None: self.bref = list(self.req)           # board model appeared: start where the host is
+        cap, sl = self.bm_cap, self.bm_slew
+        for k, (r, md) in enumerate(zip(self.req, bm)):
+            if md != DRIVE:
+                self.bref[k] = 0.0; continue
+            tgt = max(-cap, min(cap, r)) if cap is not None else r
+            d = tgt - self.bref[k]
+            self.bref[k] = tgt if sl is None or abs(d) <= sl * dt else self.bref[k] + math.copysign(sl * dt, d)
+        return list(self.bref)
 
     def board_modes(self, now):
         """per-wheel board output mode; None (= DRIVE everywhere, the unchanged path) without a fresh message"""
@@ -454,7 +478,7 @@ class MotorModel(Node):
         v = self.js.get(name, (0.0, 0.0))
         return (0.0 if math.isnan(v[0]) else v[0]), (0.0 if math.isnan(v[1]) else v[1])
 
-    def ratio_caps(self, dt, V, cm):
+    def ratio_caps(self, dt, V, cm, req=None):
         """Ratio-preserving limit (fix, 11 Dec 2026). With load_sharing common, every wheel gets the same load but
         in an arc / spin the requests differ (outer wheels faster). Limiting each wheel separately then limits the
         fast wheels more, breaks the swerve speed ratios, and the rigid sim velocity servos fight harder, which
@@ -463,18 +487,19 @@ class MotorModel(Node):
         independently but compliant tyres absorb the small ratio error; keeping the ratios is the closer model.
         A trial step on copies gives each moving wheel's reachable fraction of its request; all wheels are then
         capped at the smallest fraction. Equal requests (straight driving) return no caps: bit-identical to before."""
-        mv = [(k, abs(r)) for k, r in enumerate(self.req) if abs(r) > 0.05]
+        req = self.req if req is None else req
+        mv = [(k, abs(r)) for k, r in enumerate(req) if abs(r) > 0.05]
         if len(mv) < 2 or max(a for _, a in mv) - min(a for _, a in mv) < 1e-6:
             return [None] * 4
         fr = []
         for k, a in mv:
             m = self.m[k]; t = copy.copy(m); t.acc_hist = deque(m.acc_hist, maxlen=m.acc_hist.maxlen)
-            t.step(dt, self.req[k], self.g(self.W[k])[0], V, cm)
-            fr.append(max(0.0, min(1.0, t.direction(self.req[k]) * t.w_c / a)))
+            t.step(dt, req[k], self.g(self.W[k])[0], V, cm)
+            fr.append(max(0.0, min(1.0, t.direction(req[k]) * t.w_c / a)))
         f = min(fr)
         return [f if k in dict(mv) else None for k in range(4)] if f < 1.0 - 1e-9 else [None] * 4
 
-    def step_board(self, dt, V, sg, bm):
+    def step_board(self, dt, V, sg, bm, req):
         """Some wheel's board output is not DRIVE: those wheels run Motor.passive, the others Motor.step (no ratio
         caps: the speed ratios of a partly braked chassis mean nothing). The load is formed as in the DRIVE path, each
         passive wheel's in the direction of its own motion."""
@@ -484,7 +509,7 @@ class MotorModel(Node):
             ok = [k for k in range(4) if k not in self.faults] or [0]
             cm = sum(sp[k] * (self.m[k].eff_f + self.m[k].grav) for k in ok) / len(ok)
         out = []
-        for m, r, w, md in zip(self.m, self.req, self.W, bm):
+        for m, r, w, md in zip(self.m, req, self.W, bm):
             wm = self.g(w)[0]
             out.append(m.step(dt, r, wm, V, cm) if md == DRIVE else m.passive(dt, md, wm, cm))
         return out
@@ -502,10 +527,13 @@ class MotorModel(Node):
                 if self.gff:
                     for m, gt in zip(self.m, self.gravity_torques(now)): m.grav = gt
                 for m, w in zip(self.m, self.W): m.filt(dt, self.g(w)[1])
-                sg = [m.direction(r) for m, r in zip(self.m, self.req)]
                 bm = self.bm_now = self.board_modes(now)
+                if bm is None: self.bref = None
+                # board model live: its speed cap + reference ramp shape the request (absent: the host's request)
+                req = self.req if bm is None else self.board_req(dt, bm)
+                sg = [m.direction(r) for m, r in zip(self.m, req)]
                 if bm is not None and any(md != DRIVE for md in bm):
-                    out = self.step_board(dt, V, sg, bm)       # board BRAKE / DISABLE (teensy_sim)
+                    out = self.step_board(dt, V, sg, bm, req)  # board BRAKE / DISABLE (teensy_sim)
                 elif self.share == 'common':
                     # rigid velocity servos make the wheels of one rigid chassis fight (front +1.4 / rear -1.4 N m
                     # seen in sim); the fight cancels in the sum, which is the real traction load
@@ -516,10 +544,10 @@ class MotorModel(Node):
                         cm = sum(s * (m.eff_f + m.grav) for s, m in zip(sg, self.m)) / 4.0
                     caps = [None] * 4
                     if c.get('ratio_preserving_limit', True) and not self.faults:
-                        caps = self.ratio_caps(dt, V, cm)
-                    out = [m.step(dt, r, self.g(w)[0], V, cm, cap) for m, r, w, cap in zip(self.m, self.req, self.W, caps)]
+                        caps = self.ratio_caps(dt, V, cm, req)
+                    out = [m.step(dt, r, self.g(w)[0], V, cm, cap) for m, r, w, cap in zip(self.m, req, self.W, caps)]
                 else:
-                    out = [m.step(dt, r, self.g(w)[0], V) for m, r, w in zip(self.m, self.req, self.W)]
+                    out = [m.step(dt, r, self.g(w)[0], V) for m, r, w in zip(self.m, req, self.W)]
                 if self.faults:
                     out = self.apply_faults(out, V)
                     for k in self.faults:                      # a faulted wheel on a non-driving board: no current
@@ -570,6 +598,8 @@ class MotorModel(Node):
                   overtemp=[m.T > mx for m in self.m])
         if self.bm_now is not None:
             st['board_mode'] = self.bm_now                    # only with a live board model (teensy_sim)
+            st['board_ref'] = [round(v, 3) for v in (self.bref or [0.0] * 4)]
+            st['board_cap'] = self.bm_cap
         self.pub_s.publish(String(data=json.dumps(st)))
 
 

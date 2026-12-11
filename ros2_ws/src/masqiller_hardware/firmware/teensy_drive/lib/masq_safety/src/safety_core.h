@@ -17,7 +17,9 @@
 //   4. host heartbeat lost (no valid CMD frame for heartbeat_timeout_ms), CMD without ENABLE, CMD with SW_ESTOP
 //                                                             -> WATCHDOG, motors braked; resumes by itself once
 //                                                                frames are back AND the commanded speed is ~0
-//   5. battery LIMIT / temperature LIMIT stage                -> speed_scale < 1 (still driving)
+//   5. battery LIMIT / temperature LIMIT stage                -> speed_scale < 1 (still driving): the glue caps every
+//                                                                |velocity target| at max_vel x speed_scale (the
+//                                                                host supervisor's own limit is the planned one)
 // LATCHED is left only by a host CLEAR_FAULTS request when every cause is gone and the command is ~0 (re-arm on
 // zero: the robot never lurches when the joystick is still deflected).
 // API stability: masqiller_teensy (Stage F, all 13 axes) links this module unmodified; keep the API unchanged.
@@ -109,7 +111,7 @@ struct SafetyOutputs
 {
   State state = State::BOOT;
   OutMode mode = OutMode::BRAKE;
-  float speed_scale = 0.0f;      // multiply every velocity target by this (0 when not ARMED)
+  float speed_scale = 0.0f;      // cap |velocity target| at max_vel x this (0 when not ARMED)
   uint32_t faults = 0;           // active reasons (Fault bits)
   uint32_t latched = 0;          // reasons that hold LATCHED until CLEAR_FAULTS
   uint8_t ch_flags[N_CH] = {0, 0, 0, 0};   // AX_FAULT (DIAG), AX_OVERCURRENT, AX_OVERTEMP per channel

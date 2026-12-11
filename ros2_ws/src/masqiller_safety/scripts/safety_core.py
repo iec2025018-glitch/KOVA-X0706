@@ -22,11 +22,34 @@ Speed limits (speed_scale < 1, robot keeps driving): battery < v_limit (3.4 V), 
 Warnings only: battery < v_warn (3.5 V), temperature >= t_warn.
 Controlled vs immediate: battery_stop and overtemp first ramp the speed to 0 (speed_scale 0, swerve_driver
 decelerates at max_accel) and assert the hard stop soft_stop_s later; everything else stops at once.
+
+Board-reported latches (11 Dec 2026, board_faults: true). The drive board latches faults of its own (teensy_drive
+safety_core.cpp; the robot's Stage F links the same core) and brakes / disables its outputs itself. It reports them
+in every STATE frame, which masqiller_hardware republishes unchanged on the heartbeat ('status' = OR of the board
+STATUS bits, '<axis>.flags' = AX_* per axis; masqiller_system.cpp publish_heartbeat); teensy_sim.py fills the same
+keys from its board model. These are latched here as well, so the operator sees them and resets them:
+  AX_FAULT 0x10 / STATUS_FAULT 0x08          board_fault   (VNH EN/DIAG, Stage F encoder polarity)
+  AX_OVERCURRENT 0x40 / STATUS_OVERCURRENT   overcurrent   (board I2t / peak: it may trip before this node's own)
+  STATUS_UNDERVOLT 0x04                      battery_stop  (board LV stop)
+  STATUS_LATCHED + (STATUS_OVERTEMP or AX_OVERTEMP 0x80)    overtemp (board winding / driver estimate)
+  STATUS_LATCHED with none of the above      board_latched (e.g. the board's E-stop latch when this node has none)
+STATUS_OVERTEMP / AX_OVERTEMP alone are not latches (they include the t_limit stage). Reset ordering: a board latch
+is released only by CLEAR_FAULTS, which the node sends on an accepted (or partial) reset. reset() therefore judges
+only this node's own conditions (a board flag never blocks it: that would deadlock), asks for CLEAR_FAULTS
+(clear_request) and holds off board-reported latches for board_clear_grace (0.5 s), the time CLEAR_FAULTS needs to reach
+the board and the next STATE to come back (only the bits it reported at the reset are masked; a new one latches at
+once, and a masked bit leaves the mask as soon as it reads clear). A cause the board still holds after that (its own I2t still above the
+re-arm level, chip fault still present, ...) latches again here. Replaces the 11 Dec do_reset retry (CLEAR_FAULTS
+first, re-evaluate 0.3 s later) for every board-held cause, board_fault included.
 """
 import math
 
 LEVEL_OK, LEVEL_WARN, LEVEL_ERROR = 0, 1, 2
 CORNERS = ('front_left', 'front_right', 'rear_left', 'rear_right')
+# board STATUS bits and per-axis flags (masqiller_hardware protocol.hpp)
+ST_HW_ESTOP, ST_WATCHDOG, ST_UNDERVOLT, ST_FAULT, ST_LATCHED, ST_OVERCURRENT, ST_OVERTEMP, ST_LOWBATT = \
+    0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80
+AX_FAULT, AX_OVERCURRENT, AX_OVERTEMP = 0x10, 0x40, 0x80
 
 DEFAULTS = dict(
     cmd_timeout=0.25, heartbeat_timeout=0.10, input_timeout=1.0,
@@ -45,6 +68,8 @@ DEFAULTS = dict(
     ot_limit_scale=0.5,
     soft_stop_s=1.0,            # battery_stop / overtemp: ramp down for this long, then hard stop
     estop_reset_holdoff=0.5,    # a reset is refused this long after the last E-stop request
+    board_faults=True,          # latch the board's own reported faults (see the module doc)
+    board_clear_grace=0.5,      # s after a reset's CLEAR_FAULTS during which board-reported latches are not re-latched
 )
 
 
@@ -142,6 +167,9 @@ class SafetyCore:
         self.board_status = 0; self.board_flags = [0] * 4
         self.latched = {}            # cause -> detail text
         self.estop_source = ''; self.t_estop_req = None
+        self.t_board_grace = None    # until then the board bits reported at the reset are masked (CLEAR_FAULTS in flight)
+        self.grace_status = 0; self.grace_flags = [0] * 4
+        self.clear_request = False   # set by reset(): the node sends CLEAR_FAULTS (/safety/hw_reset) to the boards
         self.t_soft = None           # when the current soft-stop cause appeared
         self.events = []             # (level, text) for the node to log
         self.out = {}
@@ -173,11 +201,40 @@ class SafetyCore:
         self.board_status = int(status)
         if axis_flags is not None and len(axis_flags) == 4:
             self.board_flags = [int(f) for f in axis_flags]
-        if self.board_status & 0x01:                                  # STATUS_HW_ESTOP: loop open
+        st, fl = self.board_status, list(self.board_flags)
+        if st & ST_HW_ESTOP:                                          # loop open NOW: never held off
             self.estop(t, 'board E-stop loop (hardware button)')
-        for k, f in enumerate(self.board_flags):
-            if f & 0x10:                                              # AX_FAULT: VNH EN/DIAG low
+        if self.t_board_grace is not None:
+            if t < self.t_board_grace:
+                # CLEAR_FAULTS in flight: mask the bits the board reported at the reset (a bit seen clear leaves the
+                # mask); anything new latches at once
+                self.grace_status &= st
+                self.grace_flags = [g & f for g, f in zip(self.grace_flags, fl)]
+                st &= ~self.grace_status
+                fl = [f & ~g for f, g in zip(fl, self.grace_flags)]
+            else:
+                self.t_board_grace = None
+        for k, f in enumerate(fl):
+            if f & AX_FAULT:                                          # AX_FAULT: VNH EN/DIAG low
                 self.latch('board_fault', f'{CORNERS[k]}: VNH5019 DIAG fault (thermal shutdown / short)')
+        if not self.c['board_faults']:
+            return
+        if st & ST_FAULT and not any(f & AX_FAULT for f in fl):
+            self.latch('board_fault', 'board STATUS_FAULT (VNH DIAG / encoder polarity)')
+        oc = [CORNERS[k] for k, f in enumerate(fl) if f & AX_OVERCURRENT]
+        if oc or st & ST_OVERCURRENT:
+            self.latch('overcurrent', f"board latch: {', '.join(oc) or 'a channel'} over-current (board I2t / peak)")
+        if st & ST_UNDERVOLT:
+            self.latch('battery_stop', 'board latch: LV stop (STATUS_UNDERVOLT)')
+        if st & ST_LATCHED:
+            ot = [CORNERS[k] for k, f in enumerate(fl) if f & AX_OVERTEMP]
+            if ot or st & ST_OVERTEMP:
+                self.latch('overtemp', f"board latch: {', '.join(ot) or 'a channel'} over-temperature")
+            explained = (st & (ST_HW_ESTOP | ST_UNDERVOLT | ST_FAULT | ST_OVERCURRENT | ST_OVERTEMP)) or \
+                any(f & (AX_FAULT | AX_OVERCURRENT | AX_OVERTEMP) for f in fl)
+            if not explained and 'estop' not in self.latched:
+                self.latch('board_latched', 'board outputs latched off (STATUS_LATCHED; cause not in STATUS, '
+                           'e.g. its E-stop latch): reset sends CLEAR_FAULTS')
 
     def estop(self, t, source):
         self.t_estop_req = t
@@ -194,6 +251,8 @@ class SafetyCore:
     def reset(self, t):
         """Explicit reset. Returns (accepted, message). Clears every latched cause whose condition is gone."""
         if not self.latched:
+            self.clear_request = True                                 # a latched board alone: CLEAR_FAULTS too
+            self.start_grace(t)
             return True, 'nothing latched'
         if self.cmd_nonzero and self.t_cmd is not None and t - self.t_cmd <= self.c['cmd_timeout']:
             return False, 'refused: command the robot to zero first (/cmd_vel is not zero)'
@@ -203,8 +262,9 @@ class SafetyCore:
                 keep['estop'] = 'hardware E-stop loop still open (release the mushroom)'
             elif self.t_estop_req is not None and t - self.t_estop_req < self.c['estop_reset_holdoff']:
                 keep['estop'] = 'E-stop requested less than %.1f s ago' % self.c['estop_reset_holdoff']
-        if 'board_fault' in self.latched and any(f & 0x10 for f in self.board_flags):
-            keep['board_fault'] = self.latched['board_fault']
+        # board_fault / board_latched and the board's share of the others: held by the board, released by the
+        # CLEAR_FAULTS this reset sends (never a reason to refuse: that would deadlock); re-latched after the grace
+        # time if the board still reports them
         if 'overcurrent' in self.latched:
             if not all(ch.clear() for ch in self.i2t):
                 keep['overcurrent'] = 'I2t still above the re-arm level, wait for it to decay'
@@ -216,11 +276,19 @@ class SafetyCore:
             keep['battery_stop'] = 'battery still below %.2f V/cell' % (self.c['v_stop'] + self.c['v_hyst'])
         cleared = [k for k in self.latched if k not in keep]
         self.latched = {k: v for k, v in self.latched.items() if k in keep}
+        if cleared:
+            self.clear_request = True
+            self.start_grace(t)
         if 'estop' not in self.latched:
             self.estop_source = ''
         msg = ('cleared: ' + ', '.join(cleared) if cleared else 'nothing cleared') + \
               ('; still latched: ' + '; '.join(f'{k} ({v})' for k, v in keep.items()) if keep else '')
         return not keep, msg
+
+    def start_grace(self, t):
+        self.t_board_grace = t + self.c['board_clear_grace']
+        self.grace_status = self.board_status & ~ST_HW_ESTOP
+        self.grace_flags = list(self.board_flags)
 
     # ---------------------------------------------------------------- step
     def step(self, t):

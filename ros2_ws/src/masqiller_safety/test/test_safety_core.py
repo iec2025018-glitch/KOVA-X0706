@@ -174,3 +174,100 @@ def test_thermal_limit():
     assert o['speed_scale'] == 0.5 and o['channels'][0]['t_motor'] >= 110
     t2, o = first(r, lambda o: 'overtemp' in o['latched'], 300)
     assert t2 > t and o['channels'][0]['t_motor'] >= 120 and math.isfinite(t2)
+
+
+# ------------------------------------------------------------------ board-reported latches (11 Dec 2026)
+# The board reports its own latches in the heartbeat (masqiller_hardware: 'status' = STATUS bits, '<axis>.flags');
+# the supervisor latches them too and resets them through CLEAR_FAULTS (clear_request + grace, no deadlock).
+ST_LATCHED, ST_OVERCURRENT, ST_OVERTEMP, ST_UNDERVOLT, ST_FAULT = 0x10, 0x20, 0x40, 0x04, 0x08
+
+
+def board_rig():
+    r = Rig()
+    r.cmd = (0.0, 0.0, 0.0)
+    r.run(0.3)
+    return r
+
+
+def test_board_overcurrent_latch_and_clear_ordering():
+    r = board_rig()
+    r.status, r.flags[1] = ST_LATCHED | ST_OVERCURRENT, 0x41     # board I2t tripped first (own currents low)
+    o = r.run(0.02)
+    assert 'overcurrent' in o['latched'] and 'board' in o['latched']['overcurrent'] and o['hard_stop']
+    assert 'front_right' in o['latched']['overcurrent']
+    r.c.clear_request = False
+    ok, msg = r.c.reset(r.t)                                      # own I2t fine: accepted, CLEAR_FAULTS requested
+    assert ok and r.c.clear_request, msg
+    o = r.run(0.1)                                                # stale heartbeats while CLEAR_FAULTS is in flight
+    assert 'overcurrent' not in o['latched'] and not o['hard_stop']
+    r.status, r.flags[1] = 0, 0x01                                # board released it
+    o = r.run(1.0)
+    assert not o['latched'] and o['state'] == 'OK'
+
+
+def test_board_refuses_clear_relatches():
+    r = board_rig()
+    r.status, r.flags[0] = ST_LATCHED | ST_OVERCURRENT, 0x41
+    r.run(0.02)
+    r.c.clear_request = False
+    assert r.c.reset(r.t)[0] and r.c.clear_request
+    o = r.run(0.4)
+    assert 'overcurrent' not in o['latched']                      # inside the grace time
+    o = r.run(0.2)                                                # board still above its re-arm level: back
+    assert 'overcurrent' in o['latched'] and o['hard_stop']
+    r.status, r.flags[0] = 0, 0x01
+    assert r.c.reset(r.t)[0]
+    assert not r.run(1.0)['latched']
+
+
+def test_board_diag_reset_without_deadlock():
+    r = board_rig()
+    r.flags[2] = 0x11                                             # DIAG: held by the board until CLEAR_FAULTS
+    o = r.run(0.02)
+    assert 'board_fault' in o['latched']
+    r.c.clear_request = False
+    ok, msg = r.c.reset(r.t)                                      # never refused because of the board flag
+    assert ok and r.c.clear_request, msg
+    r.run(0.05)
+    r.flags[2] = 0x01                                             # CLEAR_FAULTS reached the board: released
+    assert not r.run(1.0)['latched']
+
+
+def test_board_lv_stop_and_overtemp():
+    r = board_rig()
+    r.status = ST_UNDERVOLT | ST_LATCHED
+    o = r.run(0.02)
+    assert 'battery_stop' in o['latched'] and o['speed_scale'] == 0.0 and not o['hard_stop']   # controlled stop
+    assert r.run(1.1)['hard_stop']
+    r = board_rig()
+    r.status, r.flags[3] = ST_OVERTEMP, 0x81                      # t_limit stage only (not latched): no latch
+    o = r.run(0.1)
+    assert 'overtemp' not in o['latched']
+    r.status = ST_OVERTEMP | ST_LATCHED
+    o = r.run(0.02)
+    assert 'overtemp' in o['latched'] and 'rear_right' in o['latched']['overtemp']
+
+
+def test_board_latched_unexplained():
+    r = board_rig()
+    r.status = 0x01 | ST_LATCHED                                  # mushroom pressed: estop, not board_latched
+    o = r.run(0.02)
+    assert 'estop' in o['latched'] and 'board_latched' not in o['latched']
+    r.status = ST_LATCHED                                         # released, board E-stop latch still held
+    o = r.run(0.6)
+    assert 'board_latched' not in o['latched']                    # explained by the estop latch
+    r.c.clear_request = False
+    assert r.c.reset(r.t)[0] and r.c.clear_request
+    o = r.run(0.6)                                                # board refused (e.g. command not zero)
+    assert 'board_latched' in o['latched'] and o['hard_stop']
+    r.status = 0
+    assert r.c.reset(r.t)[0]
+    assert not r.run(1.0)['latched']
+
+
+def test_board_faults_off():
+    r = Rig(board_faults=False)
+    r.cmd = (0.0, 0.0, 0.0)
+    r.status, r.flags[1] = ST_LATCHED | ST_OVERCURRENT | ST_UNDERVOLT, 0x41
+    o = r.run(0.1)
+    assert not o['latched']

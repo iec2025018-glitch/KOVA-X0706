@@ -10,6 +10,8 @@ Paths can be overridden (to test a candidate before installing it): MM_PATH, TS_
   C  mode mapping of the board model (cause -> DRIVE / BRAKE / DISABLE), as in safety_core.cpp / main.cpp.
   D  bit-identity: the MotorModel node without the mode topic, and with it always 'DRIVE', publishes exactly what
      motor_model.py.pre_brake publishes on a scripted input sequence (straight, arc -> ratio caps, reversal, kerb).
+  E  teensy_sim node: suite events -> output mode, and the heartbeat 'status' / '<wheel>.flags' bits it reports.
+  F  board reference stage in motor_model: |target| capped at cap=, ramped at slew= (40 rad/s^2), 0 when not driven.
 """
 import importlib.util
 import json
@@ -285,7 +287,7 @@ class D_BitIdentity(unittest.TestCase):
         ref = self.run_node(self.ref_mod)
         new = self.run_node(mm)
         new_drive = self.run_node(mm, feed_mode='DRIVE')
-        strip = lambda rec: [(r[0], json.dumps({k: v for k, v in json.loads(r[1]).items() if k != 'board_mode'}))
+        strip = lambda rec: [(r[0], json.dumps({k: v for k, v in json.loads(r[1]).items() if k not in ('board_mode', 'board_ref', 'board_cap')}))
                              if r[0] == 's' else r for r in rec]  # noqa: E731
         n_w = sum(1 for r in ref if r[0] == 'w')
         print(f'  {len(ref)} messages ({n_w} wheel commands) compared')
@@ -311,8 +313,10 @@ class E_TeensySimNode(unittest.TestCase):
         clock = types.SimpleNamespace(now=lambda: Time(nanoseconds=T[0]))
         n.get_clock = lambda: clock
         modes = []
-        n.pub_mode.publish = lambda m: modes.append((T[0] * 1e-9 - 1.0, m.data))
-        n.pub.publish = lambda m: None
+        n.pub_mode.publish = lambda m: modes.append((T[0] * 1e-9 - 1.0, m.data.split(';')[0]))
+        self.assertEqual(n.pub_mode.topic_name, '/board/output_mode')
+        hb = {}
+        n.pub.publish = lambda m: hb.update({kv.key: kv.value for kv in m.values})
         n.pub_state.publish = lambda m: None
         n.on_motor(String(data=json.dumps(dict(i_motor=[0.3] * 4, v_batt=V_BATT))))
 
@@ -343,9 +347,36 @@ class E_TeensySimNode(unittest.TestCase):
         run(1.0)
         t = modes[-1][0]; n.on_inject(String(data='diag:2'))       # T5
         self.assertEqual(run(0.3), ts.DISABLE); self.assertLessEqual(first(t, ts.DISABLE), 0.0101)
+        st = int(hb['status']); fl = [int(v) for k, v in sorted(hb.items()) if k.endswith('.flags')]
+        self.assertTrue(st & ts.ST_FAULT and st & ts.ST_LATCHED, hex(st))      # what the supervisor latches on
+        self.assertEqual(sum(1 for f in fl if f & ts.AX_FAULT), 1)
         n.on_reset(Empty()); self.assertEqual(run(0.2, 0.0), ts.DRIVE)
+        self.assertEqual(int(hb['status']) & (ts.ST_FAULT | ts.ST_LATCHED), 0)
         t = modes[-1][0]                                            # cmd_vel watchdog: the Jetson only zeroes
         self.assertEqual(run(1.0, 0.0), ts.DRIVE)
+        n.destroy_node()
+
+
+class F_BoardReference(unittest.TestCase):
+    def test_cap_and_ramp(self):
+        import rclpy
+        from std_msgs.msg import String
+        if not rclpy.ok():
+            rclpy.init(args=['--ros-args', '-p', f'config:={CFG}', '--log-level', 'error'])
+        n = mm.MotorModel()
+        n.on_board_mode(String(data='DRIVE;cap=7.5000;slew=40.0000'))
+        self.assertEqual((n.bm_cap, n.bm_slew), (7.5, 40.0))
+        n.req = [0.0] * 4; n.board_req(DT, [mm.DRIVE] * 4)
+        n.req = [12.0, 4.0, -12.0, 0.0]
+        refs = [n.board_req(DT, [mm.DRIVE] * 4) for _ in range(30)]
+        self.assertAlmostEqual(refs[0][0], 0.4, places=9)                  # 40 rad/s^2 x 10 ms
+        self.assertEqual(refs[-1], [7.5, 4.0, -7.5, 0.0])                  # capped, uncapped below, symmetric
+        self.assertEqual(next(j for j, r in enumerate(refs) if r[0] == 7.5), 18)
+        r = n.board_req(DT, [mm.BRAKE, mm.DRIVE, mm.DRIVE, mm.DRIVE])
+        self.assertEqual(r[0], 0.0)                                        # not driven: the board resets its ref
+        n.on_board_mode(String(data='DRIVE'))                              # no keys: both stages off
+        n.req = [11.0] * 4
+        self.assertEqual(n.board_req(DT, [mm.DRIVE] * 4), [11.0] * 4)
         n.destroy_node()
 
 

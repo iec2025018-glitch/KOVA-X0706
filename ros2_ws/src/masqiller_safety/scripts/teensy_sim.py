@@ -2,10 +2,14 @@
 """Sim stand-in for the Teensy 4.1 drive board: its link (heartbeat) AND its own motor output stage.
 
 Link: publishes the same heartbeat as masqiller_hardware does on the real robot (diagnostic_msgs/DiagnosticStatus on
-/hardware/heartbeat, 100 Hz), so safety_supervisor runs unchanged.
-  currents   /motor_model/state i_motor (A) -> '<wheel joint>.effort_raw' in mA (what the VNH CS pins give)
+/hardware/heartbeat, 100 Hz; masqiller_system.cpp publish_heartbeat), so safety_supervisor runs unchanged.
+  currents   '<wheel joint>.effort_raw' in mA: the board's CS reading (|i_motor| of /motor_model/state, low-passed, 0
+             while the bridge brakes / is off), signed with i_motor
   battery    /motor_model/state v_batt -> 'vbat_mV'
-  status     STATUS bits of protocol.hpp: HW_ESTOP while the sim E-stop button is pressed
+  status     STATUS bits of protocol.hpp from the board model exactly as the firmware sets them (teensy_drive main.cpp
+             status_bits, Stage F fill_snapshot): HW_ESTOP (loop open now), WATCHDOG, UNDERVOLT, FAULT, LATCHED,
+             OVERCURRENT, OVERTEMP, LOWBATT
+  flags      '<wheel joint>.flags' = AX_HOMED | the board's ch_flags (AX_FAULT, AX_OVERCURRENT, AX_OVERTEMP)
 Test hooks (sim only):
   /sim/teensy/estop_button  std_msgs/Bool   true = mushroom pressed (loop open), false = released
   /sim/teensy/mute          std_msgs/Bool   true = the board goes silent (USB unplugged / firmware hang)
@@ -34,16 +38,22 @@ driver over-temperature estimate, LV stop -> BRAKE; no host yet / heartbeat > 10
   out  /board/output_mode  std_msgs/String  'DRIVE' | 'BRAKE' | 'DISABLE' (the wheels' effective VNH5019 state), every
                                             tick, also while muted (it is the board's physics, not its link);
                                             motor_model.py applies it
+       '<MODE>[;cap=<rad/s>;slew=<rad/s^2>]': cap = CONFIG max_vel x the board's speed_scale (the
+                                            firmware CAPS |target| there: LV / OT limit stage = last line of
+                                            defence, the supervisor's speed_scale is the planned limit), slew = the
+                                            CONFIG max_acc reference ramp of the wheel PI
   out  /board/state        std_msgs/String  JSON, 10 Hz: firmware state, mode, latched / transient faults, I2t, CS,
-                                            battery stage, host-link view
-Approximations: the board's own speed_scale (LV / OT limit stage) and its acceleration ramp / wheel PI are not
-modelled (motor_model.py does the DRIVE physics); a muted board is modelled as USB unplugged (board alive, no frames),
+                                            battery stage, host-link view, and 'status' / 'flags' (the same integers
+                                            as the heartbeat)
+Approximations: the wheel PI itself is not modelled (motor_model.py does the DRIVE physics on the capped, ramped
+reference); a muted board is modelled as USB unplugged (board alive, no frames),
 not as a firmware hang (outputs frozen); host frames arrive once per tick (100 Hz).
 Parameter brake_output: 'BRAKE' (default, teensy_drive vnh_brake: PWM high, terminals shorted) or 'DISABLE' (what the
 Stage F masqiller_teensy firmware does: INA = INB = 0 with PWM 0, which per the VNH5019 datasheet turns the low sides
 off too, i.e. open terminals).
 """
 import json
+import math
 
 import rclpy
 from rclpy.executors import ExternalShutdownException
@@ -55,8 +65,10 @@ from std_msgs.msg import Bool, Empty, Float64MultiArray, String
 from safety_core import Battery, I2t, Thermal
 
 WHEELS = ['front_left_wheel_joint', 'front_right_wheel_joint', 'rear_left_wheel_joint', 'rear_right_wheel_joint']
-HW_ESTOP, FAULT, LATCHED = 0x01, 0x08, 0x10
-AX_HOMED, AX_FAULT = 0x01, 0x10
+# protocol.hpp STATUS bits and axis flags
+ST_HW_ESTOP, ST_WATCHDOG, ST_UNDERVOLT, ST_FAULT, ST_LATCHED, ST_OVERCURRENT, ST_OVERTEMP, ST_LOWBATT = \
+    0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80
+AX_HOMED, AX_FAULT, AX_OVERCURRENT, AX_OVERTEMP = 0x01, 0x10, 0x40, 0x80
 DRIVE, BRAKE, DISABLE = 'DRIVE', 'BRAKE', 'DISABLE'
 
 # firmware fault bits (safety_core.h Fault)
@@ -78,6 +90,7 @@ FW_CFG = dict(
     motor_t_warn=100.0, motor_t_limit=110.0, motor_t_stop=120.0,
     driver_r25_ohm=0.036, driver_tempco=0.006, driver_rth=40.0, driver_cth=2.0,
     driver_t_warn=110.0, driver_t_limit=125.0, driver_t_stop=140.0,
+    lv_limit_scale=0.5, ot_limit_scale=0.5,
     rearm_cmd_abs=1.0)                # counts/s
 FW_TICK = 0.001                       # CONTROL_US (teensy_drive include/pins.h)
 WHEEL_SCALE = 131.6549                # counts per rad (masqiller_bringup hardware.yaml joints.wheel.scale)
@@ -188,7 +201,12 @@ class BoardModel:
         elif self.state in ('BOOT', 'LATCHED'):
             self.state = 'DISARMED'
         self.mode, self.transient = mode, tr
-        self.scale = 1.0 if self.state == 'ARMED' else 0.0     # (not applied in the sim, see the module doc)
+        sc = 1.0 if self.state == 'ARMED' else 0.0
+        if tr & F_LV_LIMIT:
+            sc = min(sc, c['lv_limit_scale'])
+        if tr & F_OT_LIMIT:
+            sc = min(sc, c['ot_limit_scale'])
+        self.scale = sc
         # ---- control_tick outputs
         if mode == DISABLE:
             self.outputs_disabled = True
@@ -197,6 +215,23 @@ class BoardModel:
         self.output = [DISABLE if self.outputs_disabled else
                        DRIVE if (mode == DRIVE and self.axis_velocity[k]) else BRAKE for k in range(4)]
         return self.output
+
+    def status_bits(self, estop_open):
+        """teensy_drive main.cpp status_bits() / Stage F fill_snapshot()"""
+        f = self.latched | self.transient
+        return ((ST_HW_ESTOP if estop_open else 0) |
+                (ST_WATCHDOG if f & (F_HEARTBEAT | F_DISABLED | F_ESTOP_SW | F_NO_HOST_YET) else 0) |
+                (ST_UNDERVOLT if f & F_LV_STOP else 0) | (ST_FAULT if f & F_DIAG else 0) |
+                (ST_LATCHED if self.latched else 0) | (ST_OVERCURRENT if f & F_OVERCURRENT else 0) |
+                (ST_OVERTEMP if f & (F_OT_MOTOR | F_OT_DRIVER | F_OT_LIMIT) else 0) |
+                (ST_LOWBATT if f & (F_LV_WARN | F_LV_LIMIT) else 0))
+
+    def axis_flags(self):
+        """safety_core.cpp l. 199-207 ch_flags | AX_HOMED (DC wheels need no reference)"""
+        c = self.c
+        return [AX_HOMED | (AX_FAULT if self.diag_latched[k] else 0) | (AX_OVERCURRENT if self.i2t[k].trip else 0) |
+                (AX_OVERTEMP if (self.ot_latched[k] or self.tm[k].t >= c['motor_t_limit'] or
+                                 self.td[k].t >= c['driver_t_limit']) else 0) for k in range(4)]
 
 
 class TeensySim(Node):
@@ -210,6 +245,9 @@ class TeensySim(Node):
         self.link_timeout = self.declare_parameter('link_timeout', 0.25).value
         self.rearm_thr = self.declare_parameter('rearm_threshold', 0.05).value
         self.brake_output = str(self.declare_parameter('brake_output', BRAKE).value).upper()
+        # CONFIG the plugin sends (hardware.yaml joints.wheel max_velocity / max_acceleration), as the firmware clamps it
+        self.max_vel = min(max(float(self.declare_parameter('wheel_max_velocity', 15.0).value), 0.0), 20.0)
+        self.max_acc = min(max(float(self.declare_parameter('wheel_max_acceleration', 40.0).value), 1.0), 40.0)
         if self.brake_output not in (BRAKE, DISABLE):
             self.get_logger().warning(f'brake_output {self.brake_output!r} unknown: BRAKE'); self.brake_output = BRAKE
         self.pub = self.create_publisher(DiagnosticStatus, topic, 20)
@@ -315,7 +353,7 @@ class TeensySim(Node):
         self.t_board = t
         out = [self.brake_output if o == BRAKE else o for o in self.board.output]
         s = out[0] if len(set(out)) == 1 else ','.join(out)
-        self.pub_mode.publish(String(data=s))
+        self.pub_mode.publish(String(data=f'{s};cap={self.max_vel * self.board.scale:.4f};slew={self.max_acc:.4f}'))
         if s != self.prev_out:
             msg = (f'board output {self.prev_out} -> {s} (state {self.board.state}, '
                    f'faults {fault_names(self.board.latched | self.board.transient)})')
@@ -332,6 +370,8 @@ class TeensySim(Node):
                 transient=fault_names(b.transient), i2t=[round(x.e, 3) for x in b.i2t],
                 cs_a=[round(x, 3) for x in b.cs], v_cell_filtered=round(b.bat.v_eff, 3) if b.bat.init else None,
                 battery_stage=b.stage, hb_age=round(t - b.t_host, 3) if b.t_host is not None else None,
+                status=b.status_bits(self.button), flags=b.axis_flags(), speed_scale=b.scale,
+                cap_rad_s=round(self.max_vel * b.scale, 4),
                 host=dict(enable=b.host_enable, sw_estop=b.host_sw_estop, wheels_armed=self.armed,
                           axis_velocity=b.axis_velocity[0], muted=self.mute)))))
 
@@ -340,16 +380,17 @@ class TeensySim(Node):
         if self.mute:
             return
         self.n += 1
-        status = (HW_ESTOP if self.button else 0) | (FAULT if any(self.diag) else 0) | \
-            (LATCHED if (self.estop_latched or any(self.diag)) else 0)
+        b = self.board
+        status = b.status_bits(self.button)
+        flags = b.axis_flags()
         st = DiagnosticStatus(name='masqiller_hardware: heartbeat (teensy_sim)', hardware_id='sim',
                               message=f'rx {self.n}')
-        st.level = bytes([2 if status & (HW_ESTOP | FAULT) else 0])
+        st.level = bytes([2 if status & (ST_HW_ESTOP | ST_FAULT) else 0])
         kv = [KeyValue(key='rx_states', value=str(self.n)), KeyValue(key='status', value=str(status)),
               KeyValue(key='vbat_mV', value=str(int((self.v or 0.0) * 1000)))]
         for k, w in enumerate(WHEELS):
-            kv.append(KeyValue(key=f'{w}.flags', value=str(AX_HOMED | (AX_FAULT if self.diag[k] else 0))))
-            kv.append(KeyValue(key=f'{w}.effort_raw', value=f'{self.i[k] * 1000.0:.1f}'))
+            kv.append(KeyValue(key=f'{w}.flags', value=str(flags[k])))
+            kv.append(KeyValue(key=f'{w}.effort_raw', value=f'{math.copysign(b.cs[k], self.i[k]) * 1000.0:.1f}'))
         st.values = kv
         self.pub.publish(st)
 
