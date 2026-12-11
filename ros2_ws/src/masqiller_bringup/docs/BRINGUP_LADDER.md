@@ -153,7 +153,7 @@ Check, per sensor (same topics and frames as the sim):
 | `/camera/image_raw`, `/camera/camera_info` | 30 Hz | camera_optical_frame | image upright; floor 0.7 m ahead at the image bottom |
 | `/camera/depth/image_raw` | 30 Hz | camera_optical_frame | 32FC1 metres like the sim; floor plane level after TF (camera pitch M6) |
 | `/camera/points` | 30 Hz | camera_optical_frame | overlaps `/lidar/points` on walls within 2 cm |
-| `/imu/data` | 100 Hz | imu_link | at rest: accel z +9.81, roll/pitch ~0; tilt the robot nose-down: pitch positive |
+| `/imu/data` | 100 Hz | imu_link | at rest roll/pitch ~0; tilt the robot nose-down: pitch positive. BNO055: its linear_acceleration has gravity REMOVED (~0 at rest), the raw accel is `/imu/data_raw` (z +9.81 at rest) |
 | `/tof/*_cliff` | ~40 Hz | tof_*_cliff_link | 0.219 m on flat floor at lift 0, 0.311 m at lift 80 mm |
 | `/tof/*_obstacle` | ~30 Hz | tof_*_obstacle_link | note the floor reading (SENSOR_MOUNTS P3) |
 | `/odom` | 50 Hz | odom -> base_footprint | |
@@ -165,6 +165,31 @@ ros2 run tf2_tools view_frames      # one tree: odom -> base_footprint -> base_l
 
 Then convert the L2 cloud to `/scan` the same way as in sim (pointcloud_to_laserscan, Stage B2) and check it in
 RViz against the room.
+
+### 3.1 Calibration files (masqiller_calibration, docs/CALIBRATION.md)
+
+`calib_merge.py` writes three files. Pass them to the bring-up:
+
+```bash
+export MASQILLER_CALIBRATION=~/calib/<date>/out/masqiller_calibration.yaml        # URDF joint overrides
+export MASQILLER_CALIBRATION_PARAMS=~/calib/<date>/out/calibration_params.yaml    # imu_complementary acc_bias
+ros2 launch masqiller_bringup bringup.launch.py sim:=false \
+    calibration_params:=~/calib/<date>/out/calibration_params.yaml \
+    hardware_params:=~/calib/<date>/out/hardware_calibrated.yaml imu_filter:=true
+```
+
+* `calibration_params:=` goes to swerve_driver and swerve_odometry. With `imu_filter:=true` it also goes to
+  `imu_complementary`, which publishes `/imu/data_filtered`.
+* The filter's `acc_bias` is the accelerometer offset of the attitude IMU. It comes from `calib_imu_level.py`
+  (CALIBRATION.md section 1c, two headings 180 deg apart on one spot) via `calib_merge.py --imu-level`. Without it, the
+  offset reads as several degrees of tilt on level ground.
+* With the BNO055 the filter reads `/imu/data_raw`, because the fused `/imu/data` has no gravity in its
+  linear_acceleration. `imu_filter_topic:=` overrides this.
+* `MASQILLER_CALIBRATION_PARAMS` covers an `imu_complementary` started any other way. It is ignored when
+  `use_sim_time` is set.
+* The filter logs the source of its `acc_bias` at start.
+* The consumers use the filter output only with `attitude_source:=filtered` (or `MASQILLER_ATTITUDE_SOURCE=filtered`).
+  Otherwise they read the BNO055 on-chip orientation on `/imu/data`.
 
 ## 4. Map the room with SLAM (Phase 5), at low speed
 

@@ -24,13 +24,48 @@ level ground a zero-g offset is indistinguishable from tilt (roll ~ b_y/g, pitch
 uncalibrated BMI055 (+-70 mg) reads several degrees of phantom tilt: loc dev2 drew (-0.502, -0.847, -0.041) m/s^2
 -> roll -4.96 / pitch +2.93 deg measured on flat ground. Real robot: the one-time level / two-heading calibration
 value (or the chip's fast offset compensation); sim: spawn_masqiller imu_accel_cal:=true passes the drawn offset.
+Real robot source of acc_bias (first that applies, logged at start): (1) the acc_bias parameter when non-zero (launch,
+--params-file, e.g. masqiller_bringup bringup.launch.py imu_filter:=true calibration_params:=<file>); (2) the
+imu_complementary block of calibration_params_file (parameter, default '' = env MASQILLER_CALIBRATION_PARAMS, which
+is ignored with use_sim_time so a sim never picks up a robot file; 'none' = off): calibration_params.yaml from
+masqiller_calibration calib_imu_level.py -> calib_merge.py --imu-level; (3) none (zero). With the env var unset and
+no calibration_params_file the node behaves exactly as before (sim passes acc_bias explicitly).
 """
 import math
+import os
+
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Imu
 
 G = 9.80665
+CAL_ENV = 'MASQILLER_CALIBRATION_PARAMS'
+
+
+def acc_bias_from_params_file(path, names=('imu_complementary',)):
+    """acc_bias of the first of `names` (node name, fully qualified or not, or /**) in a ROS params file
+    (calib_merge.py calibration_params.yaml) -> (list of 3 floats | None, reason)."""
+    import yaml
+    try:
+        with open(os.path.expanduser(path)) as f:
+            data = yaml.safe_load(f) or {}
+    except (OSError, yaml.YAMLError) as e:
+        return None, f'cannot read {path}: {e}'
+    keys = []
+    for n in names:
+        keys += [n, n.lstrip('/'), '/' + n.lstrip('/')]
+    for k in keys + ['/**']:
+        blk = data.get(k) if isinstance(data, dict) else None
+        if isinstance(blk, dict) and isinstance(blk.get('ros__parameters'), dict) and \
+                'acc_bias' in blk['ros__parameters']:
+            try:
+                ab = [float(v) for v in blk['ros__parameters']['acc_bias']]
+            except (TypeError, ValueError):
+                return None, f'{path}: {k}.acc_bias is not a list of numbers'
+            if len(ab) != 3 or not all(math.isfinite(v) for v in ab):
+                return None, f'{path}: {k}.acc_bias must be 3 finite numbers'
+            return ab, f'{path} [{k}]'
+    return None, f'{path} has no imu_complementary acc_bias (calib_merge.py --imu-level)'
 
 
 def quat_from_rpy(r, p, y):
@@ -55,6 +90,7 @@ class Comp(Node):
         self.comp_max = self.declare_parameter('accel_comp_max', 1.5).value       # m/s^2
         ab = [float(v) for v in (self.declare_parameter('acc_bias', [0.0, 0.0, 0.0]).value or [])]
         self.ab = ab if len(ab) == 3 else [0.0, 0.0, 0.0]
+        self.ab_source = self._load_acc_bias()
         self.a_body = [0.0, 0.0]
         self.t_ab = None
         self.v_prev = None
@@ -68,6 +104,36 @@ class Comp(Node):
         self.t0 = None
         self.b = [0.0, 0.0, 0.0]
         self.acc = [0.0, 0.0, 0.0, 0]
+
+    def _load_acc_bias(self):
+        """acc_bias parameter (non-zero) > calibration_params_file / env MASQILLER_CALIBRATION_PARAMS > none"""
+        log = self.get_logger()
+        cal = str(self.declare_parameter('calibration_params_file', '').value or '').strip()
+        env = os.environ.get(CAL_ENV, '').strip()
+        if not cal and env:
+            if self.get_parameter('use_sim_time').value:
+                log.info(f'{CAL_ENV}={env} ignored (use_sim_time: the sim passes acc_bias itself)')
+            else:
+                cal = env
+        if cal.lower() == 'none':
+            cal = ''
+        fmt = '[' + ' '.join(f'{v:+.4f}' for v in self.ab) + '] m/s2'
+        if any(self.ab):
+            if cal:
+                log.info(f'acc_bias {fmt} from the parameter; {cal} not used (the parameter wins)')
+            else:
+                log.info(f'acc_bias {fmt} from the parameter')
+            return 'parameter'
+        if cal:
+            ab, why = acc_bias_from_params_file(cal, (self.get_fully_qualified_name(), self.get_name()))
+            if ab is not None:
+                self.ab = ab
+                log.info('acc_bias [' + ' '.join(f'{v:+.4f}' for v in ab) + f'] m/s2 from {why}')
+                return 'file'
+            log.warning(f'acc_bias NOT loaded: {why}; running without accelerometer offset (phantom tilt ~ b/g)')
+            return 'none'
+        log.info('acc_bias: none (no parameter, no calibration_params_file / ' + CAL_ENV + ')')
+        return 'none'
 
     def on_odom(self, m):
         """body-frame acceleration of base_footprint from the wheel twist (imu_link is mounted rpy 0)"""

@@ -103,6 +103,13 @@ def real(context):
                 parameters=[shared] + calp + [{'publish_tf': arg('odom_tf') == 'true'}])
     leveler = [Node(package='masqiller_description', executable='corner_leveler.py', output='screen',
                     parameters=[shared])] if arg('leveler') == 'true' else []
+    # opt-in: complementary attitude filter -> /imu/data_filtered (attitude_source:=filtered consumers). It needs an
+    # accelerometer WITH gravity: the BNO055 driver's fused /imu/data carries the gravity-removed LIA vector, so read
+    # /imu/data_raw there. acc_bias: calibration_params (calib_merge.py --imu-level) or env MASQILLER_CALIBRATION_PARAMS
+    filt_in = arg('imu_filter_topic') or ('/imu/data_raw' if arg('imu_driver') == 'bno055' else '/imu/data')
+    imu_filt = [Node(package='swerve_sim_env', executable='imu_complementary.py', name='imu_complementary',
+                     output='screen', parameters=[no_sim_time, {'in_topic': filt_in}] + calp)] \
+        if arg('imu_filter') == 'true' else []
     sensors = [IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(BRINGUP, 'launch', 'sensors', 'sensors.launch.py')),
         launch_arguments={k: arg(k) for k in ('lidar', 'camera', 'imu', 'imu_driver', 'tof')}.items())] \
@@ -112,7 +119,7 @@ def real(context):
     return [LogInfo(msg=f'[masqiller_bringup] {mode}; controllers {names}; URDF -> {OUT}/masqiller_real.urdf'),
             rsp, cm, jsb,
             RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=[others] + nodes + leveler))] \
-        + sensors + safety
+        + sensors + safety + imu_filt
 
 
 def generate_launch_description():
@@ -150,7 +157,15 @@ def generate_launch_description():
         DeclareLaunchArgument('hardware_params', default_value=os.path.join(BRINGUP, 'config', 'hardware.yaml')),
         DeclareLaunchArgument('calibration_params', default_value='',
                               description='sim:=false: calibration_params.yaml from masqiller_calibration calib_merge.py '
-                                          '(swerve_driver / swerve_odometry); URDF overrides: export MASQILLER_CALIBRATION'),
+                                          '(swerve_driver / swerve_odometry; imu_complementary with imu_filter:=true); '
+                                          'URDF overrides: export MASQILLER_CALIBRATION'),
+        DeclareLaunchArgument('imu_filter', default_value='false',
+                              description='sim:=false: start imu_complementary.py (swerve_sim_env) -> /imu/data_filtered '
+                                          '(attitude_source:=filtered); acc_bias from calibration_params '
+                                          '(calib_merge.py --imu-level) or env MASQILLER_CALIBRATION_PARAMS'),
+        DeclareLaunchArgument('imu_filter_topic', default_value='',
+                              description='imu_filter input; empty = /imu/data_raw with imu_driver:=bno055 (its '
+                                          '/imu/data has gravity removed), else /imu/data'),
         DeclareLaunchArgument('keep_controller_types', default_value='false',
                               description='true: load the yaml types verbatim (needs position_/velocity_controllers)'),
         GroupAction([spawn], condition=IfCondition(sim)),

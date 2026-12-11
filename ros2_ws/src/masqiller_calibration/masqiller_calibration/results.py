@@ -5,6 +5,7 @@ them into the files the robot consumes:
   masqiller_calibration.yaml  -> URDF overrides: xacro masqiller.urdf.xacro calibration:=<file> (or env MASQILLER_CALIBRATION)
                                  joints: {<joint>: {xyz, rpy}}, wheel_radius (sim contact radius = measured effective radius)
   calibration_params.yaml     -> ROS parameters: imu_fusion (gyro_bias, acc_bias, acc_scale, mount_rpy, lever_arms),
+                                 imu_complementary (acc_bias of the attitude IMU, calib_imu_level.py),
                                  swerve_driver / swerve_odometry (wheel_radius, wheel_radii)
   hardware_calibrated.yaml    -> copy of masqiller_bringup/config/hardware.yaml with wheel scale, per-joint steer
                                  offsets and width-belt scale / offset replaced
