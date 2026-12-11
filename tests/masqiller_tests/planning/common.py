@@ -7,7 +7,8 @@ import subprocess
 import time
 
 DOM = os.environ.get('ROS_DOMAIN_ID', '')
-assert DOM == '88', f'ROS_DOMAIN_ID {DOM} != 88'
+PD = os.environ.get('PLAN_DOMAIN', '88')   # 12 Dec (rt gates): harness.sh PLAN_DOMAIN campaigns (DOMAINS.md); unset = 88 as before
+assert DOM == PD, f'ROS_DOMAIN_ID {DOM} != {PD}'
 assert os.environ.get('GZ_PARTITION', '').startswith('plan'), 'GZ_PARTITION must start with plan'
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.path.join(HERE, 'logs')

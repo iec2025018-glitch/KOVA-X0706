@@ -2209,3 +2209,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Lane 3 (agent, domain 43/plan3): new Nav2 gates on RoboTerrain Maze / Inspection / Island, ideal + real motor (the open question; started now because the user asked for parallel work).
 - Supporting change: planning/harness.sh takes PLAN_DOMAIN (default 88, unchanged behaviour), so planning campaigns can run in parallel without sharing a ROS domain. Atomic replace; backup results/planning_harness.sh.pre_plandomain; DOMAINS.md updated (39, 43).
 - Checked: planner gtests 14 pass + 1 skip (needs RUBICON_GRAD; covered by the offline script, 10/10 legs planned); critic gtests 10/10 incl. the slow-segment test (README said 11; corrected).
+
+## 03:55 (12 Dec) — lane 4: real-robot /imu/data accelerometer-offset calibration (deferred item, code only)
+- Found: the real robot's /imu/data unit (BNO055 / ESP32) has no accel-offset calibration and no route to imu_complementary. masqiller_calibration only covers the BMI088 plate (units a/b/c → imu_fusion). An uncalibrated offset of ±70 mg reads as up to ~5° phantom tilt, which feeds the stability guard and the leveller.
+- Agent (no sims): calib_imu_level.py (two-heading static method; ground tilt cancels), calib_merge --imu-level → calibration_params.yaml imu_complementary.acc_bias, imu_complementary reads it on the real robot (sim unchanged), unit tests, CALIBRATION.md.
+- DEFERRED.md: planner + critic/BackUp items marked DONE.
+- RL: the user said leave RL for now.
+- fastsim (RL fast simulator) now synced to GitHub. It was missing from the sync; a backup copy of the sync script containing the secret-scan pattern is kept local, in bundle/.

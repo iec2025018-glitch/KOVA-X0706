@@ -1,0 +1,1 @@
+03:54:12 run_rt smoke_rt_maze_ideal world maze (maze) spawn -2.0 0.0 0.25 1.5708 domain 43/plan3 MODE=maze NAV_ARGS= LAUNCH_EXTRA=cascade:=stages odom_tf:=false stability_guard:=true GOALS=-2.5,4.5;-7.5,7.5
