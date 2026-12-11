@@ -8,6 +8,9 @@
   masqiller planner (12 Dec 2026): Nav2 Lyrical navigate_to_pose_w_replanning_and_recovery.xml (the base / ideal BT)
   with IsGoalNearby proximity_threshold 4.0 -> 0.5 m, used only by terrain_motor_ideal_planner.yaml: the
   SlopeLatticePlanner replans at 1 Hz on the growing elevation memory instead of keeping the first plan of a < 4 m leg.
+  12 Dec follow-up (FOLLOWUP_12DEC.md): GOAL_OCCUPIED (206) gets ONE planner recovery (clear the global costmap, plan
+  again) as in bt_nav_to_pose_failfast_replan.xml (ideal p5 goal 9 and b4 goal 2 aborted 206 after 3-8 s; the
+  one traced case, p4trace goal 2, was a transient /scan mark of the hillside while the robot rolled 8 deg).
 -->
 <root BTCPP_format="4" main_tree_to_execute="NavigateToPoseWReplanningAndRecovery">
   <BehaviorTree ID="NavigateToPoseWReplanningAndRecovery">
@@ -32,7 +35,10 @@
               <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}" error_msg="{compute_path_error_msg}"/>
             </Fallback>
             <Sequence>
-              <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+              <Fallback>
+                <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+                <AreErrorCodesPresent error_code="{compute_path_error_code}" error_codes_to_check="206"/>
+              </Fallback>
               <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
             </Sequence>
           </RecoveryNode>
