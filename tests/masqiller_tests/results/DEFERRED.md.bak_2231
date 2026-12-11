@@ -1,0 +1,30 @@
+# Deferred items: skipped for now with the user's OK (11 Dec 2026), to revisit later
+
+Remind the user of this list at the end of group 3 and before RL starts. Also remind them whenever a test result looks affected by one of these items.
+
+| # | Skipped item | Why skipped | Could cause a problem if… | Revisit when |
+|---|---|---|---|---|
+| 1 | Spring-load patch part 1: soil_contact.py load correction | Part 3, the explicit-spring model fix applied after group 3, removes the error at its source, so part 1 becomes redundant | Part 3 fails validation. Until then, the spring-derived wheel load in the soil runs reads 17–35 % high, which makes soil A–C drawbar pull and sinkage-vs-load figures biased | After part 3 is validated; soil A–C re-run then |
+| 2 | Spring-load patch part 2: corner_leveler.py `sim_spring_beta` | Same as 1 | Part 3 fails. The leveler's load mode then sees ~17–35 % extra load in sim; the real robot is unaffected | Same as 1 |
+| 3 | 16 of the 22 Gazebo RTF profiling runs (full list: masqiller_tests/rtf_opt/listX_full.txt) | RL trains in fastsim, not Gazebo; only the Yosemite world-fix decision needs RTF numbers | Gazebo validation runs are too slow later, or we want per-sensor cost to pick sensor rates | If any later campaign is limited by sim speed |
+| 4 | Yosemite meadow Nav2 route (gate_yosemite_gentle) re-runs | Fails because the depth camera sees tall grass and cattails as obstacles; needs vegetation-aware perception (a traversable-grass class) | **Real world:** the robot may refuse to cross tall-grass areas (it boxes itself in) | When perception work starts (vegetation class) |
+| 5 | Yosemite steep route (gate_yosemite1) re-runs | Slopes of 10–38° are beyond the JGB37-520 (hold limit ~4–8.5° depending on η) | Missions that assume steep climbs; the motor-aware slope limit will now plan around them | Only if the drivetrain changes (user's decision) |
+| 6 | `ekf_time_align` option in terrain_proprioception.py (off by default, code kept) | Harmless dead code | Nothing expected | Code cleanup |
+| 7 | All Gazebo sim-speed runs: the 6 left in rtf_opt/listX.txt, the 9 rtf_*/var_* runs in yospen/queue2_full.txt, and the 2nd debug run | Only decides the Yosemite world speed-up; RL uses fastsim. The runs took the whole machine for up to ~4 h | Yosemite stays at RTF ~0.06 (7475 trunk collision shapes): any later Yosemite campaign is very slow | Before any new Yosemite campaign |
+| 8 | Gravity-feedforward slope run (masqiller_tests/slope_gff_full.sh; slope_gff.sh is now a stub) | The gravity-feedforward decision was already deferred | Holding on slopes in sim is slightly pessimistic without it | With the gravity-feedforward decision |
+| 9 | 3 of the 4 Gazebo sysid runs (susp_grip k120/k080, motor slope bench_fit) | In sim it only recovers the values we typed in; the tooling check (sysid_truth) passed, 38/38 within 2σ | Nothing until bench data exists | When the user's bench motor data arrives |
+| 10 | Calibration: 3 steer-zero rows off by 0.4–0.6° (tolerance 0.3°) | The remainder comes from the sim's rigid Coulomb wheel contact (no slip compliance). Fixing it means changing wheel contact in masqiller_gazebo.xacro for every sim. The solver's rolling model suits real compliant tyres. My decision: don't change the contact model mid-campaign | The sim steer-zero numbers stay 0.5° off. On the real robot the solver should do better. Confirm on hardware | First real-robot calibration; or if a wheel-contact compliance model is added |
+| 11 | Calibration: lidar z −6.2 mm (tolerance 5 mm) | The gz gpu_lidar scan has a ~0.1° downward cone that the tilt states can't identify well | Lidar height estimate ~6 mm low in sim | Real robot: tape-measure the scan-plane height once and set it directly |
+
+Also noted for later, not blocking:
+- `analyze.py` reports the wrong homing figure for C_closed3.
+- Elevation scoring does not score slopes or ditch floors as objects.
+- The gravity-feedforward decision.
+
+## User actions, OK to do later (user asked 11 Dec)
+| Action | Blocks the sim campaign? | What waits on it |
+|---|---|---|
+| Motor efficiency bench test (sysid/PROCEDURES.md §1, templates in sysid/templates/) | No. Results are reported as a band, η 0.297–0.6 | The real slope limit (2.9° vs 6.7° hold); which Nav2 slope overlay to use; RL motor parameters (otherwise train across the band) |
+| Teensy toolchain (BRINGUP.md §2) | No | The first firmware compile (catches build errors early); everything on real hardware |
+| Real LiPo capacity | No: best case 5000 mAh is used | Run-time / battery-sag accuracy |
+| Revoke the pasted GitHub token, change the password | No | Security |
