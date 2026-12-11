@@ -5,16 +5,21 @@
   ros2 launch masqiller_navigation nav.launch.py sim:=true localization:=true   # also EKF + /scan + ToF
   terrain:=true (default)   elevation_mapper.py (D435i) + footprint_publisher.py (terrain.launch.py)
   lidar:=l2|2d              l2: /scan from /lidar/points (cloud_to_scan); 2d: RPLIDAR /scan used directly
+  motor_variant:=<variant>  opt-in: merge config/terrain_motor_<variant>.yaml (motor-limited slope / uphill limits of
+                            the terrain_layer, from the drive-motor model) over params_file. '' (default) = unchanged.
 
 Command chain: controller_server -> cmd_vel_nav -> velocity_smoother -> cmd_vel_smoothed -> collision_monitor
 -> /cmd_vel (geometry_msgs/Twist) -> swerve_driver. Not started (not needed now): route, docking,
 following, waypoint follower, smoother servers.
 """
 import os
+import tempfile
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, SetEnvironmentVariable
+from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction,
+                            SetEnvironmentVariable)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer
@@ -34,11 +39,46 @@ def default_lidar():
         return v
     return 'l2' if os.environ.get('MASQILLER_SENSOR_MOUNT', 'v2') == 'v1' else '2d'
 
+def _merge(base, over):
+    for k, v in over.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _merge(base[k], v)
+        else:
+            base[k] = v
+    return base
+
+
+def motor_overlay(params_file, variant, share):
+    """motor_variant:=<v> -> params_file with config/terrain_motor_<v>.yaml deep-merged over it, written to a temp
+    file. The overlays are generated from the motor model (swerve_metrics/masqiller_tests/planning/slope_limits/
+    motor_slope_limits.py --write) and only lower the terrain_layer slope / uphill limits."""
+    name = f'terrain_motor_{variant}.yaml'
+    cfg = os.path.join(share, 'config')
+    # installed copy, else the source config dir (symlink install: a new file shows up in share/ only after colcon build)
+    cands = [os.path.join(cfg, name),
+             os.path.join(os.path.dirname(os.path.realpath(os.path.join(cfg, 'nav2_params.yaml'))), name)]
+    path = next((p for p in cands if os.path.isfile(p)), None)
+    if path is None:
+        raise RuntimeError(f'motor_variant:={variant}: no {name} in {cands} (generate it with motor_slope_limits.py)')
+    with open(params_file) as f:
+        base = yaml.safe_load(f)
+    with open(path) as f:
+        _merge(base, yaml.safe_load(f))
+    fd, out = tempfile.mkstemp(prefix=f'nav2_params_{variant}_', suffix='.yaml')
+    with os.fdopen(fd, 'w') as f:
+        yaml.safe_dump(base, f, sort_keys=False)
+    return out, path
+
+
 def setup(context):
     arg = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     share = get_package_share_directory(PKG)
     sim = arg('sim') == 'true'
-    params = ParameterFile(RewrittenYaml(source_file=arg('params_file'), root_key='',
+    params_file, pre = arg('params_file'), []
+    if arg('motor_variant'):
+        params_file, ov = motor_overlay(params_file, arg('motor_variant'), share)
+        pre.append(LogInfo(msg=f'nav.launch: motor_variant {arg("motor_variant")}: {ov} merged -> {params_file}'))
+    params = ParameterFile(RewrittenYaml(source_file=params_file, root_key='',
                                          param_rewrites={'use_sim_time': str(sim)}, convert_types=True),
                            allow_substs=True)
     common = [params, {'use_sim_time': sim}]
@@ -57,7 +97,7 @@ def setup(context):
                        parameters=[{'use_sim_time': sim, 'autostart': True, 'node_names': LIFECYCLE,
                                     'bond_timeout': 10.0}]),
     ]
-    out = [SetEnvironmentVariable('RCUTILS_LOGGING_BUFFERED_STREAM', '1'),
+    out = pre + [SetEnvironmentVariable('RCUTILS_LOGGING_BUFFERED_STREAM', '1'),
            ComposableNodeContainer(name='nav2_container', namespace='', package='rclcpp_components',
                                    executable='component_container_isolated', output='screen',
                                    composable_node_descriptions=nodes,
@@ -97,6 +137,9 @@ def generate_launch_description():
                               description='dynamic footprint from the width joints (footprint_publisher.py)'),
         DeclareLaunchArgument('lidar', default_value=default_lidar(),
                               description='l2: /scan from the 3D cloud; 2d: RPLIDAR A1M8 publishes /scan itself'),
+        DeclareLaunchArgument('motor_variant', default_value='',
+                              description="drive motor variant: merge config/terrain_motor_<variant>.yaml "
+                                          "(motor-limited slope limits) over params_file; '' = off"),
         OpaqueFunction(function=setup),
     ])
 

@@ -1656,3 +1656,21 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **Correction:** I told you the Yosemite road gates were still queued. They had already **finished at 11:23 and 11:48**; I missed them.
   - **Both passed 7/7 goals** (ideal motor and JGB37-520 η0.297), about 15.8 s per goal, stability margin ≥ 33.7°.
   - Final position error averages 0.17–0.18 m (none within 10 cm). This tracks the EKF drift found in the localisation review; that fix is being prepared.
+
+## 11 Dec 13:07 — Housekeeping agent done (verified: chain3 queued, scripts compile)
+- **Regression:**
+  - Lint fix in yosgate_probe/probe.py (keep-alive thread for /cmd_vel).
+  - **Scoped baseline accept:**
+    - updated 3 wind and 2 slope v_end checks;
+    - added 7 repeatable NEW checks (step75 ×2, settle tilt/z, sink ×3);
+    - added the yos.rtf_* checks and server memory as info-only, so they never fail.
+  - Re-judging the quick2 logs gives 228 PASS / 1 FAIL; the FAIL is the lint error, which is fixed in code.
+- **LB tilt:** `tilt_results_final.json` holds 10/10 cases.
+- **LB drive:**
+  - The 5 missing runs were lost to the run's 7200 s timeout.
+  - side_narrow tipping was a **harness bug**: the robot was dropped level onto the slope, and the modules were left at ±90° after the width change. Fixed in `lb_drive_test.py`: placement at the slope angle, module re-align, a placed check.
+  - `chain3.sh` re-runs 11 cases (queued).
+- **Finding (to tune later):** on rocks, load balancing makes things worse. Rear lifts end at 44 mm, mean pitch is 3.0° vs 1.1°, and there are 8 lift reversals. Stability margin falls from 33.5° to 26.9° and load spread rises from 11.4 to 15.7 N.
+  - Likely cause: the load loop chases short rock-contact load spikes.
+  - This goes on the controller-tuning list (load filter/deadband, speed-scheduled gains), not a blocker.
+- **Wrapper exit codes** fixed in 4 scripts. loc/chain_rerun3.sh is still running, so it is not touched yet.

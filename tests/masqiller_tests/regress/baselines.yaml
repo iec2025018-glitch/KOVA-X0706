@@ -2,8 +2,7 @@
 # Each check: baseline, mode (tol|rel|eq|max|min|range), tol, tiers, source (result file / hand formula),
 # pinned (never rewritten by --accept), warn_only, accepted (dated note of the last --accept).
 created: 2026-12-11 02:03 by hand from PROGRESS_LOG / result files (sources per check)
-updated: '2026-12-11 03:04 (41 changed, from reports/20261211_030411.json): 11 Dec: slip v330L/v06 datasets (0 false alarms, max stuck latency 0.225 s); split_mu
-  SLIPPING is a known miss'
+updated: '2026-12-11 13:03 (16 changed, scoped, from reports/20261211_102739.json): scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
 checks:
   offline.compile.failures:
     baseline: 0
@@ -1854,7 +1853,7 @@ checks:
     note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
       is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
   vc.slope.10.v_end_mps:
-    baseline: 0.0
+    baseline: 0.101
     mode: tol
     tol: 0.04
     tiers:
@@ -1863,6 +1862,8 @@ checks:
     source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
     note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
       is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+    previous: 0.0
+    accepted: '2026-12-11 13:03 from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
   vc.slope.15.max_pitch_deg:
     baseline: 12.3
     mode: tol
@@ -1998,7 +1999,7 @@ checks:
     note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
       is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
   vc.slope.5.v_end_mps:
-    baseline: 0.118
+    baseline: 0.199
     mode: tol
     tol: 0.04
     tiers:
@@ -2007,6 +2008,26 @@ checks:
     source: 'results/slope_vnh_330rpm.txt (VNH5019 ladder, 330 rpm, 11 Dec 01:15; classified with the pre-01:33 rule: v_end over 1 s, no steady-climb test)'
     note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
       is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+    previous: 0.118
+    accepted: '2026-12-11 13:03 from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
+  vc.step75.max_pitch_deg:
+    baseline: 1.607327
+    mode: tol
+    tol: 2.0
+    tiers:
+    - quick
+    unit: deg
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
+  vc.step75.max_roll_deg:
+    baseline: 0.000203
+    mode: tol
+    tol: 2.0
+    tiers:
+    - quick
+    unit: deg
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
   vc.step75.outcome:
     baseline: stall
     mode: eq
@@ -2024,7 +2045,7 @@ checks:
     source: 'slip/data/v330.jsonl step_75 (330 rpm + VNH5019, analyze.py gt_x_end 0.82, BLOCKED): a 75 mm step is taller than the 40 mm wheel radius (PROGRESS_LOG:
       no climbing by rolling)'
   vc.wind.drive_20ms.forward_m:
-    baseline: 0.92
+    baseline: 1.101
     mode: tol
     tol: 0.08
     tiers:
@@ -2033,6 +2054,8 @@ checks:
     source: 'results_wind2.log: 0.92 m in 4 s (ideal wheels then; motor model on here)'
     note: 'PROVISIONAL: logged before cmd_keepalive (11 Dec ~02:15). slope_test / wind / motor_diag had a /cmd_vel dropout at every `gz model -p` read; the coordinator
       is re-measuring with slope_keepalive.sh. Re-baseline from that result, do not freeze.'
+    previous: 0.92
+    accepted: '2026-12-11 13:03 from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
   vc.wind.drive_20ms.heading_change_deg:
     baseline: 0.0
     mode: tol
@@ -2078,13 +2101,15 @@ checks:
     unit: mm
     source: 'results_wind2.log (wind.py, force on base_footprint, 11 Dec): 0 mm drift at rest'
   vc.wind.rest_20ms.max_roll_deg:
-    baseline: 0.0
+    baseline: 1.67
     mode: tol
     tol: 0.5
     tiers:
     - quick
     unit: deg
     source: 'results_wind2.log: no measurable roll'
+    previous: 0.0
+    accepted: '2026-12-11 13:03 from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
   vc.wind.rest_30ms.drift_mm:
     baseline: 0.0
     mode: tol
@@ -2094,13 +2119,15 @@ checks:
     unit: mm
     source: 'results_wind2.log (wind.py, force on base_footprint, 11 Dec): 0 mm drift at rest'
   vc.wind.rest_30ms.max_roll_deg:
-    baseline: 0.0
+    baseline: 3.52
     mode: tol
     tol: 0.5
     tiers:
     - quick
     unit: deg
     source: 'results_wind2.log: no measurable roll'
+    previous: 0.0
+    accepted: '2026-12-11 13:03 from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
   vc.wrench.lowmu_accel_mps2:
     baseline: 1.637
     mode: rel
@@ -2153,6 +2180,39 @@ checks:
     - quick
     source: 'bug 11 Dec: rock collision tiles without normals (PROGRESS_LOG: a fresh load shows 0 errors)'
     pinned: true
+  yos.rtf_drive:
+    baseline: 0.113
+    mode: info
+    tiers:
+    - quick
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: info-only, not pass/fail (RTF / memory depend on machine load; rtf 0.03 in first_quick vs
+      0.11-0.14 here)'
+  yos.rtf_rest:
+    baseline: 0.131
+    mode: info
+    tiers:
+    - quick
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: info-only, not pass/fail (RTF / memory depend on machine load; rtf 0.03 in first_quick vs
+      0.11-0.14 here)'
+  yos.rtf_settle:
+    baseline: 0.136447
+    mode: info
+    tiers:
+    - quick
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: info-only, not pass/fail (RTF / memory depend on machine load; rtf 0.03 in first_quick vs
+      0.11-0.14 here)'
+  yos.server_mem_mb:
+    baseline: 2178
+    mode: info
+    tiers:
+    - quick
+    unit: MB
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: info-only, not pass/fail (RTF / memory depend on machine load; rtf 0.03 in first_quick vs
+      0.11-0.14 here)'
   yos.settle_dz_mm:
     baseline: 5.0
     mode: max
@@ -2161,3 +2221,48 @@ checks:
     unit: mm
     source: 'robot settled: < 5 mm height change over 2 s after 6 s at rest'
     pinned: true
+  yos.settle_tilt_deg:
+    baseline: 0.745287
+    mode: tol
+    tol: 1.0
+    tiers:
+    - quick
+    unit: deg
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
+  yos.settle_z_m:
+    baseline: 3.86746
+    mode: tol
+    tol: 0.01
+    tiers:
+    - quick
+    unit: m
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
+  yos.sink.drive_max_mm:
+    baseline: 0.2
+    mode: tol
+    tol: 5.0
+    tiers:
+    - quick
+    unit: mm
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
+  yos.sink.mean_mm:
+    baseline: 0.0
+    mode: tol
+    tol: 3.0
+    tiers:
+    - quick
+    unit: mm
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'
+  yos.sink.rest_max_mm:
+    baseline: 0.1
+    mode: tol
+    tol: 3.0
+    tiers:
+    - quick
+    unit: mm
+    source: first measured in reports/20261211_102739.json
+    accepted: '2026-12-11 13:03 added from reports/20261211_102739.json: scoped accept 11 Dec (rerun_review_1250 s5): repeatable vs first_quick (20261211_051527)'

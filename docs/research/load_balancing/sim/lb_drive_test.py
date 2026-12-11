@@ -13,6 +13,16 @@ Cases (env CASES, default all; env CONFIGS default off,level,lb):
   rocks          C9 rock garden: rest 5 s, vx 0.10 for 40 s, stop 5 s; load spread, min load, roll/pitch, oscillation.
 Wheel load = spring k (s - s_ref) (A7 calibration; saturates at the bump stop, 54.9 N) and, as a cross-check, the lift
 screw force from the joint effort + the 2.17 kg below the screw. Prints REPORT lines; json to OUT.
+Env RUNS (optional): explicit comma list of case|config pairs, run in that order instead of CASES x CONFIGS.
+
+11 Dec side-placement fix (same bug as reconfig_bt/probe.py probe1, fixed there for probe3): side_15/20_narrow tipped
+at rest (roll 105-180 deg) in every config, including leveller off, although the static model gives a 27.7 deg tip
+angle for the 236 mm track. Two harness causes: (1) the C2 START pose is a LEVEL drop from z = hmid + 0.238 tan(a) +
+0.12 (sized for the home track; downhill wheels fall ~0.2 m), and (2) after a width change the driver's width
+feed-forward leaves the modules at +-90 deg (held at zero speed), so the wheels roll freely downhill. Now: modules are
+re-aligned to 0 deg after the width change, side / trac_side15 are placed ON the board (roll = slope, base_footprint on
+the contact plane + 10 mm), and a placement check after the settle is stored as `placed` (roll within 5 deg of the
+slope, |dy| < 0.10 m). side_*_mid rows from before this fix used the old level drop.
 """
 import json, math, os, re, subprocess, threading, time
 import rclpy
@@ -36,6 +46,7 @@ CONFIGS = os.environ.get('CONFIGS', 'off,level,lb').split(',')
 CASES = os.environ.get('CASES', 'side_15_narrow,side_20_narrow,side_15_mid,side_20_mid,up_5,up_10,pit,rocks').split(',')
 SIDE = {15: (17.5, 0.342), 20: (20.0, 0.415), 10: (15.0, 0.268)}
 UP = {5: 2.5, 10: 5.0}
+BOARD_W = 1.22                                     # C2 board width (validation_courses generator)
 WID = {'narrow': -0.12, 'mid': 0.0, 'wide': 0.108}
 
 rclpy.init()
@@ -75,10 +86,28 @@ def spin(sec, fn=None, vx=None):
             fn()
 
 
-def set_pose(x, y, z):
+def set_pose(x, y, z, roll=0.0):
+    """teleport; roll (rad, about +x) places the robot on a C2 side slope (the board rises toward +y)"""
     req = Pose(); req.name = 'masqiller'
-    req.position.x, req.position.y, req.position.z = x, y, z; req.orientation.w = 1.0
+    req.position.x, req.position.y, req.position.z = x, y, z
+    req.orientation.w, req.orientation.x = math.cos(roll / 2), math.sin(roll / 2)
     return gz.request(f'/world/{W}/set_pose', req, Pose, Boolean, 3000)[0]
+
+
+def side_place(a_deg, clearance=0.010):
+    """put the robot ON the C2 a-deg board at its midline: roll = slope, base_footprint (lift 0) on the contact plane
+    plus a small clearance. -> (y, roll_rad)"""
+    y0 = SIDE[a_deg][0]; p = math.radians(a_deg)
+    set_pose(0.0, y0, BOARD_W / 2 * math.sin(p) + clearance, p)
+    return y0, p
+
+
+def placement(R, y0, a_deg):
+    """placement check on the first samples after the settle: roll within 5 deg of the slope, on the lane"""
+    q = R[min(len(R) - 1, 10)]
+    ok = abs(q['roll'] - a_deg) < 5.0 and abs(q['y'] - y0) < 0.10
+    print('PLACE', 'ok' if ok else 'FAILED', f"roll {q['roll']:.1f} (slope {a_deg})", f"dy {q['y'] - y0:+.3f}", flush=True)
+    return ok, round(q['roll'], 2), round(q['y'] - y0, 3)
 
 
 def guard_margin(roll, pitch, width, lift_mean):
@@ -170,6 +199,8 @@ def prepare(width):
         if abs(js.get('width_left_joint', (0, 0))[0] - width) < 0.002 and all(abs(js.get(f'{c}_lift_joint', (0,))[0]) < 0.002 for c in C):
             break
     spin(1.0)
+    # the width feed-forward leaves the modules at +-90 deg (held at zero speed): creep 2 mm/s to steer them to 0 deg
+    spin(1.5, vx=0.002); spin(0.5, vx=0.0)
 
 
 def collect(sec, vx, S, every=0.1):
@@ -184,10 +215,11 @@ def run(case, conf):
     tag = f'{case}_{conf}'
     rep = dict(case=case, config=conf)
     if case.startswith('side'):
-        _, a, wn = case.split('_'); a = int(a); y, z = SIDE[a]
-        prepare(WID[wn]); set_pose(0.0, y, z); spin(1.0)
+        _, a, wn = case.split('_'); a = int(a)
+        prepare(WID[wn]); y0, _ = side_place(a); spin(1.0)
         procs = start_leveller(CONF[conf], tag)
         R = []; collect(25.0, 0.0, R); rest = R[-20:]
+        rep['placed'], rep['place_roll_deg'], rep['place_dy_m'] = placement(R, y0, a)
         D = []; collect(12.0, 0.10, D)
         A = []; collect(8.0, 0.0, A)
         rep.update(rest=summary(rest), drive=summary(D), after=summary(A[-20:]), reversals_rest_drive=reversals(R + D + A),
@@ -219,7 +251,7 @@ def run(case, conf):
         if lane == 'flat':
             set_pose(0.0, 0.0, 0.12)
         else:
-            set_pose(0.0, SIDE[15][0], SIDE[15][1])
+            side_place(15)
         spin(1.0)
         params = (CONF[conf] or []) + ['traction_mode:=true', 'traction_hold_s:=1.0'] if conf != 'off' else None
         procs = start_leveller(params, tag)
@@ -255,10 +287,10 @@ while (not js or not pose or n.count_subscribers('/cmd_vel') == 0) and time.time
     rclpy.spin_once(n, timeout_sec=0.05)
 spin(3.0)
 allr = json.load(open(OUT)) if os.path.exists(OUT) else {}
-for c in CASES:
-    for cf in CONFIGS:
-        r = run(c, cf)
-        allr[f'{c}|{cf}'] = r
-        json.dump(allr, open(OUT, 'w'), indent=1)
-        print('REPORT', json.dumps(r), flush=True)
+RUNS = [tuple(x.split('|')) for x in os.environ.get('RUNS', '').split(',') if x] or [(c, cf) for c in CASES for cf in CONFIGS]
+for c, cf in RUNS:
+    r = run(c, cf)
+    allr[f'{c}|{cf}'] = r
+    json.dump(allr, open(OUT, 'w'), indent=1)
+    print('REPORT', json.dumps(r), flush=True)
 print('DONE')
