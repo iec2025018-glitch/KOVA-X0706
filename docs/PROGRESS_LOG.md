@@ -1550,3 +1550,20 @@ dev2: 33.8 m square + figure-8 on asphalt, D435i at 10 Hz. 181 frame pairs and t
 - **T3:** started clean. WARN at 3.47 V/cell, LIMITED at 3.38 V/cell (speed 0.298 → 0.14 m/s = 0.5×, single-scaled), FAULT/battery_stop at 3.30 V/cell, hard stop.
 - **Real-robot takeaway:** with the firmware fix, Teensy-side stops brake in about 0.8–0.9 s / 10–13 cm from 0.3 m/s. A hardware E-stop or DIAG fault coasts about 1.7 s / 26 cm. The Jetson cmd watchdog actively stops in about 0.5 s / 12 cm.
 - **Anomaly:** T4 `wheel_after_trip_rads` = 11.9 rad/s one second after the trip, faster than the 7.5 rad/s drive speed. Suspected passive-mode artifact: filtered (0.3 s) effort used as the load after the wall preload releases. The agent is investigating.
+
+## 11 Dec 12:40 — Slip/stuck detector: false alarms under realistic sensor timing fixed (agent, verified)
+- **Problem.** Replaying with realistic timing (link jitter, late IMU) gave the detector 4–11 false stuck/stall alarms per seed in normal driving, plus 7–12 false slip alarms per seed (v330). Two causes:
+  - wheel speed was derived from position changes at read time, not at sample time;
+  - the observer was aligned with the EKF on receive time.
+- **Fix in `terrain_proprioception.py`.**
+  - Encoder windows and gyro now use the sample timestamps (the IMU header time); hold timers stay on receive time.
+  - New parameter `ekf_time_align`, default false.
+  - The replay passes sample times; 2 new tests.
+- **Result.**
+  - False alarms are 0 in every configuration (ideal, realistic and 2× stress timing, 3 seeds).
+  - Latencies are unchanged or better: stuck max 0.347 s, stall max 0.218 s (realistic).
+  - True-slip detection now equals the no-jitter baseline (it had been inflated).
+- **Tests.** `test_detector.py` 11/11 (re-run by me). The timing-replay tool also shows 0 false alarms.
+- **Firmware requirements:**
+  - the Teensy computes wheel speed itself, as counts over its own window;
+  - IMU messages carry the Teensy sample timestamp in the header.

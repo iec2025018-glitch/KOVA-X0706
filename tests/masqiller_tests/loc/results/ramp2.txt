@@ -3,3 +3,31 @@
 world up after 9s
 controllers active: 6/6
 segment main: stack up=True topics=['/lidar_odom', '/odom', '/odom_slip', '/odometry/e_odom_fimu', '/odometry/e_slip', '/odometry/e_slip_lidar', '/odometry/e_slip_vis', '/odometry/filtered', '/odometry/fused']
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 527, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 502, in main
+    drive_pattern(drv, gt, pat, n.w, speed)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 444, in drive_pattern
+    drv.follow(densify([(gt.get()[1], -6.0), (-6.0, -6.0)]))
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 390, in follow
+    s.pub(direction * v_cmd * max(0.3, math.cos(a)), wz)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/loc/loc_run.py", line 348, in pub
+    s.n.cmd.publish(t)
+    ~~~~~~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+terminate called after throwing an instance of 'pybind11::error_already_set'
+  what():  TypeError: catching classes that do not inherit from BaseException is not allowed
+
+At:
+  /opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py(116): cb_deserialize
+
+cleanup (INT): 609022 609023 609059 609329 609397 609399 609402 609722 609723 609724 609725 609726 609727 610239 610586 610587 610588 610682 610686 610687 610688 610689 610690 610693 610694 610695 610696 610908
+12:22:21 done ramp2 rc=124
