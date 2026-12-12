@@ -2361,3 +2361,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Backups results/*.pre_slip12 (+ slip_odometry.py.slip12_v2).
 - **Harness (me):** nav_test.py VALIDITY now also reports succeeded_valid_gt10 / succeeded_valid_gt25 (successes within 0.10 / 0.25 m by ground truth), so false successes can't hide in a k/10 again. Backup results/nav_test.py.pre_gtvalid.
 - **Open:** VO is wrong in the maze (visual_odometry.py). 2D lidar odometry is unusable outdoors. The driver could publish per-wheel effort/limit flags so stalled wheels are caught without VO. Real-robot check of /odom_slip/info thresholds against D435i noise. Residual 0.3-0.7 m needs SLAM or an absolute reference.
+
+## 13:23 (12 Dec) — small deferred item DONE: guard-state logging in gates
+- nav_test.py: every GOAL line now has guard_not_ok_s (sim seconds with /stability/state != ok) and guard_states (states seen). Backup results/nav_test.py.pre_guardlog.
+- Accounting checked offline with a fake clock (stop 2→5 s + back_out 6→6.5 s = 3.5 s). First live use at the next gate.
+- **No agents running now.** All of today's fix lanes are done: planner, driver flip, motor-aware nav, slip localisation, RT gates.

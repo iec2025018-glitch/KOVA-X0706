@@ -28,7 +28,7 @@ from nav2_msgs.action import NavigateToPose
 from nav2_msgs.msg import CollisionMonitorState
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import PolygonStamped, Twist
-from std_msgs.msg import Float64
+from std_msgs.msg import Float64, String
 from sensor_msgs.msg import PointCloud2
 from rclpy.action import ActionClient
 from rclpy.node import Node
@@ -216,6 +216,9 @@ class T(Node):
         s.margin = None
         s.margin_min = 90.0
         s.create_subscription(Float64, '/stability/margin_deg', s.on_margin, 10)
+        # 12 Dec: stability guard state per goal (sim seconds spent != 'ok', states seen): direct guard evidence
+        s.gstate = None; s.gstate_t = None; s.gnot_ok_s = 0.0; s.gstates = set()
+        s.create_subscription(String, '/stability/state', s.on_gstate, 10)
         s.fp = None
         s.create_subscription(PolygonStamped, '/local_costmap/published_footprint', lambda m: setattr(s, 'fp', m), 5)
         s.pub_w = s.create_publisher(Float64, '/track_width_offset', 10)
@@ -224,6 +227,13 @@ class T(Node):
         # subscriber there would fool the count_subscribers('/cmd_vel') wait in main().
         s.ctrl_t = []
         s.create_subscription(Twist, '/cmd_vel_nav', lambda m: s.ctrl_t.append(s.now()), 100)
+
+    def on_gstate(s, m):
+        t = s.now()
+        if s.gstate is not None and s.gstate != 'ok' and s.gstate_t is not None:
+            s.gnot_ok_s += max(0.0, t - s.gstate_t)
+        s.gstate, s.gstate_t = m.data, t
+        s.gstates.add(m.data)
 
     def on_margin(s, m):
         s.margin = m.data
@@ -375,6 +385,7 @@ def main():
             goal.pose.pose.orientation.w = 1.0           # face +x of the start frame
             n.cm.clear()
             n.margin_min = 90.0
+            n.gnot_ok_s = 0.0; n.gstates = set([n.gstate]) if n.gstate else set(); n.gstate_t = n.now()
             n.cliff.update(msgs=0, with_points=0, max_points=0)
             wheel_min = 9.0
             n.ctrl_t.clear()
@@ -463,6 +474,11 @@ def main():
             rec['final_roll_pitch_deg'] = [round(math.degrees(g['roll']), 1), round(math.degrees(g['pitch']), 1)]
             if n.margin is not None:
                 rec['min_stability_margin_deg'] = round(n.margin_min, 2)
+            if n.gstate is not None:
+                if n.gstate != 'ok' and n.gstate_t is not None:      # close the open interval at goal end
+                    n.gnot_ok_s += max(0.0, n.now() - n.gstate_t); n.gstate_t = n.now()
+                rec['guard_not_ok_s'] = round(n.gnot_ok_s, 1)
+                rec['guard_states'] = sorted(n.gstates)
             ku = keepup_stats(list(n.ctrl_t), ctrl_hz)
             lc = ltail.counts()
             if lc is not None:
