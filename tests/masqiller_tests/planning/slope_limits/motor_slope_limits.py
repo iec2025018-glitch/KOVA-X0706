@@ -233,7 +233,12 @@ HEADING_LOCK = {'wz_std': 0.05, 'wz_max': 0.3, 'GoalAngleCritic': {'threshold_to
 # steady stalls in the run, goals 4-7 aborted 105. A command that keeps its direction for stall_time while the robot
 # stays within 5 cm is recorded; trajectories heading within 35 deg of it from within 0.35 m get stall_cost, so
 # MPPI tries the next best direction after 2 s instead of waiting for the 8 s progress abort.
-MOTOR_STALL_MEMORY = True
+# RESULT (gate_rubicon1_slope2planner_maw2, stall memory on): S9.7 A105 68.0 (0.18 m short) A105 57.1 (0.20 m short)
+# A105 86.6 A105 60.0, stopped after goal 5. Near goals 2 and 3 the last 0.15-0.2 m stalled for real (load 0.3-0.5 N m)
+# and the record then blocked the goal direction; at goal 4 the robot slid backwards (blind, pitch up to 18 deg) down the
+# planner's south-east route and the records then only left downhill directions open (robot ended at (-4.3, -0.1),
+# 0.2 m below goal 3). It does not help this course: OFF. The C++ stays (opt-in, default off).
+MOTOR_STALL_MEMORY = False
 STALL_MEMORY = {'stall_memory': True, 'stall_cmd_topic': '/cmd_vel_nav', 'stall_time': 2.0, 'stall_max_move': 0.05,
                 'stall_cone_deg': 35.0, 'stall_radius': 0.35, 'stall_forget_dist': 1.0, 'stall_ttl': 90.0,
                 'stall_cost': 2000.0}

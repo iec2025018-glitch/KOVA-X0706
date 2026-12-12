@@ -12,7 +12,8 @@
 // What: a command that keeps its direction while the robot does not move is a measured "this way does not work
 // here" (the real torque capability, independent of the map). Detection: commanded translation >= min_cmd m/s,
 // direction within cone_deg of the candidate's mean, robot within max_move m of where the candidate began, for
-// stall_time s -> record (position, world direction). Scoring: a sampled trajectory whose displacement after
+// stall_time s, and moved less than move_fraction of the commanded path (a slow approach is no stall) -> record
+// (position, world direction). Scoring: a sampled trajectory whose displacement after
 // horizon s points within cone_deg of a recorded direction, while the robot is within radius m of that record,
 // gets `cost`. Records expire beyond forget_dist m or after ttl s. The robot then tries the best other direction
 // (a different steer angle also restarts the stalled wheel in the motor model / on the real motor).
@@ -31,6 +32,7 @@ struct StallParams
   double min_cmd{0.04};        // m/s commanded translation that counts as "trying to move"
   double stall_time{2.0};      // s without moving (in one direction) before a stall is recorded
   double max_move{0.05};       // m: moving further than this from the candidate start = not a stall
+  double move_fraction{0.3};   // and further than this share of the commanded path (slow approaches)
   double cone_deg{35.0};       // half angle: same direction (detection) / blocked direction (scoring)
   double radius{0.35};         // m: a record blocks while the robot is within this distance of it
   double forget_dist{1.0};     // m: a record is dropped when the robot is this far from it
@@ -69,6 +71,7 @@ private:
   std::vector<StallRecord> rec_;
   bool cand_{false};
   double cx_{0.0}, cy_{0.0}, ct_{0.0}, csx_{0.0}, csy_{0.0};   // candidate start, start time, direction sum
+  double cl_{0.0}, clt_{0.0};                                  // commanded path length, last update time
   double rx_{0.0}, ry_{0.0};                                   // last robot position (for scoring proximity)
 };
 

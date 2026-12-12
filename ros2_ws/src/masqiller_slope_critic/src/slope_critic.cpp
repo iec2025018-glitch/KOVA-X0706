@@ -65,6 +65,7 @@ void MasqillerSlopeCritic::initialize()
     getParam(sp.min_cmd, "stall_min_cmd", sp.min_cmd, ParameterType::Static);
     getParam(sp.stall_time, "stall_time", sp.stall_time, ParameterType::Static);
     getParam(sp.max_move, "stall_max_move", sp.max_move, ParameterType::Static);
+    getParam(sp.move_fraction, "stall_move_fraction", sp.move_fraction, ParameterType::Static);
     getParam(sp.cone_deg, "stall_cone_deg", sp.cone_deg, ParameterType::Static);
     getParam(sp.radius, "stall_radius", sp.radius, ParameterType::Static);
     getParam(sp.forget_dist, "stall_forget_dist", sp.forget_dist, ParameterType::Static);

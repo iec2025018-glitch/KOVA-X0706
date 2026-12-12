@@ -4,8 +4,7 @@
 # be built and sourced, else planner_server fails to configure). Planner uphill 4.9 (cruise) / fallback 6.0 (climb@0.1); global costmap without the uphill /
 # unseen terms (the planner grades direction-aware on its own terrain memory). BT: /home/asus_kash/ros2_ws/src/masqiller_navigation/config/bt_nav_to_pose_failfast_replan.xml
 # (fail fast + IsGoalNearby 0.5 m: 1 Hz replans on legs < 4 m). MPPI heading lock (12 Dec motor-aware nav, MOTOR_AWARE_NAV_12DEC.md): no PathAngleCritic,
-# wz_std 0.05, wz_max 0.3, GoalAngleCritic over the whole leg (holonomic translation at the goal heading: the motor cannot turn on 5+ deg). MasqillerSlopeCritic stall memory on
-# (stall_time 2 s, cone 35 deg, cost 2000): a direction that stalled the wheels is avoided from there.
+# wz_std 0.05, wz_max 0.3, GoalAngleCritic over the whole leg (holonomic translation at the goal heading: the motor cannot turn on 5+ deg).
 # Inputs: m 15.587 kg, r 0.04 m, V 11.1 V, R_drv 0.05, Crr 0.015, eta 0.600. Along-track uphill (deg) hold/climb@0.1/cruise@0.3 = [6.6, 6.0, 4.9];
 # downhill free 7.5 (thermal-continuous braking) / max 11.8 (drive-brake still stops at 0.6 m/s^2; drive-brake hold 15.4, BRAKE-mode 1.8); lateral 15.0/20.0 (grip).
 # Fail fast: progress 0.25 m / 8 s + /home/asus_kash/ros2_ws/src/masqiller_navigation/config/bt_nav_to_pose_failfast.xml (2 recoveries, no spin/wait).
@@ -41,15 +40,6 @@ controller_server:
         downhill_max_deg: 11.8
         lateral_free_deg: 15.0
         lateral_max_deg: 20.0
-        stall_memory: true
-        stall_cmd_topic: /cmd_vel_nav
-        stall_time: 2.0
-        stall_max_move: 0.05
-        stall_cone_deg: 35.0
-        stall_radius: 0.35
-        stall_forget_dist: 1.0
-        stall_ttl: 90.0
-        stall_cost: 2000.0
       wz_std: 0.05
       wz_max: 0.3
       GoalAngleCritic: {threshold_to_consider: 50.0}

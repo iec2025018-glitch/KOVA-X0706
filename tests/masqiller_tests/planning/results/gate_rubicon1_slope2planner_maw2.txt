@@ -4,3 +4,39 @@ world up after 9s
 controllers active: 6/6
 wrote /home/asus_kash/swerve_metrics/masqiller_tests/planning/logs/rough_params_gate_rubicon1_slope2planner_maw2.yaml
 GOAL {"goal_world": [-8.5, 1.5], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 9.7, "wall_s": 40.0, "rtf": 0.243, "path_m": 2.45, "final_gt": [-8.541, 1.417, 3.96], "final_err_m": 0.093, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.034, "ekf_to_goal_m": 0.068, "final_roll_pitch_deg": [5.7, -0.3], "min_stability_margin_deg": 33.12, "keepup": {"ctrl_msgs": 96, "ctrl_active_s": 9.5, "ctrl_hz": 10.0, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 0, "planner_missed": 0, "bt_service_timeouts": 0}, "valid": true}
+GOAL {"goal_world": [-6.5, 2.0], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 68.0, "wall_s": 277.8, "rtf": 0.245, "path_m": 3.85, "final_gt": [-6.319, 2.01, 3.766], "final_err_m": 0.182, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.037, "ekf_to_goal_m": 0.185, "final_roll_pitch_deg": [4.6, -0.7], "min_stability_margin_deg": 29.44, "keepup": {"ctrl_msgs": 673, "ctrl_active_s": 67.91, "ctrl_hz": 9.9, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 2, "planner_missed": 1, "bt_service_timeouts": 1}, "valid": true}
+GOAL {"goal_world": [-6.5, 0.0], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 57.1, "wall_s": 211.2, "rtf": 0.27, "path_m": 2.72, "final_gt": [-6.344, 0.119, 3.747], "final_err_m": 0.196, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.073, "ekf_to_goal_m": 0.131, "final_roll_pitch_deg": [3.8, -0.2], "min_stability_margin_deg": 33.61, "keepup": {"ctrl_msgs": 573, "ctrl_active_s": 57.04, "ctrl_hz": 10.03, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 3, "planner_missed": 0, "bt_service_timeouts": 0}, "valid": true}
+GOAL {"goal_world": [-9.5, 0.0], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 86.6, "wall_s": 356.6, "rtf": 0.243, "path_m": 7.39, "final_gt": [-4.32, -0.095, 3.574], "final_err_m": 5.181, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.128, "ekf_to_goal_m": 5.208, "final_roll_pitch_deg": [6.0, 0.9], "min_stability_margin_deg": 19.19, "keepup": {"ctrl_msgs": 869, "ctrl_active_s": 86.61, "ctrl_hz": 10.02, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 0, "planner_missed": 0, "bt_service_timeouts": 0}, "valid": true}
+GOAL {"goal_world": [-10.5, 2.0], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 60.0, "wall_s": 241.0, "rtf": 0.249, "path_m": 1.59, "final_gt": [-4.111, 0.95, 3.517], "final_err_m": 6.475, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.097, "ekf_to_goal_m": 6.457, "final_roll_pitch_deg": [8.3, 4.4], "min_stability_margin_deg": 34.01, "keepup": {"ctrl_msgs": 592, "ctrl_active_s": 58.87, "ctrl_hz": 10.02, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 2, "planner_missed": 1, "bt_service_timeouts": 0}, "valid": true}
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_trace.py", line 19, in <module>
+    runpy.run_path(os.path.join(HERE, 'nav_test.py'), run_name='__main__')
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 287, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 542, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 399, in main
+    rclpy.spin_once(n, timeout_sec=0.05)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 303, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 885, in _wait_for_ready_callbacks
+    wait_set.wait(timeout_nsec)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^
+KeyboardInterrupt
+cleanup (INT): 480792 480793 480829 480939 480960 480962 480964 480965 481229 481230 481231 481232 481233 481234
+11:02:17 done gate_rubicon1_slope2planner_maw2 rc=130

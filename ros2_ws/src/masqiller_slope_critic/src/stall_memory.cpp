@@ -46,11 +46,15 @@ bool StallMemory::update(double t, double x, double y, double yaw, bool have_cmd
     ct_ = t;
     csx_ = std::cos(dir);
     csy_ = std::sin(dir);
+    cl_ = 0.0;
+    clt_ = t;
     return false;
   }
   csx_ += std::cos(dir);
   csy_ += std::sin(dir);
-  if (t - ct_ < p_.stall_time) {
+  cl_ += v * std::max(0.0, t - clt_);
+  clt_ = t;
+  if (t - ct_ < p_.stall_time || std::hypot(x - cx_, y - cy_) > p_.move_fraction * cl_) {
     return false;
   }
   StallRecord r;

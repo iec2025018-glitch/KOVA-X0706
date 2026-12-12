@@ -120,7 +120,7 @@ After reseed_gap_s without a registered scan the keyframe map is dropped and LO 
 init_pose_topic (EKF) pose. Prevents the 12 m jump seen in sh_fused. Off by default (see the gates section for
 whether it was enabled).
 
-### slip_ip_g123_r1 (island ideal_planner, goals 1-3 from the gate spawn; 09:42-09:55)
+### slip_ip_g123_r1 (island ideal_planner, goals 1-3 from the gate spawn; 09:42-09:52)
 G1 SUCCEEDED GT 0.52 m (EKF err 0.47), G2 SUCCEEDED GT 0.28 m, G3 SUCCEEDED GT 6.66 m (EKF err 6.59, pad push
 again at (-7.10, -7.17), pitch 3.7 deg; same mechanism as above: rear wheels spinning against the pad face for
 ~55 s, front wheels at the 1.5 N.m limit). The gate's slow G2 creep was not reproduced this time, but the trace
@@ -149,7 +149,7 @@ gated slip odometry + D435i VO twist + triple-IMU gyro; no lidar odometry, which
 Everything else as the RT gates (same goal files, LAUNCH_EXTRA, NAV_ARGS, GOAL_TIMEOUT 200). Runner: run_rt.sh with
 slip_trace.py SHADOW=0 (= nav_test.py + GT recorder + light bag; no shadow nodes).
 
-### gate_rt_island_ideal_slipfix_g1 (island ideal + fix v1: ref_gate defaults abs 0.05 / n 3 / hold 1.5; 09:54-10:36)
+### gate_rt_island_ideal_slipfix_g1 (island ideal + fix v1: ref_gate defaults abs 0.05 / n 3 / hold 1.5; 09:54-10:15)
 `python3 slip_counts.py gate_rt_island_ideal_slipfix_g1`:
 | # | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -189,3 +189,17 @@ mostly the hold after a stall while both read 0): 15 / 11 / 47 s; harmless while
 Selftest updated (agree: sigma = 3 x 0.02, stall: 3 m/s, release after 5 s): PASS.
 
 Gates from here on run v2.
+
+### gate_rt_island_idealplanner_slipfix2_g1 (island ideal_planner + fix v2; 10:25-10:48)
+| # | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| status | SUCC | SUCC | ABOR 105 | ABOR 204 | ABOR 204 | ABOR 204 | ABOR 105 | ABOR 204 | ABOR 204 | ABOR 204 |
+| GT err m | 0.10 | 0.13 | 6.70 | 14.13 | 21.90 | 12.77 | 6.46 | 12.48 | 20.27 | 13.09 |
+| EKF err m | 0.04 | 0.12 | 0.18 | 0.20 | 0.20 | 0.20 | 0.33 | 0.33 | 0.33 | 0.33 |
+Nav2 2/10, GT <= 0.10: 1, <= 0.25: 2 (before: Nav2 10/10, GT 1 / 1, EKF error up to 6.7 m).
+- Same picture as the ideal gate: G3 reversed blind into the raised pad at (-7.09, -7.21), pitch 3.7 deg, could not
+  get off it (progress checker 105); then the 204 cascade. Localisation honest all run (EKF error <= 0.36 m).
+- Counterfactual on the same recorded inputs (validated replay; live fused EKF 0.341 m = replay 0.341 m): the
+  DEFAULT chain (/odom + gyro) would have ended **28.1 m** off on this run (/odom wheel path 46.3 m vs GT 17.4 m).
+- Residual 0.34 m is VO-limited here: VO's own integrated pose ended 0.19 m off, VO twist + gyro alone 0.28 m
+  (150 VO twists rejected by the EKF's 4 sigma gate; without that gate 0.29 m). No further tuning.

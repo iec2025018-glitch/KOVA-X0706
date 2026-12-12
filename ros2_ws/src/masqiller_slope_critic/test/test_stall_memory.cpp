@@ -62,6 +62,11 @@ TEST(Stall, MovingRobotOrChangingCommandIsNoStall) {
     EXPECT_FALSE(m3.update(0.1 * i, 0.0, 0.0, 0.0, true, 0.02, 0.0));
     EXPECT_FALSE(m3.update(0.1 * i + 0.05, 0.0, 0.0, 0.0, false, 0.12, 0.0));
   }
+  StallMemory m4;
+  for (int i = 0; i <= 40; ++i) {                 // slow approach: 0.05 m/s commanded, robot does 0.02 m/s (40 %)
+    EXPECT_FALSE(m4.update(0.1 * i, 0.002 * i, 0.0, 0.0, true, 0.05, 0.0));
+  }
+  EXPECT_TRUE(m4.records().empty());
   EXPECT_TRUE(m.records().empty());
   EXPECT_TRUE(m2.records().empty());
   EXPECT_TRUE(m3.records().empty());

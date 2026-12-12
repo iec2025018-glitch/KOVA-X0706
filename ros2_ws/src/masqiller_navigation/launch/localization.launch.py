@@ -12,9 +12,11 @@ Needs swerve_odometry with publish_tf false (spawn arg odom_tf:=false), robot_st
                             odometry + D435i visual odometry + triple-IMU gyro (config/ekf_fused.yaml there);
                             fused_sources:=slip,lidar,visual picks a subset, fused_depth_topic overrides the depth
                             image (sim with sensor noise: /camera/depth/image_noisy). Default mode is unchanged.
-  slip_gate:=true           (with localization_mode:=fused) slip_odometry excludes the wheel twist while it disagrees
-                            with the visual odometry (slip_gate_refs, default visual): wheels spinning against an
-                            obstacle or slipping together are otherwise integrated (SLIP_LOCALISATION_12DEC.md)
+  slip_gate:=true           (default; only acts with localization_mode:=fused and a visual source) slip_odometry
+                            excludes the wheel twist while it disagrees with the visual odometry (slip_gate_refs,
+                            default visual) and de-weights it while VO is present: wheels spinning against an
+                            obstacle or slipping together are otherwise integrated (SLIP_LOCALISATION_12DEC.md);
+                            slip_gate:=false = the fused mode as before 12 Dec
   gyro_bias:=true           (default) the default EKF reads /imu/data_unbiased: imu_fusion.py on the single /imu/data
                             removes the gyro turn-on bias (boot calibration + ZARU while the wheel odometry is still);
                             false = raw /imu/data as before (its bias goes straight into the EKF yaw)
@@ -144,7 +146,7 @@ def generate_launch_description():
                                           'in the default mode (localization_mode:=fused always runs it)'),
         DeclareLaunchArgument('gyro_bias', default_value='true',
                               description='default mode: EKF imu0 = /imu/data_unbiased (bias-removed /imu/data); false = raw'),
-        DeclareLaunchArgument('slip_gate', default_value='false',
+        DeclareLaunchArgument('slip_gate', default_value='true',
                               description='with localization_mode:=fused: exclude the wheel twist while it disagrees '
                                           'with slip_gate_refs (slip_odometry ref_gate)'),
         DeclareLaunchArgument('slip_gate_refs', default_value='visual',
