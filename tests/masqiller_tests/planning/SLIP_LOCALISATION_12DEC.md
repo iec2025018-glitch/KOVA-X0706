@@ -299,3 +299,16 @@ check without a minimum history gave 0.88 m: one event at start-up, before any h
 it gave 0.20 m. Installed 12:21. The v2 file is kept as results/slip_odometry.py.slip12_v2, and the original as
 results/slip_odometry.py.pre_slip12. Regress quick does not run slip_odometry, so the regress result in section 6
 still stands.
+
+### gate_rt_maze_ideal_slipfix3_g1 (maze ideal + fix v3; 12:22-13:05)
+| # | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| status | SUCC | SUCC | SUCC | ABOR 105 | SUCC | SUCC | SUCC | SUCC | CANC (200 s) | SUCC |
+| GT err m | 0.07 | 0.11 | 0.01 | 0.01 | 0.07 | 0.11 | 0.06 | 0.10 | 7.28 | 0.03 |
+| EKF err m | 0.04 | 0.16 | 0.43 | 0.43 | 0.38 | 0.41 | 0.51 | 0.58 | 0.51 | 0.49 |
+Nav2 8/10, GT <= 0.10: 5, <= 0.25: 8 (baseline 7/10, GT 4 / 5, EKF error <= 0.94; v2 4/10, 0 / 0). No regression.
+Slightly better than baseline on this single run, but only one run each, so read it as "no regression", not as a
+gain. G9 was cancelled at 200 s (planning, as in the baseline's G9). G4 was aborted (105) with the robot 0.01 m from
+the goal.
+
+Island ideal gate re-run with v3 started 13:05 (gate_rt_island_ideal_slipfix3_g1) to confirm v3 live on the island.
