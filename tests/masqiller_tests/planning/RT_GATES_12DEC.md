@@ -307,3 +307,38 @@ the pad. The 0.12 m pad is below the 0.42 m scan plane and the ToFs only detect 
 MPPI, no PathAngleCritic) the omni robot crabs/backs west into terrain it has never seen and pushes into the edge;
 with the planner overlay (PathAngleCritic) it turns, but starts from the same blind spot 1.6 m from the edge.
 Cause: **perception coverage (front-only D435i, sub-scan-plane obstacle) + goal heading convention**, not a harness bug.
+
+### rt_inspection ideal (gate_rt_inspection_ideal_g1, 07:21-07:57)
+
+Command: `GOAL_TIMEOUT=200 TEST_TIMEOUT=6000 MODE=rubicon LAUNCH_EXTRA="cascade:=stages odom_tf:=false stability_guard:=true" GOALS="$(cat rt_goals_inspection.txt)" ./run_rt.sh gate_rt_inspection_ideal_g1 nav_test.py inspection` (queue_rt3.sh)
+
+**gate_rt_inspection_ideal_g1**: 2/10 valid succeeded, run valid=True, RTF 0.349-0.497, ctrl_hz_min 8.63
+(rtf_settle 0.367; log_counts {'timed out': 1, 'is_path_valid': 1, 'Failed to create a plan': 0, 'Planning algorithm': 0, 'exceeded maximum': 0, 'Collision Ahead': 39, 'Control loop missed': 15, 'Optimizer fail': 245, 'terrain_layer': 83, 'Failed to make progress': 40, 'Soft reset triggered': 736})
+
+| # | goal (world) | status | err | sim s | wall s | RTF | path m | final GT (x, y, z) | EKF err | roll/pitch | CM | valid |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | [-19.7, -19.8] | ABORTED 105 | 1.599 | 180.0 | 495.6 | 0.363 | 9.97 | [-21.023, -20.697, 4.291] | 0.057 | [2.9, 2.2] | 0 | True |
+| 2 | [-23.6, -20.6] | SUCCEEDED  | 0.05 | 14.7 | 42.2 | 0.35 | 2.66 | [-23.557, -20.625, 4.562] | 0.022 | [7.5, 4.0] | 0 | True |
+| 3 | [-25.5, -22.5] | SUCCEEDED  | 0.123 | 11.0 | 31.6 | 0.349 | 2.66 | [-25.377, -22.507, 4.732] | 0.084 | [12.9, 7.4] | 0 | True |
+| 4 | [-21.1, -25.3] | ABORTED 105 | 2.601 | 143.0 | 396.2 | 0.361 | 3.41 | [-23.284, -23.888, 4.643] | 0.383 | [8.9, 3.2] | 0 | True |
+| 5 | [-17.9, -26.4] | CANCELED  | 3.681 | 202.0 | 570.0 | 0.354 | 17.88 | [-21.539, -25.842, 4.929] | 0.636 | [-1.9, 5.0] | 0 | True |
+| 6 | [-13.9, -24.8] | ABORTED 104 | 7.804 | 151.3 | 428.1 | 0.353 | 15.03 | [-21.443, -22.799, 4.481] | 0.647 | [-3.2, 4.8] | 0 | True |
+| 7 | [-14.0, -22.5] | ABORTED 104 | 7.45 | 14.7 | 39.7 | 0.371 | 0.01 | [-21.445, -22.791, 4.48] | 0.649 | [-3.2, 4.4] | 0 | True |
+| 8 | [-17.0, -20.0] | ABORTED 104 | 5.244 | 8.6 | 17.7 | 0.487 | 0.0 | [-21.444, -22.785, 4.48] | 0.654 | [-3.0, 4.4] | 0 | True |
+| 9 | [-21.0, -20.3] | ABORTED 104 | 2.524 | 7.6 | 15.2 | 0.497 | 0.0 | [-21.444, -22.785, 4.48] | 0.654 | [-3.0, 4.4] | 0 | True |
+| 10 | [-22.6, -22.6] | ABORTED 104 | 1.171 | 8.8 | 18.2 | 0.484 | 0.0 | [-21.444, -22.785, 4.48] | 0.654 | [-3.0, 4.4] | 0 | True |
+
+**2/10** (G2 GT 0.05 m, G3 GT 0.123 m — both downhill/contour legs to the west; G3 sits on the 12.8 deg spot, roll
+12.9 deg, stability margin still 30.9 deg).
+- G1: ABORTED 105 at (-21.02, -20.70), 1.6 m short — exactly the bowl trap seen in smoke and diag_rt_inspection
+  (robot-relative uphill >= 7.5 deg lethal all round). **Terrain vs configured uphill limit.**
+- G4 (-21.1, -25.3), uphill 0.14 m: ABORTED 105 after 3.4 m of path at (-23.28, -23.89). Same rule (the leg is a
+  5-7 deg climb with steeper facets). **Terrain / uphill limit.**
+- G5 (-17.9, -26.4, the crest): CANCELED at 200 s, 17.9 m of wandering, 3.7 m short. **Terrain / uphill limit.**
+- G6 (-13.9, -24.8): ABORTED 104 after 15 m of detours that ended INSIDE the marker-pole cluster at (-21.44, -22.79),
+  0.5 m from pole box1_black2 (robot half-width 0.36 m): footprint in lethal/inscribed cost -> 143x "Optimizer fail to
+  compute path", 181x trajectory-validator soft resets, spin and backup recoveries refused ("Collision Ahead").
+  EKF error had grown to 0.65 m on the slopes (2D EKF; GT shows the real pose). **Controller / footprint in the pole
+  cluster after uphill-forced detours.**
+- G7-G10: ABORTED 104 (controller patience) in 8-15 s with 0.00-0.01 m of path — the robot is still wedged at the
+  pole; **cascade of G6, not independent navigation results**.
