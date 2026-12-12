@@ -152,7 +152,44 @@ past flips at once, gate guarantee (module 69 deg off -> every wheel 0 and ramp 
 and ramp frozen), phase-1 steady outputs identical, lite port == node tick by tick (both modes). Result: 12/12 OK.
 
 ## 5. Gazebo gates (domain 39 / plan2)
-(filled in below)
+Runs: `planning/queue_drvA.sh` (waits for PLANNER_RERUNS_DONE, then real -> ideal -> eta06 -> regress quick, one sim
+at a time, `MASQ_DRIVER_STEER_HYSTERESIS=1` exported; spawn logs show "steer_hysteresis on: hold 0.01 m/s,
+flip_margin 0.7 rad, flip_persist 1.0 s, project, gate_soft 0.61 rad"; the domain-43 campaign's driver had no override
+= old behaviour, checked in /proc environ), `planning/queue_drvA2.sh` (repeat of real). Commands as specified, except
+`nav_trace.py` instead of `nav_test.py` (= nav_test.py unchanged + trace recorder, as p4trace / p6 / p9) so the
+driver's wheel requests can be measured. trace_rec.py got a 2 Hz `wheel` record (/wheel_controller/commands) for runs
+without the motor model (backup `results/planning_trace_rec.py.pre_drvA`). Tool: `planning/drv_trace_stats.py`.
+
+Per goal (status, sim s), goals 1-10 = (-8.5,1.5) (-6.5,2.0) (-6.5,0.0) (-9.5,0.0) (-10.5,2.0) (-11.5,0.5)
+(-11.0,-1.5) (-9.0,-2.0) (-7.5,-1.0) (-8.5,-1.0):
+
+| run | ok | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ideal p9 (today) | 9/10 | S 10.3 | S 9.2 | S 8.8 | S 26.9 | A206 2.6 | S 13.3 | S 9.2 | S 9.5 | S 8.0 | S 11.9 |
+| ideal p10 (today) | 7/10 | S 10.0 | A105 142.8 | S 18.9 | S 18.8 | A105 108.4 | S 6.2 | S 9.2 | A105 108.3 | S 7.9 | S 8.1 |
+| ideal drvA1 | 8/10 | S 10.0 | S 22.0 | S 7.9 | S 16.0 | A105 140.2 | A206 9.3 | S 7.2 | S 8.4 | S 8.5 | S 4.4 |
+| real p4 (today) | 3/10 | S 17.9 | S 26.1 | S 33.9 | A105 35.6 | A105 48.4 | A105 41.4 | A105 48.0 | A105 41.0 | A105 41.1 | A105 34.8 |
+| real p7 (today) | 3/10 | S 9.8 | S 73.9 | S 17.1 | A105 53.0 | A105 47.7 | A105 34.6 | A105 41.8 | A105 50.2 | A105 41.7 | A105 49.1 |
+| real drvA1 | 1/10 | S 10.5 | A105 45.5 | A105 48.3 | A105 56.6 | A105 41.0 | A105 41.0 | A105 57.9 | A105 42.0 | A105 53.8 | A105 52.6 |
+| eta06 p4 (today) | 5/10 | S 10.5 | A206 6.0 | S 30.5 | A105 97.8 | S 18.3 | A105 53.6 | A105 111.6 | S 7.8 | A105 78.6 | S 32.7 |
+| eta06 p6 (today) | 2/10 | S 10.1 | A105 51.6 | S 46.6 | A105 41.1 | A105 48.1 | A105 36.9 | A105 36.7 | A105 41.7 | A105 36.8 | A206 7.7 |
+(eta06 drvA1, real drvA2: below when done)
+
+Driver statistics in Gazebo (drv_trace_stats.py; moving-command samples at 2 Hz):
+| run | driver request all 0 | same, near sideways | motor output all 0 | motor limited | Tmax | fallback warnings |
+|---|---|---|---|---|---|---|
+| real p4trace (today) | (0.61, output only) | (0.69) | 0.61 | 0.53 | 129 C | 23 |
+| real drvA1 | 0.15 | 0.24 | 0.58 | 0.67 | 129 C | 6 |
+| eta06 p6 (today) | 0.34 | 0.44 | 0.63 | | 118 C | 18 |
+| ideal p9 / p10 (today) | n/a (no motor trace) | | | | | 7 / 63 |
+| ideal drvA1 | 0.28 | 0.27 | = request | | | 4 |
+Real motor: the driver now almost always requests motion (0.61 -> 0.15) and the fallback warnings drop (21-23 ->
+6), but the motor output is still 0 on 58 % of samples: the motor model's torque limit (mechanism B) takes over
+(limited 0.53 -> 0.67) and the windings still reach 129 C. Real drvA1 goal 2: the driver requested 3.5 rad/s on every
+wheel for 12 s while the motor output was 0 (load 0.4-0.75 N m vs 0.11 available on 8 deg ground) after MPPI had
+backed the robot 0.8 m downhill; goal 3: 0.45 m short, MPPI turned in place to the goal yaw (drvA executed the spin),
+then the back-up and abort. These are mechanism B + MPPI behaviour; drvA executes MPPI's commands more faithfully
+(including the noisy ones), whereas today's gate filtered them by freezing.
 
 ## 6. Regress quick
 (filled in below)

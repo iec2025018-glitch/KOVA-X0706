@@ -374,3 +374,50 @@ checker 0.25 m / 8 s, 114x "Failed to make progress").
   for this motor, slope_limits/README), so the robot cannot even stop on the slope, let alone turn onto a contour line.
 - Cause: **motor limit** (JGB37-520 330 rpm, eta 0.297: climb 2.0-2.5 deg, hold 2.8 deg) on a site whose typical facet
   grade is 7-10 deg. Not a harness or config bug.
+
+### rt_island ideal_planner, supplementary (gate_rt_island_idealplanner_g1, 08:22-08:47)
+
+Command: island ideal + `NAV_ARGS="motor_variant:=ideal_planner"` (base limits, direction-aware SlopeLatticePlanner + PathAngleCritic +
+fail-fast BT: the "ideal" arm of the current Rubicon campaign). Purpose: test the hypothesis from the ideal run that the
+robot hit the pad edge because Omni MPPI crabbed sideways/backwards outside the front-only camera FOV.
+
+
+**gate_rt_island_idealplanner_g1**: 10/10 valid succeeded, run valid=True, RTF 0.312-0.354, ctrl_hz_min 10.0
+(rtf_settle 0.331; log_counts {'timed out': 0, 'is_path_valid': 0, 'Failed to create a plan': 0, 'Planning algorithm': 0, 'exceeded maximum': 0, 'Collision Ahead': 0, 'Control loop missed': 1, 'Optimizer fail': 0, 'terrain_layer': 54, 'Failed to make progress': 2, 'Soft reset triggered': 3})
+
+| # | goal (world) | status | err | sim s | wall s | RTF | path m | final GT (x, y, z) | EKF err | roll/pitch | CM | valid |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | [-2.0, -1.0] | SUCCEEDED  | 0.069 | 16.6 | 53.4 | 0.312 | 4.18 | [-2.069, -1.011, 0.61] | 0.011 | [-0.7, -0.9] | 0 | True |
+| 2 | [-5.5, -7.0] | SUCCEEDED  | 3.939 | 105.9 | 316.3 | 0.335 | 7.48 | [-3.386, -3.677, 0.548] | 3.934 | [-0.2, -1.0] | 0 | True |
+| 3 | [-13.5, -9.0] | SUCCEEDED  | 4.626 | 36.9 | 111.9 | 0.33 | 8.22 | [-10.727, -5.297, 0.469] | 4.586 | [0.6, -0.7] | 0 | True |
+| 4 | [-20.0, -13.0] | SUCCEEDED  | 6.306 | 36.1 | 110.6 | 0.326 | 7.7 | [-16.579, -7.703, 0.468] | 6.241 | [-1.0, -1.6] | 0 | True |
+| 5 | [-25.0, -20.0] | SUCCEEDED  | 6.749 | 52.4 | 161.3 | 0.325 | 8.67 | [-21.344, -14.327, 0.318] | 6.682 | [-0.8, -2.5] | 0 | True |
+| 6 | [-18.0, -14.0] | SUCCEEDED  | 4.011 | 84.4 | 260.7 | 0.324 | 9.91 | [-16.535, -10.266, 0.493] | 4.08 | [0.5, -2.6] | 0 | True |
+| 7 | [-13.0, -6.5] | SUCCEEDED  | 4.035 | 24.3 | 76.0 | 0.319 | 9.01 | [-11.733, -2.669, 0.488] | 4.098 | [0.6, -0.7] | 0 | True |
+| 8 | [-12.0, 2.0] | SUCCEEDED  | 3.982 | 29.6 | 83.6 | 0.354 | 9.12 | [-10.868, 5.817, 0.492] | 4.007 | [-0.9, 1.1] | 0 | True |
+| 9 | [-19.0, 7.0] | SUCCEEDED  | 3.825 | 43.0 | 128.5 | 0.335 | 8.76 | [-16.165, 9.568, 0.577] | 3.817 | [2.1, -0.5] | 0 | True |
+| 10 | [-11.0, 3.0] | SUCCEEDED  | 4.208 | 26.6 | 81.6 | 0.326 | 8.9 | [-8.091, 6.04, 0.518] | 4.224 | [-0.4, -0.2] | 0 | True |
+
+**Nav2 10/10, GT-verified 1/10** (only G1 within 0.10 m). This is NOT a 10/10 result.
+- G1 OK (GT 0.069 m, EKF 0.011 m).
+- G2: Nav2 SUCCEEDED after 105.9 sim s with 7.48 m of odometry path, but the robot really stopped at GT (-3.39, -3.68),
+  3.94 m short; the EKF error at the end equals the GT error (3.93 m), so odometry over-counted by ~3.9 m (the wheels
+  turned while the body did not move as much = wheel slip, invisible to the wheel-odom + IMU EKF of the rough stack,
+  which has no map=odom correction). Every later leg was driven correctly *relative to the shifted frame*: GT errors
+  3.8-6.7 m all match the EKF errors within 0.1 m, and the final points are offset from the goals by roughly the same
+  vector. One extra drift step (4.0 -> 6.3 -> 6.7 m) happened during G3-G5.
+- The pad hypothesis is only partly tested: this run had no 20 m wheel-spin episode like the ideal run's G3-G5, but
+  nav_test.py records only per-goal end points (no GT track). The G3 end point (-10.73, -5.30) is 0.5 m north of the
+  pad's north edge (Collider01 5 x 5 m at (-9.79, -8.32) -> y -5.82), and the extra 1.7 m of drift appears in G3-G4,
+  so a short pad contact there cannot be ruled out.
+- The G2 slip spot has no geometry: the collision mesh within 1 m of (-3.39, -3.68) is 6 triangles with max tilt 2.6 deg
+  (no step, no edge). The 0.5 m slip of the ideal run at G1 ((-2.49, -1.08)) is also on featureless ground. The three
+  walking actors (triangle_actor 1-3, loops (-2,2) -> (-8.4,-1) -> (-5.4,-4.4)) are skin-only (no collision element,
+  so gz physics ignores them) and their paths pass 1.4-2.3 m away from (-3.39, -3.68).
+- All RT worlds use DART with the **bullet** collision detector (REPORT.md section 13.5: adopted in rt_rubicon,
+  rt_inspection, rt_maze and rt_island to stop the wheels sinking into trimesh terrain, 4.2 mm vs ODE). A bullet
+  trimesh contact artefact (wheel cylinder snagging on internal triangle edges, a known Bullet behaviour without
+  internal-edge smoothing) is a plausible cause but is NOT verified. A diagnosis run (`diag_rt_island_slip`, G1 -> G2
+  with 5 s GT/odom snapshots) is queued after the eta06 gate; see below.
+- Cause: **localisation (undetected wheel slip)**, physical trigger open. Not a harness bug (Nav2 statuses are
+  reported as received; the GT columns expose them).
