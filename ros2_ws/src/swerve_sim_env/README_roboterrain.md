@@ -20,7 +20,7 @@ Spawn poses were checked by dropping the rig there and driving 4 m straight ahea
 
 * All plugins are gz-sim 10 systems: `gz-sim-{physics,user-commands,scene-broadcaster,sensors(ogre2),imu,contact,forcetorque}-system`.
   No `ignition`/`ign` string is left in worlds or models (`grep -rniI ign worlds/roboterrain models/roboterrain` is empty).
-* Physics: DART with `<collision_detector>ode</collision_detector>` (FCL falls through meshes), step
+* Physics: DART with `<collision_detector>bullet</collision_detector>` (FCL falls through meshes; ODE was used first, but its contact checker let the wheels sink into meshes; switched 11 Dec, see masqiller_tests/REPORT.md §13.5), step
   **0.002 s**, real_time_factor 1 in all four (upstream: maze 0.003, inspection 0.005, rubicon/island default 0.001).
   The rig rests and drives stably at 0.002 s in every world.
 * Classic/Fortress leftovers removed: `<state>`, `<gui>`, `__default__` plugins, link-level `<static>`,

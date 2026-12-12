@@ -173,14 +173,16 @@ Per goal (status, sim s), goals 1-10 = (-8.5,1.5) (-6.5,2.0) (-6.5,0.0) (-9.5,0.
 | real drvA1 | 1/10 | S 10.5 | A105 45.5 | A105 48.3 | A105 56.6 | A105 41.0 | A105 41.0 | A105 57.9 | A105 42.0 | A105 53.8 | A105 52.6 |
 | eta06 p4 (today) | 5/10 | S 10.5 | A206 6.0 | S 30.5 | A105 97.8 | S 18.3 | A105 53.6 | A105 111.6 | S 7.8 | A105 78.6 | S 32.7 |
 | eta06 p6 (today) | 2/10 | S 10.1 | A105 51.6 | S 46.6 | A105 41.1 | A105 48.1 | A105 36.9 | A105 36.7 | A105 41.7 | A105 36.8 | A206 7.7 |
-(eta06 drvA1, real drvA2: below when done)
+| eta06 drvA1 | 5/10 | S 10.1 | S 21.1 | S 10.6 | A105 64.1 | S 13.5 | A105 102.8 | A105 118.5 | S 13.4 | A105 49.8 | A105 41.0 |
+(real drvA2: below when done)
 
 Driver statistics in Gazebo (drv_trace_stats.py; moving-command samples at 2 Hz):
 | run | driver request all 0 | same, near sideways | motor output all 0 | motor limited | Tmax | fallback warnings |
 |---|---|---|---|---|---|---|
 | real p4trace (today) | (0.61, output only) | (0.69) | 0.61 | 0.53 | 129 C | 23 |
 | real drvA1 | 0.15 | 0.24 | 0.58 | 0.67 | 129 C | 6 |
-| eta06 p6 (today) | 0.34 | 0.44 | 0.63 | | 118 C | 18 |
+| eta06 p6 (today) | 0.34 | 0.44 | 0.63 | 0.46 | 118 C | 18 |
+| eta06 drvA1 | 0.23 | 0.21 | 0.33 | 0.28 | 97 C | 9 |
 | ideal p9 / p10 (today) | n/a (no motor trace) | | | | | 7 / 63 |
 | ideal drvA1 | 0.28 | 0.27 | = request | | | 4 |
 Real motor: the driver now almost always requests motion (0.61 -> 0.15) and the fallback warnings drop (21-23 ->
@@ -192,10 +194,31 @@ then the back-up and abort. These are mechanism B + MPPI behaviour; drvA execute
 (including the noisy ones), whereas today's gate filtered them by freezing.
 
 ## 6. Regress quick
-(filled in below)
+Run by queue_drvA.sh with `MASQ_DRIVER_STEER_HYSTERESIS=1` exported (checked in the regress driver's /proc environ;
+regress uses its own domain 100 by design): **PASSED, 229 PASS / 0 FAIL / 0 WARN, 34 NEW** = same counts as the
+baseline report 20261212_042534. Report `regress/reports/20261212_091452.md` (offline 94 s, vc 591 s, yos 405 s).
+Value-by-value against 20261212_042534.json (all 77 sim checks): every drive / slope / step / wind / effort / ekf check
+within 5 % (e.g. wind drive_20ms forward 1.106 -> 1.104 m, slope 5 progress 0.406 -> 0.406 m, slope 10 0.187 ->
+0.188 m, step75 x_end 0.8206 -> 0.8206 m). Changed > 5 %: only the info-only RTF numbers (machine load; the earlier
+run shared the laptop with the planner reruns) and sub-mm Yosemite sink/settle values (0.5 -> 0.3 mm, 0.04 -> 0.11
+mm; tolerance 3-5 mm). No baseline had to change. regress quick has no phase-1 forward/sideways/spin moves; those are
+run separately with physics_check.py on the flat world, hysteresis off vs on (queue_drvA3.sh, below).
 
 ## 7. Files, backups
-(filled in below)
+Changed (atomic: backup, temp file, chmod --reference, mv):
+- `~/ros2_ws/src/masqiller_description/scripts/swerve_driver.py` (install entry is a symlink to it, so no rebuild) --
+  backup `results/masqiller_description_swerve_driver.py.pre_drvA`. Default `steer_hysteresis` false.
+- `~/swerve_metrics/fastsim/lite/masq_lite.py` (new `driver_rev='drvA'`; 'common_gate' and 'legacy' unchanged) --
+  backup `results/fastsim_masq_lite.py.pre_drvA`.
+- `planning/trace_rec.py` (2 Hz `wheel` record) -- backup `results/planning_trace_rec.py.pre_drvA`.
+New:
+- `~/swerve_metrics/fastsim/lite/driver_flip_replay.py`, results `fastsim/lite/results/driver_flip_main.md|.out`,
+  `driver_flip_sweep.md|.out`
+- `masqiller_tests/driver_flip/test_driver_flip.py` (12 unit tests; `DRIVER=` / `LEGACY=` select the files)
+- `planning/drv_trace_stats.py`, `planning/queue_drvA.sh`, `queue_drvA2.sh`, `queue_drvA3.sh`
+- gate results `planning/results/gate_rubicon1_*_drvA1.txt`, `gate_rubicon1_slope2planner_drvA2.txt`, logs in
+  `planning/logs/`; phase-1 `masqiller_tests/results/phys_flat_drvA_h0.txt`, `phys_flat_drvA_h1.txt`
+Not touched: motor_model.py, motor yaml, safety limits, joint limits, hardware.yaml, MPPI / nav params.
 
 ## 8. Default decision
 (filled in below)
