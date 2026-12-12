@@ -1,0 +1,332 @@
+# Live view of masqiller in Yosemite (planning/demo/start_demo.sh yosemite)
+Panels:
+- Class: rviz_common/Displays
+  Name: Displays
+  Help Height: 0
+  Property Tree Widget:
+    Expanded: null
+    Splitter Ratio: 0.7
+Visualization Manager:
+  Class: ''
+  Displays:
+  - Class: rviz_default_plugins/Grid
+    Name: Grid
+    Enabled: false
+    Cell Size: 1
+    Plane Cell Count: 40
+    Color: 70; 74; 82
+    Reference Frame: <Fixed Frame>
+  - Class: rviz_default_plugins/Map
+    Name: Map built from lidar (SLAM)
+    Enabled: false
+    Value: false
+    Topic:
+      Value: /map
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Update Topic:
+      Value: /map_updates
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color Scheme: map
+    Alpha: 0.8
+    Draw Behind: true
+    Use Timestamp: false
+  - Class: rviz_default_plugins/Map
+    Name: Planner obstacle map (global)
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /global_costmap/costmap
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Update Topic:
+      Value: /global_costmap/costmap_updates
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color Scheme: costmap
+    Alpha: 0.3
+    Draw Behind: true
+    Use Timestamp: false
+  - Class: rviz_default_plugins/Map
+    Name: Controller obstacle map (local)
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /local_costmap/costmap
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Update Topic:
+      Value: /local_costmap/costmap_updates
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color Scheme: costmap
+    Alpha: 0.55
+    Draw Behind: false
+    Use Timestamp: false
+  - Class: rviz_default_plugins/Map
+    Name: Ground friction ahead (camera)
+    Enabled: false
+    Value: false
+    Topic:
+      Value: /perception/mu_grid
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Update Topic:
+      Value: /perception/mu_grid_updates
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color Scheme: costmap
+    Alpha: 0.5
+    Draw Behind: false
+    Use Timestamp: false
+  - Class: rviz_default_plugins/PointCloud2
+    Name: Terrain height map (depth camera)
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /elevation_map/cells
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Style: Boxes
+    Size (m): 0.05
+    Alpha: 0.45
+    Decay Time: 0
+    Position Transformer: XYZ
+    Selectable: true
+    Use Fixed Frame: true
+    Use rainbow: true
+    Color Transformer: AxisColor
+    Axis: Z
+    Autocompute Value Bounds:
+      Value: true
+  - Class: rviz_default_plugins/PointCloud2
+    Name: Depth camera points
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /camera/points
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Style: Flat Squares
+    Size (m): 0.015
+    Alpha: 1
+    Decay Time: 0
+    Position Transformer: XYZ
+    Selectable: true
+    Use Fixed Frame: true
+    Use rainbow: true
+    Color Transformer: RGB8
+  - Class: rviz_default_plugins/PointCloud2
+    Name: Short-range obstacle points
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /tof/obstacle_points
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Style: Spheres
+    Size (m): 0.05
+    Alpha: 1
+    Decay Time: 0
+    Position Transformer: XYZ
+    Selectable: true
+    Use Fixed Frame: true
+    Use rainbow: true
+    Color Transformer: FlatColor
+    Color: 255; 170; 0
+  - Class: rviz_default_plugins/PointCloud2
+    Name: Short-range drop-off points
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /tof/cliff_points
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Style: Spheres
+    Size (m): 0.06
+    Alpha: 1
+    Decay Time: 0
+    Position Transformer: XYZ
+    Selectable: true
+    Use Fixed Frame: true
+    Use rainbow: true
+    Color Transformer: FlatColor
+    Color: 255; 0; 200
+  - Class: rviz_default_plugins/LaserScan
+    Name: Lidar
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /scan
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Style: Flat Squares
+    Size (m): 0.06
+    Color Transformer: FlatColor
+    Color: 255; 50; 50
+    Alpha: 1
+    Decay Time: 0
+    Position Transformer: XYZ
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Paths the controller is considering
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /controller_server/candidate_trajectories
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Namespaces: {}
+  - Class: rviz_default_plugins/Path
+    Name: Planned route
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /plan
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 40; 220; 90
+    Line Style: Billboards
+    Line Width: 0.07
+    Alpha: 1
+    Buffer Length: 1
+    Offset:
+      X: 0
+      Y: 0
+      Z: 0.05
+  - Class: rviz_default_plugins/Path
+    Name: Path chosen by the controller
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /controller_server/optimal_path
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 0; 200; 255
+    Line Style: Billboards
+    Line Width: 0.05
+    Alpha: 1
+    Buffer Length: 1
+    Offset:
+      X: 0
+      Y: 0
+      Z: 0.05
+  - Class: rviz_default_plugins/Polygon
+    Name: Robot outline
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /local_costmap/published_footprint
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 255; 255; 255
+    Alpha: 1
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Goals
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /demo/goals
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Namespaces: {}
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Wheel, battery and stability status
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /dashboard/markers
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Namespaces: {}
+  - Class: rviz_default_plugins/RobotModel
+    Name: Robot
+    Enabled: true
+    Value: true
+    Description Source: Topic
+    Description Topic:
+      Value: /robot_description
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Visual Enabled: true
+    Collision Enabled: false
+    Alpha: 1
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 28; 30; 36
+    Frame Rate: 15
+  Tools:
+  - Class: rviz_default_plugins/MoveCamera
+  - Class: rviz_default_plugins/Select
+  - Class: rviz_default_plugins/SetGoal
+    Topic:
+      Value: /goal_pose
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  - Class: rviz_default_plugins/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Target Frame: base_footprint
+      Distance: 7
+      Focal Point:
+        X: 0.5
+        Y: 0
+        Z: 0
+      Pitch: 0.95
+      Yaw: 3.14
+      Near Clip Distance: 0.01
+      Value: Orbit (rviz)
+    Saved: null
+Window Geometry:
+  Width: 960
+  Height: 530
+  X: 960
+  Y: 64
+  Displays:
+    collapsed: false

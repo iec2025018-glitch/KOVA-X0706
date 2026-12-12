@@ -2366,3 +2366,13 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - nav_test.py: every GOAL line now has guard_not_ok_s (sim seconds with /stability/state != ok) and guard_states (states seen). Backup results/nav_test.py.pre_guardlog.
 - Accounting checked offline with a fake clock (stop 2→5 s + back_out 6→6.5 s = 3.5 s). First live use at the next gate.
 - **No agents running now.** All of today's fix lanes are done: planner, driver flip, motor-aware nav, slip localisation, RT gates.
+
+## 17:29 (12 Dec) — live view of everything: Gazebo + RViz + vision/sensor window (planning/demo/)
+- `planning/demo/start_demo.sh yosemite|maze`, `stop_demo.sh`, `relaunch_views.sh` (domain 39, partition plandemo). Robot code and settings unchanged.
+  - RViz: lidar, SLAM map (maze), costmaps, height map, depth points, ToF points, planned route, MPPI candidates and chosen path.
+  - Vision window: front camera + terrain recognition, depth, feature tracking, rear camera, IMU, speeds, battery, tip margin, per-wheel data, ToFs.
+- **Maze:** goals 1 and 2 reached, stopped during goal 3 to switch world. RTF ~0.16-0.25 (screen recorder was running).
+- **Yosemite:** road route (7 goals), real motor. Runs on a demo copy of yosemite_core_fast with 67 of 7475 trunk collisions kept (within 80 m of the route). RTF 0.08-0.12 with all windows open. Memory is tight: ~2 GB available, ~4.8 GB swap used.
+- **Seen live:**
+  - the terrain recogniser labels the maze floor as riverbed/water (trained on Yosemite only); on the Yosemite road it looks right (asphalt). The driving stack here doesn't use the label.
+  - visual odometry gives no estimate in the maze (pnp_fail / few_tracked: plain surfaces); on the road it reads 0.30 m/s, same as the wheels.
