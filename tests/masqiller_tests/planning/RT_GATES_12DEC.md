@@ -342,3 +342,35 @@ Command: `GOAL_TIMEOUT=200 TEST_TIMEOUT=6000 MODE=rubicon LAUNCH_EXTRA="cascade:
   cluster after uphill-forced detours.**
 - G7-G10: ABORTED 104 (controller patience) in 8-15 s with 0.00-0.01 m of path — the robot is still wedged at the
   pole; **cascade of G6, not independent navigation results**.
+
+### rt_inspection real motor (gate_rt_inspection_330_g1, 07:57-08:22)
+
+Command: inspection ideal + `LAUNCH_EXTRA="... motor_model:=true motor_variant:=jgb37_520_12v_330rpm" NAV_ARGS="motor_variant:=jgb37_520_12v_330rpm_planner"`
+
+**gate_rt_inspection_330_g1**: 0/10 valid succeeded, run valid=True, RTF 0.317-0.331, ctrl_hz_min 9.87
+(rtf_settle 0.344; log_counts {'timed out': 1, 'is_path_valid': 1, 'Failed to create a plan': 0, 'Planning algorithm': 0, 'exceeded maximum': 0, 'Collision Ahead': 18, 'Control loop missed': 14, 'Optimizer fail': 29, 'terrain_layer': 53, 'Failed to make progress': 114, 'Soft reset triggered': 426})
+
+| # | goal (world) | status | err | sim s | wall s | RTF | path m | final GT (x, y, z) | EKF err | roll/pitch | CM | valid |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | [-19.7, -19.8] | ABORTED 105 | 1.16 | 91.6 | 276.3 | 0.331 | 8.9 | [-20.796, -20.179, 4.33] | 0.042 | [-0.7, -7.2] | 0 | True |
+| 2 | [-23.6, -20.6] | ABORTED 105 | 2.055 | 41.2 | 127.7 | 0.323 | 1.65 | [-21.611, -21.116, 4.375] | 0.049 | [7.0, -6.0] | 0 | True |
+| 3 | [-25.5, -22.5] | ABORTED 105 | 4.194 | 45.3 | 139.9 | 0.324 | 0.45 | [-21.52, -21.177, 4.373] | 0.049 | [5.7, -7.9] | 0 | True |
+| 4 | [-21.1, -25.3] | ABORTED 105 | 4.126 | 32.8 | 101.8 | 0.322 | 0.14 | [-21.516, -21.195, 4.374] | 0.027 | [4.9, -8.1] | 0 | True |
+| 5 | [-17.9, -26.4] | ABORTED 105 | 6.295 | 33.0 | 103.1 | 0.32 | 0.18 | [-21.539, -21.263, 4.384] | 0.038 | [3.6, -9.0] | 0 | True |
+| 6 | [-13.9, -24.8] | ABORTED 105 | 8.399 | 41.0 | 128.0 | 0.32 | 0.14 | [-21.515, -21.257, 4.381] | 0.033 | [3.2, -9.7] | 0 | True |
+| 7 | [-14.0, -22.5] | ABORTED 105 | 7.649 | 32.9 | 104.0 | 0.317 | 0.14 | [-21.558, -21.329, 4.393] | 0.049 | [2.6, -8.7] | 0 | True |
+| 8 | [-17.0, -20.0] | ABORTED 105 | 4.743 | 33.0 | 103.7 | 0.318 | 0.29 | [-21.5, -21.5, 4.405] | 0.059 | [-0.2, -9.4] | 0 | True |
+| 9 | [-21.0, -20.3] | ABORTED 105 | 0.286 | 46.0 | 142.2 | 0.323 | 1.96 | [-20.772, -20.473, 4.299] | 0.041 | [-6.7, -2.9] | 0 | True |
+| 10 | [-22.6, -22.6] | ABORTED 105 | 2.843 | 41.0 | 128.0 | 0.32 | 0.33 | [-20.584, -20.596, 4.306] | 0.057 | [-7.0, 5.0] | 0 | True |
+
+**0/10.** EKF error <= 0.06 m throughout (no slip), so the statuses are honest. All 10 ABORTED 105 (fail-fast progress
+checker 0.25 m / 8 s, 114x "Failed to make progress").
+- G1: the robot rolled down into the same hollow as the ideal robot ((-20.80, -20.18), 1.16 m short), then sat on an
+  8-9.7 deg pitch slope at (-21.5, -21.2) for G2-G8, moving 0.14-0.45 m per goal and slowly sliding down (GT y
+  -21.12 -> -21.50). G9 ended 0.29 m from its goal only because it is downhill from there.
+- The direction-aware planner DID find switchback routes within the 2.0 deg uphill limit (e.g. "10.54 m (straight
+  2.09), 14 corners, 4 hairpins, max up 2.0") — the robot could not execute them: the slope critic rejected on average
+  57 % of MPPI rollouts as over the uphill limit, and on 7-10 deg ground the motor is beyond its HOLD limit (2.8 deg
+  for this motor, slope_limits/README), so the robot cannot even stop on the slope, let alone turn onto a contour line.
+- Cause: **motor limit** (JGB37-520 330 rpm, eta 0.297: climb 2.0-2.5 deg, hold 2.8 deg) on a site whose typical facet
+  grade is 7-10 deg. Not a harness or config bug.
