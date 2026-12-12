@@ -36,6 +36,14 @@ reference stamp, the translational variance gets (ref_gate_scale d)^2 + ref_gate
 effectively excluded and the EKF follows the reference (fault detection and exclusion with a redundant sensor, as
 VO-based slip detection on planetary rovers). Without a reference (texture-poor ground, camera dark) nothing changes.
 The reference value itself is never folded into the wheel twist, only the decision to distrust the wheels.
+Three plausibility checks keep a wrong-but-confident reference (maze: VO on close, plain walls, frame-to-frame
+jumps of 0.5 m/s with sigma 0.05) from excluding good wheels (added after the maze gate, 12 Dec): (0) source health:
+a frame whose twist changed faster than ref_gate_acc_max since the previous frame is implausible, and a source with
+more than ref_gate_health_max implausible frames in the last ref_gate_health_s is not used; (a) ref_gate_wz_tol: the reference's own yaw rate must agree with the
+gyro (mean over the same interval) within this tolerance, otherwise that reference is not used at all (no count, no
+"fresh" status) - a third, independent sensor decides which of the two disagreeing ones is wrong; (b) ref_gate_faster:
+a disagreement only counts when the wheels report MORE speed than the reference (traction slip: spinning against a
+step, on loose ground); wheels slower than the reference is not the slip this gate is for.
 ref_gate_base_scale (default 3, only with ref_gate): while a reference is fresh, the clean-fit sigma (twist_sigma) is multiplied by
 it. The 100 Hz wheel twist is treated by the EKF as white noise of sigma 0.02 m/s per message, but its real errors
 (scrub during steer transitions, sub-threshold slip, radius error) are time-correlated, so it out-weighs a 10 Hz VO
@@ -100,6 +108,11 @@ DEFAULTS = dict(
     ref_gate_max_dt=0.5,                  # s: longest reference interval compared (else 0.1 s assumed)
     ref_gate_base_scale=3.0,              # sigma scale of the clean-fit twist while a reference is fresh (see docstring)
     ref_gate_fresh_s=1.0,                 # s: a reference stamp this recent counts as fresh
+    ref_gate_wz_tol=0.02,                 # rad/s: |wz_ref - mean gyro| above this -> reference ignored (<= 0: off)
+    ref_gate_faster=True,                 # count a disagreement only when |v_wheel| > |v_ref|
+    ref_gate_acc_max=1.5,                 # m/s^2: reference twist change faster than this = implausible frame (<= 0: off)
+    ref_gate_health_s=3.0, ref_gate_health_max=0.1,   # window and max implausible fraction of a usable source
+    ref_gate_health_min=10,               # frames in the window before a source is used at all (start-up)
 )
 
 
@@ -144,6 +157,10 @@ class SlipOdomCore:
         self.n_learn = 0
         # exteroceptive slip gate
         self.hist = []                       # (t, vx, vy) of the wheel twist, last ~2 s
+        self.ghist = []                      # (t, gz) of the gyro, last ~2 s (ref_gate wz check)
+        self.gate_rejects = 0                # references ignored by the plausibility checks (wz, health)
+        self.ref_health = {}                 # src -> [(t, implausible)] over ref_gate_health_s
+        self.ref_last = {}                   # src -> (t, vx, vy) of its previous message
         self.gate_prev = {}                  # per reference source: last stamp
         self.gate_cnt = {}                   # per source: consecutive disagreements
         self.gate_until = -1e9
@@ -181,6 +198,10 @@ class SlipOdomCore:
             self.roll, self.pitch = math.atan2(ay, az), math.atan2(-ax, math.hypot(ay, az))
             self.att_init = True
         self.gz = float(gyro[2])
+        if P['ref_gate']:
+            self.ghist.append((t, self.gz))
+            if len(self.ghist) > 1 and self.ghist[0][0] < t - 2.0:
+                self.ghist = [h for h in self.ghist if h[0] >= t - 2.0]
         self.acc = None if acc is None else np.asarray(acc, float)
         self.t_imu = t
 
@@ -195,23 +216,48 @@ class SlipOdomCore:
     def on_ref(self, t, vx, vy, var):
         self.ref, self.t_ref = (vx, vy, var), t
 
-    def on_gate_ref(self, t, vx, vy, var, src='ref'):
-        """exteroceptive twist (body frame, mean over (t_prev, t]) for the slip gate; var = max(var_vx, var_vy).
-        Returns the comparison (dict) or None."""
+    def on_gate_ref(self, t, vx, vy, var, src='ref', wz=None):
+        """exteroceptive twist (body frame, mean over (t_prev, t]) for the slip gate; var = max(var_vx, var_vy);
+        wz = the reference's yaw rate (None: no plausibility check). Returns the comparison (dict) or None."""
         P = self.P
         t_prev = self.gate_prev.get(src)
         self.gate_prev[src] = t
-        if not P['ref_gate'] or not (0.0 <= var <= P['ref_gate_sigma_max'] ** 2):
+        if not P['ref_gate']:
+            return None
+        # source health: frame-to-frame change of the reference twist faster than the robot can accelerate
+        # (ref_gate_acc_max) marks the frame implausible; a source with more than ref_gate_health_max of its
+        # frames in the last ref_gate_health_s implausible is not used (maze: VO on plain close walls)
+        h = self.ref_health.setdefault(src, [])
+        last = self.ref_last.get(src)
+        self.ref_last[src] = (t, vx, vy)
+        if last is not None and 0.0 < t - last[0] <= P['ref_gate_max_dt']:
+            h.append((t, math.hypot(vx - last[1], vy - last[2]) / (t - last[0]) > P['ref_gate_acc_max']))
+        while h and h[0][0] < t - P['ref_gate_health_s']:
+            h.pop(0)
+        bad = bool(h) and h[-1][0] == t and h[-1][1]
+        if P['ref_gate_acc_max'] > 0.0 and (bad or len(h) < P['ref_gate_health_min']
+                                            or sum(b for _, b in h) > P['ref_gate_health_max'] * len(h)):
+            self.gate_cnt[src] = 0
+            self.gate_rejects += 1
+            return dict(d=None, thr=None, active=self.gate_until > t, rejected='health')
+        if not (0.0 <= var <= P['ref_gate_sigma_max'] ** 2):
             return None
         dt = t - t_prev if t_prev is not None and 0.0 < t - t_prev <= P['ref_gate_max_dt'] else 0.1
         w = [(vx_, vy_) for (tt, vx_, vy_) in self.hist if t - dt < tt <= t]
         if len(w) < 2:
             return None
+        if P['ref_gate_wz_tol'] > 0.0 and wz is not None and math.isfinite(wz):
+            g = [gz for (tt, gz) in self.ghist if t - dt < tt <= t]
+            if g and abs(wz - float(np.mean(g)) + self.bias_z) > P['ref_gate_wz_tol']:
+                self.gate_cnt[src] = 0
+                self.gate_rejects += 1
+                return dict(d=None, thr=None, active=self.gate_until > t, rejected='wz')
         self.t_ref_ok = max(self.t_ref_ok, t)
         wv = np.mean(np.array(w), axis=0)
         d = float(math.hypot(wv[0] - vx, wv[1] - vy))
         thr = max(P['ref_gate_abs'], P['ref_gate_rel'] * float(np.hypot(*wv)), P['ref_gate_k'] * math.sqrt(var))
-        if d > thr:
+        faster = (not P['ref_gate_faster']) or float(np.hypot(*wv)) > math.hypot(vx, vy)
+        if d > thr and faster:
             self.gate_cnt[src] = self.gate_cnt.get(src, 0) + 1
             if self.gate_cnt[src] >= P['ref_gate_n']:
                 if t >= self.gate_until:
@@ -399,7 +445,7 @@ class SlipOdomCore:
                     n_in=n_in, rms=rms, innov=self.innov, demand=demand, s_exp=s_exp, slope=slope,
                     yaw_err=yaw_err, gz=gz, bias_z=self.bias_z, states=st, s_hat=s_hat, s_applied=applied,
                     wz_from_gyro=wz_from_gyro, roll=self.roll, pitch=self.pitch, gate=bool(gate_on),
-                    gate_d=self.gate_d, gate_events=self.gate_events,
+                    gate_d=self.gate_d, gate_events=self.gate_events, gate_rejects=self.gate_rejects,
                     gate_cmp=None if self.gate_last is None else [round(v, 4) if isinstance(v, float) else v
                                                                   for v in self.gate_last])
 
@@ -508,7 +554,9 @@ def main():
 
         def on_gate(self, m, src):
             c = m.twist.covariance
-            self.core.on_gate_ref(self.stamp(m), m.twist.twist.linear.x, m.twist.twist.linear.y, max(c[0], c[7]), src)
+            wz = m.twist.twist.angular.z if 0.0 < c[35] < 1e3 else None     # yaw rate given -> plausibility check
+            self.core.on_gate_ref(self.stamp(m), m.twist.twist.linear.x, m.twist.twist.linear.y, max(c[0], c[7]), src,
+                                  wz=wz)
 
         def on_ref(self, m):
             self.core.on_ref(self.stamp(m), m.twist.twist.linear.x, m.twist.twist.linear.y,
@@ -621,8 +669,13 @@ def selftest():
     gcore = SlipOdomCore(ref_gate=True)
     tg = 0.0
     sig = {}
-    for name, v_wheel, v_ref, secs in (('gate_agree', 0.3, 0.3, 3.0), ('gate_stall', 0.3, 0.0, 3.0),
-                                       ('gate_release', 0.3, 0.3, 5.0)):
+    # gate_vo_bad: the reference says stop but its yaw rate (0.2 rad/s) contradicts the gyro (0) -> ignored, no gate;
+    # gate_ref_faster: the reference reports more speed than the wheels -> not traction slip, no gate
+    for name, v_wheel, v_ref, wz_ref, secs in (('gate_agree', 0.3, 0.3, 0.0, 3.0), ('gate_stall', 0.3, 0.0, 0.0, 3.0),
+                                               ('gate_release', 0.3, 0.3, 0.0, 5.0),
+                                               ('gate_vo_bad', 0.3, 0.0, 0.2, 5.0),
+                                               ('gate_ref_faster', 0.1, 0.4, 0.0, 3.0),
+                                               ('gate_jitter', 0.3, None, 0.0, 5.0)):
         last = None
         for k in range(int(secs * 100)):
             tg += 0.01
@@ -630,14 +683,20 @@ def selftest():
             om = [v_wheel / r + rng.normal(0, 0.02) for _ in range(4)]
             last = gcore.step(tg, om, [0.0] * 4, xy) or last
             if k % 10 == 9:
-                gcore.on_gate_ref(tg - 0.05, v_ref, 0.0, 0.008 ** 2, 'vo')
-        sig[name] = dict(sigma_ms=round(math.sqrt(last['var'][0]), 4), gate=last['gate'], events=last['gate_events'])
+                vr = v_ref if v_ref is not None else (0.0 if (k // 10) % 2 else 0.4)     # jitter: 0 / 0.4 m/s
+                gcore.on_gate_ref(tg - 0.05, vr, 0.0, 0.008 ** 2, 'vo', wz=wz_ref)
+        sig[name] = dict(sigma_ms=round(math.sqrt(last['var'][0]), 4), gate=last['gate'], events=last['gate_events'],
+                         rejects=last['gate_rejects'])
     print(json.dumps(sig))
     sb = DEFAULTS['ref_gate_base_scale'] * DEFAULTS['twist_sigma'][0]     # clean sigma while the reference is fresh
     ok &= abs(sig['gate_agree']['sigma_ms'] - sb) < 0.2 * sb and not sig['gate_agree']['gate']
     ok &= sig['gate_stall']['sigma_ms'] > 0.5 and sig['gate_stall']['gate']
     ok &= abs(sig['gate_release']['sigma_ms'] - sb) < 0.2 * sb and not sig['gate_release']['gate'] \
         and sig['gate_release']['events'] == 1
+    ok &= not sig['gate_vo_bad']['gate'] and sig['gate_vo_bad']['events'] == 1 and sig['gate_vo_bad']['rejects'] > 40
+    ok &= not sig['gate_ref_faster']['gate'] and sig['gate_ref_faster']['events'] == 1
+    ok &= not sig['gate_jitter']['gate'] and sig['gate_jitter']['events'] == 1 \
+        and sig['gate_jitter']['rejects'] - sig['gate_ref_faster']['rejects'] > 40
     print('SELFTEST', 'PASS' if ok else 'FAIL')
     return ok
 

@@ -18,8 +18,16 @@ TAG = os.environ.get('TAG', 'nav')
 
 def gt():
     """Gazebo ground truth of the model frame: dict x, y, z, roll, pitch, yaw."""
-    out = subprocess.run(['gz', 'model', '-m', 'masqiller', '-p'], capture_output=True, text=True, timeout=30).stdout
-    nums = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
+    # 12 Dec: `gz model -p` occasionally returns no pose (transient gz transport miss) -> IndexError killed 2 gates
+    # at goal 10; retry up to 5 times before failing (same result when the first call works)
+    for attempt in range(5):
+        out = subprocess.run(['gz', 'model', '-m', 'masqiller', '-p'], capture_output=True, text=True, timeout=30).stdout
+        nums = [list(map(float, l.strip(' []').split())) for l in out.splitlines() if re.match(r'\s*\[[-\d.e ]+\]\s*$', l)]
+        if len(nums) >= 2:
+            break
+        time.sleep(1.0)
+    else:
+        raise RuntimeError(f'gz model -p gave no pose after 5 tries: {out[-200:]!r}')
     (x, y, z), (r, p, yw) = nums[-2], nums[-1]
     return dict(x=x, y=y, z=z, roll=r, pitch=p, yaw=yw)
 

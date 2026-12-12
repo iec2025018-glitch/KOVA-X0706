@@ -2309,3 +2309,35 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - Ran test_driver_flip.py: 12/12 OK, incl. a bit-identical OFF-vs-old check on 630 commands and a runtime switch-back check.
   - The queue logs' "Permission denied" lines are /proc/<root pid>/environ reads while scanning, harmless.
 - **Why default stays OFF:** the real-motor gate can't show "not worse" because mechanism B dominates. The hold/projection behaviour also needs a bench check on the real modules first. Added to DEFERRED.
+
+## 12:33 (12 Dec) — motor-aware nav (mechanism B) DONE: heading lock in real/eta06 overlays (provisional); reviewed by me
+- **Cause** (planning/MOTOR_AWARE_NAV_12DEC.md), at the real-motor trap after goal 3:
+  - Goal 4 is 5.7° uphill. The planner's 2° real-motor limit gives switchbacks that start downhill.
+  - PathAngleCritic turned the body while it moved backwards and sideways, so the robot slid into a 12-14° hollow.
+  - MPPI then held turn+translate for about 40 s: wheels needed 0.24-0.55 N m against 0.09 available, so motor output stayed 0.
+  - MPPI's Omni model assumes every turn happens, so the command never changed.
+- **Fix** (generator motor_slope_limits.py MOTOR_HEADING_LOCK=True; real + eta06 _planner overlays only):
+  - no PathAngleCritic;
+  - wz_std 0.3 → 0.05, wz_max 1.2 → 0.3;
+  - GoalAngleCritic over the whole leg.
+  - The robot translates holonomically at the goal heading instead of turning.
+  - The ideal overlay is unchanged (checked: file not touched since 06:25). Backups results/*.pre_mawnav.
+- **Rubicon gates** (drvA on):
+  - real 4/10, 3/9, 3/10 = 10/29, against 12/50 over the five older runs;
+  - eta06 3/10 (5, 2, 5 before);
+  - inside run-to-run spread, not worse.
+  - Goals 1-3 always reached, goal 3 in 8-9 s (was 17-34 s). Turn+translate commands gone. maw1 reached goal 9 for the first time.
+- **New failure:** heading lock drives one direction into short 4-7° climbs the front camera can't see (maw4 stuck 276 s).
+- **Tried and rejected** (kept off):
+  - stall-memory critic (C++, 6 gtests, `stall_memory: false`): 1/5, it blocked the goal direction;
+  - planner uphill 2.5° (opt-in yaml _up25): one run, 4/9, not clearly better.
+- **Physically impossible for this motor:**
+  - available torque 0.115 N m cold → 0.066 N m hot (holds 4.3° → 2.5°);
+  - straight legs 4 (5.7° mean / 10.3° peak) and 6 (7.3° / 14.8°);
+  - turning in place on the 5-14° ground around goals 3-6;
+  - switchbacks need 7-12 m, using 73-116 s of the 120 s timeout.
+- **My review:**
+  - overlay diffs match the report, ideal untouched;
+  - slope-critic gtests 6/6 + 10/10 + 1/1 pass (stall memory off by default);
+  - the agent edited slope_critic.cpp in place (C++ source, backups exist; not a running script).
+- **Harness fix by me:** planning/common.py gt() raised IndexError when `gz model -p` briefly returned no pose (killed 2 gates at goal 10). It now retries 5× and then raises a clear error. Backup results/common.py.pre_gtretry.

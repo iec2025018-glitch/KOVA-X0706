@@ -232,9 +232,7 @@ Nav2 2/10, GT <= 0.10: 1, <= 0.25: 2 (before: Nav2 10/10, GT 0 / 0, EKF error up
   on sand: wheel odometry 1.25 m off, VO 31-47 mm) and an encoder wheel that spins against a step or on a loose patch
   is the same signature. The v2 gate thresholds (0.03 m/s or 20 % of speed or 3 sigma_ref, on 2 references in a row, held 3 s) sit near the sim VO noise (normal-driving disagreement p99 0.042 m/s, so single-frame exceedances happen and the 2-frame persistence plus the 20 % term carry the false-alarm burden; measured false gate-on time 11-47 s per run, mostly the 3 s hold after a real stall). That is harmless while VO is good, because the EKF then follows VO. On the real D435i (rolling shutter, motion blur, auto-exposure) the VO covariance is larger, so ref_gate_k x sigma_ref takes over, and references with sigma above ref_gate_sigma_max 0.05 m/s are ignored. ref_gate_base_scale 3 also makes the clean wheel twist 3x less trusted whenever VO is fresh: the right call if VO is as good as in sim, worth re-checking on the robot (set 1.0 to disable). Check on the robot: /odom_slip/info gate_events while driving normally on asphalt should stay near 0, and the gate-on fraction should be small.
 - Failure modes: (1) VO lost (dark, texture-poor, lens covered): no reference -> the old behaviour (wheels + gyro),
-  never worse than today; (2) VO wrong but confident (a large moving object filling the view, e.g. a person walking
-  past close): the wheels are excluded for up to 3 s after the last disagreement and the EKF follows the wrong VO;
-  the EKF's own 4 sigma gate on /visual_odom and the 2-frame persistence limit this; (3) two-d_mode: on the 5 deg
+  never worse than today; (2) VO wrong but confident (a person walking past close to the camera, plain walls). The maze gate showed this for real (section 7). v3 handles it with three checks: VO frame-to-frame plausibility and source health, the VO yaw rate cross-checked against the gyro, and wheels-faster-than-VO only. A residual risk remains: a VO that is smoothly and consistently wrong in translation with a correct yaw rate would still pass. The 2-frame persistence and the EKF's own 4-sigma VO gate limit the damage. (3) two-d_mode: on the 5 deg
   island shores the planar projection error is 1 - cos(5 deg) = 0.4 % of distance, negligible next to slip.
 - Not changed: swerve_driver.py (another agent owns it), safety limits, motor model, costmap rules. A driver-side
   improvement worth doing (described, not done): publish the per-wheel effort / current-limit flag so slip_odometry
@@ -251,4 +249,53 @@ Selftests re-run 11:13 after all edits: slip_odometry.py --selftest PASS (gate_a
 
 ## 7. Maze ideal gate with the fix (started 11:37)
 Same command as gate_rt_maze_ideal_g1 (MODE=maze, slam_toolbox, same goals/LAUNCH_EXTRA) + LOC_ARGS as the island
-gates. Tag gate_rt_maze_ideal_slipfix2_g1. Result below when done.
+gates. Tag gate_rt_maze_ideal_slipfix2_g1 (11:37-12:01).
+| # | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| status | SUCC | SUCC | SUCC | ABOR 206 | ABOR 208 | ABOR 206 | ABOR 204 | ABOR 204 | ABOR 204 | SUCC |
+| GT err m | 0.90 | 0.75 | 0.94 | 2.69 | 4.49 | 0.24 | 10.41 | 14.38 | 16.68 | 2.78 |
+| EKF err m | 0.64 | 0.46 | 0.36 | 0.74 | 1.64 | 3.46 | 3.40 | 3.45 | 3.44 | 4.06 |
+**REGRESSION**: Nav2 4/10, GT <= 0.10: 0, <= 0.25: 0 (baseline gate_rt_maze_ideal_g1: 7/10, GT 4 / 5, EKF err <= 0.94).
+
+Cause, from the bag (validated replay: live fused EKF 4.04 m final = replay "slip+VO on the recorded gated /odom_slip"
+4.04 m; the same inputs WITHOUT the gate 0.195 m; default chain 0.33 m):
+- In the maze the D435i VO is garbage while it claims to be confident: body-speed error vs GT mean 0.32 m/s
+  (p95 0.99) at a GT mean speed of 0.14 m/s, with sigma 0.03-0.08 m/s. Frame-to-frame the VO twist jumps by 0.5 m/s:
+  |dv/dt| between frames p50 1.9 m/s^2, 57 % of frames > 1.5 m/s^2 (GT p99 0.74 m/s^2). On the island the same
+  number is p50 0.01 m/s^2, 0.1-0.5 % of frames > 1.5 m/s^2. Likely plain, close maze walls (aperture problem /
+  depth near the minimum range). Not investigated further here (VO is not this task).
+- All 290 gate exceedances in the maze were VO-wrong and none were wheel-wrong (classified by GT). The gate tripped
+  19 times, for 101 s in total, and excluded wheels that matched GT to 0.01 m/s. The EKF then followed the bad VO:
+  +1.2 m in the first 4 s of the run, and +0.8 m at t ~330 s. In the island bags, every exceedance was wheel-wrong
+  (wheels faster than VO by 0.12 m/s, VO yaw rate = gyro to < 0.001 rad/s).
+- This is the "VO wrong but confident" failure mode listed in section 5, now seen for real.
+
+Fix v3 (slip_odometry.py, all inside ref_gate, so ref_gate:=false behaviour is unchanged). Three plausibility checks
+on the reference before it may exclude the wheels:
+1. Source health: a frame whose twist changed faster than `ref_gate_acc_max` 1.5 m/s^2 since the previous frame is
+   implausible. The source is used only if it has >= `ref_gate_health_min` 10 frames in the last
+   `ref_gate_health_s` 3 s, with <= `ref_gate_health_max` 10 % of them implausible, and the current frame is
+   plausible.
+2. Yaw cross-check with a third sensor: the reference yaw rate must match the mean gyro over the same interval
+   within `ref_gate_wz_tol` 0.02 rad/s.
+3. Direction (`ref_gate_faster`): a disagreement counts only if the wheels report MORE speed than the reference
+   (traction slip).
+A rejected reference resets the persistence counter and does not count as "fresh", so it does not trigger the
+ref_gate_base_scale de-weighting either. The rejects are counted in /odom_slip/info gate_rejects. The selftest
+gains gate_vo_bad (reference yaw rate contradicts the gyro), gate_ref_faster and gate_jitter (reference toggling
+0 / 0.4 m/s): no gate in any of them. PASS.
+
+Offline replay with v3 (final fused-EKF error vs GT; the gate-on time is in brackets):
+| bag | v2 (live/replay) | v3 |
+|---|---|---|
+| gate_rt_maze_ideal_slipfix2_g1 | 4.04 m (101 s) | **0.20 m** (0 s; no gate: 0.195, default 0.33) |
+| gate_rt_island_ideal_slipfix2_g1 | 0.667 (223 s) | 0.672 (220 s) |
+| gate_rt_island_idealplanner_slipfix2_g1 | 0.341 (258 s) | 0.342 (256 s) |
+| slip_ideal_g123_r1 | 0.066 (62 s) | 0.066 (62 s) |
+| slip_ip_g123_r1 | 0.092 (70 s) | 0.090 (66 s) |
+| gate_rt_island_ideal_slipfix_g1 | 0.136 | 0.175 (204 s) |
+Intermediate steps on the maze bag: wz + direction checks alone gave 0.81 m (3 events, 15 s). Adding the health
+check without a minimum history gave 0.88 m: one event at start-up, before any history. With the minimum history
+it gave 0.20 m. Installed 12:21. The v2 file is kept as results/slip_odometry.py.slip12_v2, and the original as
+results/slip_odometry.py.pre_slip12. Regress quick does not run slip_odometry, so the regress result in section 6
+still stands.
