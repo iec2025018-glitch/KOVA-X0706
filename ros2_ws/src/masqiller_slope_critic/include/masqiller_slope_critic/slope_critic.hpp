@@ -8,13 +8,19 @@
 //
 // The class lives in mppi::critics because the MPPI CriticManager prefixes every name in `critics` with
 // "mppi::critics::" before asking pluginlib.
+//
+// Opt-in stall memory (stall_memory: true, 12 Dec 2026, stall_memory.hpp): commanded translations (stall_cmd_topic)
+// that keep their direction while the robot does not move are recorded and trajectories heading that way from there
+// get stall_cost. Default false: scoring identical to the slope-only critic.
 #pragma once
 
 #include <memory>
 #include <mutex>
 #include <string>
 
+#include "geometry_msgs/msg/twist.hpp"
 #include "masqiller_slope_critic/slope_model.hpp"
+#include "masqiller_slope_critic/stall_memory.hpp"
 #include "nav2_mppi_controller/critic_function.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/point_cloud2.hpp"
@@ -30,6 +36,7 @@ public:
 
 private:
   void cellsCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr msg);
+  void cmdCallback(const geometry_msgs::msg::Twist::ConstSharedPtr msg);
 
   std::string cells_topic_;
   double resolution_{0.05};
@@ -45,6 +52,17 @@ private:
   std::size_t msgs_{0};
   rclcpp::Clock::SharedPtr clock_;
   nav2::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr sub_;
+
+  // stall memory (opt-in)
+  bool stall_on_{false};
+  double stall_cmd_max_age_{0.5};
+  std::string stall_cmd_topic_;
+  std::unique_ptr<masqiller_slope_critic::StallMemory> stall_;
+  std::mutex cmd_mutex_;
+  double cmd_vx_{0.0}, cmd_vy_{0.0};
+  rclcpp::Time cmd_stamp_{0, 0, RCL_ROS_TIME};
+  bool have_cmd_{false};
+  nav2::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_sub_;
 };
 
 }  // namespace mppi::critics

@@ -18,7 +18,7 @@ sys.path.insert(0, HERE)
 from common import LOGS, TAG, start, stop  # noqa: E402
 
 TOPICS = ['/joint_states', '/cmd_vel', '/cmd_vel_safe', '/cmd_vel_nav', '/cmd_vel_smoothed', '/odom',
-          '/odometry/filtered', '/imu/data', '/imu/data_unbiased', '/sliptrace/gt', '/odom_slip', '/odom_slip/info',
+          '/odometry/filtered', '/imu/data', '/imu/data_unbiased', '/imu/data_fused', '/sliptrace/gt', '/odom_slip', '/odom_slip/info',
           '/visual_odom', '/visual_odom/info', '/lidar_odom', '/lidar_odom/info', '/odometry/sh_vis',
           '/odometry/sh_fused', '/scan', '/tf_static', '/wheel_controller/commands', '/steering_controller/commands',
           '/terrain/wheel_states', '/motor_model/state', '/odometry/slip_gate', '/odom_gated', '/odom_gated/info']

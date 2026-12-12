@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>masqiller_slope_critic</name>
+  <version>0.1.0</version>
+  <description>MPPI critic (mppi::critics::MasqillerSlopeCritic) for the masqiller swerve rover: direction-aware
+    slope limits from the elevation map (/elevation_map/cells grad_x/grad_y). Along-track uphill against the
+    speed-dependent drive-motor limit, downhill against the braking limit, lateral against side grip.</description>
+  <maintainer email="user@example.com">user</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <build_depend>eigen</build_depend>
+  <depend>nav2_mppi_controller</depend>
+  <depend>nav2_costmap_2d</depend>
+  <depend>nav2_ros_common</depend>
+  <depend>pluginlib</depend>
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>tf2</depend>
+  <depend>tf2_ros</depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+    <nav2_mppi_controller plugin="${prefix}/critics.xml"/>
+  </export>
+</package>

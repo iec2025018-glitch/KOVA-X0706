@@ -54,6 +54,43 @@ void MasqillerSlopeCritic::initialize()
     100.0 * lim_.uphill_soft_fraction, lim_.downhill_free_deg, lim_.downhill_max_deg, lim_.lateral_free_deg,
     lim_.lateral_max_deg, weight_, forbidden_cost_, lim_.min_speed,
     lim_.score_slow ? "scored against the hold limit" : "not scored (score_slow_segments false)");
+
+  // opt-in stall memory (stall_memory.hpp; MOTOR_AWARE_NAV_12DEC.md)
+  getParam(stall_on_, "stall_memory", false, ParameterType::Static);
+  if (stall_on_) {
+    masqiller_slope_critic::StallParams sp;
+    double cost = sp.cost;
+    getParam(stall_cmd_topic_, "stall_cmd_topic", std::string("/cmd_vel_nav"), ParameterType::Static);
+    getParam(stall_cmd_max_age_, "stall_cmd_max_age", 0.5, ParameterType::Static);
+    getParam(sp.min_cmd, "stall_min_cmd", sp.min_cmd, ParameterType::Static);
+    getParam(sp.stall_time, "stall_time", sp.stall_time, ParameterType::Static);
+    getParam(sp.max_move, "stall_max_move", sp.max_move, ParameterType::Static);
+    getParam(sp.cone_deg, "stall_cone_deg", sp.cone_deg, ParameterType::Static);
+    getParam(sp.radius, "stall_radius", sp.radius, ParameterType::Static);
+    getParam(sp.forget_dist, "stall_forget_dist", sp.forget_dist, ParameterType::Static);
+    getParam(sp.ttl, "stall_ttl", sp.ttl, ParameterType::Static);
+    getParam(sp.horizon, "stall_horizon", sp.horizon, ParameterType::Static);
+    getParam(sp.min_disp, "stall_min_disp", sp.min_disp, ParameterType::Static);
+    getParam(cost, "stall_cost", cost, ParameterType::Static);
+    sp.cost = static_cast<float>(cost);
+    stall_ = std::make_unique<masqiller_slope_critic::StallMemory>(sp);
+    cmd_sub_ = node->create_subscription<geometry_msgs::msg::Twist>(
+      stall_cmd_topic_, std::bind(&MasqillerSlopeCritic::cmdCallback, this, std::placeholders::_1),
+      nav2::qos::StandardTopicQoS());
+    RCLCPP_INFO(
+      logger_, "%s: stall memory on: command '%s', stall after %.1f s within %.2f m at >= %.2f m/s, cone %.0f deg, "
+      "radius %.2f m, forget %.1f m / %.0f s, horizon %.1f s, cost %.0f", name_.c_str(), stall_cmd_topic_.c_str(),
+      sp.stall_time, sp.max_move, sp.min_cmd, sp.cone_deg, sp.radius, sp.forget_dist, sp.ttl, sp.horizon, cost);
+  }
+}
+
+void MasqillerSlopeCritic::cmdCallback(const geometry_msgs::msg::Twist::ConstSharedPtr msg)
+{
+  std::lock_guard<std::mutex> lock(cmd_mutex_);
+  cmd_vx_ = msg->linear.x;
+  cmd_vy_ = msg->linear.y;
+  cmd_stamp_ = clock_->now();
+  have_cmd_ = true;
 }
 
 void MasqillerSlopeCritic::cellsCallback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr msg)
@@ -114,6 +151,28 @@ void MasqillerSlopeCritic::score(CriticData & data)
 {
   if (!enabled_) {
     return;
+  }
+  if (stall_) {
+    const auto & q = data.state.pose.pose.orientation;
+    const double yaw = std::atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+    const auto & pp = data.state.pose.pose.position;
+    const rclcpp::Time now = clock_->now();
+    bool fresh;
+    double cvx, cvy;
+    {
+      std::lock_guard<std::mutex> lock(cmd_mutex_);
+      fresh = have_cmd_ && (now - cmd_stamp_).seconds() <= stall_cmd_max_age_;
+      cvx = cmd_vx_;
+      cvy = cmd_vy_;
+    }
+    if (stall_->update(now.seconds(), pp.x, pp.y, yaw, fresh, cvx, cvy)) {
+      const auto & r = stall_->records().back();
+      RCLCPP_INFO(
+        logger_, "%s: stall recorded at (%.2f, %.2f), direction %.0f deg (frame %s; %zu active)", name_.c_str(),
+        r.x, r.y, r.dir * 180.0 / M_PI, costmap_ros_->getGlobalFrameID().c_str(), stall_->records().size());
+    }
+    stall_->score(data.trajectories.x, data.trajectories.y, static_cast<float>(pp.x), static_cast<float>(pp.y),
+      data.model_dt, data.costs);
   }
   std::shared_ptr<const masqiller_slope_critic::GradeGrid> grid;
   rclcpp::Time stamp;

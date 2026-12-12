@@ -148,3 +148,44 @@ Config under test: `LOC_ARGS="localization_mode:=fused fused_sources:=slip,visua
 gated slip odometry + D435i VO twist + triple-IMU gyro; no lidar odometry, which has no returns on the island).
 Everything else as the RT gates (same goal files, LAUNCH_EXTRA, NAV_ARGS, GOAL_TIMEOUT 200). Runner: run_rt.sh with
 slip_trace.py SHADOW=0 (= nav_test.py + GT recorder + light bag; no shadow nodes).
+
+### gate_rt_island_ideal_slipfix_g1 (island ideal + fix v1: ref_gate defaults abs 0.05 / n 3 / hold 1.5; 09:54-10:36)
+`python3 slip_counts.py gate_rt_island_ideal_slipfix_g1`:
+| # | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| status | SUCC | SUCC | CANC (200 s) | ABOR 204 | ABOR 204 | ABOR 204 | ABOR 105 | ABOR 204 | ABOR 204 | ABOR 204 |
+| GT err m | 0.19 | 0.28 | 6.50 | 13.45 | 20.83 | 11.88 | 6.70 | 12.48 | 20.36 | 13.06 |
+| EKF err m | 0.02 | 0.23 | 0.35 | 0.35 | 0.35 | 0.36 | 0.42 | 0.42 | 0.42 | 0.42 |
+Nav2 2/10, GT <= 0.10: 0, <= 0.25: 1 (before: Nav2 10/10, GT 0 / 0, EKF error up to 20.4 m).
+- Localisation fixed: the EKF error stayed <= 0.42 m for the whole 440 s run (before: 0.50 -> 20.4 m), and every
+  Nav2 status is now honest (no SUCCEEDED with the robot metres away).
+- The navigation failure underneath is now visible: G3 the robot again reversed blind into the raised pad (same
+  spot) and could not get round it in 200 s; it was stalled most of the run (GT path 16.0 m vs 45.9 m of /odom wheel
+  path; long episodes with one wheel spinning and three at the effort limit). G4-G6, G8-G10 = 204 GOAL_OUTSIDE_MAP
+  (the next goal is > 10 m away in the 20 m rolling map once G3 failed: the leg cascade of RT_GATES open item 5).
+  That is the perception/planning issue of RT_GATES open item 2 (front-only depth camera, MPPI reversing into unseen
+  cells), not localisation.
+- Residual 0.42 m: VO's own integrated pose over this run ended 0.016 m (max 0.042 m) from GT, and an EKF on VO
+  twist + gyro alone 0.064 m. So the remaining error is wheel leakage into the fusion, not VO. Analysis next.
+
+### Fix v2 (after gate v1): thresholds + wheel weight while VO is present
+Offline (SlipOdomCore re-run + validated EKF replay) on three bags: slip_ideal_g123_r1 / slip_ip_g123_r1 /
+gate_rt_island_ideal_slipfix_g1 (the last with the raw /imu/data gyro, the fused-IMU stream was not recorded; added
+to the bag topics since):
+| variant | final EKF err (m) | gate-on time (s) |
+|---|---|---|
+| VO twist + gyro only (no wheels at all) | 0.010 / 0.029 / 0.064 | - |
+| v1 (abs 0.05, n 3, hold 1.5, wheel twist threshold 6 sigma as in ekf_fused.yaml) | 0.102 / 0.140 / 0.271 | 53 / 60 / 187 |
+| thresholds abs 0.03, n 2, hold 3.0 | 0.093 / 0.121 / 0.198 | 62 / 69 / 213 |
+| same + clean wheel sigma x3 while VO is fresh (**v2**) | **0.066 / 0.092 / 0.136** | 63 / 70 / 214 |
+| same + sigma x4 | 0.074 / 0.086 / 0.124 | 63 / 70 / 215 |
+Why the extra wheel de-weighting: the EKF treats the 100 Hz wheel twist as white noise with sigma 0.02 m/s per
+message, but its errors are time-correlated (scrub during steer transitions, sub-threshold slip, the stall onsets
+before the gate trips), so in normal driving it out-weighs the 10 Hz VO (info 2.5e5 vs 1.6e5 per s) although VO is
+far more accurate over distance. v2 = `ref_gate_base_scale` 3 (only while a reference arrived within 1 s; without
+VO nothing changes) + abs 0.03 / n 2 / hold 3 s. These are now the slip_odometry code defaults of the ref_gate_*
+parameters (ref_gate itself still default false). Gate-on time with |wheel speed - GT speed| < 0.03 m/s ("false",
+mostly the hold after a stall while both read 0): 15 / 11 / 47 s; harmless while VO is good (the EKF follows VO).
+Selftest updated (agree: sigma = 3 x 0.02, stall: 3 m/s, release after 5 s): PASS.
+
+Gates from here on run v2.

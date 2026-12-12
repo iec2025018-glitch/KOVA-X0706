@@ -22,7 +22,8 @@ from replay import read_bag  # noqa: E402
 
 ODOM = ['/odom', '/odom_slip', '/visual_odom', '/lidar_odom', '/odom_gated']
 LIVE = ['/odometry/filtered', '/odometry/sh_vis', '/odometry/sh_fused']
-IMU = '/imu/data_unbiased'
+IMU = os.environ.get('SLIP_IMU', '/imu/data_unbiased')
+IMUS = ['/imu/data_unbiased', '/imu/data', '/imu/data_fused']
 IX = (0, 1, 5)
 
 
@@ -39,14 +40,14 @@ def extract(tag):
     if os.path.exists(cache):
         D = np.load(cache)
         return {k.replace('__', '/'): D[k] for k in D.files}
-    out = {k: [] for k in ODOM + LIVE + [IMU, '/sliptrace/gt']}
+    out = {k: [] for k in ODOM + LIVE + IMUS + ['/sliptrace/gt']}
     for topic, m in read_bag(os.path.join(HERE, 'logs', f'slipbag_{tag}'), list(out)):
         if topic in ODOM:
             tw, p, q = m.twist.twist, m.pose.pose.position, m.pose.pose.orientation
             Ct, Cp = np.array(m.twist.covariance).reshape(6, 6), np.array(m.pose.covariance).reshape(6, 6)
             out[topic].append([st(m), tw.linear.x, tw.linear.y, tw.angular.z, *Ct[np.ix_(IX, IX)].ravel(),
                                p.x, p.y, yaw_q(q), *Cp[np.ix_(IX, IX)].ravel()])
-        elif topic == IMU:
+        elif topic in IMUS:
             w, a = m.angular_velocity, m.linear_acceleration
             out[topic].append([st(m), w.x, w.y, w.z, m.angular_velocity_covariance[8], a.x, a.y, a.z, 0, 0, 0, -1, 0])
         else:

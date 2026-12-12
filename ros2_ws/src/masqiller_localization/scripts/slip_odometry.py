@@ -31,11 +31,16 @@ still gets integrated (island pad push: 4-9x sigma, 6.6 m of drift in 64 s with 
 ref_gate true the node also compares its wheel twist with an independent, confident exteroceptive twist (default
 /visual_odom; any nav_msgs/Odometry with a body twist, e.g. /lidar_odom) over the same time interval. A disagreement
 d = |v_wheel - v_ref| above max(ref_gate_abs, ref_gate_rel |v_wheel|, ref_gate_k sigma_ref) on ref_gate_n consecutive
-reference messages (one bad frame never trips it) flags slip: until ref_gate_hold_s after the last disagreeing
+reference messages (a single bad frame never trips it) flags slip: until ref_gate_hold_s after the last disagreeing
 reference stamp, the translational variance gets (ref_gate_scale d)^2 + ref_gate_var added, i.e. the wheel twist is
 effectively excluded and the EKF follows the reference (fault detection and exclusion with a redundant sensor, as
 VO-based slip detection on planetary rovers). Without a reference (texture-poor ground, camera dark) nothing changes.
 The reference value itself is never folded into the wheel twist, only the decision to distrust the wheels.
+ref_gate_base_scale (default 3, only with ref_gate): while a reference is fresh, the clean-fit sigma (twist_sigma) is multiplied by
+it. The 100 Hz wheel twist is treated by the EKF as white noise of sigma 0.02 m/s per message, but its real errors
+(scrub during steer transitions, sub-threshold slip, radius error) are time-correlated, so it out-weighs a 10 Hz VO
+that is several times more accurate over distance (island: VO pose 0.016 m end error over 16 m vs wheel+VO 0.27 m).
+Scaling it while VO is present lets VO carry the low-frequency motion; without a reference nothing changes.
 
 Optional (off by default) slip learning: with learn_slip true and a reference twist topic (lidar/visual odometry)
 the node learns the common-mode slip ratio s_hat = 1 - v_ref/v_wheel (straight driving, both confident) as a linear
@@ -87,12 +92,14 @@ DEFAULTS = dict(
     max_dt=0.2,
     learn_slip=False, learn_tau_s=8.0, learn_ref_var=0.0025, learn_min_v=0.08,
     ref_gate=False,                       # exteroceptive slip gate (see the docstring); off = old behaviour
-    ref_gate_abs=0.05, ref_gate_rel=0.20, ref_gate_k=3.0,   # disagreement threshold: max(abs, rel |v|, k sigma_ref)
-    ref_gate_n=3,                         # consecutive disagreeing references before the wheels are distrusted
-    ref_gate_hold_s=1.5,                  # s after the last disagreeing reference stamp (covers the VO lag)
+    ref_gate_abs=0.03, ref_gate_rel=0.20, ref_gate_k=3.0,   # disagreement threshold: max(abs, rel |v|, k sigma_ref)
+    ref_gate_n=2,                         # consecutive disagreeing references before the wheels are distrusted
+    ref_gate_hold_s=3.0,                  # s after the last disagreeing reference stamp (covers the VO lag)
     ref_gate_scale=10.0, ref_gate_var=0.25,   # added variance (scale d)^2 + var  (m/s)^2
     ref_gate_sigma_max=0.05,              # m/s: a reference less certain than this is ignored
     ref_gate_max_dt=0.5,                  # s: longest reference interval compared (else 0.1 s assumed)
+    ref_gate_base_scale=3.0,              # sigma scale of the clean-fit twist while a reference is fresh (see docstring)
+    ref_gate_fresh_s=1.0,                 # s: a reference stamp this recent counts as fresh
 )
 
 
@@ -143,6 +150,7 @@ class SlipOdomCore:
         self.gate_d = 0.0
         self.gate_events = 0
         self.gate_last = None                # (t, d, thr, src) of the last comparison
+        self.t_ref_ok = -1e9                 # stamp of the last usable reference
 
     # ------------------------------------------------------------------ inputs
     def on_imu(self, t, gyro, acc):
@@ -199,6 +207,7 @@ class SlipOdomCore:
         w = [(vx_, vy_) for (tt, vx_, vy_) in self.hist if t - dt < tt <= t]
         if len(w) < 2:
             return None
+        self.t_ref_ok = max(self.t_ref_ok, t)
         wv = np.mean(np.array(w), axis=0)
         d = float(math.hypot(wv[0] - vx, wv[1] - vy))
         thr = max(P['ref_gate_abs'], P['ref_gate_rel'] * float(np.hypot(*wv)), P['ref_gate_k'] * math.sqrt(var))
@@ -355,6 +364,8 @@ class SlipOdomCore:
         # 4. covariance
         k_rms = 1.0 + (rms / P['rms_ref']) ** 2
         var = self.sig2 * k_rms
+        if P['ref_gate'] and P['ref_gate_base_scale'] != 1.0 and t - self.t_ref_ok < P['ref_gate_fresh_s']:
+            var = var * P['ref_gate_base_scale'] ** 2
         extra_v = (s_exp * speed) ** 2 + (P['k_innov'] * max(0.0, self.innov - P['innov_floor'])) ** 2 \
             + dropped * (P['drop_sigma_rel'] * speed) ** 2
         if st is not None and any(s in ('STUCK', 'BLOCKED') for s in st):
@@ -611,7 +622,7 @@ def selftest():
     tg = 0.0
     sig = {}
     for name, v_wheel, v_ref, secs in (('gate_agree', 0.3, 0.3, 3.0), ('gate_stall', 0.3, 0.0, 3.0),
-                                       ('gate_release', 0.3, 0.3, 3.0)):
+                                       ('gate_release', 0.3, 0.3, 5.0)):
         last = None
         for k in range(int(secs * 100)):
             tg += 0.01
@@ -622,9 +633,11 @@ def selftest():
                 gcore.on_gate_ref(tg - 0.05, v_ref, 0.0, 0.008 ** 2, 'vo')
         sig[name] = dict(sigma_ms=round(math.sqrt(last['var'][0]), 4), gate=last['gate'], events=last['gate_events'])
     print(json.dumps(sig))
-    ok &= sig['gate_agree']['sigma_ms'] < 0.05 and not sig['gate_agree']['gate']
+    sb = DEFAULTS['ref_gate_base_scale'] * DEFAULTS['twist_sigma'][0]     # clean sigma while the reference is fresh
+    ok &= abs(sig['gate_agree']['sigma_ms'] - sb) < 0.2 * sb and not sig['gate_agree']['gate']
     ok &= sig['gate_stall']['sigma_ms'] > 0.5 and sig['gate_stall']['gate']
-    ok &= sig['gate_release']['sigma_ms'] < 0.05 and not sig['gate_release']['gate'] and sig['gate_release']['events'] == 1
+    ok &= abs(sig['gate_release']['sigma_ms'] - sb) < 0.2 * sb and not sig['gate_release']['gate'] \
+        and sig['gate_release']['events'] == 1
     print('SELFTEST', 'PASS' if ok else 'FAIL')
     return ok
 

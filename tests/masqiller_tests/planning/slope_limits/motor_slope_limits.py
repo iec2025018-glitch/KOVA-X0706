@@ -207,6 +207,37 @@ PLANNER_SEARCH = {
 PATH_ANGLE = {'enabled': True, 'cost_power': 1, 'cost_weight': 4.0, 'offset_from_furthest': 4,
               'threshold_to_consider': 0.5, 'max_angle_to_furthest': 0.6, 'mode': 0}
 
+# 12 Dec motor-aware nav (planning/MOTOR_AWARE_NAV_12DEC.md): MOTOR_HEADING_LOCK True = the motor _planner overlays
+# drop PathAngleCritic and hold the goal heading for the whole leg (holonomic translation, no turning).
+# Evidence (real drvA2 trace, goal 4 from the goal-3 spot): PathAngleCritic turned the body towards a south-going
+# switchback plan (yaw 101 -> 0 deg in 10 s, vx < 0 and vy while turning) and the robot slid 0.9 m into the hollow at
+# (-6.0, -0.8) (pitch 9-14 deg); there MPPI then commanded vy +0.12 with wz +0.3-0.4 rad/s for 40 s (path heading
+# north, body facing east): wheel requests of opposite sign (spin part) at 0.3-0.55 N m load vs 0.09 N m available,
+# motor output 0 on every sample. On 5+ deg ground the JGB37-520 cannot spin (mechanism B: 0.11-0.18 N m per wheel vs
+# ~0.10), so every PathAngleCritic turn at a switchback hairpin, and every turn back to the goal yaw, is beyond the
+# motor; MPPI's Omni model assumes the turn happens and keeps asking for it. A swerve base can follow the switchback
+# with a fixed heading: a hairpin is only a change of the translation direction.
+#  - PathAngleCritic off;
+#  - wz_std 0.3 -> 0.05, wz_max 1.2 -> 0.3 rad/s: MPPI samples almost no rotation (0.3 rad/s = 0.08 m/s at the wheels,
+#    enough to trim slip-induced heading drift while translating);
+#  - GoalAngleCritic threshold_to_consider 0.5 -> 50 m: the goal yaw is held over the whole leg (gate goals: yaw =
+#    the start heading, so the body never has to turn at a goal on a slope). TwirlingCritic (10) stays.
+# Cost: the front D435i sees only the goal-heading side; the planner's unknown fill (unknown_fill_radius, attitude
+# fill) and unseen cost handle the rest (the reason PathAngleCritic was added, p1, predates both fills).
+MOTOR_HEADING_LOCK = True
+HEADING_LOCK = {'wz_std': 0.05, 'wz_max': 0.3, 'GoalAngleCritic': {'threshold_to_consider': 50.0}}
+# MOTOR_STALL_MEMORY True = the motor _planner overlays turn on the MasqillerSlopeCritic stall memory (C++,
+# masqiller_slope_critic stall_memory.hpp). Heading-lock gate gate_rubicon1_slope2planner_maw1: with the body fixed
+# north the camera never sees the cells beside / behind the robot, and MPPI held one translation for 15-25 s into a
+# 4-7 deg local climb (heightmap) on unknown cells: wheels stalled (load 0.19-0.97 N m vs 0.08-0.09), 117 s of such
+# steady stalls in the run, goals 4-7 aborted 105. A command that keeps its direction for stall_time while the robot
+# stays within 5 cm is recorded; trajectories heading within 35 deg of it from within 0.35 m get stall_cost, so
+# MPPI tries the next best direction after 2 s instead of waiting for the 8 s progress abort.
+MOTOR_STALL_MEMORY = True
+STALL_MEMORY = {'stall_memory': True, 'stall_cmd_topic': '/cmd_vel_nav', 'stall_time': 2.0, 'stall_max_move': 0.05,
+                'stall_cone_deg': 35.0, 'stall_radius': 0.35, 'stall_forget_dist': 1.0, 'stall_ttl': 90.0,
+                'stall_cost': 2000.0}
+
 
 def planner_block(up_max, up_fallback, soft_frac, down_free, down_max, lat_free, lat_max, bt):
     gb = dict(PLANNER_SEARCH)
@@ -230,9 +261,15 @@ def overlay_planner(L, V, critics, base_fp=None):
     on: MPPI wrapped in the RotationShimController (see ROTATION_SHIM)."""
     o = overlay_critic(L, V, critics)
     fp = o['controller_server']['ros__parameters']['FollowPath']
-    fp['critics'] = fp['critics'] + ['PathAngleCritic']
-    fp['PathAngleCritic'] = dict(PATH_ANGLE)
+    if MOTOR_HEADING_LOCK:
+        import copy
+        _deep(fp, copy.deepcopy(HEADING_LOCK))
+    else:
+        fp['critics'] = fp['critics'] + ['PathAngleCritic']
+        fp['PathAngleCritic'] = dict(PATH_ANGLE)
     crit = fp['MasqillerSlopeCritic']
+    if MOTOR_STALL_MEMORY:
+        crit.update(STALL_MEMORY)
     o = _deep(o, planner_block(V['up_deg'][2], V['up_deg'][1], 0.5, crit['downhill_free_deg'],
                                crit['downhill_max_deg'], V['lat_free'], V['lat_max'], BT_FAILFAST_REPLAN))
     if base_fp is not None and ROTATION_SHIM_ON:
@@ -385,8 +422,14 @@ def write_v2(name, L, V, a):
              f"planner_server fails to configure). Planner uphill {V['up_deg'][2]} (cruise) / fallback "
              f"{V['up_deg'][1]} (climb@{a.v_crawl}); global costmap without the uphill /\n# unseen terms (the "
              f"planner grades direction-aware on its own terrain memory). BT: {BT_FAILFAST_REPLAN}\n# (fail fast "
-             "+ IsGoalNearby 0.5 m: 1 Hz replans on legs < 4 m). MPPI + PathAngleCritic (face the travel direction: "
-             "the front D435i must see the leg)." + (
+             "+ IsGoalNearby 0.5 m: 1 Hz replans on legs < 4 m). " + (
+                 "MPPI heading lock (12 Dec motor-aware nav, MOTOR_AWARE_NAV_12DEC.md): no PathAngleCritic,\n# wz_std "
+                 f"{HEADING_LOCK['wz_std']}, wz_max {HEADING_LOCK['wz_max']}, GoalAngleCritic over the whole leg "
+                 "(holonomic translation at the goal heading: the motor cannot turn on 5+ deg)."
+                 + (" MasqillerSlopeCritic stall memory on\n# (stall_time 2 s, cone 35 deg, cost 2000): a "
+                    "direction that stalled the wheels is avoided from there." if MOTOR_STALL_MEMORY else "")
+                 if MOTOR_HEADING_LOCK else
+                 "MPPI + PathAngleCritic (face the travel direction: the front D435i must see the leg).") + (
                  "\n# 12 Dec follow-up: MPPI wrapped in the RotationShimController (spin in place to the path "
                  "heading once per goal, then MPPI;\n# FollowPath.primary_controller = the full MPPI block) + "
                  "PoseProgressChecker (FOLLOWUP_12DEC.md)." if ROTATION_SHIM_ON else ""))):

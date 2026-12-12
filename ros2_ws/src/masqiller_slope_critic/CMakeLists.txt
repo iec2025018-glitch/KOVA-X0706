@@ -14,12 +14,13 @@ find_package(nav2_ros_common REQUIRED)
 find_package(pluginlib REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
-set(deps nav2_mppi_controller nav2_costmap_2d nav2_ros_common pluginlib rclcpp sensor_msgs tf2 tf2_ros)
+set(deps nav2_mppi_controller nav2_costmap_2d nav2_ros_common pluginlib rclcpp sensor_msgs geometry_msgs tf2 tf2_ros)
 
 # pure model (no ROS): unit-tested
-add_library(${PROJECT_NAME}_model SHARED src/slope_model.cpp)
+add_library(${PROJECT_NAME}_model SHARED src/slope_model.cpp src/stall_memory.cpp)
 target_include_directories(${PROJECT_NAME}_model PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
@@ -34,7 +35,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 target_link_libraries(${PROJECT_NAME} PUBLIC
   ${PROJECT_NAME}_model nav2_mppi_controller::mppi_controller nav2_costmap_2d::nav2_costmap_2d_core
   nav2_ros_common::nav2_ros_common pluginlib::pluginlib rclcpp::rclcpp tf2::tf2 tf2_ros::tf2_ros
-  ${sensor_msgs_TARGETS})
+  ${sensor_msgs_TARGETS} ${geometry_msgs_TARGETS})
 pluginlib_export_plugin_description_file(nav2_mppi_controller critics.xml)
 
 install(TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_model ARCHIVE DESTINATION lib LIBRARY DESTINATION lib
@@ -47,6 +48,8 @@ if(BUILD_TESTING)
   if(ament_cmake_gtest_FOUND)
     ament_add_gtest(test_slope_model test/test_slope_model.cpp)
     target_link_libraries(test_slope_model ${PROJECT_NAME}_model)
+    ament_add_gtest(test_stall_memory test/test_stall_memory.cpp)
+    target_link_libraries(test_stall_memory ${PROJECT_NAME}_model)
     # plugin integration test: built, run by hand with the install space sourced (see the file header)
     ament_add_gtest_executable(test_slope_critic_plugin test/test_slope_critic_plugin.cpp
       SKIP_LINKING_MAIN_LIBRARIES)
