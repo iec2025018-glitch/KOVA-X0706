@@ -2263,3 +2263,29 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - steer-gate interaction;
   - opt-in switch that restores today's behaviour.
   It works offline in fastsim first, then Rubicon gates (domain 39, only after the reruns, so never a 3rd sim) and regress; default on only if regress stays green and the gates don't get worse. This driver also runs on the real robot.
+
+## 09:26 (12 Dec) — Rubicon reruns DONE (results vary run to run); RoboTerrain gates DONE: Island "10/10" were false successes
+- **Rubicon reruns** (bundle/planner_reruns.sh, domain 39, all valid):
+  - eta06 p6 (BT 206 retry): 2/10 (S A105 S A105 ×6 A206). p4 was 5/10.
+  - real p7: 3/10 (S S S, then A105 ×7). Same as p4.
+  - ideal p10 (repeat of p9): 7/10 (S A105 S S A105 S S A105 S S). p9 was 9/10.
+  - **Takeaway:** single runs vary by ±2 goals, so each config needs ≥2 runs before any claim. The real-motor goals 4-10 failures (mechanisms A/B) repeat every run; the driver fix targets A.
+- **RoboTerrain gates** (agent, domain 43; planning/RT_GATES_12DEC.md). GT = ground-truth error checked by me from final_err_m:
+
+  | world | config | Nav2 | GT ≤0.25 m |
+  |---|---|---|---|
+  | maze | ideal | 7/10 | 5 |
+  | maze | 330 | 8/10 | 8 |
+  | island | ideal | 10/10 | 0 (GT error grows to 20 m) |
+  | island | ideal_planner | 10/10 | 1 (≈4 m off from G2) |
+  | island | 330 | 1/10 | 1 |
+  | inspection | ideal | 2/10 | 2 |
+  | inspection | 330 | 0/10 | 0 |
+  | inspection | eta06 | 2/10 | 2 |
+
+  - **Island = localisation:** wheel slip (sideways/backward driving into raised pad edges) is invisible to the position estimate. Nav2 reports success in a frame shifted by metres. **This is the top shortcoming → new fix lane.**
+  - **Inspection 330/eta06 = motor limit:** site 7-10°, motor holds ≈2.8° (6.7° at η 0.6). Ideal is trapped in hollows by the 7.5° base uphill rule.
+  - **Maze:** 0.72 m robot in 1 m slots; dead-end goal at a fixed yaw.
+  - Harness fix by the agent: planning/common.py asserted domain 88 only; now uses PLAN_DOMAIN (unset → 88, same as before). Backup results/common.py.pre_rtgates.
+  - Doc error noted, not edited: README_roboterrain.md says ODE collision, but the worlds use bullet.
+- **Driver flip-fix agent:** in its gates/regress stage (domain 39).

@@ -1,0 +1,1 @@
+09:16:36 run_rt diag_rt_island_slip world island (moon) spawn -2.0 -1.0 0.8 0.0 domain 43/plan3 MODE=rubicon NAV_ARGS=motor_variant:=ideal_planner LAUNCH_EXTRA=cascade:=stages odom_tf:=false stability_guard:=true GOALS=-5.5,-7.0

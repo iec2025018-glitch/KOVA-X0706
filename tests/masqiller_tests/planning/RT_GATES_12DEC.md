@@ -1,6 +1,6 @@
 # RoboTerrain Nav2 gates: rt_maze, rt_inspection, rt_island (12 Dec)
 
-Status: IN PROGRESS (this file is filled in as the runs finish; one section per gate).
+Status: COMPLETE (12 Dec 09:35). Summary table and open items at the end.
 
 ## Setup
 
@@ -377,9 +377,12 @@ checker 0.25 m / 8 s, 114x "Failed to make progress").
 
 ### rt_island ideal_planner, supplementary (gate_rt_island_idealplanner_g1, 08:22-08:47)
 
-Command: island ideal + `NAV_ARGS="motor_variant:=ideal_planner"` (base limits, direction-aware SlopeLatticePlanner + PathAngleCritic +
-fail-fast BT: the "ideal" arm of the current Rubicon campaign). Purpose: test the hypothesis from the ideal run that the
-robot hit the pad edge because Omni MPPI crabbed sideways/backwards outside the front-only camera FOV.
+Command: island ideal + `NAV_ARGS="motor_variant:=ideal_planner"` (the "ideal" arm of the current Rubicon campaign).
+Per its header (masqiller_navigation/config/terrain_motor_ideal_planner.yaml) this overlay changes ONLY the global
+planner (direction-aware SlopeLatticePlanner, uphill soft from 7.5 / lethal 20 deg, unseen_cost 0) and the BT (base BT +
+IsGoalNearby 0.5 m replanning); the controller is the base MPPI **without PathAngleCritic** (same as the ideal gate).
+Purpose: see whether a slope-aware global plan avoids the pad push of the ideal run. (Correction: an earlier draft of
+this section said the overlay adds PathAngleCritic; it does not.)
 
 
 **gate_rt_island_idealplanner_g1**: 10/10 valid succeeded, run valid=True, RTF 0.312-0.354, ctrl_hz_min 10.0
@@ -409,15 +412,122 @@ robot hit the pad edge because Omni MPPI crabbed sideways/backwards outside the 
 - The pad hypothesis is only partly tested: this run had no 20 m wheel-spin episode like the ideal run's G3-G5, but
   nav_test.py records only per-goal end points (no GT track). The G3 end point (-10.73, -5.30) is 0.5 m north of the
   pad's north edge (Collider01 5 x 5 m at (-9.79, -8.32) -> y -5.82), and the extra 1.7 m of drift appears in G3-G4,
-  so a short pad contact there cannot be ruled out.
+  so a short pad contact there cannot be ruled out. The blind-crab condition itself was still present: in the slip
+  diagnosis below the robot drove G1 -> G2 (bearing about -120 deg) with its body yaw at +7..+17 deg, i.e. crabbing
+  backwards, and every G2 plan in the gate log reports "unknown 100%" (no camera cells along the path).
 - The G2 slip spot has no geometry: the collision mesh within 1 m of (-3.39, -3.68) is 6 triangles with max tilt 2.6 deg
   (no step, no edge). The 0.5 m slip of the ideal run at G1 ((-2.49, -1.08)) is also on featureless ground. The three
   walking actors (triangle_actor 1-3, loops (-2,2) -> (-8.4,-1) -> (-5.4,-4.4)) are skin-only (no collision element,
   so gz physics ignores them) and their paths pass 1.4-2.3 m away from (-3.39, -3.68).
 - All RT worlds use DART with the **bullet** collision detector (REPORT.md section 13.5: adopted in rt_rubicon,
   rt_inspection, rt_maze and rt_island to stop the wheels sinking into trimesh terrain, 4.2 mm vs ODE). A bullet
-  trimesh contact artefact (wheel cylinder snagging on internal triangle edges, a known Bullet behaviour without
-  internal-edge smoothing) is a plausible cause but is NOT verified. A diagnosis run (`diag_rt_island_slip`, G1 -> G2
-  with 5 s GT/odom snapshots) is queued after the eta06 gate; see below.
+  trimesh contact artefact (wheel snagging on internal triangle edges) was one candidate; the slip diagnosis below
+  makes a static-geometry cause unlikely (same path, no slip).
 - Cause: **localisation (undetected wheel slip)**, physical trigger open. Not a harness bug (Nav2 statuses are
   reported as received; the GT columns expose them).
+
+### rt_inspection eta06 what-if, optional (gate_rt_inspection_eta06_g1, 08:48-09:16)
+
+Command: inspection 330 with `motor_variant:=jgb37_520_12v_330rpm_eta06` (same JGB37-520 330 rpm motor, gearbox efficiency
+0.6 instead of 0.297: a what-if for a better gearbox, NOT a different motor) and `NAV_ARGS="motor_variant:=jgb37_520_12v_330rpm_eta06_planner"`.
+Limits (slope_limits/README.md): uphill hold / climb@0.1 / cruise@0.3 = 6.7 / 6.1 / 4.9 deg (vs 2.9 / 2.6 / 2.0 at eta 0.297).
+
+
+**gate_rt_inspection_eta06_g1**: 2/10 valid succeeded, run valid=True, RTF 0.319-0.529, ctrl_hz_min 9.83
+(rtf_settle 0.353; log_counts {'timed out': 1, 'is_path_valid': 1, 'Failed to create a plan': 0, 'Planning algorithm': 0, 'exceeded maximum': 0, 'Collision Ahead': 9, 'Control loop missed': 12, 'Optimizer fail': 23, 'terrain_layer': 63, 'Failed to make progress': 92, 'Soft reset triggered': 236})
+
+| # | goal (world) | status | err | sim s | wall s | RTF | path m | final GT (x, y, z) | EKF err | roll/pitch | CM | valid |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | [-19.7, -19.8] | ABORTED 105 | 0.543 | 44.4 | 133.9 | 0.332 | 2.51 | [-20.106, -20.162, 4.392] | 0.047 | [-1.9, -9.8] | 0 | True |
+| 2 | [-23.6, -20.6] | ABORTED 105 | 0.984 | 68.7 | 211.4 | 0.325 | 4.84 | [-22.864, -21.253, 4.463] | 0.126 | [0.7, -2.4] | 0 | True |
+| 3 | [-25.5, -22.5] | ABORTED 105 | 2.942 | 33.8 | 103.2 | 0.327 | 0.66 | [-22.775, -21.391, 4.459] | 0.135 | [-0.1, -1.6] | 0 | True |
+| 4 | [-21.1, -25.3] | ABORTED 105 | 4.243 | 84.5 | 259.1 | 0.326 | 4.8 | [-19.551, -21.349, 4.442] | 0.098 | [0.2, -9.2] | 0 | True |
+| 5 | [-17.9, -26.4] | ABORTED 105 | 5.772 | 46.7 | 146.5 | 0.319 | 0.86 | [-19.177, -20.771, 4.455] | 0.101 | [-0.4, -4.6] | 0 | True |
+| 6 | [-13.9, -24.8] | ABORTED 105 | 4.553 | 71.9 | 222.3 | 0.323 | 7.0 | [-14.969, -20.374, 4.595] | 0.234 | [-2.1, -12.5] | 0 | True |
+| 7 | [-14.0, -22.5] | ABORTED 105 | 1.954 | 87.1 | 267.0 | 0.326 | 5.34 | [-14.867, -20.749, 4.648] | 0.262 | [-4.1, -9.1] | 0 | True |
+| 8 | [-17.0, -20.0] | SUCCEEDED  | 0.211 | 24.9 | 77.2 | 0.323 | 2.4 | [-16.994, -19.789, 4.516] | 0.174 | [-4.7, 2.8] | 0 | True |
+| 9 | [-21.0, -20.3] | SUCCEEDED  | 0.077 | 41.7 | 110.7 | 0.376 | 4.32 | [-20.961, -20.234, 4.318] | 0.107 | [3.0, -6.9] | 0 | True |
+| 10 | [-22.6, -22.6] | ABORTED 105 | 2.827 | 33.0 | 62.4 | 0.529 | 0.42 | [-21.167, -20.163, 4.327] | 0.138 | [3.4, -4.7] | 0 | True |
+
+**2/10** (G8 0.21 m, G9 0.077 m; GT-verified as well: G8 is outside the 0.10 m bar but within xy tolerance + EKF
+error 0.17 m). EKF error <= 0.26 m throughout (no large slip), so the other statuses are honest.
+- Better than eta 0.297 (0/10): the robot actually moved (path 0.4-7.0 m per goal vs 0.14-0.45 m), reached the west
+  basin floor (G2 1.0 m short), climbed east to (-14.97, -20.37) in G6, and got G8 / G9 on contour/downhill legs.
+- Still motor-limited: final pitch 9-12.5 deg on G1, G4, G6, G7 = above the eta 0.6 hold limit (6.7 deg); all eight
+  failures are 105 (fail-fast progress checker 0.25 m / 8 s, 92x "Failed to make progress", 236 soft resets).
+  G3 (-25.5, -22.5), G4/G5 (south rim, -25..-26 y) and G6/G7 (east) need sustained 7-10 deg climbs out of the
+  hollow, which exceed even the eta 0.6 envelope.
+- Cause: **motor limit** (also at eta 0.6) for G1-G7. G10 (moved 0.42 m from G9's end at pitch 4.7 deg, i.e.
+  inside the eta 0.6 envelope) is NOT explained by the motor; with no trace recorded the cause is open (candidates:
+  the robot-relative 7.5 deg uphill-lethal rule boxing it in, as in diag_rt_inspection, or the pole cluster near
+  (-21.4, -22.8)). No harness or config bug found.
+
+### diag_rt_island_slip (09:17-09:23, rt_diag.py, ideal_planner overlay, spawn at G1 (-2.0, -1.0) yaw 0, goal G2)
+
+Purpose: reproduce the 3.9 m odometry over-count of gate_rt_island_idealplanner_g1 G2 with GT and odom sampled every
+5 sim s. Result: **not reproduced.** SUCCEEDED, final GT (-5.36, -6.97) = 0.15 m from G2; odom-vs-GT error never above
+0.16 m. The robot passed GT (-3.66, -3.83), 0.3 m from the gate's stop point (-3.39, -3.68), at 0.4 m/s
+(t 30 -> 45 s: 6 m) without slipping. So a fixed feature of the terrain (or bullet trimesh edge) on that path is
+unlikely to be the trigger.
+
+What differed in the gate (from the G2 planner log, 200 replans; the start of each plan is the robot's odom pose):
+the robot crept at about 0.05 m/s for ~100 sim s (odom (4.14, 0.52) -> (0.94, -5.02), 6.4 m) while GT moved only 3.0 m
+(G1 end (-2.07, -1.01) -> (-3.39, -3.68)): the odometry over-counted ~2x during a long slow creep along a path that
+was 55-100 % unseen. No controller, collision-monitor or steer-gate warning was logged in the G2 window (the three
+"steer gate not aligned" warnings are at G1 start, G4 and G6). Why it crept and what the wheels were doing (scrubbing
+with misaligned modules, motor-free ideal wheels spinning on a contact, or something else) cannot be told from the
+logs: nav_test.py does not record wheel/steer telemetry. **Open**; next step would be a trace run recording
+/joint_states + /cmd_vel + GT for the whole G1 -> G2 leg starting from the gate's spawn.
+
+## Summary (all runs valid=True, keep-up OK, domain 43 / plan3, one sim at a time)
+
+"Nav2" = Nav2 SUCCEEDED out of 10 valid goals. "GT <= 0.10 / <= 0.25" = how many of those successes really ended
+within that distance of the goal by ground truth (0.25 m allows for SLAM drift in the maze stack). No g2 reruns: the
+only harness bug found (common.py domain assert) blocked every run before it started and was fixed before g1, and
+no other harness/config bug affected any result. Safety limits and the motor model were not changed.
+
+| world | config | tag | Nav2 | GT <= 0.10 | GT <= 0.25 | RTF | main failure causes |
+|---|---|---|---|---|---|---|---|
+| rt_maze | ideal | gate_rt_maze_ideal_g1 | 7/10 | 4 | 5 | 0.349-0.50 | G4 controller/goal precision (0.72 m robot across a 1 m dead end at goal yaw 0); G9-G10 controller stuck in 1 m zigzag slots |
+| rt_maze | 330 | gate_rt_maze_330_g1 | 8/10 | 5 | 8 | 0.333-0.491 | G4 same as ideal; G8 stuck in a 1 m slot; motor only slows legs (G7 109 vs 71 s) |
+| rt_island | ideal | gate_rt_island_ideal_g1 | 10/10 | 0 | 0 | 0.288-0.355 | localisation: ~20 m of undetected wheel slip pushing blind (crabbing, camera facing away) into the 0.10-0.13 m pad edge; later legs offset by up to 20 m |
+| rt_island | 330 | gate_rt_island_330_g1 | 1/10 | 0 | 1 | 0.026-0.343 | G3 stuck at the pad edge (weak motor + edge, inferred); G4/5/6/9 204 goal outside the 20 m rolling map (cascade); G1/7/8/10 105 no progress |
+| rt_island | ideal_planner (suppl.) | gate_rt_island_idealplanner_g1 | 10/10 | 1 | 1 | 0.312-0.354 | localisation: 3.9 m odom over-count during a slow creep on G2 (not reproduced in a single-leg diag; trigger open) |
+| rt_inspection | ideal | gate_rt_inspection_ideal_g1 | 2/10 | 1 | 2 | 0.349-0.497 | terrain/config: 7.5 deg robot-relative uphill-lethal rule traps the robot in a hollow (G1, G4, G5); G6 wedged by the pole cluster; G7-G10 104 cascade |
+| rt_inspection | 330 | gate_rt_inspection_330_g1 | 0/10 | 0 | 0 | 0.317-0.331 | motor limit: 7-10 deg site vs 2.0-2.8 deg climb/hold; switchback plans found but cannot be driven |
+| rt_inspection | eta06 (optional) | gate_rt_inspection_eta06_g1 | 2/10 | 1 | 2 | 0.319-0.529 | motor limit still (9-12.5 deg vs 6.7 deg hold); G10 open |
+
+The island ideal "10/10" and ideal_planner "10/10" are **false successes**: the rough stack has no map->odom
+correction, so wheel slip shows up only in the GT columns. Read the island results by the GT columns.
+
+## Open items (not fixed here; each needs a decision beyond this task)
+
+1. Undetected wheel slip in the rough stack (static map=odom, wheel-odom + IMU EKF) gives false SUCCEEDED (island
+   ideal, ideal_planner). Needs a slip detector (wheel speed vs IMU/visual odometry) or a global localisation source.
+   The trigger of the ideal_planner G2 creep/slip is unknown; the next step is a trace run with /joint_states,
+   /cmd_vel and GT.
+2. Blind driving: the base MPPI (no PathAngleCritic) on an Omni model crabs and reverses, and the only depth sensor is
+   the front D435i, so the robot often drives into cells it has never seen ("unknown 100 %" plans; island pad push).
+   The goal yaw 0 used by nav_test.py makes this worse at legs whose direction is far from +x.
+3. The 7.5 deg robot-relative uphill-lethal rule (base terrain_layer, also in the ideal config) traps the robot in
+   the inspection hollows. It is a deliberate base setting (motor proxy). Not loosened here (safety/limit setting).
+4. Footprint vs 1 m maze corridors and slots: a 0.48 x 0.72 m robot with 0.02 m padding fits but cannot satisfy the
+   0.07 m goal tolerance at goal yaw 0 across a dead-end (maze G4), and MPPI gets stuck in the zigzag slots.
+5. Leg cascades: after a failed leg, the next goal can be more than 10 m away, outside the 20 x 20 m rolling global
+   costmap (204), or blocked (104/105). Goals are chained without returning to a known point.
+6. Actors (island): the walking actors have no collision but produce step-lethal cells; a goal on an actor's path
+   can be rejected with 206 GOAL_OCCUPIED (island smoke G1), and the Lyrical default BT does not recover from 206.
+7. rt_inspection is beyond the JGB37-520 330 rpm motor's hold limit on most of the marker field (also at eta 0.6).
+   That is a site/motor mismatch, not a navigation bug. The motor stays fixed.
+8. README_roboterrain.md still says the RT worlds use the ODE collision detector; they use bullet (REPORT.md 13.5).
+   Doc mismatch only, not edited.
+
+## Files
+
+- Modified: `planning/common.py` (PLAN_DOMAIN-aware domain assert). Backup `results/common.py.pre_rtgates`.
+- New: `planning/run_rt.sh`, `planning/rt_table.py`, `planning/rt_diag.py`, `planning/rt_goals_{maze,inspection,island}.txt`,
+  `planning/queue_rt.sh`, `queue_rt2.sh` ... `queue_rt6.sh`, `queue_rt_diag.sh`, and this file.
+- Not changed: nav_test.py (no `results/nav_test.py.pre_rtgates` was created), run.sh, harness.sh, any params or world,
+  PROGRESS_LOG.md.
+- Results: `planning/results/gate_rt_*_g1.{txt,cmd}`, `planning/results/diag_rt_*.txt`; logs and diag npz files in
+  `planning/logs/`.
