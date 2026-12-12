@@ -174,3 +174,10 @@ gate scored 1/10 (b4fix) although switchback routes exist for every leg.
 are now scored against the HOLD limit (uphill limit at 0 m/s) instead of skipped; `score_slow_segments: false`
 restores the old skip; segments shorter than `slow_min_dist` (1 mm) have no direction and are not scored.
 Applies to every critic overlay (default on). Tests 10/10 (incl. Model.SlowSegmentsSeeTheHoldLimit).
+
+## 12 Dec follow-up (gate failures, ideal regression): see FOLLOWUP_12DEC.md
+Per-goal diagnosis of the real / eta06 / ideal Rubicon planner gates, the trace tooling (`planning/nav_trace.py` +
+`planning/trace_rec.py`, `rubicon_planner_offline.py --legs/--params/--overlay`), and the changes: BT 206 retry in
+`bt_nav_to_pose_failfast_replan.xml` and `bt_nav_to_pose_replan.xml`; ideal overlay planner uphill = grip 20 (cost from
+7.5) via `IDEAL_UPHILL_GRIP`; RotationShimController tried and left off (`ROTATION_SHIM_ON`). Motor, motor model,
+driver and safety limits unchanged.

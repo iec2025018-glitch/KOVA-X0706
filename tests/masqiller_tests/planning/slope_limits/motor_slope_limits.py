@@ -235,7 +235,7 @@ def overlay_planner(L, V, critics, base_fp=None):
     crit = fp['MasqillerSlopeCritic']
     o = _deep(o, planner_block(V['up_deg'][2], V['up_deg'][1], 0.5, crit['downhill_free_deg'],
                                crit['downhill_max_deg'], V['lat_free'], V['lat_max'], BT_FAILFAST_REPLAN))
-    if base_fp is not None and ROTATION_SHIM:
+    if base_fp is not None and ROTATION_SHIM_ON:
         o = wrap_rotation_shim(o, base_fp)
     return o
 
@@ -260,6 +260,13 @@ def overlay_planner(L, V, critics, base_fp=None):
 # Since Kilted the primary controller's parameters live under FollowPath.primary_controller: the whole MPPI block
 # (base nav2_params FollowPath merged with this overlay) is copied there; the base keys left at FollowPath level are
 # not declared by the shim and are ignored. Regenerate after any change of the base FollowPath block.
+# RESULT (12 Dec): OFF. Tested in gate_rubicon1_slope2planner_p6 (every path + goal heading: goal 1 lost, spin 40 deg
+# the wrong way next to the goal, then stalled) and gate_rubicon1_planner_ideal_p6 (once per goal, no goal heading:
+# goal 3 spun to face south, drove the 2 m leg in 6 s, then MPPI's 180 deg turn to the north goal yaw dithered 0.3 m
+# from the goal for 90 s; p5 without the shim: 11 s). Facing the path makes every southward leg end with a 180 deg
+# goal-yaw turn, and on 5+ deg the real motor cannot spin (0.11-0.18 N m per wheel vs 0.10 available). Kept as an
+# opt-in (set ROTATION_SHIM_ON = True and regenerate) for a flatter course / a stronger motor.
+ROTATION_SHIM_ON = False
 ROTATION_SHIM = {
     'plugin': 'nav2_rotation_shim_controller::RotationShimController',
     'angular_dist_threshold': 0.6, 'angular_disengage_threshold': 0.3, 'forward_sampling_distance': 0.5,
@@ -287,8 +294,7 @@ def wrap_rotation_shim(o, base_fp, progress=None):
 # gradient map: on the Rubicon heightmap the b4 legs it drove straight (goal 4: 9.3 deg, goal 6: 13.2 deg samples; 21 s
 # and 6 s) became 3.5-4.7 m zigzags with 6-9 corners and hairpins (p5: 112 s and 200 s timeouts, robot stuck at the
 # corners). With no motor model the uphill limit is wheel grip like the lateral one: hard 20, cost from 7.5 (the old
-# lethal) so gentle legs are still preferred. Spins + MPPI as the motor overlays (ROTATION_SHIM), base progress
-# checker values with a spin counting as progress.
+# lethal) so gentle legs are still preferred. Controller unchanged (MPPI + PathAngleCritic; ROTATION_SHIM_ON off).
 IDEAL_UPHILL_GRIP = True
 
 
@@ -309,7 +315,7 @@ def write_ideal_planner(a):
     ov['controller_server'] = {'ros__parameters': {'FollowPath': {
         'critics': base['controller_server']['ros__parameters']['FollowPath']['critics'] + ['PathAngleCritic'],
         'PathAngleCritic': dict(PATH_ANGLE)}}}
-    if ROTATION_SHIM:
+    if ROTATION_SHIM_ON:
         bpc = base['controller_server']['ros__parameters']['progress_checker']
         ov = wrap_rotation_shim(ov, base['controller_server']['ros__parameters']['FollowPath'], progress=dict(
             POSE_PROGRESS, required_movement_radius=bpc['required_movement_radius'],
@@ -325,7 +331,7 @@ def write_ideal_planner(a):
            f"BT = the base BT with IsGoalNearby 0.5 m\n# ({BT_REPLAN}: replans legs < 4 m at 1 Hz). MPPI + "
            "PathAngleCritic (face the travel direction: the front D435i must see the leg)"
            + (";\n# MPPI wrapped in the RotationShimController + PoseProgressChecker (base 0.3 m / 15 s, spin 0.5 rad) "
-              "(FOLLOWUP_12DEC.md).\n" if ROTATION_SHIM else ".\n"))
+              "(FOLLOWUP_12DEC.md).\n" if ROTATION_SHIM_ON else ".\n"))
     tmp = p + '.tmp'
     with open(tmp, 'w') as f:
         f.write(hdr)
@@ -363,7 +369,7 @@ def write_v2(name, L, V, a):
              "the front D435i must see the leg)." + (
                  "\n# 12 Dec follow-up: MPPI wrapped in the RotationShimController (spin in place to the path "
                  "heading once per goal, then MPPI;\n# FollowPath.primary_controller = the full MPPI block) + "
-                 "PoseProgressChecker (FOLLOWUP_12DEC.md)." if ROTATION_SHIM else ""))):
+                 "PoseProgressChecker (FOLLOWUP_12DEC.md)." if ROTATION_SHIM_ON else ""))):
         if suf not in sufs:
             continue
         p = os.path.join(a.out_dir, f'terrain_motor_{name}_{suf}.yaml')

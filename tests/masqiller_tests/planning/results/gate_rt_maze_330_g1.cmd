@@ -1,0 +1,1 @@
+05:16:04 run_rt gate_rt_maze_330_g1 world maze (maze) spawn -2.0 0.0 0.25 1.5708 domain 43/plan3 MODE=maze NAV_ARGS=motor_variant:=jgb37_520_12v_330rpm LAUNCH_EXTRA=cascade:=stages odom_tf:=false stability_guard:=true motor_model:=true motor_variant:=jgb37_520_12v_330rpm GOALS=-2.5,4.5;-7.5,7.5;-8.5,2.0;-9.5,-2.5;-8.5,-8.5;-1.0,-8.0;8.0,-2.0;9.0,3.5;7.0,8.0;2.0,0.5

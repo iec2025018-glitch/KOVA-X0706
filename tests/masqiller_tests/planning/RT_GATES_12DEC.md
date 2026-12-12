@@ -1,6 +1,6 @@
 # RoboTerrain Nav2 gates: rt_maze, rt_inspection, rt_island (12 Dec)
 
-Status: IN PROGRESS (this file is filled in as the runs finish).
+Status: IN PROGRESS (this file is filled in as the runs finish; one section per gate).
 
 ## Setup
 
@@ -37,3 +37,118 @@ Status: IN PROGRESS (this file is filled in as the runs finish).
     limit (inspection site 3-10 deg around the marker field; island shores 4-6 deg), where the plain overlay makes
     every uphill cell > 2.5 deg lethal for an isotropic Smac 2D plan (no switchbacks) — the failure mode the planner
     overlay was built to fix on Rubicon (slope_limits/README.md "planner (12 Dec)").
+
+## How the goals were picked (all coordinates WORLD frame, m)
+
+Tools (scratch, not part of the repo): the SDF collision geometry was read directly — maze: the 40 box links;
+inspection / island: the COLLADA collision meshes (`inspection_world.dae`, `islandcollision.dae`, unit 0.01 m
+applied) rasterised to 0.25 m height grids, plus the SDF box colliders (island pads / runway) and the 21 marker
+poles (inspection). Reachability "in principle" = Dijkstra on that grid with the robot's limits: ideal = the base
+terrain_layer limits (uphill <= 7.5 deg along the move, slope <= 15-20 deg, step <= 5-10 cm, 0.25 m footprint
+dilation); motor = uphill <= 2.5 deg (climb @ 0.1 m/s), downhill <= 10.6 deg, 48 move directions (lattice reach 4, so
+switchbacks count). Maze: clearance map (0.05 m) and 8-connected geodesic with clearance >= 0.40 m (robot 0.48 x
+0.72 m, inscribed 0.26 m with padding). Legs were kept <= ~9 m straight-line because the global costmap is a 20 x 20 m
+rolling window (a goal outside +-10 m of the robot cannot be planned to).
+
+### rt_maze (spawn -2.0 0.0 0.25 yaw 1.5708 = worlds.yaml; free, clearance 1.38 m)
+20 x 20 m arena, 36 boxes 1 m tall; flat floor (slab top z = 0).
+
+| # | goal | leg: straight / geodesic m | goal clearance m | why |
+|---|---|---|---|---|
+| 1 | (-2.5, 4.5) | 4.5 / 4.7 | 1.47 | warm-up north in the open centre hall (smoke goal) |
+| 2 | (-7.5, 7.5) | 5.8 / 6.2 | 2.47 | NW room through the 2 m corridor between wall10/wall11, two 90 deg turns |
+| 3 | (-8.5, 2.0) | 5.6 / 9.9 | 1.48 | W hall: back out of the NW room, south, then west through the 2 m slot wall9/wall10 |
+| 4 | (-9.5, -2.5) | 4.6 / 10.4 | 0.47 | 1 m wide, 3 m deep dead-end corridor (border wall / wall7), entered from its open south end |
+| 5 | (-8.5, -8.5) | 6.1 / 9.0 | 1.47 | SW dead-end pocket behind a 1 m slot (wall1 / wall2) |
+| 6 | (-1.0, -8.0) | 7.5 / 13.5 | 1.97 | S room: U-turn around the 6 m wall3, down the 2 m corridor x -3..-1 |
+| 7 | (8.0, -2.0) | 10.8 / 14.6 | 1.97 | E room: back up the corridor, east along the 2 m band y -4..-2 |
+| 8 | (9.0, 3.5) | 5.6 / 16.6 | 0.97 | NE strip: west round wall22, east through the 1 m slots between wall23 / wall31 / wall24 / wall32 / wall33 (zigzag) |
+| 9 | (7.0, 8.0) | 4.9 / 14.1 | 0.98 | diagonal corridor between the two staircase walls (25-30 vs 31-36), towards its dead end |
+| 10 | (2.0, 0.5) | 9.0 / 9.6 | 0.97 | back down the diagonal corridor to the centre |
+
+### rt_inspection (spawn -19.5 -22.1 4.75 yaw 0.785 = worlds.yaml / upstream metrics spawn; ground z 4.52, 7.8 deg local slope)
+Clearpath inspection site mesh (z 0-7.7 m, rolling 3-10 deg terrain with 1-2 m walls / platforms) + 21 marker poles
+(0.1-0.3 m x 3 m). Goals = inspection stops ~0.8-1.1 m beside a marker pole (lowest-slope reachable spot around the
+pole, >= 0.75 m from every pole), inside the upstream goal box x -27..-14, y -25..-18.
+
+| # | goal | pole inspected | leg straight m | goal slope deg | z m | ideal / motor path m (grid model) |
+|---|---|---|---|---|---|---|
+| 1 | (-19.7, -19.8) | box4_blue5 | 2.3 | 0.8 | 4.43 | 2.3 / 2.3 |
+| 2 | (-23.6, -20.6) | box7_blue7 | 4.0 | 8.0 | 4.57 | 4.1 / 6.9 |
+| 3 | (-25.5, -22.5) | box8_green2 | 2.7 | 12.8 | 4.75 | 2.5 / 6.0 |
+| 4 | (-21.1, -25.3) | box1_black | 5.2 | 6.6 | 4.89 | 6.5 / 29.2 (long switchback) |
+| 5 | (-17.9, -26.4) | box5_red3 (crest) | 3.4 | 0.6 | 5.22 | 3.6 / 9.1 |
+| 6 | (-13.9, -24.8) | box9_black2 | 4.3 | 3.9 | 5.00 | 4.3 / 4.3 |
+| 7 | (-14.0, -22.5) | box3_blue | 2.3 | 8.2 | 4.79 | 2.5 / 2.5 |
+| 8 | (-17.0, -20.0) | box4_blue | 3.9 | 5.0 | 4.53 | 3.9 / 3.9 |
+| 9 | (-21.0, -20.3) | box10_black | 4.0 | 2.9 | 4.32 | 4.1 / 4.1 |
+| 10 | (-22.6, -22.6) | box7_blue5 (inside the 4-pole cluster) | 2.8 | 3.2 | 4.47 | 4.9 / 7.9 |
+
+### rt_island (spawn -6.2 -1.52 0.8 yaw 0 = worlds.yaml / upstream metrics spawn; ground z 0.52, 0.9 deg)
+Null Island: collision mesh z -0.16..0.92 (interior < 2.5 deg, shores 3-6 deg down to the water at z ~ 0; the water is
+visual only — no collision, so goals stay on land, z >= 0.2). Raised box pads (Collider01 at (-9.8, -8.3) 5 x 5 m,
+top 0.626 = 0.10-0.13 m step: not climbable with 0.04 m wheels, below the 0.42 m scan plane, so only the D435i
+terrain_layer can see it). Visual mesh = collision mesh to <= 3 cm at every goal (checked), so the camera sees the
+physics surface. 3 walking actors (visual only, 1 m/s) circle the spawn area (triangles through (-2, 2), (-8.4, -1),
+(-5.4, -4.4)).
+
+| # | goal | leg straight m | z m | goal slope deg | ideal / motor path m | why |
+|---|---|---|---|---|---|---|
+| 1 | (-2.0, -1.0) | 4.2 | 0.61 | 1.1 | 4.6 / 4.6 | flat, through the actors' triangle (smoke goal) |
+| 2 | (-5.5, -7.0) | 6.9 | 0.52 | 0.9 | 7.4 / 7.4 | flat, east of the raised pad |
+| 3 | (-13.5, -9.0) | 8.2 | 0.52 | 1.0 | 12.2 / 12.2 | straight line crosses the 0.12 m raised pad -> detour |
+| 4 | (-20.0, -13.0) | 7.6 | 0.35 | 2.5 | 8.2 / 8.2 | towards the SW shore |
+| 5 | (-25.0, -20.0) | 8.6 | 0.20 | 5.1 | 9.1 / 9.1 | on the shore slope, 0.2 m above the water |
+| 6 | (-18.0, -14.0) | 9.2 | 0.44 | 2.7 | 9.5 / 9.9 | climb back off the shore (motor: needs a diagonal) |
+| 7 | (-13.0, -6.5) | 9.0 | 0.48 | 3.8 | 9.6 / 9.6 | inland, W of the pad |
+| 8 | (-12.0, 2.0) | 8.6 | 0.56 | 0.9 | 8.9 / 8.9 | interior |
+| 9 | (-19.0, 7.0) | 8.6 | 0.35 | 3.7 | 9.1 / 9.1 | down to the NW shore slope |
+| 10 | (-11.0, 3.0) | 8.9 | 0.54 | 0.9 | 9.7 / 9.7 | climb back inland |
+
+## Smoke runs
+- smoke_rt_maze_ideal (goals 1-2): 2/2 SUCCEEDED, GT err 0.077 / 0.114 m, RTF 0.32-0.35. Spawn, SLAM, EKF, Nav2 OK.
+
+## Gate results
+
+### rt_maze ideal (gate_rt_maze_ideal_g1, 04:26-05:14)
+
+Command: `GOAL_TIMEOUT=200 TEST_TIMEOUT=6000 LAUNCH_EXTRA="cascade:=stages odom_tf:=false stability_guard:=true" MODE=maze GOALS="-2.5,4.5;-7.5,7.5;-8.5,2.0;-9.5,-2.5;-8.5,-8.5;-1.0,-8.0;8.0,-2.0;9.0,3.5;7.0,8.0;2.0,0.5" ./run_rt.sh gate_rt_maze_ideal_g1 nav_test.py maze` (PLAN_DOMAIN=43 PART=plan3)
+
+**gate_rt_maze_ideal_g1**: 7/10 valid succeeded, run valid=True, RTF 0.349-0.5, ctrl_hz_min 9.95
+(rtf_settle 0.515; log_counts {'timed out': 156, 'is_path_valid': 152, 'Failed to create a plan': 0, 'Planning algorithm': 0, 'exceeded maximum': 0, 'Collision Ahead': 3, 'Control loop missed': 11, 'Optimizer fail': 69, 'terrain_layer': 116, 'Failed to make progress': 56, 'Soft reset triggered': 669})
+
+| # | goal (world) | status | err | sim s | wall s | RTF | path m | final GT (x, y, z) | EKF err | roll/pitch | CM | valid |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | [-2.5, 4.5] | SUCCEEDED  | 0.055 | 16.5 | 32.9 | 0.5 | 4.62 | [-2.501, 4.445, -0.0] | 0.07 | [-0.1, 0.4] | 0 | True |
+| 2 | [-7.5, 7.5] | SUCCEEDED  | 0.083 | 17.9 | 36.8 | 0.486 | 5.97 | [-7.448, 7.435, -0.003] | 0.174 | [-0.5, 0.1] | 0 | True |
+| 3 | [-8.5, 2.0] | SUCCEEDED  | 0.015 | 41.2 | 116.5 | 0.354 | 10.94 | [-8.515, 1.997, -0.0] | 0.411 | [0.0, 0.0] | 0 | True |
+| 4 | [-9.5, -2.5] | CANCELED  | 0.049 | 202.0 | 556.3 | 0.363 | 11.87 | [-9.549, -2.499, 0.0] | 0.346 | [0.0, 0.0] | 0 | True |
+| 5 | [-8.5, -8.5] | SUCCEEDED  | 0.077 | 107.6 | 295.5 | 0.364 | 10.38 | [-8.425, -8.483, -0.0] | 0.264 | [-0.0, 0.0] | 8 | True |
+| 6 | [-1.0, -8.0] | SUCCEEDED  | 0.145 | 69.2 | 178.1 | 0.389 | 14.18 | [-0.917, -7.881, 0.0] | 0.359 | [0.1, -0.4] | 0 | True |
+| 7 | [8.0, -2.0] | SUCCEEDED  | 0.265 | 71.4 | 159.2 | 0.448 | 18.98 | [7.801, -1.824, 0.0] | 0.945 | [0.0, 0.0] | 0 | True |
+| 8 | [9.0, 3.5] | SUCCEEDED  | 0.281 | 193.6 | 424.5 | 0.456 | 36.29 | [8.782, 3.678, 0.0] | 0.898 | [0.1, 0.0] | 5 | True |
+| 9 | [7.0, 8.0] | CANCELED 105 | 4.357 | 202.0 | 505.5 | 0.4 | 16.52 | [7.607, 3.686, 0.0] | 0.861 | [0.0, -0.0] | 7 | True |
+| 10 | [2.0, 0.5] | ABORTED 105 | 2.723 | 156.2 | 448.2 | 0.349 | 4.72 | [4.53, 1.507, -0.0] | 0.815 | [0.0, 0.1] | 0 | True |
+
+Failure analysis (nav log `logs/nav_gate_rt_maze_ideal_g1.log`):
+- **G4 (-9.5, -2.5), 1 m dead-end corridor: CANCELED at the 200 s sim timeout although the robot was there (GT error
+  0.049 m).** Nav2 never declared success: the goal heading is fixed by nav_test.py (+x of the start frame = world +y,
+  along the corridor), which puts the robot's 0.72 m WIDE side across the 1.0 m corridor: 0.14 m per side minus 0.02
+  m footprint padding. With the 5 cm costmap and the SLAM map ~0.1-0.3 m off truth, the footprint at the goal pose
+  touches lethal cells: 41x "Path validation failed. Invalid pose indices: [0]" (the robot's own pose), 47x "Soft
+  reset triggered by trajectory validator" (MPPI finds no collision-free rollout), 8x "Failed to make progress"
+  while the map pose sat 0.08 m from the goal (xy_goal_tolerance 0.07). Cause: **controller / goal precision in a
+  corridor only 0.28 m wider than the robot at the commanded heading** (a robot limit of this footprint + fixed goal
+  yaw, not a harness bug). Physically the goal was reached.
+- **G9 (7.0, 8.0): CANCELED, robot stuck at (7.6, 3.7); G10 (2.0, 0.5): ABORTED 105 at (4.53, 1.51).** Both legs start
+  in the NE strip behind the 1 m zigzag slots (wall23 / wall24 / wall31-33). G8 got IN (193.6 of 200 s, 36 m of
+  path for a 16.6 m route, 5 collision-monitor actions); getting back OUT failed: 245x trajectory-validator soft
+  resets, 24x "Optimizer fail to compute path", 14x "Failed to make progress". Rotating a 0.48 x 0.72 m rectangle
+  (0.87 m diagonal) through 1 m slot corners leaves ~0.07 m; MPPI's sampled rollouts nearly all hit the footprint
+  check. G10 started from the stuck pose and only got as far as the 1 m slot between wall23 and wall31. Cause:
+  **controller (MPPI) in 1 m slots with a 0.72 m wide footprint**; localisation made it worse — the SLAM pose was
+  0.27-0.28 m off ground truth at G7/G8 (GT err of "SUCCEEDED" goals 0.265 / 0.281 m), which in a 1 m slot is half the
+  margin. Not a harness bug.
+- Localisation: EKF (odom) drift vs GT grew to 0.95 m over ~110 m (expected; Nav2 uses the SLAM map frame), SLAM
+  pose error 0.27-0.28 m at the east goals. RTF 0.35-0.50 (2-3 sims on the machine), keep-up OK on every goal
+  (ctrl 9.95-10 Hz), run valid.
