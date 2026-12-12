@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gate trace recorder (12 Dec follow-up): JSON lines to logs/trace_<TAG>.jsonl, started by nav_trace.py.
 
-Records (sim time t): ground truth (gz model pose, ~1 Hz wall), EKF pose (2 Hz), /cmd_vel_nav (2 Hz), the global plan
+Records (sim time t; 12 Dec drvA: + 'wheel' = /wheel_controller/commands req, steering commands and measured angles, 2 Hz): ground truth (gz model pose, ~1 Hz wall), EKF pose (2 Hz), /cmd_vel_nav (2 Hz), the global plan
 (/plan, <= 1 Hz, every 4th pose), /motor_model/state (2 Hz: cmd, w_meas, tau_load, tau_avail, limited, temp_c,
 rollback; req = swerve_driver wheel request, steer = measured steering angles FL FR RL RR) and, from /global_costmap/costmap, the max cost within 0.35 m of every gate goal (GOALS env, map frame from
 the start pose X0 Y0 YAW0 env). Diagnosis only: no effect on the run.
@@ -20,7 +20,7 @@ from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
 from sensor_msgs.msg import JointState, PointCloud2
-from std_msgs.msg import String
+from std_msgs.msg import Float64MultiArray, String
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,6 +54,10 @@ class Rec(Node):
         s.create_subscription(String, '/motor_model/state', s.on_motor, 20)
         s.steer = None
         s.create_subscription(JointState, '/joint_states', s.on_js, 20)
+        # 12 Dec drvA: swerve_driver wheel / steering commands (also in runs without the motor model), 2 Hz
+        s.steer_cmd = None
+        s.create_subscription(Float64MultiArray, '/steering_controller/commands', s.on_steer_cmd, 20)
+        s.create_subscription(Float64MultiArray, '/wheel_controller/commands', s.on_wheel_cmd, 20)
         q = QoSProfile(depth=1, reliability=QoSReliabilityPolicy.RELIABLE,
                        durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
         s.create_subscription(OccupancyGrid, '/global_costmap/costmap', s.on_cm, q)
@@ -98,6 +102,15 @@ class Rec(Node):
         st = [d.get(n + '_steer_joint') for n in ('front_left', 'front_right', 'rear_left', 'rear_right')]
         if None not in st:
             s.steer = [round(a, 3) for a in st]
+
+    def on_steer_cmd(s, m):
+        s.steer_cmd = [round(a, 3) for a in m.data]
+
+    def on_wheel_cmd(s, m):
+        t = s.due('wheel', 0.5)
+        if t is None:
+            return
+        s.w(dict(k='wheel', t=t, req=[round(a, 4) for a in m.data], steer_cmd=s.steer_cmd, steer=s.steer))
 
     def on_motor(s, m):
         t = s.due('motor', 0.5)

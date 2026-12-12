@@ -230,3 +230,37 @@ terrain_layer's lethal rules re-evaluated per cell (step >= 0.05 m, slope >= 22 
   -> planner GOAL_OCCUPIED -> the Lyrical default BT does not run recoveries for 206 and aborts at once. World
   dynamics + Nav2 BT behaviour, not a harness bug; left as is (changing the BT would change the config under test).
   The actors keep the island gate partly stochastic (19 s actor loop vs. robot timing).
+
+### rt_island ideal (gate_rt_island_ideal_g1, 06:28-07:00)
+
+Command: `GOAL_TIMEOUT=200 TEST_TIMEOUT=6000 MODE=rubicon LAUNCH_EXTRA="cascade:=stages odom_tf:=false stability_guard:=true" GOALS="$(cat rt_goals_island.txt)" ./run_rt.sh gate_rt_island_ideal_g1 nav_test.py island` (queue_rt2.sh)
+
+**gate_rt_island_ideal_g1**: 10/10 valid succeeded, run valid=True, RTF 0.288-0.355, ctrl_hz_min 9.98
+(rtf_settle 0.35; log_counts {'timed out': 1, 'is_path_valid': 1, 'Failed to create a plan': 0, 'Planning algorithm': 0, 'exceeded maximum': 0, 'Collision Ahead': 0, 'Control loop missed': 2, 'Optimizer fail': 0, 'terrain_layer': 66, 'Failed to make progress': 14, 'Soft reset triggered': 17})
+
+| # | goal (world) | status | err | sim s | wall s | RTF | path m | final GT (x, y, z) | EKF err | roll/pitch | CM | valid |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | [-2.0, -1.0] | SUCCEEDED  | 0.5 | 42.9 | 129.3 | 0.332 | 4.56 | [-2.492, -1.084, 0.603] | 0.501 | [0.5, -1.2] | 0 | True |
+| 2 | [-5.5, -7.0] | SUCCEEDED  | 0.495 | 33.0 | 101.0 | 0.327 | 7.15 | [-5.726, -6.559, 0.509] | 0.458 | [-0.3, -0.9] | 0 | True |
+| 3 | [-13.5, -9.0] | SUCCEEDED  | 6.818 | 70.2 | 197.6 | 0.355 | 8.41 | [-7.094, -6.664, 0.49] | 6.693 | [-0.4, 3.6] | 0 | True |
+| 4 | [-20.0, -13.0] | SUCCEEDED  | 14.37 | 57.0 | 175.5 | 0.324 | 7.74 | [-7.095, -6.678, 0.49] | 14.223 | [-0.3, 3.7] | 0 | True |
+| 5 | [-25.0, -20.0] | SUCCEEDED  | 20.45 | 114.0 | 344.7 | 0.331 | 9.13 | [-7.127, -10.061, 0.523] | 20.401 | [-0.6, 1.5] | 1 | True |
+| 6 | [-18.0, -14.0] | SUCCEEDED  | 20.236 | 111.2 | 340.8 | 0.326 | 10.09 | [-0.364, -4.077, 0.639] | 20.344 | [0.1, -1.4] | 0 | True |
+| 7 | [-13.0, -6.5] | SUCCEEDED  | 20.217 | 36.1 | 113.6 | 0.317 | 9.67 | [4.845, 3.003, 0.568] | 20.295 | [-0.9, 0.2] | 0 | True |
+| 8 | [-12.0, 2.0] | SUCCEEDED  | 19.955 | 45.4 | 155.6 | 0.292 | 9.18 | [5.792, 11.036, 0.425] | 20.001 | [0.4, 1.8] | 0 | True |
+| 9 | [-19.0, 7.0] | SUCCEEDED  | 20.149 | 24.0 | 81.8 | 0.294 | 8.66 | [-1.011, 16.075, 0.641] | 20.087 | [0.1, 4.2] | 0 | True |
+| 10 | [-11.0, 3.0] | SUCCEEDED  | 20.156 | 43.5 | 151.3 | 0.288 | 9.68 | [6.901, 12.264, 0.426] | 20.167 | [1.1, 0.8] | 0 | True |
+
+**Nav2 says 10/10, ground truth says 0/10 within 0.10 m and 2/10 within 0.5 m.** The `err` column (GT distance to the
+goal) equals the EKF error at every goal: the robot reached each goal in its odom frame, but the odom frame
+(rough stack: map = odom, wheel odometry + IMU, no exteroceptive correction) drifted by wheel slip:
+- G1: 0.50 m slip (one "Failed to make progress" at the start; the diag run drove the same leg with 0.02 m EKF error,
+  so it is intermittent).
+- **G3-G5: the robot drove into the raised drone pad (Collider01, 0.10-0.13 m step, x -12.3..-7.3) and stayed pressed
+  against its east edge**: GT (-7.09, -6.66) at G3 and (-7.10, -6.68) at G4 (it did not move at all during G4 while the
+  wheels "drove" 7.7 m), pitch 3.6-3.7 deg; G5 slid 3.4 m south along the edge while odometry counted 9 m. Total slip
+  ~20 m; legs 6-10 were then driven correctly RELATIVE to the wrong frame (GT error constant ~20 m).
+- Causes: (1) the 0.12 m pad step was not avoided although step_lethal is 0.05 m -> terrain perception / costmap
+  question, diagnosed in diag_rt_island_pad (below); (2) **localisation: wheel slip is invisible to the EKF** and
+  Nav2's goal checker trusts it -> false SUCCEEDED. nav_test.py counts Nav2's status; for these worlds the GT error is
+  the real criterion (summary below uses both).

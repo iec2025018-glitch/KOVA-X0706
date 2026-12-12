@@ -82,6 +82,24 @@ class MasqLite:
         # frozen), per-module gating as fallback after common_gate_timeout 1.5 s, one cos(max error) factor otherwise.
         # 'legacy' = the earlier per-module gate evaluated every physics step (the lite1 port).
         self.driver_rev = driver_rev; self.drv_dt = 0.02; self.cg_timeout = 1.5
+        # 'drvA' (12 Dec, swerve_driver.py steer_hysteresis true): the common gate of 'common_gate' plus
+        # (a) a module whose commanded speed is below hold_speed (m/s) keeps its steering angle and its wheel gets the
+        #     signed projection of its velocity on that heading (no re-steer for near-zero vectors);
+        # (b) flip hysteresis: the solution on the module's current side is kept, clamped at the +-90 deg limit, while
+        #     the required angle is at most flip_margin (rad) past the limit, for at most flip_persist (s) beyond
+        #     limit_margin; that wheel is scaled by max(0, cos(clamp error)); after flip_persist the module flips;
+        # (c) the clamp error is not a steering error: the common gate still sees only |target - measured|.
+        #     flip_mode 'cos': the clamped wheel is scaled by max(0, cos(clamp error)) (it scrubs sideways by sin);
+        #     'project': the body twist sent to the modules is projected (W-weighted least squares, as the driver's
+        #     steer_stuck fault mode) so that every clamped module's velocity lies along its limit heading: no wheel
+        #     scrubs, the robot does the nearest feasible twist and the planner corrects. Remaining clamp error: cos.
+        self.hold_speed, self.flip_H, self.flip_T, self.flip_mode = 0.01, 0.70, 1.0, 'project'   # = swerve_driver.py defaults
+        self.flip_L = math.hypot(self.Lh, self.Th0)                       # m, rotation weight (fault_turn_length)
+        # (c) soft gate band (drvA only): while the largest steering error e is in (gate, gate_soft] every wheel gets
+        # k = cos(e) (gate_soft - e) / (gate_soft - gate) instead of 0 (continuous with cos(e) below the gate); the
+        # body ramp still waits and the 1.5 s fallback timer still runs; e > gate_soft = hard 0 as before.
+        # hold_speed, flip_H, flip_T, gate_soft and flip_mode may also be per-env arrays of shape (N, 1).
+        self.gate_soft = 0.61                     # rad (35 deg), = swerve_driver.py steer_gate_soft
         # steer_servo 'gz': gz_ros2_control position command = joint velocity command k (cmd - pos), k =
         # position_proportional_gain 0.1 x update rate 100 Hz = 10 /s, clipped at the joint velocity limit 3 rad/s
         # (Rubicon log: 16-19 deg lag behind the 2.7 rad/s slew -> k ~ 9-10 /s). 'lag30ms' = the lite1 first-order 30 ms.
@@ -161,8 +179,10 @@ class MasqLite:
             self.i_motor = z4(); self.duty = z4(); self.margin_tip = np.ones(N); self.pitch = np.zeros(N)
             self.roll = np.zeros(N); self.z = np.zeros(N); self.lean = np.zeros((N, 2)); self.mu_w = np.ones((N, 4))
             self.cg_el = np.zeros((N, 1)); self.cg_on = np.zeros((N, 1), bool); self.spd_hold = z4(); self.drv_k = 0
+            self.fl_t = z4(); self.fl_forced = np.zeros((N, 4), bool); self.drv_tgt = z4(); self.fallback_n = np.zeros(N, int)
         m = np.asarray(mask, bool)
         self.cg_el[m] = 0.0; self.cg_on[m] = False; self.spd_hold[m] = 0.0
+        self.fl_t[m] = 0.0; self.fl_forced[m] = False; self.drv_tgt[m] = 0.0
         for a in ('V', 'w', 'delta', 'steer_cmd', 'v_ramp', 'integ', 'q', 'acc', 'ext_force', 'w_req', 'fx', 'fy',
                   'slip', 'alpha', 'i_motor', 'duty', 'cmd', 'mod_steer', 'mod_speed', 'odom', 'lean', 'v1', 'tl_now', 'tl_f'):
             getattr(self, a)[m] = 0.0
@@ -276,7 +296,7 @@ class MasqLite:
             tgt = np.clip(self.mod_steer, -math.pi / 2, math.pi / 2); spd = self.mod_speed.copy()
             self.steer_cmd += np.clip(tgt - self.steer_cmd, -self.steer_rate * dt, self.steer_rate * dt)
             return spd
-        if self.driver_rev == 'common_gate':
+        if self.driver_rev in ('common_gate', 'drvA'):
             return self._driver_cg()
         d = self.cmd[:, :2] - self.v_ramp[:, :2]; dn = np.linalg.norm(d, axis=1, keepdims=True)
         lim = self.a_lin * dt; d = np.where(dn > lim, d * lim / np.maximum(dn, 1e-12), d)
@@ -302,6 +322,58 @@ class MasqLite:
         top = np.max(np.abs(spd), axis=1, keepdims=True)
         return np.where(top > self.max_wheel, spd * self.max_wheel / np.maximum(top, 1e-9), spd)
 
+    def _drvA_pick(self, mx, my, dt, timers):
+        lim = math.pi / 2; ref = self.delta
+        vabs = np.hypot(mx, my); a = np.arctan2(my, mx); alt = np.where(a > 0, a - math.pi, a + math.pi)
+        c1 = np.clip(a, -lim, lim); c2 = np.clip(alt, -lim, lim)
+        moving = vabs >= np.maximum(self.hold_speed, 1e-4)
+
+        def pick(win):
+            ok1 = np.abs(a) <= lim + win; ok2 = np.abs(alt) <= lim + win
+            p2 = ok2 & (~ok1 | (np.abs(c2 - ref) < np.abs(c1 - ref)))
+            return np.where(p2, c2, c1), np.where(p2, alt, a), np.where(p2, -vabs, vabs)
+        # (b) the current side may be up to flip_H past the limit; a forced module (flip_persist expired) uses the old
+        # limit_margin window until its swing is done
+        tgt, raw, v = pick(np.where(self.fl_forced, self.margin, self.flip_H))
+        if timers:
+            over = moving & (np.abs(raw - tgt) > self.margin)
+            self.fl_t = np.where(over, self.fl_t + dt, 0.0)
+            force = over & (self.fl_t > self.flip_T)
+            if force.any():
+                tm, rm, vm = pick(self.margin)
+                tgt = np.where(force, tm, tgt); raw = np.where(force, rm, raw); v = np.where(force, vm, v)
+                self.fl_forced = self.fl_forced | force; self.fl_t = np.where(force, 0.0, self.fl_t)
+        return tgt, raw, v, vabs, moving
+
+    def _drvA(self, vx, vy, wz, wdot, mx, my, dt):
+        """drvA module selection (see __init__); returns steering targets, signed module speeds (m/s), moving mask."""
+        tgt, raw, v, vabs, moving = self._drvA_pick(mx, my, dt, True)
+        clamped = moving & (np.abs(raw - tgt) > 1e-3)
+        projm = np.broadcast_to(np.asarray(self.flip_mode) == 'project', (self.N, 1)).reshape(self.N, 1)  # per env ok
+        clamped = clamped & projm
+        if clamped.any():
+            T0 = np.concatenate([vx, vy, wz], 1); Wi = np.array([1.0, 1.0, 1.0 / self.flip_L ** 2])
+            mx = mx.copy(); my = my.copy()
+            for j in np.flatnonzero(clamped.any(1)):
+                ks = np.flatnonzero(clamped[j]); ph = tgt[j, ks]
+                A = np.stack([-np.sin(ph), np.cos(ph), np.sin(ph) * self.cy[j, ks] + np.cos(ph) * self.cx[j, ks]], 1)
+                b = -np.cos(ph) * SY[ks] * wdot[j, SIDE[ks]]
+                lam = np.linalg.pinv((A * Wi) @ A.T) @ (A @ T0[j] - b)
+                t = T0[j] - Wi * (A.T @ lam)
+                mx[j] = t[0] - t[2] * self.cy[j]; my[j] = t[1] + t[2] * self.cx[j] + SY * wdot[j, SIDE]
+            t2, r2, v2, va2, mv2 = self._drvA_pick(mx, my, dt, False)
+            # projected modules keep their clamped heading; their speed = the new velocity along it (exact)
+            vproj = mx * np.cos(tgt) + my * np.sin(tgt)
+            tgt = np.where(clamped, tgt, t2); raw = np.where(clamped, tgt, r2)
+            v = np.where(clamped, vproj, v2); vabs = va2; moving = np.where(clamped, True, mv2)
+        v = v * np.maximum(np.cos(raw - tgt), 0.0)              # remaining clamp error: this wheel only (cosine)
+        # (a) below hold_speed: steering held, wheel = signed projection of the module velocity on its heading
+        hold_v = mx * np.cos(self.delta) + my * np.sin(self.delta)
+        v = np.where(moving, v, np.where(vabs >= 1e-4, hold_v, 0.0))
+        self.fl_forced = self.fl_forced & ~(moving & (np.abs(tgt - self.delta) <= self.gate))   # swing done
+        tgt = np.where(moving, tgt, self.steer_cmd)
+        return tgt, v, moving
+
     def _driver_cg(self):
         """swerve_driver.py step() as of 11 Dec (common_steer_gate true, the default): runs every drv_dt (50 Hz timer),
         the outputs are held in between. Measured steering angle = self.delta."""
@@ -326,16 +398,26 @@ class MasqLite:
         pick2 = ok2 & (~ok1 | (np.abs(c2 - ref) < np.abs(c1 - ref)))
         tgt = np.where(pick2, c2, c1); v = np.where(pick2, -v, v)
         moving = np.abs(np.hypot(mx, my)) >= 1e-4
+        if self.driver_rev == 'drvA':
+            tgt, v, moving = self._drvA(vx, vy, wz, wdot, mx, my, dt)
+        self.drv_tgt = np.where(moving, tgt, self.drv_tgt)          # chosen steering target (diagnostics)
         step = self.steer_rate * dt
         self.steer_cmd = np.where(moving, self.steer_cmd + np.clip(tgt - self.steer_cmd, -step, step), self.steer_cmd)
         err = np.where(moving, np.abs(tgt - self.delta), 0.0)
-        v = np.where(moving, v, 0.0)
+        v = np.where(moving | (self.driver_rev == 'drvA'), v, 0.0)
         anym = moving.any(1, keepdims=True); emax = err.max(1, keepdims=True)
         gated = anym & (emax > self.gate)
         self.cg_el = np.where(gated, np.where(self.cg_on, self.cg_el + dt, 0.0), 0.0); self.cg_on = gated
         hold = gated & (self.cg_el <= self.cg_timeout + 1e-9)
         fallback = gated & ~hold
-        v = np.where(hold, 0.0, np.where(fallback, np.where(err > self.gate, 0.0, v * np.cos(err)), v * np.cos(emax)))
+        self.fallback_n += (fallback & (self.cg_el - dt <= self.cg_timeout + 1e-9))[:, 0]
+        if self.driver_rev == 'drvA':
+            gs = np.maximum(self.gate_soft, self.gate + 1e-9)
+            ksoft = np.cos(emax) * np.clip((gs - emax) / (gs - self.gate), 0.0, 1.0)
+            v = np.where(hold, v * ksoft, np.where(fallback, np.where(err > self.gate, 0.0, v * np.cos(err)),
+                                                   np.where(moving, v * np.cos(emax), v)))   # held modules: not in the gate
+        else:
+            v = np.where(hold, 0.0, np.where(fallback, np.where(err > self.gate, 0.0, v * np.cos(err)), v * np.cos(emax)))
         self.v_ramp = np.where(hold, v_prev, self.v_ramp)
         spd = v / self.r
         top = np.max(np.abs(spd), axis=1, keepdims=True)

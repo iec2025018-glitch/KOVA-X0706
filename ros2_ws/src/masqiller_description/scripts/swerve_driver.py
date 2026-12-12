@@ -48,11 +48,30 @@ subscriptions). fault_mode 'aware': failed_wheels (parameter, settable at runtim
                velocity at that module is along the stuck angle, and that wheel is driven along it (no steer gate)
 With no failed wheel the aware mode computes exactly what the default mode does.
 
+Flip / jitter handling (steer_hysteresis, 12 Dec, DRIVER_FLIP_12DEC.md; false = the behaviour above, unchanged):
+  (a) steer_hold_speed (m/s): a module slower than this keeps its steering angle (no re-steering for near-zero
+      vectors, e.g. while the command passes through zero); its wheel gets the signed projection of its velocity on
+      that heading (|.| < steer_hold_speed). Standard swerve practice (YAGSL antiJitter, WPILib cosine compensation).
+  (b) flip hysteresis at the +/-90 deg steering stops: the solution on the module's current side is kept, clamped at
+      the stop, while the required angle is at most flip_margin past it; if it stays more than limit_margin past for
+      flip_persist seconds the module flips (it then swings like before; the new side is kept until it arrived).
+      flip_clamp_mode 'project' (default): the body twist sent to the modules is projected (W-weighted least squares,
+      the steer_stuck maths) so every clamped module moves exactly along its stop heading: no wheel scrubs, the robot
+      does the nearest feasible twist for a moment and the planner corrects. 'cos': only the clamped wheel is scaled
+      by max(0, cos(clamp error)) (it scrubs sideways). Any remaining clamp error is cos-scaled on that wheel. A clamp
+      error is not a steering error: the common gate sees only |target - measured angle|.
+  (c) steer_gate_soft (rad, > steer_gate): with the common gate, a largest steering error e in (steer_gate,
+      steer_gate_soft] scales every wheel by cos(e) (steer_gate_soft - e) / (steer_gate_soft - steer_gate) instead of
+      0 (continuous with the cos(e) factor below the gate); the body ramp still waits and the common_gate_timeout
+      fallback still runs; e > steer_gate_soft = every wheel 0, as before.
+  With a failed wheel (fault_mode aware) 'project' falls back to 'cos' (the fault allocation owns the twist).
+
 Calibration (opt-in, masqiller_calibration): wheel_radii (4 values FL FR RL RR, default [] = wheel_radius for all) and
 steer_offsets (4 values, rad, default [] = none; true module angle = joint angle + offset - only where the hardware
 plugin does not already apply the steering zero offsets, e.g. in the simulation).
 """
 import math
+import os
 import numpy as np
 import rclpy
 from rclpy.executors import ExternalShutdownException
@@ -67,6 +86,33 @@ except ImportError:                              # no Nav2 installed: only /hard
 
 NAMES = ['front_left', 'front_right', 'rear_left', 'rear_right']
 SIGNS = [(1, 1), (1, -1), (-1, 1), (-1, -1)]   # (x sign, y sign)
+LIM = math.pi / 2                               # steering stops (URDF / hardware.yaml mech_min / mech_max)
+
+
+def pick_solution(a, v, ref, window, lim=LIM):
+    """Of the equivalent module solutions (a, v) / (a -/+ pi, -v) keep those at most `window` past +/-lim, clamp them
+    onto the limit and return the one nearest `ref` as (target, signed speed, unclamped angle)."""
+    alt = a - math.pi if a > 0 else a + math.pi
+    cands = [(max(-lim, min(lim, c)), s, c) for c, s in ((a, v), (alt, -v)) if abs(c) <= lim + window]
+    return min(cands, key=lambda cs: abs(cs[0] - ref))
+
+
+def project_twist(t, rows, length):
+    """W-weighted (W = diag(1, 1, length^2)) least-squares projection of the twist t = (vx, vy, wz) onto the affine
+    set {A t = b}; rows = [(a_vector, b), ...]. Over-determined / dependent rows are handled by the pseudo-inverse."""
+    A = np.array([r[0] for r in rows], float); b = np.array([r[1] for r in rows], float)
+    Wi = np.array([1.0, 1.0, 1.0 / length ** 2]); t = np.asarray(t, float)
+    lam = np.linalg.pinv((A * Wi) @ A.T) @ (A @ t - b)
+    return t - Wi * (A.T @ lam)
+
+
+def soft_gate_factor(e, gate, gate_soft):
+    """common-gate wheel factor for the largest steering error e: cos(e) up to gate, then down to 0 at gate_soft."""
+    if e <= gate:
+        return math.cos(e)
+    if gate_soft <= gate or e >= gate_soft:
+        return 0.0
+    return math.cos(e) * (gate_soft - e) / (gate_soft - gate)
 
 
 class SwerveDriver(Node):
@@ -93,6 +139,22 @@ class SwerveDriver(Node):
         self.cg_since = None
         self.add_on_set_parameters_callback(self.on_params_cg)   # common_steer_gate switchable at runtime (A/B tests)
         self.margin = self.declare_parameter('limit_margin', 0.1).value       # rad, see step()
+        # 12 Dec flip / jitter handling (module docstring); false = exactly the behaviour before 12 Dec
+        # env MASQ_DRIVER_STEER_HYSTERESIS=1/0 overrides the built-in default (A/B runs through unchanged launch files);
+        # an explicit parameter (launch / yaml / ros2 param set) still wins
+        env = os.environ.get('MASQ_DRIVER_STEER_HYSTERESIS', '').strip().lower()
+        self.hyst = self.declare_parameter('steer_hysteresis', (env in ('1', 'true', 'yes', 'on')) if env else False).value
+        self.hold_speed = self.declare_parameter('steer_hold_speed', 0.01).value      # m/s (a)
+        self.flip_margin = self.declare_parameter('flip_margin', 0.70).value          # rad (40 deg) past the stop (b)
+        self.flip_persist = self.declare_parameter('flip_persist', 1.0).value         # s (b)
+        self.flip_mode = self.declare_parameter('flip_clamp_mode', 'project').value   # project | cos (b)
+        self.gate_soft = self.declare_parameter('steer_gate_soft', 0.61).value        # rad (35 deg) (c)
+        self.flip_len = math.hypot(self.hx, self.hy0)                                 # m, rotation weight in W
+        self.fl_t = [0.0] * 4                     # s, time the kept side has been > limit_margin past the stop
+        self.fl_forced = [False] * 4              # flip_persist expired: old limit_margin rule until the swing is done
+        if self.hyst:
+            self.get_logger().info(f'steer_hysteresis on: hold {self.hold_speed} m/s, flip_margin {self.flip_margin} rad, '
+                                   f'flip_persist {self.flip_persist} s, {self.flip_mode}, gate_soft {self.gate_soft} rad')
         self.ff = self.declare_parameter('width_feedforward', True).value
         self.w_rate = self.declare_parameter('width_rate', 0.05).value        # m/s, the width actuator's speed
         self.a_lin = self.declare_parameter('max_accel', 0.6).value              # m/s^2
@@ -180,6 +242,20 @@ class SwerveDriver(Node):
                 self.common_gate = bool(p.value); self.cg_since = None
             elif p.name == 'common_gate_timeout':
                 self.cg_timeout = float(p.value)
+            elif p.name == 'steer_hysteresis':
+                self.hyst = bool(p.value); self.fl_t = [0.0] * 4; self.fl_forced = [False] * 4
+            elif p.name == 'steer_hold_speed':
+                self.hold_speed = float(p.value)
+            elif p.name == 'flip_margin':
+                self.flip_margin = float(p.value)
+            elif p.name == 'flip_persist':
+                self.flip_persist = float(p.value)
+            elif p.name == 'flip_clamp_mode':
+                if p.value not in ('project', 'cos'):
+                    return SetParametersResult(successful=False, reason='flip_clamp_mode: project | cos')
+                self.flip_mode = p.value
+            elif p.name == 'steer_gate_soft':
+                self.gate_soft = float(p.value)
         return SetParametersResult(successful=True)
 
     def module_xy(self, i):
@@ -246,6 +322,86 @@ class SwerveDriver(Node):
         step = self.steer_rate * 0.02
         self.angles[i] += max(-step, min(step, a - self.angles[i]))
         return v / self.rs[i]
+
+    def modules_hyst(self, vx, vy, wz, wdot, dt):
+        """steer_hysteresis: module targets / wheel speeds with (a) hold, (b) flip hysteresis, (c) is in step().
+        Sets the steering commands; returns (wheel speeds rad/s, {module: steering error} for the gate)."""
+        hold = max(self.hold_speed, 1e-4)
+        speeds = [0.0] * 4
+        mv = {}                                   # healthy module -> (mx, my)
+        for i, (sx, sy) in enumerate(SIGNS):
+            x, y = self.module_xy(i); side = 0 if sy > 0 else 1
+            mx, my = vx - wz * y, vy + wz * x + sy * wdot[side]
+            if self.failed and i in self.failed:
+                speeds[i] = self.fault_module(i, mx, my)
+            else:
+                mv[i] = (mx, my)
+
+        def ref_of(i):
+            return self.steer_pos[i] if self.steer_pos is not None else self.angles[i]
+
+        def pick(i, mx, my, timers):
+            v = math.hypot(mx, my)
+            if v < hold:
+                return None                       # (a) held
+            a = math.atan2(my, mx); ref = ref_of(i)
+            tgt, sv, raw = pick_solution(a, v, ref, self.margin if self.fl_forced[i] else self.flip_margin)
+            if timers:
+                if abs(raw - tgt) > self.margin:  # kept side is past the stop by more than the old margin
+                    self.fl_t[i] += dt
+                    if self.fl_t[i] > self.flip_persist:
+                        self.fl_forced[i] = True; self.fl_t[i] = 0.0
+                        tgt, sv, raw = pick_solution(a, v, ref, self.margin)
+                else:
+                    self.fl_t[i] = 0.0
+            return tgt, sv, raw
+
+        sel = {i: pick(i, mx, my, True) for i, (mx, my) in mv.items()}
+        for i, p in sel.items():
+            if p is None:
+                self.fl_t[i] = 0.0
+        clamped = [i for i, p in sel.items() if p is not None and abs(p[2] - p[0]) > 1e-3]
+        if clamped and self.flip_mode == 'project' and not self.failed:
+            rows = []
+            for i in clamped:
+                ph = sel[i][0]; x, y = self.module_xy(i); sy = SIGNS[i][1]
+                # module velocity perpendicular to the stop heading = 0 (a . t = b; b: the width feed-forward part)
+                rows.append(((-math.sin(ph), math.cos(ph), math.sin(ph) * y + math.cos(ph) * x),
+                             -math.cos(ph) * sy * wdot[0 if sy > 0 else 1]))
+            pvx, pvy, pwz = project_twist((vx, vy, wz), rows, self.flip_len)
+            for i in mv:
+                x, y = self.module_xy(i); sy = SIGNS[i][1]
+                mx, my = pvx - pwz * y, pvy + pwz * x + sy * wdot[0 if sy > 0 else 1]
+                mv[i] = (mx, my)
+                if i in clamped:              # keeps its stop heading; speed = the new velocity along it (exact)
+                    ph = sel[i][0]
+                    sel[i] = (ph, mx * math.cos(ph) + my * math.sin(ph), ph)
+                else:
+                    sel[i] = pick(i, mx, my, False)
+        errs = {}
+        for i, p in sel.items():
+            mx, my = mv[i]
+            if p is None:                         # (a) held: steering stays, wheel = projection on the heading
+                ref = ref_of(i)
+                speeds[i] = ((mx * math.cos(ref) + my * math.sin(ref)) if math.hypot(mx, my) >= 1e-4 else 0.0) / self.rs[i]
+                continue
+            tgt, sv, raw = p
+            v = sv * max(0.0, math.cos(raw - tgt))     # remaining clamp error: this wheel only
+            step = self.steer_rate * dt
+            if self.rate_scale is not None:
+                step *= self.rate_scale[i]
+            self.angles[i] += max(-step, min(step, tgt - self.angles[i]))
+            meas = self.steer_pos[i] if self.steer_pos is not None else self.angles[i]
+            if abs(tgt - meas) <= self.gate:
+                self.fl_forced[i] = False         # swing done
+            if self.steer_pos is not None:
+                err = abs(tgt - self.steer_pos[i])
+                if self.common_gate:
+                    errs[i] = err
+                else:
+                    v = 0.0 if err > self.gate else v * math.cos(err)
+            speeds[i] = v / self.rs[i]
+        return speeds, errs
 
     def on_cmd(self, m):
         self.cmd = m; self.last = self.get_clock().now()
@@ -328,7 +484,9 @@ class SwerveDriver(Node):
             wdot = [d if abs(d) > 0.005 else 0.0 for d in wdot]
         speeds = []
         errs = {}                                 # module -> steering error, working modules that drive (common gate)
-        for i, (sx, sy) in enumerate(SIGNS):
+        if self.hyst:
+            speeds, errs = self.modules_hyst(vx, vy, wz, wdot, dt)
+        for i, (sx, sy) in enumerate(SIGNS if not self.hyst else []):
             side = 0 if sy > 0 else 1
             x, y = sx * self.hx, sy * (self.hy0 + self.widths[side])
             mx, my = vx - wz * y, vy + wz * x + sy * wdot[side]
@@ -371,7 +529,8 @@ class SwerveDriver(Node):
                 if self.cg_since is None:
                     self.cg_since = now
                 if now - self.cg_since <= self.cg_timeout:   # a module is still turning: every wheel waits, the ramp too
-                    speeds = [0.0 if (i in errs or not self.failed or self.failed.get(i, ('',))[0] == 'steer_stuck') else s
+                    k = soft_gate_factor(emax, self.gate, self.gate_soft) if self.hyst else 0.0   # (c), else hard 0
+                    speeds = [s * k if (i in errs or not self.failed or self.failed.get(i, ('',))[0] == 'steer_stuck') else s
                               for i, s in enumerate(speeds)]   # aware: a stuck-steer module's working drive waits too
                     self.v = v_prev
                 else:                             # fallback: per-module gate, as before 11 Dec
