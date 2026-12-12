@@ -107,6 +107,15 @@ physics surface. 3 walking actors (visual only, 1 m/s) circle the spawn area (tr
 
 ## Smoke runs
 - smoke_rt_maze_ideal (goals 1-2): 2/2 SUCCEEDED, GT err 0.077 / 0.114 m, RTF 0.32-0.35. Spawn, SLAM, EKF, Nav2 OK.
+- smoke_rt_inspection_ideal (goals 1-2, MODE=rubicon stack): **0/2**. G1 (2.3 m, 2 deg downhill) ABORTED 105 after
+  188.7 s / 11 m of driving, robot ended 0.5 m from pole box10_black at (-21.07, -20.70); G2 ABORTED 104 (controller
+  patience) without moving. Nav log: 638x "Soft reset triggered by trajectory validator", 271x "Path validation
+  failed. Invalid pose indices: [0]" (the robot's own pose lethal), terrain_layer 119 lethal cells of 1175 at the
+  start, 300-430 of ~2500 later. -> full gates held back, diagnosis run first (below).
+- smoke_rt_island_ideal (goals 1-2): **1/2**. G1 (-2.0, -1.0) ABORTED 206 (GOAL_OCCUPIED) after 3.7 s: the planner
+  found the goal cell lethal on a replan, and the Lyrical default BT does not run recoveries for 206 (aborts at once).
+  The three walking actors cross this area every ~19 s (visual-only, but camera + lidar see them). G2 SUCCEEDED
+  (GT err 0.138 m).
 
 ## Gate results
 
@@ -188,3 +197,36 @@ Failure analysis:
   0.015-0.281 m; the SLAM pose error stayed <= 0.13 m this run).
 - Summary maze: both configs fail only the two tightest features (1 m dead-end corridor at a fixed goal heading; the 1 m
   zigzag slots); ideal 7/10, motor 8/10. No harness/config bug found; nothing changed between the two runs.
+
+## Diagnosis runs (12 Dec 06:20-, `planning/rt_diag.py`, run through run_rt.sh like nav_test.py)
+`rt_diag.py` brings the stack up exactly as nav_test.py MODE=rubicon, snapshots /elevation_map/cells (all fields),
+/global_costmap/costmap, /local_costmap/costmap and the ground-truth pose at the start and every 10 sim s while it
+drives goal 1 (logs/diag_<tag>.npz). The cells were compared with the collision-mesh height grid and the
+terrain_layer's lethal rules re-evaluated per cell (step >= 0.05 m, slope >= 22 deg, uphill robot->cell >= 7.5 deg).
+
+### diag_rt_inspection (ideal config, goal 1 (-19.7, -19.8), 90 sim s)
+- Perception is right: elevation-map height vs mesh, after the constant odom offset (-4.50 m = spawn height):
+  median |error| 0.009-0.020 m; mapped slope median 7.4-8.0 deg, p90 10-12.7 deg (the site really is that steep).
+- At the spawn (7.6 deg slope, roll -7.3 deg) 119 of the 615 cells within 1.5 m are already lethal, ALL from the
+  uphill rule (robot->cell grade >= 7.5 deg), none from steps. The robot took the only open way, downhill (NW), into
+  a hollow at (-20.8, -20.7), z 4.29-4.32 (mesh), 0.11 m below the goal 1.4 m away (5.7 deg mean grade, 7-10 deg
+  facets on the rim). From then on 199-283 of ~900 cells within 1.5 m were lethal, again 100 % uphill-rule: every
+  way out of a bowl is "uphill from the robot". It shuffled inside a 0.5 m patch for the rest of the run (GT track).
+- Step-lethal cells (170-250) were all far away, at real 0.3-0.5 m steps (structures), slope-lethal at real > 22 deg.
+- Verdict: **not a perception / harness bug — the configured uphill limit**. The base nav2_params terrain_layer
+  (used by the "ideal" config too) marks any cell lethal whose grade along the robot->cell direction is >= 7.5 deg
+  (comment in nav2_params.yaml: derived from the 330 rpm motor, "climbs only ~5-8 deg"). On the inspection site the
+  typical facet grade is 7-10 deg, so the robot-relative rule boxes the robot in as soon as it stands in any dip
+  (local-minimum trap: the rule is evaluated from the CURRENT pose, radially, not along the path). Not changed:
+  it is a deliberate capability limit of the configuration under test (no loosening of limits).
+
+### diag_rt_island (ideal config, goal 1 (-2.0, -1.0))
+- Goal 1 SUCCEEDED this time (status 4, ~15 sim s) — the smoke-run GOAL_OCCUPIED (206) is not reproducible.
+- At the start snapshot 580 cells were lethal, 480 by the STEP rule, at places where the mesh has NO step (true 3x3
+  step at those cells 0.007 m; mapped step p90 0.26 m, slope p90 27.9 deg): the three walking actors around the spawn
+  seen by the D435i as 1.8 m tall "objects". 10 s later 3 lethal cells were left (the mapper replaces a cell when it
+  re-sees the ground there). Perception of the static island is exact (median |z error| 0.003-0.006 m).
+- Verdict for smoke G1: a **dynamic obstacle (actor) in the global costmap at/near the goal** at the moment of a replan
+  -> planner GOAL_OCCUPIED -> the Lyrical default BT does not run recoveries for 206 and aborts at once. World
+  dynamics + Nav2 BT behaviour, not a harness bug; left as is (changing the BT would change the config under test).
+  The actors keep the island gate partly stochastic (19 s actor loop vs. robot timing).

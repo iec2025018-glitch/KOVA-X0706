@@ -117,7 +117,23 @@ corners; I found no sign of plan oscillation. PathAngleCritic turned out to matt
   behaviour-server Spin, then MPPI turning while translating with wheel request 0 for ~7 of 12 s = mechanism A).
   Stopped during goal 7. Conclusion: the zigzags were removed, but the PathAngleCritic (not in b4) makes the omni
   MPPI turn while it translates, which stalls the drive (A) also without a motor model. b4 drove goal 6 in 6 s.
-- ideal p8 = grip limit + 206 retry + base controller without PathAngleCritic (b4's controller): see section 5.
+- ideal p8 (grip limit + 206 retry + base controller without PathAngleCritic, i.e. b4's controller): S10.1 S24.5
+  S8.6 S82.5 (goal 4: stuck ~60 s at (-7.6,-0.12) before it got over) A105 108.9 (goal 5, as everywhere), then goal 6
+  stuck: MPPI ~0.03 m/s for > 100 s on a straight 1.75 m plan whose samples reach 11.6 deg up. Cause (new, E): the
+  LOCAL costmap MPPI scores against keeps the base terrain_layer uphill term (robot->cell sightline grade, cost from
+  4, lethal 7.5; 953 lethal local cells), so the plan that the grip-20 planner now allows runs through cells the
+  controller treats as lethal. Smac 2D in b4 planned on a GLOBAL costmap that had the same sightline term, so planner
+  and controller agreed. Stopped during goal 6 (rc 130).
+  Fix E: `IDEAL_COSTMAP_UPHILL = True` (below). The planner's own per-sample hard limit stays at grip 20 (no zigzags
+  from 2.5 cm samples, D), and the costmap sightline term (which averages over metres, like the controller sees it)
+  again decides which climbs are lethal, as in b4.
+- ideal p9 (grip limit + 206 retry + no PathAngleCritic + IDEAL_COSTMAP_UPHILL = the current ideal overlay):
+  9/10, S10.3 S9.2 S8.8 S26.9 A206(2.6) S13.3 S9.2 S9.5 S8.0 S11.9, all goals valid, controller keep-up ok.
+  Goal 5 (-10.5,2.0): "goal and every cell within 0.25 m blocked" (206), three tries (the 206 retry ran, the robot
+  moved 0.5 m towards it meanwhile), then abort. Cause: the base uphill sightline term (lethal > 7.5 deg robot->cell)
+  marks the goal area itself lethal from below; it lies on 9-10 deg ground. Goal 5 failed in EVERY ideal run (b4 A109,
+  p5 A140, p7 A139.5, p8 A108.9: all 0.3-0.6 m short where the LOCAL costmap, with the same term, stops MPPI). It is
+  the base costmap's motor proxy (7.5 deg along the sightline), not physics or a planner fault: see open items.
 
 ## 4. Changes (file, backup, why)
 1. `~/ros2_ws/src/masqiller_navigation/config/bt_nav_to_pose_failfast_replan.xml` (backup
@@ -134,8 +150,12 @@ corners; I found no sign of plan oscillation. PathAngleCritic turned out to matt
    `results/terrain_motor_ideal_planner.yaml.pre_followup12`). No motor model is spawned in the ideal gate, so this
    is not a safety limit (stability stays: downhill max 22 = fore/aft lethal, costmap tables unchanged).
    `IDEAL_PATH_ANGLE = False`: the ideal overlay no longer adds PathAngleCritic (b4's controller; ideal p7 above).
+   `IDEAL_COSTMAP_UPHILL = True`: the ideal overlay no longer overrides the global terrain_layer `uphill_cost` /
+   `uphill_lethal` (they were 0 / false), so the base robot->cell uphill term (4 / 7.5 deg, cost 180, lethal) applies
+   to the planner's costmap again, the same rule the local costmap applies to MPPI (E, ideal p8). Global
+   `slope_free_deg 15` and `unseen_cost 0` stay.
    Backups of the intermediate generator states: `results/motor_slope_limits.py.pre_shim_v2`, `.pre_shim_off`,
-   `.pre_ideal_nopathangle`.
+   `.pre_ideal_nopathangle`, `.pre_ideal_costmap_uphill`.
 3. RotationShimController (spin in place, then MPPI), tried for A, REJECTED and left OFF (`ROTATION_SHIM_ON = False`,
    code kept, opt-in): p6 real (spin on every new path + goal heading by the shim): goal 1 lost: next to the goal a
    replan put the shim's "0.5 m ahead" point on the goal itself, it spun 40 deg the wrong way and stalled (B).
@@ -159,7 +179,22 @@ update it. Also noted: the generator's `_dir` foreaft_limit for 330rpm is 11.8 v
 downhill max 10.6); out of scope, regenerate deliberately.
 
 ## 5. Results (before -> after)
-@@TABLE@@
+| gate | before | after |
+|---|---|---|
+| ideal | p5 5/10 (b4 baseline 8/10) | p9 9/10: S10.3 S9.2 S8.8 S26.9 A206 S13.3 S9.2 S9.5 S8.0 S11.9 |
+| eta06 | p4 5/10 | p6 (= p4 overlay + BT 206 retry) launched 06:35, not finished when this was written; see results/gate_rubicon1_slope2planner_eta06_p6.txt |
+| real | p4 3/10, p4trace 2/10 | not rerun with the final config (overlay identical to p4, only the BT 206 retry differs; p6 shim run rejected) |
+Partial ideal runs: p6 (shim) S S A105 stopped; p7 (PathAngle kept) S A105 S S A105 C202 stopped; p8 (no PathAngle, no
+costmap uphill) S S S S A105 stuck at goal 6, stopped.
+Checks: no C++ changed; test_lattice_planner 14 pass / 1 skip, test_slope_model 10 pass; regress quick 229 PASS / 0
+FAIL (run by planner_resume.sh, report regress/reports/20261212_042534.md; it does not use the planner overlays).
 
 ## 6. Open items
-@@OPEN@@
+- Mechanism A (root): swerve_driver +-90 deg steering plus the common steer gate: MPPI vx sign jitter while turning
+  swings modules 140-180 deg and the gate zeroes all wheels. Needs a driver-level fix (out of this task's scope).
+- Mechanism B: the real JGB37-520 cannot spin in place or back up on 5-6 deg ground (load 0.11-0.18 N m vs 0.10 N m
+  per wheel). Goals 4-10 of the real gate need heading reversals there; not proven impossible, not fixed.
+- Ideal goal 5 (and the real/eta06 goals near 9-10 deg ground): base costmap uphill sightline lethal 7.5 deg is a motor
+  proxy also applied to the ideal robot. Raising it for ideal only would be the next step if wanted (user decision).
+- Transient lidar/ToF marks near goals (goal 2): BT 206 retry clears the global costmap once.
+- RotationShim kept opt-in (ROTATION_SHIM_ON); eta06 live critic yaml stale vs generator (documented); _dir drift.

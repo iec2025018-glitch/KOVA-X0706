@@ -303,6 +303,12 @@ IDEAL_UPHILL_GRIP = True
 # camera argument (p1) concerns the motor overlays (unseen climbs beyond the motor); with grip-level limits the
 # ideal robot does not need it. The motor _planner overlays keep PathAngleCritic.
 IDEAL_PATH_ANGLE = False
+# IDEAL_COSTMAP_UPHILL True: the ideal overlay keeps the base GLOBAL terrain_layer uphill term (robot->cell sightline,
+# cost from 4, lethal 7.5: the same rule the LOCAL costmap applies to MPPI). ideal p8 (grip 20 alone): goal 6 got the
+# straight 1.75 m plan with 11.6 deg samples, but the local costmap marks that climb lethal (sightline > 7.5), so
+# MPPI commanded ~0.03 m/s for minutes. With the base global term the planner, like Smac 2D in b4, only plans what
+# the controller will drive; its own per-sample limit (grip 20) no longer forces zigzags the sightline rule allows.
+IDEAL_COSTMAP_UPHILL = True
 
 
 def write_ideal_planner(a):
@@ -319,6 +325,10 @@ def write_ideal_planner(a):
     else:
         up_max, up_soft = up_full, up_free
     ov = planner_block(up_max, 0.0, round(up_soft / up_max, 3), up_full, down_max, 15.0, 20.0, BT_REPLAN)
+    if IDEAL_COSTMAP_UPHILL:
+        gtl = ov['global_costmap']['global_costmap']['ros__parameters']['terrain_layer']
+        for k in ('uphill_cost', 'uphill_lethal'):
+            gtl.pop(k, None)              # base values (uphill_free/full 4 / 7.5, cost 180, lethal) stay in force
     if IDEAL_PATH_ANGLE:
         ov['controller_server'] = {'ros__parameters': {'FollowPath': {
             'critics': base['controller_server']['ros__parameters']['FollowPath']['critics'] + ['PathAngleCritic'],
@@ -335,6 +345,7 @@ def write_ideal_planner(a):
            "SlopeLatticePlanner (package masqiller_slope_planner MUST be built and sourced, else\n# planner_server "
            f"fails to configure) as GridBased. Uphill {up_max} (soft from {up_soft}"
            + ("; 12 Dec follow-up: grip, was the base terrain_layer 7.5 motor proxy" if IDEAL_UPHILL_GRIP else "")
+           + ("; global costmap keeps the base robot->cell uphill term, lethal 7.5" if IDEAL_COSTMAP_UPHILL else "")
            + f"), downhill max {down_max}\n# (fore/aft stability lethal), lateral 15/20 (grip). "
            f"BT = the base BT with IsGoalNearby 0.5 m\n# ({BT_REPLAN}: replans legs < 4 m at 1 Hz). "
            + ("MPPI + PathAngleCritic (face the travel direction: the front D435i must see the leg)" if IDEAL_PATH_ANGLE

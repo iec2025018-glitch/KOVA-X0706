@@ -2242,3 +2242,24 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - ~05:00-05:15: the API was unreachable (EAI_AGAIN). Both sim agents ended mid-work, and the planner agent's runs stopped with it: ideal p6 after 3 goals (incomplete, will be rerun) and real-motor p6 after 1.
 - Already done before the outage: Maze ideal gate gate_rt_maze_ideal_g1 = 7/10 valid (S S S C S S S S C A). Analysis pending.
 - Both agents resumed from their transcripts at 05:15, with instructions to write their notes as they go and run sims with nohup setsid, so another outage loses less.
+
+## 06:37 (12 Dec) — planner follow-up DONE: ideal back to 9/10 (was 5, old baseline 8); real motor unchanged; new driver fix started
+- **Cause of the ideal 8→5 drop** (planning/slope_limits/FOLLOWUP_12DEC.md):
+  - (D) the ideal planner applied the 7.5° uphill limit to every 2.5 cm sample, so zigzags with 6-9 corners the ideal robot doesn't need;
+  - PathAngleCritic made MPPI turn while translating, which stalls the swerve drive (mechanism A below);
+  - (E) planner and local costmap disagreed once the limit was raised.
+- **Fix** (generator switches in motor_slope_limits.py; ideal overlay regenerated): ideal planner uphill = 20° grip limit, no PathAngleCritic, base costmap uphill rule kept. **Ideal p9: 9/10, all valid** (S10 S9 S9 S27 A206 S13 S9 S10 S8 S12); verified by me.
+- BT (both replan BTs): a 206 "goal occupied" error now clears the global costmap and plans once more. Cause: a transient lidar mark on the goal while the robot rolled 8°. Backups results/*.pre_followup12.
+- **Real motor:** still 3/10 (overlay unchanged). Goals 4-10 fail by:
+  - **A** — turning while moving swings modules 140-180° at the ±90° steering limit, and the common steer gate then zeroes all wheels; 87 % zero wheel output in those samples, windings up to 125 C.
+  - **B** — the motor can't spin in place or back up on 5-6° ground (needs 0.11-0.18 N m per wheel, has 0.10).
+  - Not proven impossible: routes exist offline but need heading reversals on 5-10° ground.
+- **eta06:** goals 4/6/7/9 fail by A; goal 2 is addressed by the BT retry. The eta06 p6 run is still going.
+- **Ideal goal 5 fails in every run (b4 too):** the goal is on 9-10° ground, and the base costmap's 7.5° uphill rule (a motor stand-in) marks it lethal even for the ideal robot. Raising it for ideal only is a user decision (to ask).
+- **Queued** (bundle/planner_reruns.sh, domain 39): after eta06 p6, real p7 (final config) and ideal p10 (repeat of p9).
+- **New lane** (agent): fix mechanism A in swerve_driver.py:
+  - hold the angle at near-zero module speed;
+  - ±90° flip hysteresis with cos scaling;
+  - steer-gate interaction;
+  - opt-in switch that restores today's behaviour.
+  It works offline in fastsim first, then Rubicon gates (domain 39, only after the reruns, so never a 3rd sim) and regress; default on only if regress stays green and the gates don't get worse. This driver also runs on the real robot.

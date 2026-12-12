@@ -1,0 +1,1 @@
+06:20:49 run_rt diag_rt_inspection world inspection (inspect) spawn -19.5 -22.1 4.75 0.785 domain 43/plan3 MODE=rubicon NAV_ARGS= LAUNCH_EXTRA=cascade:=stages odom_tf:=false stability_guard:=true GOALS=-19.7,-19.8

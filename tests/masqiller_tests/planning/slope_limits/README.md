@@ -179,5 +179,7 @@ Applies to every critic overlay (default on). Tests 10/10 (incl. Model.SlowSegme
 Per-goal diagnosis of the real / eta06 / ideal Rubicon planner gates, the trace tooling (`planning/nav_trace.py` +
 `planning/trace_rec.py`, `rubicon_planner_offline.py --legs/--params/--overlay`), and the changes: BT 206 retry in
 `bt_nav_to_pose_failfast_replan.xml` and `bt_nav_to_pose_replan.xml`; ideal overlay planner uphill = grip 20 (cost from
-7.5) via `IDEAL_UPHILL_GRIP`; RotationShimController tried and left off (`ROTATION_SHIM_ON`). Motor, motor model,
+7.5) via `IDEAL_UPHILL_GRIP`; ideal overlay without PathAngleCritic (`IDEAL_PATH_ANGLE`) and with the base
+global uphill sightline term (`IDEAL_COSTMAP_UPHILL`): ideal gate p9 9/10 (b4 8/10, p5 5/10); RotationShimController
+tried and left off (`ROTATION_SHIM_ON`). Motor, motor model,
 driver and safety limits unchanged.

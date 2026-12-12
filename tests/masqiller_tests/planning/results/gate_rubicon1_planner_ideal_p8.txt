@@ -7,3 +7,36 @@ GOAL {"goal_world": [-8.5, 1.5], "accepted": true, "status": "SUCCEEDED", "error
 GOAL {"goal_world": [-6.5, 2.0], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 24.5, "wall_s": 89.2, "rtf": 0.274, "path_m": 4.07, "final_gt": [-6.595, 1.907, 3.786], "final_err_m": 0.133, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.073, "ekf_to_goal_m": 0.065, "final_roll_pitch_deg": [5.0, 0.4], "min_stability_margin_deg": 33.33, "keepup": {"ctrl_msgs": 245, "ctrl_active_s": 24.4, "ctrl_hz": 10.0, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 0, "planner_missed": 0, "bt_service_timeouts": 0}, "valid": true}
 GOAL {"goal_world": [-6.5, 0.0], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 8.6, "wall_s": 22.6, "rtf": 0.379, "path_m": 2.32, "final_gt": [-6.577, 0.01, 3.774], "final_err_m": 0.078, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.067, "ekf_to_goal_m": 0.066, "final_roll_pitch_deg": [8.6, 0.4], "min_stability_margin_deg": 31.4, "keepup": {"ctrl_msgs": 86, "ctrl_active_s": 8.5, "ctrl_hz": 10.0, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 0, "planner_missed": 0, "bt_service_timeouts": 0}, "valid": true}
 GOAL {"goal_world": [-9.5, 0.0], "accepted": true, "status": "SUCCEEDED", "error_code": 0, "time_s": 82.5, "wall_s": 310.7, "rtf": 0.266, "path_m": 3.62, "final_gt": [-9.476, -0.068, 4.047], "final_err_m": 0.072, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.07, "ekf_to_goal_m": 0.002, "final_roll_pitch_deg": [0.3, -3.8], "min_stability_margin_deg": 29.45, "keepup": {"ctrl_msgs": 821, "ctrl_active_s": 82.4, "ctrl_hz": 9.95, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 1, "planner_missed": 1, "bt_service_timeouts": 0}, "valid": true}
+GOAL {"goal_world": [-10.5, 2.0], "accepted": true, "status": "ABORTED", "error_code": 105, "time_s": 108.9, "wall_s": 402.1, "rtf": 0.271, "path_m": 2.86, "final_gt": [-10.256, 1.433, 4.071], "final_err_m": 0.618, "min_clearance_m": {"kerb_60mm": 9.0}, "collision_monitor_actions": 0, "ekf_err_m": 0.057, "ekf_to_goal_m": 0.607, "final_roll_pitch_deg": [-0.4, 11.3], "min_stability_margin_deg": 25.66, "keepup": {"ctrl_msgs": 1034, "ctrl_active_s": 103.74, "ctrl_hz": 9.95, "ctrl_nominal_hz": 10.0, "ok": true, "loop_missed": 2, "planner_missed": 1, "bt_service_timeouts": 1}, "valid": true}
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_trace.py", line 19, in <module>
+    runpy.run_path(os.path.join(HERE, 'nav_test.py'), run_name='__main__')
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen runpy>", line 287, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 536, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning/nav_test.py", line 393, in main
+    rclpy.spin_once(n, timeout_sec=0.05)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 303, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 885, in _wait_for_ready_callbacks
+    wait_set.wait(timeout_nsec)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^
+KeyboardInterrupt
+cleanup (INT): 150684 150685 150714 150794 150811 150813 150815 150816 151051 151052 151053 151054 151055
+06:24:52 done gate_rubicon1_planner_ideal_p8 rc=130
