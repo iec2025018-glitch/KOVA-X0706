@@ -26,6 +26,11 @@ pose (x, y, yaw, absolute) and vx, vy: lidar_odom_frame is then the EKF's odom f
 output, nav_msgs/Odometry in that frame) gives the start pose: the first keyframe waits up to init_pose_timeout s
 of scans for it, then starts at the last pose received (0 if none). Empty init_pose_topic = start at 0.
 out_topic/info: String JSON (timing, points, inliers, eigenvalues, flags).
+Outage restart (opt-in, reseed_gap_s > 0; 12 Dec, SLIP_LOCALISATION_12DEC.md): after reseed_gap_s s without a
+registered scan (open field: few_points / few_matches) the keyframe map is stale and the prediction (current twist x
+the whole gap) meaningless; on the island a 100 s outage ended with a match of pitch-induced ground strikes against
+the spawn keyframe and a 12 m pose jump that the EKF's pose gate let through. With reseed_gap_s set, the map is
+dropped and LO restarts from the latest init_pose_topic pose (the EKF), i.e. a fresh, consistent start.
 `--selftest` runs the core on synthetic scans (room, corridor, open field).
 """
 import json
@@ -295,6 +300,9 @@ def main():
             self.seed_topic = p('init_pose_topic', '')
             self.seed_timeout = p('init_pose_timeout', 2.0)
             self.seed, self.seed_wait, self.seed_done = None, None, not self.seed_topic
+            self.reseed_gap = float(p('reseed_gap_s', 0.0))     # 0 = off (old behaviour)
+            self.t_ok = None
+            self.n_reseed = 0
             if self.seed_topic:
                 self.create_subscription(Odometry, self.seed_topic, self.on_seed, 10)
             self.pub = self.create_publisher(Odometry, self.out, 10)
@@ -379,6 +387,19 @@ def main():
                     return
             if not self.seeded(t):
                 return
+            if self.reseed_gap > 0 and self.core.index is not None and self.t_ok is not None \
+                    and t - self.t_ok > self.reseed_gap:
+                c = self.core
+                c.kf.clear()
+                c.index, c.kf_pose, c.t_prev, c.v_prev = None, None, None, np.zeros(3)
+                if self.seed_topic and self.seed is not None:
+                    c.pose = np.array(self.seed, float)
+                self.n_reseed += 1
+                self.get_logger().warning(
+                    f'lidar_odometry: no registered scan for {t - self.t_ok:.1f} s: map dropped, restart from '
+                    f'{"the " + self.seed_topic + " pose" if self.seed_topic and self.seed is not None else "the last pose"}'
+                    f' (restart {self.n_reseed})', throttle_duration_sec=5.0)
+                self.t_ok = None
             c0 = time.thread_time()
             sweep = m.time_increment * (len(m.ranges) - 1) if m.time_increment > 0 else self.core.P['assume_scan_time']
             tw, pred = None, None
@@ -395,6 +416,10 @@ def main():
             self.cpu.append(cpu)
             info = dict(t=round(t, 3), ok=out['ok'], cpu_ms=round(cpu, 2),
                         cpu_ms_mean=round(sum(self.cpu) / len(self.cpu), 2))
+            if out['ok'] or out.get('why') == 'init':
+                self.t_ok = t
+            if self.n_reseed:
+                info['reseeds'] = self.n_reseed
             if not out['ok']:
                 info['why'] = out['why']
                 info['rejected'] = self.core.stats['rejected']

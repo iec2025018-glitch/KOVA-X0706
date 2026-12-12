@@ -2289,3 +2289,23 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - Harness fix by the agent: planning/common.py asserted domain 88 only; now uses PLAN_DOMAIN (unset → 88, same as before). Backup results/common.py.pre_rtgates.
   - Doc error noted, not edited: README_roboterrain.md says ODE collision, but the worlds use bullet.
 - **Driver flip-fix agent:** in its gates/regress stage (domain 39).
+
+## 10:08 (12 Dec) — driver wheel-flip fix (mechanism A) DONE, opt-in (default OFF); reviewed by me
+- swerve_driver.py new switch `steer_hysteresis` (param, runtime-switchable, or env MASQ_DRIVER_STEER_HYSTERESIS=1). Backup results/masqiller_description_swerve_driver.py.pre_drvA. Write-up planning/DRIVER_FLIP_12DEC.md.
+  - (a) hold heading below 0.01 m/s;
+  - (b) at the ±90° stops: stay clamped up to 40° past the stop, flip only beyond that or after 1 s; clamped modules get a least-squares twist projection so no wheel scrubs;
+  - (c) soft common gate (cos ramp to 0 between 0.3 and 0.61 rad instead of a hard 0).
+  - The ramp freeze, the 1.5 s fallback and the fault handling are all kept.
+- **Gates (Rubicon, ON):**
+  - ideal 8/10 (today's runs 9, 7);
+  - eta06 5/10 (5, 2);
+  - real 1/10 and 3/10 (3, 2, 3).
+  - Every real run gets trapped after goal 3 by the motor torque limit (mechanism B), on or off.
+  - Driver "all wheels 0" samples: real 0.61 → 0.15-0.22, eta06 0.34 → 0.23. eta06 winding peak 118 → 97 °C.
+  - Offline: zero fraction roughly halved; synthetic MPPI jitter swings 165 → 0/min.
+- **Regress quick with ON:** 229 PASS / 0 FAIL / 34 NEW (reports/20261212_091452.md). Phase-1 moves identical.
+- **My review:**
+  - Read the diff: the OFF path is the old loop, and the gate factor 0 matches before.
+  - Ran test_driver_flip.py: 12/12 OK, incl. a bit-identical OFF-vs-old check on 630 commands and a runtime switch-back check.
+  - The queue logs' "Permission denied" lines are /proc/<root pid>/environ reads while scanning, harmless.
+- **Why default stays OFF:** the real-motor gate can't show "not worse" because mechanism B dominates. The hold/projection behaviour also needs a bench check on the real modules first. Added to DEFERRED.

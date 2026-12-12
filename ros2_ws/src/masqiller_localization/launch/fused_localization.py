@@ -4,6 +4,9 @@ ekf_and_sources(sim, sources, ...) returns (ekf parameter dict, [Node, ...]) for
   sources  comma list of slip,lidar,visual (default all); the EKF inputs are renumbered so any subset works
            (robot_localization stops reading odomN at the first missing index).
   imu_fusion  start imu_fusion.py (/imu/data_fused from /imu/{a,b,c}/data) unless it already runs elsewhere.
+  slip_gate   (12 Dec, SLIP_LOCALISATION_12DEC.md) slip_odometry's exteroceptive slip gate (ref_gate): the wheel
+              twist is excluded while it disagrees with the reference twists of slip_gate_refs (comma list of the
+              other sources, default visual) that are also running. Off = the slip odometry as before.
 Also usable stand-alone from a test harness (eval: ekf_name / output topic / publish_tf overrides).
 Accelerometer calibration (04_accel_offset.patch, sim only; default ON since the imufix of 11 Dec, env
 MASQ_IMU_ACCEL_CAL=false turns it off): imu_fusion gets acc_bias = the imu_{a,b,c} turn-on offsets of the sim URDF
@@ -70,7 +73,8 @@ def attitude_nodes(sim=True, imu_fusion=True):
                          parameters=[cfg, st])]
 
 
-def ekf_and_sources(sim=True, sources='slip,lidar,visual', imu_fusion=True, depth_topic=None):
+def ekf_and_sources(sim=True, sources='slip,lidar,visual', imu_fusion=True, depth_topic=None, slip_gate=False,
+                    slip_gate_refs='visual'):
     srcs = [s.strip() for s in sources.split(',') if s.strip()]
     cfg = os.path.join(get_package_share_directory(PKG), 'config', 'localization_sources.yaml')
     st = {'use_sim_time': sim}
@@ -83,6 +87,10 @@ def ekf_and_sources(sim=True, sources='slip,lidar,visual', imu_fusion=True, dept
         extra = {}
         if s == 'visual' and depth_topic:
             extra['depth_topic'] = depth_topic
+        if s == 'slip' and slip_gate:
+            refs = [SRC_TOPIC[r.strip()] for r in slip_gate_refs.split(',') if r.strip() in srcs and r.strip() != 'slip']
+            if refs:
+                extra.update({'ref_gate': True, 'ref_gate_topics': refs})
         if s == 'lidar' and 'slip' not in srcs:
             extra['twist_topic'] = '/odom'
         if s == 'lidar':

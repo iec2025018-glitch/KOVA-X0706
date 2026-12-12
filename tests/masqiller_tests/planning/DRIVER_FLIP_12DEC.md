@@ -1,6 +1,6 @@
 # Swerve driver flip / jitter fix ("mechanism A"), 12 Dec 2026
 
-STATUS: written while the work runs. Sections 4-6 are filled in as results arrive.
+STATUS: complete (12 Dec 10:15). Default stays OFF (opt-in): see section 8.
 
 Problem (FOLLOWUP_12DEC.md section 2.A): steering joints are limited to +-90 deg; swerve_driver.py picks per module
 the equivalent solution (angle, +v) / (angle +-180, -v) inside the range nearest the measured angle. When MPPI's vx
@@ -174,13 +174,18 @@ Per goal (status, sim s), goals 1-10 = (-8.5,1.5) (-6.5,2.0) (-6.5,0.0) (-9.5,0.
 | eta06 p4 (today) | 5/10 | S 10.5 | A206 6.0 | S 30.5 | A105 97.8 | S 18.3 | A105 53.6 | A105 111.6 | S 7.8 | A105 78.6 | S 32.7 |
 | eta06 p6 (today) | 2/10 | S 10.1 | A105 51.6 | S 46.6 | A105 41.1 | A105 48.1 | A105 36.9 | A105 36.7 | A105 41.7 | A105 36.8 | A206 7.7 |
 | eta06 drvA1 | 5/10 | S 10.1 | S 21.1 | S 10.6 | A105 64.1 | S 13.5 | A105 102.8 | A105 118.5 | S 13.4 | A105 49.8 | A105 41.0 |
-(real drvA2: below when done)
+| real drvA2 (repeat) | 3/10 | S 21.5 | S 27.9 | S 22.5 | A105 55.8 | A105 47.1 | A105 35.8 | A105 41.3 | A105 37.3 | A105 60.7 | A105 37.9 |
+Real drvA2 shows the same pattern as today's real p4 / p7: goals 1-3 succeed, then the robot sits near (-6.3, -0.2)
+and every later goal aborts with a short path (0.6-1.0 m), i.e. the robot cannot climb out (mechanism B). Over runs:
+real 4/20 with drvA (1 + 3) vs 8/30 today (3 + 2 + 3); ideal 8/10 vs 9 + 7; eta06 5/10 vs 5 + 2. With 1-3 runs per
+config these differences are within run-to-run spread (real today 2-3, drvA 1-3).
 
 Driver statistics in Gazebo (drv_trace_stats.py; moving-command samples at 2 Hz):
 | run | driver request all 0 | same, near sideways | motor output all 0 | motor limited | Tmax | fallback warnings |
 |---|---|---|---|---|---|---|
 | real p4trace (today) | (0.61, output only) | (0.69) | 0.61 | 0.53 | 129 C | 23 |
 | real drvA1 | 0.15 | 0.24 | 0.58 | 0.67 | 129 C | 6 |
+| real drvA2 | 0.22 | 0.21 | 0.55 | | 124 C | 13 |
 | eta06 p6 (today) | 0.34 | 0.44 | 0.63 | 0.46 | 118 C | 18 |
 | eta06 drvA1 | 0.23 | 0.21 | 0.33 | 0.28 | 97 C | 9 |
 | ideal p9 / p10 (today) | n/a (no motor trace) | | | | | 7 / 63 |
@@ -204,6 +209,21 @@ run shared the laptop with the planner reruns) and sub-mm Yosemite sink/settle v
 mm; tolerance 3-5 mm). No baseline had to change. regress quick has no phase-1 forward/sideways/spin moves; those are
 run separately with physics_check.py on the flat world, hysteresis off vs on (queue_drvA3.sh, below).
 
+Phase-1 moves in Gazebo (physics_check.py, flat masqiller_test world, default launch, domain 39 / plan2; spawn log of the
+ON run shows the "steer_hysteresis on" line, the OFF run does not). Results `results/phys_flat_drvA_h0.txt` / `_h1.txt`:
+| move | tracking off -> on | wheel rad/s | final steer angles | max steer rate off -> on |
+|---|---|---|---|---|
+| forward 0.30 | 99.5 -> 100.5 % | 7.5 x4 both | identical | 0 -> 0 |
+| reverse 0.30 | 100.0 -> 101.3 % | 7.5 x4 both | identical | 0 -> 0 |
+| sideways 0.30 | 99.1 -> 99.9 % | 7.5 x4 both | identical (+-90 deg) | 3.04 -> 2.99 rad/s |
+| diagonal 45 | 99.7 -> 99.6 % | 7.5 x4 both | identical | 3.36 -> 3.31 |
+| spin 0.80 | 98.1 -> 98.1 % | 5.4-5.5 both | identical (+-0.533 rad) | 2.86 -> 2.96 |
+| sprint 0.80 | 75.4 -> 76.1 % (motor limit) | 15.0 x4 both | identical | 2.33 -> 2.40 |
+Same moves, same steering angles, same wheel speeds; tracking differences of about 1 % are run-to-run noise. The ON
+run's physics_check.py process (the test client, not the driver) segfaulted on exit (rc 139) after it had printed the
+full report. The same exit crash appears in older results (spin_gate.txt, slope_ka_vnh_330rpm.txt, yospen_rock_hit2.txt),
+so it is not caused by drvA.
+
 ## 7. Files, backups
 Changed (atomic: backup, temp file, chmod --reference, mv):
 - `~/ros2_ws/src/masqiller_description/scripts/swerve_driver.py` (install entry is a symlink to it, so no rebuild) --
@@ -220,5 +240,36 @@ New:
   `planning/logs/`; phase-1 `masqiller_tests/results/phys_flat_drvA_h0.txt`, `phys_flat_drvA_h1.txt`
 Not touched: motor_model.py, motor yaml, safety limits, joint limits, hardware.yaml, MPPI / nav params.
 
-## 8. Default decision
-(filled in below)
+## 8. Default decision: OFF (opt-in)
+The rule was: turn it on by default only if regress stays green AND the gates do not get worse.
+- Regress: green, 229 / 0, no baseline changes. Phase-1 moves: identical. Unit tests: 12/12.
+- Ideal gate: 8/10 (today 9 and 7). eta06: 5/10 (today 5 and 2). Not worse.
+- Real-motor gate: 1/10 and 3/10 with drvA vs 3, 2 and 3/10 today (4/20 vs 8/30). Within today's spread, but I
+  cannot show it is not worse. On every real run, drvA or not, the robot gets trapped near (-6.3, -0.5) after goal 3
+  by the motor torque limit (mechanism B), so this gate mostly measures mechanism B, not the driver.
+So `steer_hysteresis` stays **false** (the old code path, unchanged). Nothing was edited for this decision; the default
+in the file has always been false.
+
+Enable it with the parameter `steer_hysteresis:=true` (it also switches at runtime), or set
+`MASQ_DRIVER_STEER_HYSTERESIS=1` in the driver's environment. An explicit parameter always wins over the variable.
+
+Why it is still worth enabling on the real robot once mechanism B is handled: drvA removes the repeated 140-180 deg
+slews into the +-90 deg hard stops. In Gazebo the driver's "all wheels 0" share drops (real 0.61 -> 0.15/0.22, eta06
+0.34 -> 0.23), fallback warnings drop (21-23 -> 6/13), and eta06 winding Tmax drops (118 -> 97 C). Offline, the motor
+current on side noise falls from 0.60 to 0.09 A. Re-decide after (1) a mechanism-B fix, or (2) at least 3 more real-
+motor repeats with drvA ON and OFF, run back to back.
+
+## 9. Open items
+- Mechanism B (motor torque limit on slopes) is now what zeroes the real-motor wheels (output 0 on 55-58 % of samples
+  even with drvA) and traps the robot after goal 3. It is outside this task.
+- MPPI's vx-sign jitter is the root cause. drvA tolerates it but carries it out faithfully, including back-ups and
+  in-place spins (real drvA1 goals 2-3). Smoothing on the controller side was not touched.
+- Offline, flip_margin 60-80 deg and steer_gate_soft 45-60 deg look slightly better than the chosen 40 / 35 deg. I kept
+  the conservative values; tune them later in Gazebo.
+- The ideal-motor baselines (p9, p10) have no wheel-request trace, so the ideal req0 before/after comparison is
+  missing. trace_rec.py records it from now on.
+- The gates used nav_trace.py (nav_test.py plus a trace recorder) instead of nav_test.py, to measure the driver.
+- Regress runs on its own domain 100 by design, not on 39.
+- queue_drvA*.sh logs contain harmless "Permission denied" lines from the /proc scan.
+- Hardware: the bench-check is still to do. Check the hold below 0.01 m/s and the projection onto the stop heading on
+  the real modules before enabling it in the field.

@@ -17,6 +17,6 @@ set -- $1 $2 $3 ${4:-$(echo $D | cut -d' ' -f1)} ${5:-$(echo $D | cut -d' ' -f2)
 X=$4; Y=$5; Z=$6; YAW=$7
 WN=$(grep -o "<world name=\"[^\"]*" $SDF | head -1 | cut -d\" -f2)
 export TAG PART=${PART:-plan3} PLAN_DOMAIN=${PLAN_DOMAIN:-43} GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-echo "$(date +%T) run_rt $TAG world $WK ($WN) spawn $X $Y $Z $YAW domain $PLAN_DOMAIN/$PART MODE=${MODE:-} NAV_ARGS=${NAV_ARGS:-} LAUNCH_EXTRA=${LAUNCH_EXTRA:-} GOALS=${GOALS:-}" > $P/results/$TAG.cmd
+echo "$(date +%T) run_rt $TAG world $WK ($WN) spawn $X $Y $Z $YAW domain $PLAN_DOMAIN/$PART MODE=${MODE:-} NAV_ARGS=${NAV_ARGS:-} LAUNCH_EXTRA=${LAUNCH_EXTRA:-} LOC_ARGS=${LOC_ARGS:-} GOALS=${GOALS:-}" > $P/results/$TAG.cmd
 ./harness.sh $SDF $WN $X $Y $Z $YAW $P/$TEST > $P/results/$TAG.txt 2>&1; rc=$?
 echo "rc=$rc $(grep -c '^REPORT' $P/results/$TAG.txt) report(s) in results/$TAG.txt"

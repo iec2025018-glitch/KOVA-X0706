@@ -12,6 +12,9 @@ Needs swerve_odometry with publish_tf false (spawn arg odom_tf:=false), robot_st
                             odometry + D435i visual odometry + triple-IMU gyro (config/ekf_fused.yaml there);
                             fused_sources:=slip,lidar,visual picks a subset, fused_depth_topic overrides the depth
                             image (sim with sensor noise: /camera/depth/image_noisy). Default mode is unchanged.
+  slip_gate:=true           (with localization_mode:=fused) slip_odometry excludes the wheel twist while it disagrees
+                            with the visual odometry (slip_gate_refs, default visual): wheels spinning against an
+                            obstacle or slipping together are otherwise integrated (SLIP_LOCALISATION_12DEC.md)
   gyro_bias:=true           (default) the default EKF reads /imu/data_unbiased: imu_fusion.py on the single /imu/data
                             removes the gyro turn-on bias (boot calibration + ZARU while the wheel odometry is still);
                             false = raw /imu/data as before (its bias goes straight into the EKF yaw)
@@ -69,7 +72,8 @@ def setup(context):
         import fused_localization
         ekf_cfg, extra_nodes = fused_localization.ekf_and_sources(
             sim=arg('sim') == 'true', sources=arg('fused_sources'), imu_fusion=arg('fused_imu_fusion') == 'true',
-            depth_topic=arg('fused_depth_topic') or None)
+            depth_topic=arg('fused_depth_topic') or None, slip_gate=arg('slip_gate') == 'true',
+            slip_gate_refs=arg('slip_gate_refs'))
     elif arg('localization_mode') != 'default':
         raise RuntimeError(f"localization_mode:={arg('localization_mode')} unknown (default | fused)")
     if arg('localization_mode') == 'default' and arg('gyro_bias') == 'true':
@@ -140,6 +144,11 @@ def generate_launch_description():
                                           'in the default mode (localization_mode:=fused always runs it)'),
         DeclareLaunchArgument('gyro_bias', default_value='true',
                               description='default mode: EKF imu0 = /imu/data_unbiased (bias-removed /imu/data); false = raw'),
+        DeclareLaunchArgument('slip_gate', default_value='false',
+                              description='with localization_mode:=fused: exclude the wheel twist while it disagrees '
+                                          'with slip_gate_refs (slip_odometry ref_gate)'),
+        DeclareLaunchArgument('slip_gate_refs', default_value='visual',
+                              description='with slip_gate:=true: comma list of reference sources (visual, lidar)'),
         DeclareLaunchArgument('fused_depth_topic', default_value='',
                               description='with localization_mode:=fused: depth image for visual odometry (empty = yaml)'),
         OpaqueFunction(function=setup),

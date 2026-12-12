@@ -46,7 +46,7 @@ Tools (new, planning/):
   Validation: the replay reproduces the live EKFs of slip_ideal_g123_r1 exactly (default 6.601 m, sh_vis 0.546 m,
   sh_fused 12.113 m final error vs live 6.601 / 0.546 / 12.113).
 
-### slip_ideal_g123_r1 (island ideal, goals 1-3 from the gate spawn; 09:31-09:50)
+### slip_ideal_g123_r1 (island ideal, goals 1-3 from the gate spawn; 09:31-09:40)
 Reproduced: G1 SUCCEEDED (GT 0.24 m), G2 SUCCEEDED (GT 0.26 m), **G3 SUCCEEDED with GT 6.72 m off** (EKF error
 6.60 m), robot pressed against the raised pad at GT (-7.09, -6.97), pitch 3.8 deg - the same spot as the gate's G3
 (-7.09, -6.66).
@@ -76,3 +76,75 @@ Mechanism (4 s windows, t from the first EKF sample; slip_analyze.py):
     hits the ground ~6 m away, LO "matched" that against its stale spawn keyframe and published a pose near the spawn.
     The EKF's LO pose gate (5 sigma) let the 12 m jump through because P had grown during the 100 s LO outage.
     -> a second bug, in the opt-in fused mode: LO resumes after a long outage with a stale map/pose.
+- Wheel efforts (joint_states) in the stall: front wheels -1.50 N.m (at the 1.5 N.m effort limit) with zero speed,
+  rear wheels -0.6 N.m spinning against the step face. So it is NOT a uniform 4-wheel spin; the inconsistency was
+  detected, and the estimator architecture (one velocity source) still could not use that.
+- Wheel-vs-VO twist disagreement d = |v_wheel - v_VO| (wheel twist averaged over each VO interval), whole run,
+  split by GT: normal driving (n 995) p50 0.001, p95 0.014, p99 0.042, max 0.099 m/s; slipping (wheel - GT > 0.05,
+  n 478) p5 0.073, p50 0.124 m/s. -> a threshold ~0.05 m/s with 3-frame persistence separates them.
+
+## 3. Fix
+
+### 3a. Exteroceptive slip gate in slip_odometry.py (ref_gate, default off)
+Established method: fault detection and exclusion of the wheel odometry with a redundant, independent velocity
+sensor - visual odometry, as used for slip detection on planetary rovers (MER VO: Maimone, Cheng, Matthies 2007,
+J. Field Robotics; Helmick et al. 2004 "Path following using visual odometry for a Mars rover in high-slip
+environments"). Inflating covariance alone (what both odometry nodes did) cannot work when the wheels are the
+only translational velocity source; the second source must be in the filter AND the inconsistent source must be
+excluded, otherwise the 100 Hz wheel stream still outweighs a 10 Hz VO stream.
+- `SlipOdomCore.on_gate_ref()`: reference twist (VO: body vx, vy between processed frames, covariance from PnP)
+  compared with the mean wheel twist over the same interval (wheel history kept 2 s, so the VO lag is handled).
+  d > max(ref_gate_abs 0.05, ref_gate_rel 0.20 |v_wheel|, ref_gate_k 3 sigma_ref) on ref_gate_n 3 consecutive
+  references -> until ref_gate_hold_s 1.5 s after the last disagreeing reference stamp the wheel translational
+  variance gets (10 d)^2 + 0.25 added (sigma >= 0.5 m/s): wheels excluded, the EKF follows VO + gyro.
+  References less certain than ref_gate_sigma_max 0.05 m/s are ignored; no reference -> exactly the old behaviour.
+  The VO value is never written into the wheel twist; only the trust decision uses it.
+- Node: `ref_gate` (bool, default false), `ref_gate_topics` (default ['/visual_odom']); /odom_slip/info gets gate,
+  gate_d, gate_events, gate_cmp. Selftest extended (agree -> no gate, wheels spin vs reference 0 -> sigma 3 m/s,
+  release after the hold): PASS.
+- Launch: `localization.launch.py ... localization_mode:=fused slip_gate:=true [slip_gate_refs:=visual]`
+  (fused_localization.ekf_and_sources(slip_gate, slip_gate_refs)); nav_test.py env `LOC_ARGS` passes such args
+  (unset = default EKF as before).
+
+Offline check on slip_ideal_g123_r1 (SlipOdomCore re-run on the bag joint_states + IMU + VO; the gate-off replay
+reproduces the recorded /odom_slip to |dvx| p99 1e-4 m/s; then the validated EKF replay):
+| estimator | final error vs GT | note |
+|---|---|---|
+| default (live /odometry/filtered) | 6.60 m | wheel odom + gyro |
+| sh_vis (slip + VO + gyro, = fused_sources:=slip,visual) | 0.55 m | live shadow = replay |
+| gated slip + VO + gyro (slip_gate:=true) | **0.072 m** | gate active 53 s in 5 episodes, all with GT speed <= 0.003 m/s (no false trigger) |
+| gated slip alone (no VO in the EKF) | 5.61 m | the gate is useless without the reference in the filter |
+
+### 3b. lidar_odometry.py outage restart (reseed_gap_s, default 0 = off)
+After reseed_gap_s without a registered scan the keyframe map is dropped and LO restarts from the latest
+init_pose_topic (EKF) pose. Prevents the 12 m jump seen in sh_fused. Off by default (see the gates section for
+whether it was enabled).
+
+### slip_ip_g123_r1 (island ideal_planner, goals 1-3 from the gate spawn; 09:42-09:55)
+G1 SUCCEEDED GT 0.52 m (EKF err 0.47), G2 SUCCEEDED GT 0.28 m, G3 SUCCEEDED GT 6.66 m (EKF err 6.59, pad push
+again at (-7.10, -7.17), pitch 3.7 deg; same mechanism as above: rear wheels spinning against the pad face for
+~55 s, front wheels at the 1.5 N.m limit). The gate's slow G2 creep was not reproduced this time, but the trace
+shows the other trigger class directly:
+- t 9.5-12.5 s, GT (-5.51, -1.76), flat ground 0.8 m from the spawn: the RIGHT wheels (FR, RR) stop at the 1.5 N.m
+  effort limit while the LEFT wheels spin at 0.36 m/s; GT speed 0, and the body yaws -29 deg in ~1 s (roll 2 deg).
+  /odom 0.14-0.19 m/s (fit rms 0.07-0.09, sigma 0.13-0.19 m/s, again inflated and again integrated): EKF error
+  0.09 -> 0.48 m. Same class at t 32-44 s at (-2.92, -1.89): only RR turning (0.06-0.12 m/s), body still.
+  The terrain there has no visible step in the goal survey; a contact artefact of the bullet trimesh collider
+  (wheel snagging on internal mesh edges) is the likely physical trigger - a simulator issue, not fixed here. For
+  localisation it is the same signature as the pad push: wheels turn, the body does not, VO sees it.
+- This also explains the gate's G1 0.50 m (ideal) and is the likely mechanism of the ideal_planner G2 "creep"
+  (repeated short stalls/snags while crabbing at 0.05 m/s): wheels counting motion the body does not make.
+
+Offline on this bag (live shadows = replay to the mm):
+| t s | default | sh_vis (slip+VO) | gated slip + VO |
+|---|---|---|---|
+| 20 (after the snag) | 0.476 | 0.051 | 0.016 |
+| 90 (before the pad) | 0.283 | 0.089 | 0.073 |
+| 150 (end) | 6.594 | 0.860 | **0.126** |
+(LO again useless on the island: 482 few_points + 365 few_matches, 0 ok.)
+
+## 4. Gates with the fix (live)
+Config under test: `LOC_ARGS="localization_mode:=fused fused_sources:=slip,visual slip_gate:=true"` (fused EKF:
+gated slip odometry + D435i VO twist + triple-IMU gyro; no lidar odometry, which has no returns on the island).
+Everything else as the RT gates (same goal files, LAUNCH_EXTRA, NAV_ARGS, GOAL_TIMEOUT 200). Runner: run_rt.sh with
+slip_trace.py SHADOW=0 (= nav_test.py + GT recorder + light bag; no shadow nodes).

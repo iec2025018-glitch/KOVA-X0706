@@ -189,6 +189,9 @@ class LogTail:
 # goals stay valid at low RTF (a 20 sim-s flat goal at RTF 0.2 is 100 wall s, far inside the watchdog).
 MIN_RTF = float(os.environ.get('MIN_RTF', 0.0))
 NAV_ARGS = [a for a in os.environ.get('NAV_ARGS', '').split() if a]
+# 12 Dec (SLIP_LOCALISATION_12DEC.md): extra localization.launch.py args, e.g. 'localization_mode:=fused
+# fused_sources:=slip,visual'. Unset = the default EKF exactly as before.
+LOC_ARGS = [a for a in os.environ.get('LOC_ARGS', '').split() if a]
 FOOTPRINT_TEST = os.environ.get('FOOTPRINT_TEST', '0') == '1'
 FLAT = MODE in ('flat', 'edge')
 
@@ -279,7 +282,10 @@ def main():
     t_end = time.time() + 120
     while n.count_subscribers('/cmd_vel') == 0 and time.time() < t_end:
         rclpy.spin_once(n, timeout_sec=0.1)
-    loc = start(['ros2', 'launch', 'masqiller_navigation', 'localization.launch.py', 'sim:=true'], 'localization')
+    loc = start(['ros2', 'launch', 'masqiller_navigation', 'localization.launch.py', 'sim:=true'] + LOC_ARGS,
+                'localization')
+    if LOC_ARGS:
+        rep['loc_args'] = LOC_ARGS
     extra = []
     if MODE in ('rubicon', 'yosemite'):
         rough = os.path.join(LOGS, f'rough_params_{TAG}.yaml')

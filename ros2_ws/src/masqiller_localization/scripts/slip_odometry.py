@@ -25,6 +25,18 @@ This node keeps the same kinematics and adds, per joint_states message (100 Hz):
   5. covariance: base sigma^2 * (1 + (rms/rms_ref)^2) + (expected slip * |v|)^2 + observer term + per-dropped-wheel
      term, so the EKF trusts this source less exactly when the wheels are least reliable.
 
+Optional (off by default, ref_gate) exteroceptive slip gate (12 Dec, SLIP_LOCALISATION_12DEC.md): the cues above only
+inflate the covariance, and with the wheels as the EKF's only translational velocity source an inflated covariance
+still gets integrated (island pad push: 4-9x sigma, 6.6 m of drift in 64 s with the body standing still). With
+ref_gate true the node also compares its wheel twist with an independent, confident exteroceptive twist (default
+/visual_odom; any nav_msgs/Odometry with a body twist, e.g. /lidar_odom) over the same time interval. A disagreement
+d = |v_wheel - v_ref| above max(ref_gate_abs, ref_gate_rel |v_wheel|, ref_gate_k sigma_ref) on ref_gate_n consecutive
+reference messages (one bad frame never trips it) flags slip: until ref_gate_hold_s after the last disagreeing
+reference stamp, the translational variance gets (ref_gate_scale d)^2 + ref_gate_var added, i.e. the wheel twist is
+effectively excluded and the EKF follows the reference (fault detection and exclusion with a redundant sensor, as
+VO-based slip detection on planetary rovers). Without a reference (texture-poor ground, camera dark) nothing changes.
+The reference value itself is never folded into the wheel twist, only the decision to distrust the wheels.
+
 Optional (off by default) slip learning: with learn_slip true and a reference twist topic (lidar/visual odometry)
 the node learns the common-mode slip ratio s_hat = 1 - v_ref/v_wheel (straight driving, both confident) as a linear
 function of traction demand and applies v *= (1 - s_hat) when the reference is absent. It is a source of
@@ -74,6 +86,13 @@ DEFAULTS = dict(
     yaw_gate=0.05, yaw_gate_rel=0.15,     # |wz_wheel - wz_gyro| allowed before the yaw variance grows
     max_dt=0.2,
     learn_slip=False, learn_tau_s=8.0, learn_ref_var=0.0025, learn_min_v=0.08,
+    ref_gate=False,                       # exteroceptive slip gate (see the docstring); off = old behaviour
+    ref_gate_abs=0.05, ref_gate_rel=0.20, ref_gate_k=3.0,   # disagreement threshold: max(abs, rel |v|, k sigma_ref)
+    ref_gate_n=3,                         # consecutive disagreeing references before the wheels are distrusted
+    ref_gate_hold_s=1.5,                  # s after the last disagreeing reference stamp (covers the VO lag)
+    ref_gate_scale=10.0, ref_gate_var=0.25,   # added variance (scale d)^2 + var  (m/s)^2
+    ref_gate_sigma_max=0.05,              # m/s: a reference less certain than this is ignored
+    ref_gate_max_dt=0.5,                  # s: longest reference interval compared (else 0.1 s assumed)
 )
 
 
@@ -116,6 +135,14 @@ class SlipOdomCore:
         self.th = np.zeros(2)
         self.Pth = np.eye(2) * 0.05
         self.n_learn = 0
+        # exteroceptive slip gate
+        self.hist = []                       # (t, vx, vy) of the wheel twist, last ~2 s
+        self.gate_prev = {}                  # per reference source: last stamp
+        self.gate_cnt = {}                   # per source: consecutive disagreements
+        self.gate_until = -1e9
+        self.gate_d = 0.0
+        self.gate_events = 0
+        self.gate_last = None                # (t, d, thr, src) of the last comparison
 
     # ------------------------------------------------------------------ inputs
     def on_imu(self, t, gyro, acc):
@@ -159,6 +186,34 @@ class SlipOdomCore:
 
     def on_ref(self, t, vx, vy, var):
         self.ref, self.t_ref = (vx, vy, var), t
+
+    def on_gate_ref(self, t, vx, vy, var, src='ref'):
+        """exteroceptive twist (body frame, mean over (t_prev, t]) for the slip gate; var = max(var_vx, var_vy).
+        Returns the comparison (dict) or None."""
+        P = self.P
+        t_prev = self.gate_prev.get(src)
+        self.gate_prev[src] = t
+        if not P['ref_gate'] or not (0.0 <= var <= P['ref_gate_sigma_max'] ** 2):
+            return None
+        dt = t - t_prev if t_prev is not None and 0.0 < t - t_prev <= P['ref_gate_max_dt'] else 0.1
+        w = [(vx_, vy_) for (tt, vx_, vy_) in self.hist if t - dt < tt <= t]
+        if len(w) < 2:
+            return None
+        wv = np.mean(np.array(w), axis=0)
+        d = float(math.hypot(wv[0] - vx, wv[1] - vy))
+        thr = max(P['ref_gate_abs'], P['ref_gate_rel'] * float(np.hypot(*wv)), P['ref_gate_k'] * math.sqrt(var))
+        if d > thr:
+            self.gate_cnt[src] = self.gate_cnt.get(src, 0) + 1
+            if self.gate_cnt[src] >= P['ref_gate_n']:
+                if t >= self.gate_until:
+                    self.gate_events += 1
+                    self.gate_d = 0.0
+                self.gate_until = max(self.gate_until, t + P['ref_gate_hold_s'])
+                self.gate_d = max(self.gate_d, d)
+        else:
+            self.gate_cnt[src] = 0
+        self.gate_last = (t, d, thr, src)
+        return dict(d=d, thr=thr, active=self.gate_until > t)
 
     # ------------------------------------------------------------------ main step
     def step(self, t, omega, steer, xy):
@@ -291,6 +346,12 @@ class SlipOdomCore:
                 vx, vy = vx * (1.0 - s_hat), vy * (1.0 - s_hat)
                 applied = True
 
+        # wheel twist history for the exteroceptive gate (before any slip correction)
+        if P['ref_gate']:
+            self.hist.append((t, vx, vy))
+            if len(self.hist) > 1 and self.hist[0][0] < t - 2.0:
+                self.hist = [h for h in self.hist if h[0] >= t - 2.0]
+
         # 4. covariance
         k_rms = 1.0 + (rms / P['rms_ref']) ** 2
         var = self.sig2 * k_rms
@@ -300,6 +361,11 @@ class SlipOdomCore:
             extra_v += (0.5 * speed) ** 2           # the body may be standing while wheels turn
         if applied:
             extra_v += (0.5 * s_hat * speed) ** 2
+        gate_on = P['ref_gate'] and t < self.gate_until
+        if gate_on:
+            extra_v += (P['ref_gate_scale'] * self.gate_d) ** 2 + P['ref_gate_var']
+        elif P['ref_gate'] and self.gate_d > 0.0:
+            self.gate_d = 0.0
         var[0] += extra_v
         var[1] += extra_v
         if wz_from_gyro:
@@ -321,7 +387,10 @@ class SlipOdomCore:
                     weights=[round(float(x), 3) for x in w], resid=[round(float(x), 4) for x in e],
                     n_in=n_in, rms=rms, innov=self.innov, demand=demand, s_exp=s_exp, slope=slope,
                     yaw_err=yaw_err, gz=gz, bias_z=self.bias_z, states=st, s_hat=s_hat, s_applied=applied,
-                    wz_from_gyro=wz_from_gyro, roll=self.roll, pitch=self.pitch)
+                    wz_from_gyro=wz_from_gyro, roll=self.roll, pitch=self.pitch, gate=bool(gate_on),
+                    gate_d=self.gate_d, gate_events=self.gate_events,
+                    gate_cmp=None if self.gate_last is None else [round(v, 4) if isinstance(v, float) else v
+                                                                  for v in self.gate_last])
 
 
 # ------------------------------------------------------------------------------------------------ ROS node
@@ -373,6 +442,11 @@ def main():
             rt = p('learn_ref_topic', '')
             if rt and kw['learn_slip']:
                 self.create_subscription(Odometry, rt, self.on_ref, 10)
+            gts = list(p('ref_gate_topics', ['/visual_odom']) or [])
+            if kw['ref_gate']:
+                for gt_ in [g for g in gts if g]:
+                    self.create_subscription(Odometry, gt_, lambda m, s=gt_: self.on_gate(m, s), 10)
+                self.get_logger().info(f'slip_odometry: exteroceptive slip gate on {gts}')
             self.get_logger().info(f'slip_odometry: imu {imu_topic or "none"}, states {st or "none"}, '
                                    f'motor {mt or "none"} -> {self.out}')
 
@@ -420,6 +494,10 @@ def main():
                     self.core.on_motor(self.stamp_now(), d['tau_load'][:4])
             except (ValueError, KeyError, TypeError):
                 pass
+
+        def on_gate(self, m, src):
+            c = m.twist.covariance
+            self.core.on_gate_ref(self.stamp(m), m.twist.twist.linear.x, m.twist.twist.linear.y, max(c[0], c[7]), src)
 
         def on_ref(self, m):
             self.core.on_ref(self.stamp(m), m.twist.twist.linear.x, m.twist.twist.linear.y,
@@ -527,6 +605,26 @@ def selftest():
     ok &= b['err_ms'] < 0.02
     ok &= c['err_ms'] < 0.02 and c['raw_err'] > 0.05 and c['weights'][0] < 0.1
     ok &= d['sigma_ms'] > 0.5 * d['err_ms']            # honest: sigma covers most of the (uncorrectable) slip error
+    # exteroceptive gate (ref_gate): a reference twist at 10 Hz; wheels agree -> no change; wheels spin while the
+    # reference says the body stands -> the translational sigma goes beyond 0.5 m/s within the persistence time
+    gcore = SlipOdomCore(ref_gate=True)
+    tg = 0.0
+    sig = {}
+    for name, v_wheel, v_ref, secs in (('gate_agree', 0.3, 0.3, 3.0), ('gate_stall', 0.3, 0.0, 3.0),
+                                       ('gate_release', 0.3, 0.3, 3.0)):
+        last = None
+        for k in range(int(secs * 100)):
+            tg += 0.01
+            gcore.on_imu(tg, (0.0, 0.0, rng.normal(0, 0.003)), (rng.normal(0, 0.02), rng.normal(0, 0.02), G))
+            om = [v_wheel / r + rng.normal(0, 0.02) for _ in range(4)]
+            last = gcore.step(tg, om, [0.0] * 4, xy) or last
+            if k % 10 == 9:
+                gcore.on_gate_ref(tg - 0.05, v_ref, 0.0, 0.008 ** 2, 'vo')
+        sig[name] = dict(sigma_ms=round(math.sqrt(last['var'][0]), 4), gate=last['gate'], events=last['gate_events'])
+    print(json.dumps(sig))
+    ok &= sig['gate_agree']['sigma_ms'] < 0.05 and not sig['gate_agree']['gate']
+    ok &= sig['gate_stall']['sigma_ms'] > 0.5 and sig['gate_stall']['gate']
+    ok &= sig['gate_release']['sigma_ms'] < 0.05 and not sig['gate_release']['gate'] and sig['gate_release']['events'] == 1
     print('SELFTEST', 'PASS' if ok else 'FAIL')
     return ok
 

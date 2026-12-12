@@ -57,18 +57,58 @@ def extract(tag):
     return res
 
 
-def err_vs_gt(traj, gt, t0=None):
-    """traj rows [t, x, y, yaw]; returns (t, err) after aligning traj to GT at t0 (default first traj sample)."""
-    t0 = traj[0, 0] if t0 is None else t0
-    i = min(np.searchsorted(traj[:, 0], t0), len(traj) - 1)
-    j = min(np.searchsorted(gt[:, 0], traj[i, 0]), len(gt) - 1)
-    q = gt[j]
-    gyaw = 2 * math.atan2(q[3], 1.0) if False else None  # unused
-    return i, j
+def joint_rows(tag):
+    """[t, w FL FR RL RR, steer FL FR RL RR, width_l, width_r] from /joint_states (cached)."""
+    cache = os.path.join(HERE, 'logs', f'slipjs_{tag}.npy')
+    if os.path.exists(cache):
+        return np.load(cache)
+    names = ['front_left', 'front_right', 'rear_left', 'rear_right']
+    rows = []
+    for _, m in read_bag(os.path.join(HERE, 'logs', f'slipbag_{tag}'), ['/joint_states']):
+        idx = {n: i for i, n in enumerate(m.name)}
+        try:
+            w = [m.velocity[idx[n + '_wheel_joint']] for n in names]
+            th = [m.position[idx[n + '_steer_joint']] for n in names]
+        except (KeyError, IndexError):
+            continue
+        wl = m.position[idx['width_left_joint']] if 'width_left_joint' in idx else 0.0
+        wr = m.position[idx['width_right_joint']] if 'width_right_joint' in idx else wl
+        rows.append([st(m)] + w + th + [wl, wr])
+    a = np.array(rows)
+    np.save(cache, a)
+    return a
 
 
-def gt_rows(G):
-    return G   # [t, x, y, yaw]
+def slip_core(D, js, refs=('/visual_odom',), **params):
+    """run SlipOdomCore (masqiller_localization/scripts/slip_odometry.py, as the node does) on the recorded
+    joint_states + /imu/data_unbiased (+ reference twists for ref_gate); returns odometry rows like extract()."""
+    sys.path.insert(0, os.environ.get('SLIP_ODOM_DIR', os.path.expanduser('~/ros2_ws/src/masqiller_localization/scripts')))
+    import importlib
+    import slip_odometry as so
+    importlib.reload(so)
+    core = so.SlipOdomCore(**params)
+    ev = [(r[0], 1, r) for r in D[IMU]] + [(r[0], 2, r) for r in js]
+    for k in refs:
+        if k in D:
+            ev += [(r[0], 3, (k, r)) for r in D[k]]
+    ev.sort(key=lambda e: (e[0], e[1]))
+    out, gate_t = [], 0.0
+    for t, kind, r in ev:
+        if kind == 1:
+            core.on_imu(t, (r[1], r[2], r[3]), (r[5], r[6], r[7]))
+        elif kind == 3:
+            k, q = r
+            core.on_gate_ref(t, q[1], q[2], max(q[4], q[8]), k)
+        else:
+            xy = [(sx * 0.1403, sy * (0.238 + (r[9] if sy > 0 else r[10]))) for sx, sy in so.SIGNS]
+            o = core.step(t, list(r[1:5]), list(r[5:9]), xy)
+            if o is None:
+                continue
+            v = o['var']
+            out.append([t, o['vx'], o['vy'], o['wz'], v[0], 0, 0, 0, v[1], 0, 0, 0, v[2],
+                        o['x'], o['y'], o['yaw'], o['var_xy'], 0, 0, 0, o['var_xy'], 0, 0, 0, o['var_yaw']])
+            gate_t += 0.01 if o.get('gate') else 0.0
+    return np.array(out), dict(gate_s=round(gate_t, 1), events=core.gate_events)
 
 
 def score(traj, gt, t0):
@@ -112,6 +152,20 @@ def main():
             if k in D:
                 fe, me, *_ = score(D[k], gt, t0)
                 print(f'  LIVE {k:22s} final {fe:6.3f}  max {me:6.3f}')
+    gate_cfgs = [a.split('=', 1)[1] for a in sys.argv if a.startswith('--gate=')]
+    if '--gate' in sys.argv or gate_cfgs:
+        js = joint_rows(tag)
+        base, _ = slip_core(D, js)
+        fe, me, *_ = score(np.column_stack([base[:, 0], base[:, 13:16]]), gt, t0)
+        rec = D['/odom_slip']
+        dv = np.interp(rec[:, 0], base[:, 0], base[:, 1]) - rec[:, 1]
+        print(f'  slip core replay (gate off) vs recorded /odom_slip: |dvx| p99 {np.percentile(np.abs(dv), 99):.4f}')
+        prm = dict(ref_gate=True)
+        for kv in (gate_cfgs[0].split(',') if gate_cfgs else []):
+            k, v = kv.split(':')
+            prm[k] = float(v)
+        D['/odom_gated'], gi = slip_core(D, js, **prm)
+        print(f'  gated slip odometry {prm}: gate active {gi["gate_s"]} s, {gi["events"]} events')
     for name in want:
         c = cfgs()[name]
         if any(s['topic'] not in D for s in c['odom']):
