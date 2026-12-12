@@ -264,3 +264,46 @@ goal) equals the EKF error at every goal: the robot reached each goal in its odo
   question, diagnosed in diag_rt_island_pad (below); (2) **localisation: wheel slip is invisible to the EKF** and
   Nav2's goal checker trusts it -> false SUCCEEDED. nav_test.py counts Nav2's status; for these worlds the GT error is
   the real criterion (summary below uses both).
+
+### rt_island real motor (gate_rt_island_330_g1, 07:00-07:17)
+
+Command: island ideal + `LAUNCH_EXTRA="... motor_model:=true motor_variant:=jgb37_520_12v_330rpm" NAV_ARGS="motor_variant:=jgb37_520_12v_330rpm_planner"`
+
+**gate_rt_island_330_g1**: 1/10 valid succeeded, run valid=True, RTF 0.026-0.343, ctrl_hz_min 10.0
+(rtf_settle 0.531; log_counts {'timed out': 0, 'is_path_valid': 0, 'Failed to create a plan': 0, 'Planning algorithm': 0, 'exceeded maximum': 0, 'Collision Ahead': 0, 'Control loop missed': 3, 'Optimizer fail': 12, 'terrain_layer': 38, 'Failed to make progress': 55, 'Soft reset triggered': 47})
+
+| # | goal (world) | status | err | sim s | wall s | RTF | path m | final GT (x, y, z) | EKF err | roll/pitch | CM | valid |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | [-2.0, -1.0] | ABORTED 105 | 2.108 | 71.2 | 207.7 | 0.343 | 4.93 | [-4.061, -1.442, 0.552] | 0.039 | [0.5, -2.3] | 0 | True |
+| 2 | [-5.5, -7.0] | SUCCEEDED  | 0.116 | 41.7 | 141.9 | 0.294 | 5.91 | [-5.602, -6.946, 0.512] | 0.042 | [0.2, -1.1] | 0 | True |
+| 3 | [-13.5, -9.0] | ABORTED 105 | 6.823 | 49.7 | 165.8 | 0.3 | 1.51 | [-6.89, -7.311, 0.495] | 0.045 | [-0.1, 1.1] | 0 | True |
+| 4 | [-20.0, -13.0] | ABORTED 204 | 14.291 | 0.0 | 0.8 | 0.026 | 0.0 | [-6.89, -7.311, 0.495] | 0.045 | [-0.1, 1.1] | 0 | True |
+| 5 | [-25.0, -20.0] | ABORTED 204 | 22.113 | 0.0 | 0.9 | 0.034 | 0.0 | [-6.89, -7.311, 0.495] | 0.045 | [-0.1, 1.1] | 0 | True |
+| 6 | [-18.0, -14.0] | ABORTED 204 | 12.969 | 0.0 | 0.9 | 0.034 | 0.0 | [-6.89, -7.311, 0.495] | 0.045 | [-0.1, 1.1] | 0 | True |
+| 7 | [-13.0, -6.5] | ABORTED 105 | 6.161 | 40.9 | 136.5 | 0.3 | 0.07 | [-6.891, -7.303, 0.497] | 0.035 | [-0.5, 2.3] | 0 | True |
+| 8 | [-12.0, 2.0] | ABORTED 105 | 10.182 | 41.0 | 135.1 | 0.303 | 0.53 | [-7.038, -6.891, 0.49] | 0.01 | [-0.2, 2.2] | 0 | True |
+| 9 | [-19.0, 7.0] | ABORTED 204 | 18.332 | 0.0 | 0.9 | 0.032 | 0.0 | [-7.038, -6.891, 0.49] | 0.01 | [-0.2, 2.2] | 0 | True |
+| 10 | [-11.0, 3.0] | ABORTED 105 | 10.547 | 41.0 | 134.6 | 0.304 | 0.23 | [-7.082, -6.792, 0.489] | 0.036 | [-0.4, -0.4] | 0 | True |
+
+**1/10 (G2 only, GT 0.116 m).** EKF error stayed <= 0.045 m all run (no slip with the torque-limited motor), so here
+Nav2's statuses are honest.
+- G1 (-2.0, -1.0): ABORTED 105 at GT (-4.06, -1.44), 2.1 m short: fail-fast progress checker (0.25 m / 8 s) +
+  "Failed to make progress"; the slope critic rejected 60-75 % of rollouts as "uphill" (spawn -> G1 climbs 0.09 m over 4
+  m, ~1.3 deg mean, but local mesh facets exceed the 2.0-2.5 deg motor limit). Motor/terrain limit (as designed).
+- **G3 (-13.5, -9.0): robot stopped at the raised pad's east edge, GT (-6.89, -7.31)** — the same spot the ideal robot
+  hit — and never moved again: G7/G8/G10 ABORTED 105 with 0.07-0.53 m of path, the backup recovery itself failed
+  ("Exceeded time allowance before reaching the DriveOnHeading goal"), planner plans "ok" but over 100 % unknown
+  terrain. Pitch 1.1-2.3 deg at the edge. Most likely a wheel against the 0.12 m pad face with the 1.1 kg.cm-stall
+  motor unable to drive off it (motor telemetry was not recorded, so this is inferred, not proven).
+- G4/G5/G6/G9: ABORTED 204 (GOAL_OUTSIDE_MAP) in < 1 s: with the robot stuck at the pad these goals were 13-22 m away,
+  outside the 20 x 20 m rolling global costmap. **Cascade of the G3 failure, not a navigation result** (test-design
+  weakness: legs <= 9 m only hold if the previous goal was reached).
+
+Why the pad is hit (both configs), from diag_rt_island_pad (spawned at G2 (-5.5, -7.0) FACING the pad, yaw pi, same
+goal): the D435i saw the pad edge (64 step-lethal cells within 1.5 m, true step 0.07-0.09 m at those cells), the
+robot drove round the pad's south side and SUCCEEDED (status 4). In the gates the robot arrives at G2 facing EAST
+(nav_test.py sends every goal with yaw 0 = +x of the start frame), i.e. with its only depth camera pointing away from
+the pad. The 0.12 m pad is below the 0.42 m scan plane and the ToFs only detect drops, so in the ideal config (base
+MPPI, no PathAngleCritic) the omni robot crabs/backs west into terrain it has never seen and pushes into the edge;
+with the planner overlay (PathAngleCritic) it turns, but starts from the same blind spot 1.6 m from the edge.
+Cause: **perception coverage (front-only D435i, sub-scan-plane obstacle) + goal heading convention**, not a harness bug.

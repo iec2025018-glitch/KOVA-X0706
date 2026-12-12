@@ -78,7 +78,78 @@ Switches: `steer_hysteresis` (bool, runtime-settable), `steer_hold_speed`, `flip
 the A/B gate runs without touching launch files; an explicit parameter wins).
 
 ## 4. Offline (fastsim lite)
-(filled in below)
+Port: `fastsim/lite/masq_lite.py` `driver_rev='drvA'` (helpers `_drvA_pick`, `_drvA`; soft gate in `_driver_cg`);
+`'common_gate'` (today) and `'legacy'` unchanged and selectable; knobs `hold_speed flip_H flip_T flip_mode gate_soft`
+(scalars or per-env (N,1) arrays, defaults = the driver's). Tool: `fastsim/lite/driver_flip_replay.py`
+(`--mode main` -> `lite/results/driver_flip_main.md`, `--mode sweep` -> `driver_flip_sweep.md`). Flat ground, open
+loop (the gz command stream is replayed, the planner does not react), 50 Hz driver, gz steering servo model
+(P 10/s, 3 rad/s), motors `ideal` (gz velocity servo) and `dc330` (JGB37-520 330 rpm, eta 0.297 physical model).
+The gz traces' /cmd_vel_nav is decimated to 2 Hz by trace_rec.py (MPPI runs at 10 Hz): the replays see slower
+jitter than the robot did, so they understate today's problem. Unit-test equivalence: lite drvA and the ROS node
+give identical wheel and steering commands tick by tick (test_lite_port_matches_node).
+
+Metrics over driver ticks with a moving command: zero = all wheel requests 0; zero_side = same with some module
+within 20 deg of sideways; swings/min = steering-target jumps > 90 deg; fallback = common-gate fallbacks (the
+"per-module gating" warning); lin_eff / yaw_eff = achieved / commanded translation along the command / yaw rate;
+I_mot = mean motor current per wheel (dc330).
+
+| stream | motor | driver | zero | zero_side | swings/min | fallback | lin_eff | yaw_eff | I_mot A |
+|---|---|---|---|---|---|---|---|---|---|
+| gz real p4trace (463 s) | ideal | today | 0.31 | 0.39 | 37.0 | 10 | 0.70 | 0.67 | - |
+| | ideal | drvA | 0.11 | 0.08 | 21.8 | 2 | 0.82 | 0.89 | - |
+| | dc330 | today | 0.31 | 0.39 | 37.0 | 10 | 0.66 | 0.59 | 0.37 |
+| | dc330 | drvA | 0.11 | 0.08 | 21.8 | 2 | 0.80 | 0.85 | 0.34 |
+| gz real p6 | ideal | today | 0.19 | 0.40 | 24.6 | 1 | 0.74 | 0.78 | - |
+| | ideal | drvA | 0.10 | 0.28 | 13.2 | 0 | 0.78 | 0.77 | - |
+| | dc330 | today / drvA | 0.19 / 0.10 | 0.40 / 0.28 | 24.6 / 13.2 | 1 / 0 | 0.71 / 0.77 | 0.76 / 0.72 | 0.28 / 0.27 |
+| gz ideal p7 (667 s) | ideal | today | 0.48 | 0.59 | 68.9 | 34 | 0.63 | 0.70 | - |
+| | ideal | drvA | 0.25 | 0.22 | 36.3 | 11 | 0.72 | 0.68 | - |
+| | dc330 | today / drvA | 0.48 / 0.25 | 0.59 / 0.22 | 68.9 / 36.3 | 34 / 11 | 0.59 / 0.69 | 0.64 / 0.62 | 0.35 / 0.41 |
+| gz ideal p9 | ideal | today / drvA | 0.24 / 0.10 | 0.29 / 0.10 | 57.1 / 28.6 | 3 / 2 | 0.82 / 0.87 | 0.81 / 0.81 | - |
+| | dc330 | today / drvA | 0.24 / 0.10 | 0.29 / 0.10 | 57.1 / 28.6 | 3 / 2 | 0.80 / 0.86 | 0.76 / 0.78 | 0.26 / 0.23 |
+| syn mppi_jitter (10 Hz) | ideal | today / drvA | 0.61 / 0.01 | 0.61 / 0.01 | 164.8 / 0 | 0 / 0 | 0.25 / 0.66 | 0.31 / 0.73 | - |
+| | dc330 | today / drvA | 0.61 / 0.01 | 0.61 / 0.01 | 164.8 / 0 | 0 / 0 | 0.09 / 0.64 | 0.11 / 0.71 | 0.58 / 0.48 |
+| syn side_noise | dc330 | today / drvA | 0.30 / 0.01 | 0.30 / 0.01 | 1068 / 0 | 0 / 0 | 0.57 / 0.95 | - | 0.60 / 0.09 |
+| syn turn_cross (real crossing) | dc330 | today / drvA | 0.22 / 0.13 | - | 37.6 / 37.6 | 0 / 0 | 0.70 / 0.75 | - | 0.17 / 0.15 |
+| syn creep (through zero) | dc330 | today / drvA | 0.07 / 0.01 | - | 41.1 / 0 | 0 / 0 | 0.96 / 0.98 | 0.18 / 0.18 | 0.12 / 0.11 |
+
+Phase-1 steady moves (lite, both motors): forward V (0.30, 0, 0) steer 0; sideways (0, 0.30, 0) steer 90; spin
+0.80 rad/s steer -30.5/30.5/30.5/-30.5: identical for today and drvA. turn_cross: a persistent crossing 56 deg past
+the stop still flips at once (same swing count): drvA does not delay real direction changes beyond flip_margin.
+Notes: on ideal p7 / dc330 the mean motor current is higher with drvA (0.41 vs 0.35 A): the wheels drive more of the
+time (lin_eff 0.59 -> 0.69), not a stall. yaw_eff on ideal p7 0.70 -> 0.68 and p6 dc330 0.76 -> 0.72: the projection
+trades a little rotation for consistency while a module is clamped.
+
+Ablation (p4trace / ideal p7, ideal motor; zero, zero_side, swings/min, fallback):
+| config | p4trace | ideal p7 |
+|---|---|---|
+| today | 0.31 0.39 37.0 10 | 0.48 0.59 68.9 34 |
+| (a) hold only | 0.31 0.39 36.5 8 | 0.45 0.58 53.9 19 |
+| (b) hysteresis, cos | 0.23 0.24 21.4 7 | 0.45 0.45 44.4 23 |
+| (b) hysteresis, project | 0.22 0.20 23.3 1 | 0.43 0.43 45.2 20 |
+| (c) soft gate only | 0.21 0.28 37.0 10 | 0.34 0.45 68.9 34 |
+| a+b+c, cos | 0.13 0.13 19.5 8 | 0.26 0.23 32.6 15 |
+| a+b+c, project (drvA) | 0.11 0.08 21.8 2 | 0.25 0.22 36.3 11 |
+Each part helps; they are complementary; project beats cos on fallbacks and (dc330) motor current
+(p4trace 0.34 vs 0.40 A, ideal p7 0.41 vs 0.46 A).
+
+Parameter sweep (p4trace, dc330; zero, zero_side, swings/min, fallback, lin_eff, yaw_eff, I_mot):
+default 0.11 0.08 21.8 2 0.80 0.85 0.34; flip_margin 20/30/60/80 deg: 0.12/0.11/0.08/0.07 zero, 27.6/24.0/13.0/9.3
+swings; flip_persist 0.5/2.0 s: 0.11/0.11 (23.1/21.3 swings); steer_gate_soft 25/45/60 deg: 0.14/0.09/0.08;
+hold_speed 0.005/0.02: 0.12/0.10; cos mode 0.13 0.13 19.5 8 0.77 0.80 0.40. Low sensitivity around the defaults.
+Larger flip_margin / gate_soft help a little more offline, but their cost (a larger twist distortion while clamped,
+more scrub-tolerant gating) is not visible in an open-loop replay, so the conservative values (40 deg, 35 deg) are
+kept. Synthetic sweeps (mppi_jitter, dc330): zero 0.00-0.01 for every setting except gate_soft 25 deg (0.07); flip_margin 20 deg
+still swings (23/min, 0 for >= 30 deg) -> 40 deg leaves margin;
+full table `fastsim/lite/results/driver_flip_sweep.md`.
+
+Unit tests: `masqiller_tests/driver_flip/test_driver_flip.py` (12 tests, rclpy node driven directly, no sim):
+pure helpers (pick_solution, project_twist, soft_gate_factor), steer_hysteresis false == pre-change file
+bit-identical (jitter + random commands), runtime switch back off, jitter (wheels-zero 0.67 -> 0.03, steering travel
+76 -> 64 rad), near-sideways vx noise sd 0.06 (steering range 180 -> 29 deg, wheels-zero 0.53 -> 0.00), hold at near
+zero (steering unchanged, |wheel| < hold), persistent crossing 20 deg past the stop flips after 1.0-1.3 s and 45 deg
+past flips at once, gate guarantee (module 69 deg off -> every wheel 0 and ramp frozen; 26 deg off -> one soft factor
+and ramp frozen), phase-1 steady outputs identical, lite port == node tick by tick (both modes). Result: 12/12 OK.
 
 ## 5. Gazebo gates (domain 39 / plan2)
 (filled in below)

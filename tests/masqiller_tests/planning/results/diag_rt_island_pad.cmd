@@ -1,0 +1,1 @@
+07:17:36 run_rt diag_rt_island_pad world island (moon) spawn -5.5 -7.0 0.8 3.1416 domain 43/plan3 MODE=rubicon NAV_ARGS= LAUNCH_EXTRA=cascade:=stages odom_tf:=false stability_guard:=true GOALS=-13.5,-9.0
