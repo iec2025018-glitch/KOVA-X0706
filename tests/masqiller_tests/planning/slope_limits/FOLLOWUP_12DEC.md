@@ -103,8 +103,21 @@ b4 = Smac 2D, base BT, no PathAngleCritic. p5 per goal (status, sim s): S10 S12 
 A3(206) S19; b4: S10 A8(206) S7 S21 A109 S6 S9 S12 S8 S5. Goal 5 fails in both (0.5-0.6 m short).
 The regression is goals 4 and 6-9: D (zigzags) for 4 and 6, the chained start for 7-8, C for 9. In the p5 log the
 plans of goals 4 and 6 kept the same zigzag shape (6-9 corners, max up 5.3-7.5 deg) while the robot sat at the
-corners; I found no sign of plan oscillation. PathAngleCritic was not isolated as a cause (p5 goals 1-3 with it: 11-12
-s each); it is kept.
+corners; I found no sign of plan oscillation. PathAngleCritic turned out to matter as well (ideal p7 below).
+
+### Ideal follow-up runs
+- ideal p6 (grip limit + 206 retry + RotationShim once per goal): S11.7 S14.9 A105 146 (goal 3: spin to face south,
+  2 m in 6 s, then the 180 deg turn to the north goal yaw by MPPI dithered 0.3 m from the goal for 90 s). Stopped
+  after goal 3 (shim rejected).
+- ideal p7 (grip limit + 206 retry, PathAngleCritic kept, no shim): S10.3, A105 112.5 (goal 2: stopped 0.2 m short;
+  "Path validation failed" and goal-area cost 100 from t 32 s, i.e. marked lethal next to the goal; p5 reached it in
+  12 s), S11.3, S89.4 (goal 4: near-straight plans 2.5-3.5 m, 3-5 corners, 8.4-10.4 deg up, i.e. D fixed, but slow),
+  A105 139.5 (goal 5: same stop as b4 and p5, ~0.3 m below the goal on 9-10 deg; the goal area itself read 0-40, so
+  not a lethal goal), C202 (goal 6: straight 1.5-1.7 m plan at 9 deg, robot wandered 17 m in 200 s; live probe:
+  behaviour-server Spin, then MPPI turning while translating with wheel request 0 for ~7 of 12 s = mechanism A).
+  Stopped during goal 7. Conclusion: the zigzags were removed, but the PathAngleCritic (not in b4) makes the omni
+  MPPI turn while it translates, which stalls the drive (A) also without a motor model. b4 drove goal 6 in 6 s.
+- ideal p8 = grip limit + 206 retry + base controller without PathAngleCritic (b4's controller): see section 5.
 
 ## 4. Changes (file, backup, why)
 1. `~/ros2_ws/src/masqiller_navigation/config/bt_nav_to_pose_failfast_replan.xml` (backup
@@ -120,6 +133,9 @@ s each); it is kept.
    `--write-ideal-planner` -> `config/terrain_motor_ideal_planner.yaml` (backup
    `results/terrain_motor_ideal_planner.yaml.pre_followup12`). No motor model is spawned in the ideal gate, so this
    is not a safety limit (stability stays: downhill max 22 = fore/aft lethal, costmap tables unchanged).
+   `IDEAL_PATH_ANGLE = False`: the ideal overlay no longer adds PathAngleCritic (b4's controller; ideal p7 above).
+   Backups of the intermediate generator states: `results/motor_slope_limits.py.pre_shim_v2`, `.pre_shim_off`,
+   `.pre_ideal_nopathangle`.
 3. RotationShimController (spin in place, then MPPI), tried for A, REJECTED and left OFF (`ROTATION_SHIM_ON = False`,
    code kept, opt-in): p6 real (spin on every new path + goal heading by the shim): goal 1 lost: next to the goal a
    replan put the shim's "0.5 m ahead" point on the goal itself, it spun 40 deg the wrong way and stalled (B).

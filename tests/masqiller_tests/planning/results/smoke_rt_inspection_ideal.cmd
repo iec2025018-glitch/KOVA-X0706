@@ -1,0 +1,1 @@
+06:05:30 run_rt smoke_rt_inspection_ideal world inspection (inspect) spawn -19.5 -22.1 4.75 0.785 domain 43/plan3 MODE=rubicon NAV_ARGS= LAUNCH_EXTRA=cascade:=stages odom_tf:=false stability_guard:=true GOALS=-19.7,-19.8;-23.6,-20.6

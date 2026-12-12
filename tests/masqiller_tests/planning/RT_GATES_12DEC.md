@@ -152,3 +152,39 @@ Failure analysis (nav log `logs/nav_gate_rt_maze_ideal_g1.log`):
 - Localisation: EKF (odom) drift vs GT grew to 0.95 m over ~110 m (expected; Nav2 uses the SLAM map frame), SLAM
   pose error 0.27-0.28 m at the east goals. RTF 0.35-0.50 (2-3 sims on the machine), keep-up OK on every goal
   (ctrl 9.95-10 Hz), run valid.
+
+### rt_maze real motor (gate_rt_maze_330_g1, 05:16-06:05)
+
+Command: as the ideal gate + `LAUNCH_EXTRA="... motor_model:=true motor_variant:=jgb37_520_12v_330rpm" NAV_ARGS="motor_variant:=jgb37_520_12v_330rpm"` (plain overlay, see Setup).
+
+**gate_rt_maze_330_g1**: 8/10 valid succeeded, run valid=True, RTF 0.333-0.491, ctrl_hz_min 9.98
+(rtf_settle 0.466; log_counts {'timed out': 228, 'is_path_valid': 224, 'Failed to create a plan': 0, 'Planning algorithm': 0, 'exceeded maximum': 0, 'Collision Ahead': 3, 'Control loop missed': 9, 'Optimizer fail': 19, 'terrain_layer': 106, 'Failed to make progress': 51, 'Soft reset triggered': 411})
+
+| # | goal (world) | status | err | sim s | wall s | RTF | path m | final GT (x, y, z) | EKF err | roll/pitch | CM | valid |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | [-2.5, 4.5] | SUCCEEDED  | 0.076 | 16.5 | 33.6 | 0.491 | 4.58 | [-2.477, 4.428, -0.0] | 0.031 | [-0.1, 0.4] | 0 | True |
+| 2 | [-7.5, 7.5] | SUCCEEDED  | 0.143 | 25.3 | 64.8 | 0.39 | 6.01 | [-7.377, 7.426, -0.001] | 0.217 | [-0.3, 0.1] | 0 | True |
+| 3 | [-8.5, 2.0] | SUCCEEDED  | 0.06 | 47.5 | 137.5 | 0.345 | 10.35 | [-8.44, 1.993, 0.0] | 0.172 | [-0.1, -0.0] | 0 | True |
+| 4 | [-9.5, -2.5] | ABORTED 105 | 0.015 | 190.5 | 566.7 | 0.336 | 12.33 | [-9.498, -2.515, 0.0] | 0.226 | [0.0, -0.0] | 0 | True |
+| 5 | [-8.5, -8.5] | SUCCEEDED  | 0.043 | 137.1 | 411.6 | 0.333 | 10.4 | [-8.542, -8.508, 0.0] | 0.34 | [0.0, 0.0] | 8 | True |
+| 6 | [-1.0, -8.0] | SUCCEEDED  | 0.014 | 74.0 | 217.2 | 0.341 | 14.32 | [-1.014, -8.002, 0.0] | 0.355 | [0.0, -0.5] | 1 | True |
+| 7 | [8.0, -2.0] | SUCCEEDED  | 0.107 | 109.4 | 324.4 | 0.337 | 14.95 | [7.924, -2.075, 0.0] | 0.473 | [0.1, 0.1] | 1 | True |
+| 8 | [9.0, 3.5] | CANCELED  | 2.852 | 202.0 | 604.1 | 0.334 | 33.02 | [6.344, 2.459, 0.0] | 0.463 | [0.0, -0.0] | 0 | True |
+| 9 | [7.0, 8.0] | SUCCEEDED  | 0.127 | 146.9 | 417.5 | 0.352 | 11.74 | [6.939, 7.889, 0.0] | 0.46 | [0.0, 0.0] | 0 | True |
+| 10 | [2.0, 0.5] | SUCCEEDED  | 0.048 | 27.7 | 80.0 | 0.346 | 9.43 | [2.014, 0.453, -0.0] | 0.388 | [-0.1, -0.2] | 0 | True |
+
+Failure analysis:
+- **G4 (-9.5, -2.5): ABORTED 105 with the robot 0.015 m from the goal (GT)** — same as the ideal gate: the goal heading
+  puts the 0.72 m side across the 1.0 m corridor, Nav2's goal checker (0.07 m on the SLAM pose) is never satisfied,
+  the progress checker aborts. Goal precision / controller in a too-narrow dead end, not the motor (it got there).
+- **G8 (9.0, 3.5): CANCELED at 200 s, stuck at (6.34, 2.46)** in the 1 m slot between wall31 / wall32 / wall24 on the
+  way into the NE strip (56x trajectory-validator soft resets, 33x "Path validation failed", 4x "Failed to make
+  progress"). Same place as ideal G9/G10. The ideal robot squeezed in with 6 s to spare (193.6 / 200 s); with the
+  motor model the slower manoeuvring (more stop/turn cycles) did not finish inside 200 s. Cause: controller (MPPI +
+  0.72 m footprint in 1 m slots), the motor only adds time. Because the robot never entered the strip, G9 and G10
+  started outside it and both succeeded (the ideal gate failed those two for exactly the inverse reason).
+- Motor effect where both succeeded: G2 25.3 vs 17.9 s, G5 137.1 vs 107.6 s, G7 109.4 vs 71.4 s (slower start/stop
+  and turning; flat floor, no stalls; motor_model logged no warnings). Precision was BETTER (GT err 0.014-0.143 m vs
+  0.015-0.281 m; the SLAM pose error stayed <= 0.13 m this run).
+- Summary maze: both configs fail only the two tightest features (1 m dead-end corridor at a fixed goal heading; the 1 m
+  zigzag slots); ideal 7/10, motor 8/10. No harness/config bug found; nothing changed between the two runs.

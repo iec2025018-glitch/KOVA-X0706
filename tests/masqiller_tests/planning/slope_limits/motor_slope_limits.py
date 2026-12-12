@@ -294,8 +294,15 @@ def wrap_rotation_shim(o, base_fp, progress=None):
 # gradient map: on the Rubicon heightmap the b4 legs it drove straight (goal 4: 9.3 deg, goal 6: 13.2 deg samples; 21 s
 # and 6 s) became 3.5-4.7 m zigzags with 6-9 corners and hairpins (p5: 112 s and 200 s timeouts, robot stuck at the
 # corners). With no motor model the uphill limit is wheel grip like the lateral one: hard 20, cost from 7.5 (the old
-# lethal) so gentle legs are still preferred. Controller unchanged (MPPI + PathAngleCritic; ROTATION_SHIM_ON off).
+# lethal) so gentle legs are still preferred.
 IDEAL_UPHILL_GRIP = True
+# IDEAL_PATH_ANGLE False = the base controller (b4). gate_rubicon1_planner_ideal_p7 (grip limit, PathAngleCritic on):
+# goal 6 got the straight 1.5-1.7 m plan (9 deg up) yet the robot wandered 17 m in 200 s; goal 4 89 s (b4: 21 s).
+# Live probe: wheel request 0 for ~7 of 12 s while MPPI turned and translated (FOLLOWUP_12DEC.md mechanism A).
+# Without a heading preference the omni MPPI crabs with the modules parallel (b4: goal 6 in 6 s). The forward
+# camera argument (p1) concerns the motor overlays (unseen climbs beyond the motor); with grip-level limits the
+# ideal robot does not need it. The motor _planner overlays keep PathAngleCritic.
+IDEAL_PATH_ANGLE = False
 
 
 def write_ideal_planner(a):
@@ -312,9 +319,10 @@ def write_ideal_planner(a):
     else:
         up_max, up_soft = up_full, up_free
     ov = planner_block(up_max, 0.0, round(up_soft / up_max, 3), up_full, down_max, 15.0, 20.0, BT_REPLAN)
-    ov['controller_server'] = {'ros__parameters': {'FollowPath': {
-        'critics': base['controller_server']['ros__parameters']['FollowPath']['critics'] + ['PathAngleCritic'],
-        'PathAngleCritic': dict(PATH_ANGLE)}}}
+    if IDEAL_PATH_ANGLE:
+        ov['controller_server'] = {'ros__parameters': {'FollowPath': {
+            'critics': base['controller_server']['ros__parameters']['FollowPath']['critics'] + ['PathAngleCritic'],
+            'PathAngleCritic': dict(PATH_ANGLE)}}}
     if ROTATION_SHIM_ON:
         bpc = base['controller_server']['ros__parameters']['progress_checker']
         ov = wrap_rotation_shim(ov, base['controller_server']['ros__parameters']['FollowPath'], progress=dict(
@@ -328,8 +336,9 @@ def write_ideal_planner(a):
            f"fails to configure) as GridBased. Uphill {up_max} (soft from {up_soft}"
            + ("; 12 Dec follow-up: grip, was the base terrain_layer 7.5 motor proxy" if IDEAL_UPHILL_GRIP else "")
            + f"), downhill max {down_max}\n# (fore/aft stability lethal), lateral 15/20 (grip). "
-           f"BT = the base BT with IsGoalNearby 0.5 m\n# ({BT_REPLAN}: replans legs < 4 m at 1 Hz). MPPI + "
-           "PathAngleCritic (face the travel direction: the front D435i must see the leg)"
+           f"BT = the base BT with IsGoalNearby 0.5 m\n# ({BT_REPLAN}: replans legs < 4 m at 1 Hz). "
+           + ("MPPI + PathAngleCritic (face the travel direction: the front D435i must see the leg)" if IDEAL_PATH_ANGLE
+              else "Base controller (MPPI without PathAngleCritic, as b4; FOLLOWUP_12DEC.md)")
            + (";\n# MPPI wrapped in the RotationShimController + PoseProgressChecker (base 0.3 m / 15 s, spin 0.5 rad) "
               "(FOLLOWUP_12DEC.md).\n" if ROTATION_SHIM_ON else ".\n"))
     tmp = p + '.tmp'
