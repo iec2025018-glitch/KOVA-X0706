@@ -25,6 +25,7 @@ LIVE = ['/odometry/filtered', '/odometry/sh_vis', '/odometry/sh_fused']
 IMU = os.environ.get('SLIP_IMU', '/imu/data_unbiased')
 IMUS = ['/imu/data_unbiased', '/imu/data', '/imu/data_fused']
 IX = (0, 1, 5)
+WZ = os.environ.get('SLIP_WZ', '1') == '1'   # pass the reference yaw rate to on_gate_ref (new core)
 
 
 def st(m):
@@ -99,7 +100,7 @@ def slip_core(D, js, refs=('/visual_odom',), **params):
             core.on_imu(t, (r[1], r[2], r[3]), (r[5], r[6], r[7]))
         elif kind == 3:
             k, q = r
-            core.on_gate_ref(t, q[1], q[2], max(q[4], q[8]), k)
+            core.on_gate_ref(t, q[1], q[2], max(q[4], q[8]), k, **({'wz': q[3]} if 0.0 < q[12] < 1e3 and WZ else {}))
         else:
             xy = [(sx * 0.1403, sy * (0.238 + (r[9] if sy > 0 else r[10]))) for sx, sy in so.SIGNS]
             o = core.step(t, list(r[1:5]), list(r[5:9]), xy)
