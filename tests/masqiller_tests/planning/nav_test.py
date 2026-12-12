@@ -511,6 +511,10 @@ def main():
         rep['validity'] = dict(valid=not bad and 'stopped_slow_sim' not in rep and 'stopped_deadline' not in rep,
                                invalid_goals=bad, valid_goals=len(rep['goals']) - len(bad),
                                succeeded_valid=len([g for g in ok if g.get('valid', True)]),
+                               # 12 Dec: ground-truth check of the successes (RT island 'SUCCEEDED' while metres off,
+                               # RT_GATES_12DEC.md); 0.25 m allows SLAM / VO drift. Quote these next to succeeded_valid.
+                               succeeded_valid_gt10=len([g for g in ok if g.get('valid', True) and g['final_err_m'] <= 0.10]),
+                               succeeded_valid_gt25=len([g for g in ok if g.get('valid', True) and g['final_err_m'] <= 0.25]),
                                rtf_min=min(rtfs, default=None), rtf_max=max(rtfs, default=None),
                                ctrl_hz_min=min(hzs, default=None),
                                keepup_failed=[i + 1 for i, g in enumerate(rep['goals'])

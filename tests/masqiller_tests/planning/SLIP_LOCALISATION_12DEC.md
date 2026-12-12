@@ -1,6 +1,6 @@
 # Wheel-slip localisation on the RoboTerrain island (12 Dec)
 
-Status: IN PROGRESS (notes written as the work goes; final summary at the end).
+Status: COMPLETE 13:25 (summary in section 8).
 
 Problem (from RT_GATES_12DEC.md): island ideal Nav2 10/10 but GT errors 0.50 ... 20.2 m (~20 m drift during
 blind pushes into the raised pad); island ideal_planner G2 3.9 m over-count during a ~100 s creep; maze OK (SLAM).
@@ -311,4 +311,76 @@ Slightly better than baseline on this single run, but only one run each, so read
 gain. G9 was cancelled at 200 s (planning, as in the baseline's G9). G4 was aborted (105) with the robot 0.01 m from
 the goal.
 
-Island ideal gate re-run with v3 started 13:05 (gate_rt_island_ideal_slipfix3_g1) to confirm v3 live on the island.
+### gate_rt_island_ideal_slipfix3_g1 (island ideal + fix v3; 13:05-13:20)
+| # | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| status | SUCC | SUCC | ABOR 105 | ABOR 204 | ABOR 204 | ABOR 204 | ABOR 105 | ABOR 204 | ABOR 204 | ABOR 204 |
+| GT err m | 0.24 | 0.38 | 6.04 | 12.91 | 20.28 | 11.32 | 6.72 | 12.94 | 20.69 | 13.57 |
+| EKF err m | 0.03 | 0.25 | 0.59 | 0.61 | 0.61 | 0.61 | 0.67 | 0.69 | 0.68 | 0.68 |
+Nav2 2/10, GT <= 0.10: 0, <= 0.25: 1. Localisation matches v2 (EKF error <= 0.69 m vs v2 0.66 m). Live final
+0.693 m = replay 0.691 m. The gate was active 245 s in 10 events, so the v3 checks did not weaken it on the island.
+The default chain on the same inputs would have been **27.3 m** off. G1 GT 0.24 m with EKF 0.03 m: the robot stopped
+inside the goal tolerance. G2 0.38 m: EKF error 0.25 m there, the VO-limited residual (v2 run: 0.19 / 0.20 m).
+The run-to-run spread of the GT counts (v2 1 / 2, v3 0 / 1) comes from that residual, not from the gate.
+
+## 8. Summary
+
+**Cause.** In the RoboTerrain rubicon/island stack the pose Nav2 uses is the robot_localization EKF on wheel
+odometry plus gyro only (no SLAM, static map->odom). On the island the robot reversed blind into the raised pad and
+stalled there. The front wheels sat at the 1.5 N.m effort limit; the rear wheels spun at 0.22-0.28 m/s with the body
+at 0.001 m/s for 64 s. swerve_odometry's fit-rms covariance inflation (4-9x) cannot reject this. With the wheels as
+the only translational velocity source the EKF integrates them whatever their covariance: 6.6 m of drift in that
+episode, 20 m over the gate. On the ideal_planner run a trimesh snag (right wheels at the effort limit, left wheels
+spinning) gave the 4 m G2 creep. Nav2 then reported SUCCEEDED at the drifted pose.
+
+**Fix** (opt-in localisation mode, no ground truth, sensors the real robot has):
+`localization_mode:=fused fused_sources:=slip,visual slip_gate:=true`. This is the fused EKF on slip_odometry plus
+D435i visual-odometry twist plus the fused-IMU gyro. slip_odometry gets an exteroceptive slip gate
+(fault detection and exclusion against VO, as on MER):
+- while VO disagrees with the wheels for 2 frames in a row, the wheel twist is excluded for 3 s after the last
+  disagreement;
+- while VO is fresh, the clean wheel twist is weighted 3x less;
+- (v3) a reference is used only if it is healthy (frame-to-frame plausible), its yaw rate matches the gyro, and the
+  wheels are the faster of the two.
+The slip_gate launch default is true, but it only acts in fused mode with a visual source, so the default mode is
+unchanged. The harness and campaign default (LOC_ARGS unset = default chain) is NOT changed. Switching the RT gates to
+the fused chain is a decision for the caller or user.
+
+**Before / after** (Nav2 k/10; GT <= 0.10 / <= 0.25 m counted over SUCCEEDED goals; max EKF error vs GT):
+| gate | before (default chain) | after |
+|---|---|---|
+| island ideal | 10/10, 0 / 0, 20.4 m (all false successes past G2) | v3: 2/10, 0 / 1, 0.69 m (v2: 2/10, 1 / 2, 0.66 m) |
+| island ideal_planner | 10/10, 1 / 1, 6.7 m | v2: 2/10, 1 / 2, 0.33 m (v3 offline on this bag: 0.342 m, same) |
+| maze ideal | 7/10, 4 / 5, 0.94 m | v3: 8/10, 5 / 8, 0.58 m (v2: 4/10, 0 / 0, 4.06 m - fixed by v3) |
+| default chain, same island inputs (replay) | 27.3-28.1 m final | - |
+Regress quick: PASS, 229 PASS 0 FAIL 34 NEW (= 20261212_042534). Regress does not cover fused mode or slip_odometry.
+
+**Remaining issues** (not localisation, or out of scope here):
+1. Island G3: the robot reverses blind into the 0.12 m raised pad and cannot get round it (105 / timeout). The
+   front-only depth camera means MPPI reverses into unseen cells (RT_GATES open item 2). Now honest, not hidden.
+2. The 204 GOAL_OUTSIDE_MAP cascade after a failed leg (RT_GATES open item 5) makes island k/10 mostly a G3 metric.
+3. Residual 0.3-0.7 m over ~400 s on the island is VO-limited: VO speed error 0.007 m/s while working round the pad
+   face. Bounding it needs an absolute reference (SLAM / lidar map, landmarks).
+4. VO is broken in the maze: speed error 0.32 m/s, frame-to-frame jumps of 0.5 m/s at sigma 0.05. Worth its own
+   investigation (close plain walls, depth min range, feature count) in visual_odometry.py. With v3 the gate ignores
+   it, and the EKF's 4-sigma gate rejects ~half its twists.
+5. 2D lidar odometry on open/tilted terrain: no returns, or ground strikes when pitched. After a 100 s outage the
+   stale keyframes matched ground and jumped 12 m (sh_fused). lidar_odometry `reseed_gap_s` (default 0 = off) is
+   implemented and selftested but not tested live, so keep fused_sources:=slip,visual outdoors for now.
+6. Trimesh contact snags (ideal_planner t 9.5-12.5 s; body yawed -29 deg, GT stationary, half the wheels at the effort
+   limit) are probably a bullet trimesh artefact; they cost 0.5 m at G1 in the default chain.
+7. Driver-side suggestion (not done; another agent owns swerve_driver.py): publish per-wheel effort / current-limit
+   flags so slip_odometry can down-weight a wheel at its torque limit with ~zero speed even without VO.
+8. Real robot: check /odom_slip/info gate_events and gate_rejects on asphalt and grass, and whether
+   ref_gate_base_scale 3 / ref_gate_wz_tol 0.02 / ref_gate_acc_max 1.5 suit the real D435i noise (section 5).
+
+**Files changed** (backups in ~/swerve_metrics/masqiller_tests/results/):
+- ~/ros2_ws/src/masqiller_localization/scripts/slip_odometry.py - ref_gate (+ v3 checks), selftest
+  (backup slip_odometry.py.pre_slip12 = original, slip_odometry.py.slip12_v2 = before v3)
+- ~/ros2_ws/src/masqiller_localization/launch/fused_localization.py - slip_gate / slip_gate_refs (fused_localization.py.pre_slip12)
+- ~/ros2_ws/src/masqiller_navigation/launch/localization.launch.py - args slip_gate (default true, fused mode only),
+  slip_gate_refs (localization.launch.py.pre_slip12)
+- ~/ros2_ws/src/masqiller_localization/scripts/lidar_odometry.py - reseed_gap_s (default off) (lidar_odometry.py.pre_slip12)
+- planning/nav_test.py - LOC_ARGS env (nav_test.py.pre_slip12); planning/run_rt.sh - records LOC_ARGS (run_rt.sh.pre_slip12)
+- New tools in planning/: slip_trace.py, slip_rec.py, slip_shadow.launch.py, slip_analyze.py, slip_replay.py, slip_counts.py.
+All installs are symlinks, so no rebuild was needed.

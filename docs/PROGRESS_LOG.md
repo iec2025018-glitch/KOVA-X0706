@@ -2341,3 +2341,23 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - slope-critic gtests 6/6 + 10/10 + 1/1 pass (stall memory off by default);
   - the agent edited slope_critic.cpp in place (C++ source, backups exist; not a running script).
 - **Harness fix by me:** planning/common.py gt() raised IndexError when `gz model -p` briefly returned no pose (killed 2 gates at goal 10). It now retries 5× and then raises a clear error. Backup results/common.py.pre_gtretry.
+
+## 13:22 (12 Dec) — slip-blind localisation DONE: opt-in fused EKF with a visual-odometry slip gate; island false successes gone; reviewed by me
+- **Cause** (planning/SLIP_LOCALISATION_12DEC.md):
+  - The rubicon/island stack's EKF uses wheel odometry + gyro only. There is no SLAM and map→odom is static.
+  - Island G3: the robot reversed blind into the raised pad. Front wheels sat at the effort limit, rear wheels spun at 0.22-0.28 m/s, body speed 0.001 m/s.
+  - With wheels as the only velocity source, covariance inflation can't help: 6.6 m drift in this episode, 20 m over the gate.
+  - The G2 creep on ideal_planner was the same kind of contact snag (likely a bullet trimesh artefact).
+- **Fix** (opt-in: `LOC_ARGS="localization_mode:=fused fused_sources:=slip,visual slip_gate:=true"`):
+  - slip_odometry now cross-checks the wheels against the D435i visual odometry (VO), as MER did for slip. Wheel twist is excluded while they disagree.
+  - v3 accepts a VO frame only if it is plausible, its yaw rate matches the gyro, and the wheels report more speed than VO. This guards against the maze's confident-but-wrong VO.
+  - The default chain is unchanged. nav_test.py LOC_ARGS unset = exactly as before (diff checked).
+- **Before → after** (Nav2 k/10, max EKF error):
+  - island ideal 10/10 at 20.4 m (false) → 2/10 at 0.69 m;
+  - island ideal_planner 10/10 at 6.7 m → 2/10 at 0.33 m;
+  - maze ideal 7/10 → 8/10 (7 of them within 0.11 m by ground truth, verified).
+  - Island failures are now visible: G3 at the pad (blind reversing), then the 204 off-map cascade.
+- **Checks:** regress quick 229/0/34 (reports/20261212_111050.md). slip_odometry selftest PASS (re-run by me). GT and EKF errors per goal checked from the result files.
+- Backups results/*.pre_slip12 (+ slip_odometry.py.slip12_v2).
+- **Harness (me):** nav_test.py VALIDITY now also reports succeeded_valid_gt10 / succeeded_valid_gt25 (successes within 0.10 / 0.25 m by ground truth), so false successes can't hide in a k/10 again. Backup results/nav_test.py.pre_gtvalid.
+- **Open:** VO is wrong in the maze (visual_odometry.py). 2D lidar odometry is unusable outdoors. The driver could publish per-wheel effort/limit flags so stalled wheels are caught without VO. Real-robot check of /odom_slip/info thresholds against D435i noise. Residual 0.3-0.7 m needs SLAM or an absolute reference.
