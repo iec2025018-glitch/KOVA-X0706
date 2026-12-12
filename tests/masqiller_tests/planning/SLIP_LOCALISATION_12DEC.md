@@ -203,3 +203,52 @@ Nav2 2/10, GT <= 0.10: 1, <= 0.25: 2 (before: Nav2 10/10, GT 1 / 1, EKF error up
   DEFAULT chain (/odom + gyro) would have ended **28.1 m** off on this run (/odom wheel path 46.3 m vs GT 17.4 m).
 - Residual 0.34 m is VO-limited here: VO's own integrated pose ended 0.19 m off, VO twist + gyro alone 0.28 m
   (150 VO twists rejected by the EKF's 4 sigma gate; without that gate 0.29 m). No further tuning.
+
+### gate_rt_island_ideal_slipfix2_g1 (island ideal + fix v2; 10:48-11:10)
+| # | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| status | SUCC | SUCC | ABOR 105 | ABOR 204 | ABOR 204 | ABOR 204 | ABOR 105 | ABOR 204 | ABOR 204 | ABOR 204 |
+| GT err m | 0.06 | 0.19 | 6.41 | 13.28 | 20.61 | 11.68 | 6.72 | 12.57 | 20.43 | 13.16 |
+| EKF err m | 0.03 | 0.20 | 0.62 | 0.62 | 0.62 | 0.62 | 0.66 | 0.66 | 0.66 | 0.66 |
+Nav2 2/10, GT <= 0.10: 1, <= 0.25: 2 (before: Nav2 10/10, GT 0 / 0, EKF error up to 20.4 m).
+- G3 pad push again, then the 204 cascade (as v1 and the ideal_planner gate).
+- Counterfactual on the same inputs: default chain **27.7 m** off; live fused EKF 0.667 m = replay 0.667 m.
+- Residual is VO-limited: VO's integrated pose ended 0.28 m off, VO twist + fused gyro alone 0.63 m. The error grows
+  in two driving phases (t ~40-60 s and ~140-180 s from the start, while the robot works round the pad). In those
+  windows VO body speed differs from GT by 0.007-0.008 m/s on average (about 0.07-0.08 m per 10 s). Standing still,
+  the difference is 0.001 m/s. So this is VO scale/drift on the rough pad face, not wheel leakage. Not tuned further.
+  To bound it, the filter needs an absolute reference (SLAM/lidar map, or landmarks).
+
+
+## 5. Does it make sense on the real robot?
+- Sensors: the gate needs the D435i colour + depth (realsense aligned depth: `depth_topic` /
+  `depth_info_topic` overrides are already in localization_sources.yaml comments) and the 3 x BMI088 (/imu/{a,b,c}/data,
+  hardware.yaml) for imu_fusion's /imu/data_fused; the BNO055 stays /imu/data for the default EKF and attitude users.
+  No ground truth anywhere in the estimator (GT only in slip_rec.py, which only the bag reads).
+- CPU: VO 8-15 ms per processed frame at 10 Hz on this laptop (cpu_ms_mean in /visual_odom/info), slip_odometry and
+  the gate are O(1) per joint_states message (the gate only averages <= 2 s of wheel twists per VO frame).
+- JGB37-520 encoder motors: with the torque-limited motor the pad push stalls instead of spinning (rt_island_330: EKF
+  error <= 0.045 m), so the ideal-motor pad push overstates the real problem; but real slip exists (loc ramp5/6
+  on sand: wheel odometry 1.25 m off, VO 31-47 mm) and an encoder wheel that spins against a step or on a loose patch
+  is the same signature. The v2 gate thresholds (0.03 m/s or 20 % of speed or 3 sigma_ref, on 2 references in a row, held 3 s) sit near the sim VO noise (normal-driving disagreement p99 0.042 m/s, so single-frame exceedances happen and the 2-frame persistence plus the 20 % term carry the false-alarm burden; measured false gate-on time 11-47 s per run, mostly the 3 s hold after a real stall). That is harmless while VO is good, because the EKF then follows VO. On the real D435i (rolling shutter, motion blur, auto-exposure) the VO covariance is larger, so ref_gate_k x sigma_ref takes over, and references with sigma above ref_gate_sigma_max 0.05 m/s are ignored. ref_gate_base_scale 3 also makes the clean wheel twist 3x less trusted whenever VO is fresh: the right call if VO is as good as in sim, worth re-checking on the robot (set 1.0 to disable). Check on the robot: /odom_slip/info gate_events while driving normally on asphalt should stay near 0, and the gate-on fraction should be small.
+- Failure modes: (1) VO lost (dark, texture-poor, lens covered): no reference -> the old behaviour (wheels + gyro),
+  never worse than today; (2) VO wrong but confident (a large moving object filling the view, e.g. a person walking
+  past close): the wheels are excluded for up to 3 s after the last disagreement and the EKF follows the wrong VO;
+  the EKF's own 4 sigma gate on /visual_odom and the 2-frame persistence limit this; (3) two-d_mode: on the 5 deg
+  island shores the planar projection error is 1 - cos(5 deg) = 0.4 % of distance, negligible next to slip.
+- Not changed: swerve_driver.py (another agent owns it), safety limits, motor model, costmap rules. A driver-side
+  improvement worth doing (described, not done): publish the per-wheel effort / current-limit flag so slip_odometry
+  can down-weight a wheel that sits at its torque limit with ~zero speed (the stalled-wheel half of the pad push)
+  even when VO is unavailable; on the robot the VNH5019 current sense provides it (slip_odometry already reads
+  /motor_model/state and /terrain/wheel_states when they exist).
+
+Selftests re-run 11:13 after all edits: slip_odometry.py --selftest PASS (gate_agree sigma 0.060, gate_stall 3.04 m/s, gate_release 0.060), lidar_odometry.py --selftest PASS. Note: regress quick does not exercise localization_mode:=fused or these two selftests (offline.py runs only imu_fusion's); the default chain (swerve_odometry + ekf.yaml) is untouched by this work.
+
+## 6. Regress quick (11:10-11:35)
+`regress/run_regress.sh quick` -> reports/20261212_111050.md: verdict **PASS, 229 PASS, 0 FAIL, 34 NEW**
+(same as 20261212_042534.md: 229 PASS 0 FAIL 34 NEW). Stages offline 85 s, vc 771 s, yos 695 s, all rc 0.
+(Regress does not run localization_mode:=fused, see section 5, so this mainly confirms nothing else moved.)
+
+## 7. Maze ideal gate with the fix (started 11:37)
+Same command as gate_rt_maze_ideal_g1 (MODE=maze, slam_toolbox, same goals/LAUNCH_EXTRA) + LOC_ARGS as the island
+gates. Tag gate_rt_maze_ideal_slipfix2_g1. Result below when done.

@@ -12,3 +12,10 @@
 [ekf_node-1] [INFO] [1797054161.198945384] [ekf_filter_node]: [ekf_filter_node]: Node Active.
 [lifecycle_activate.py-2] [INFO] [1797054161.225183604] [ekf_activate]: ekf_filter_node is active
 [INFO] [lifecycle_activate.py-2]: process has finished cleanly [pid 525570]
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [imu_fusion.py-3]: sending signal 'SIGINT' to process[imu_fusion.py-3]
+[INFO] [ekf_node-1]: sending signal 'SIGINT' to process[ekf_node-1]
+[ekf_node-1] [INFO] [1797054888.228487535] [rclcpp]: signal_handler(signum=2)
+[ekf_node-1] [WARN] [1797054888.291583377] [rclcpp_lifecycle]: LifecycleNode is not shut down: Node still in state(3) in destructor
+[ERROR] [ekf_node-1]: process has died [pid 525569, exit code -2, cmd '/opt/ros/lyrical/lib/robot_localization/ekf_node --ros-args -r __node:=ekf_filter_node -r __ns:=/ --params-file /home/asus_kash/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/ekf.yaml --params-file /tmp/launch_params_zwxm_ms5 --params-file /tmp/launch_params_gu8remkq -r odometry/filtered:=/odometry/filtered'].
+[ERROR] [imu_fusion.py-3]: process has died [pid 525571, exit code -2, cmd '/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/imu_fusion.py --ros-args -r __node:=imu_bias --params-file /tmp/launch_params_kd12izs6 --params-file /tmp/launch_params_ymy3pp9b -r /imu/consistency:=/imu/bias_consistency'].

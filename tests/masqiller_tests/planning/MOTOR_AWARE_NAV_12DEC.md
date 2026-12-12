@@ -70,4 +70,69 @@ wheel odometry. Unit tests `test/test_stall_memory.cpp` (6, pass).
 Overlay keys (generator `MOTOR_STALL_MEMORY`, `STALL_MEMORY`): `stall_memory true, stall_time 2.0, stall_max_move 0.05,
 stall_cone_deg 35, stall_radius 0.35, stall_forget_dist 1.0, stall_ttl 90, stall_cost 2000`.
 
-(sections 4-7 below are filled in as the runs finish)
+Result maw2 (heading lock + stall memory, stopped by me after goal 5 because it was clearly worse): 1/5,
+S9.7 A105 A105 A105 A105. What went wrong:
+- Goals 2 and 3: the slow final approach (0.04-0.05 m/s, < 5 cm progress) counted as a stall near the goal, and the
+  record blocked the goal direction, so the robot ended 0.18-0.20 m short.
+- Goal 4: the robot slid backwards (blind side, pitch 18.5 deg) down the planner's south-east route. The records it
+  then made left only downhill directions open, and it ended at (-4.3, -0.1), 5 m from the goal.
+A stall record is measured, but it cannot tell "this direction is too steep" from "this direction is slow because the
+goal is close" or "the robot is sliding". The code stays in the package (off by default) and the generator flag
+`MOTOR_STALL_MEMORY = False`: the live overlays have no `stall_` keys. **Stall memory is NOT part of the final config.**
+
+## 4. Planner experiment: real-motor planner uphill limit 2.0 -> 2.5 deg (up25)
+
+maw3 (heading lock repeat) was trapped at (-6.16, -1.41) on the edge of the 11 deg east-facing slope at x -6.2..-5.6.
+On the 2.0 deg leg-4 route, which goes south-east first, the planned direction ran ~20 deg off the contour (~3.8 deg
+along track). With the windings at 100-115 C (tau_avail 0.07 N m) it stalled once for 60 s. Offline, the C++ planner
+at uphill 2.0 deg gives leg 4 12.96 m (2 hairpins, south-east first) and leg 6 13.89 m. At 2.5 deg it gives 11.37 m
+north-west first, away from that slope, and leg 6 9.46 m. The experiment overlay
+`terrain_motor_jgb37_520_12v_330rpm_planner_up25.yaml` is the real `_planner` overlay with planner
+`uphill_max_deg 2.5` (fallback stays 2.5; MPPI / critic / costmap unchanged). Run as
+`NAV_ARGS="motor_variant:=jgb37_520_12v_330rpm_planner_up25"` (queue_mawnav4.sh).
+
+## 6. Remaining limits: what this motor physically cannot do on this course
+
+Motor capability (sim motor model, `/motor_model/state` of maw1 + drvA2, wheels at standstill; per-wheel gravity load
+on an along-track grade = m g r / 4 sin(theta) = 1.529 sin(theta) N m, m 15.587 kg, r 0.04 m):
+
+| winding temp | samples | tau_avail (median) | pure-gravity hold grade |
+|---|---|---|---|
+| 20-40 C | 52 | 0.115 N m | 4.3 deg |
+| 40-60 C | 68 | 0.098 | 3.7 |
+| 60-80 C | 111 | 0.088 | 3.3 |
+| 80-100 C | 150 | 0.078 | 2.9 |
+| 100-120 C | 361 | 0.069 | 2.6 |
+| 120-140 C | 80 | 0.066 | 2.5 |
+
+With rolling resistance and the 11.1 V loaded battery the generator's design limits are hold 2.8 / climb 2.5 @ 0.1 m/s
+/ cruise 2.0 @ 0.3 m/s deg (cold). Most of a gate run is spent at 100-120 C (every stall heats the windings), where
+the available torque is 40 % below the cold value. Spinning in place on 5-6 deg needs 0.11-0.18 N m per wheel
+(FOLLOWUP_12DEC.md mechanism B): impossible above ~4 deg cold, above ~2.5 deg hot.
+
+Per leg on the Rubicon heightmap (`slope_limits/rubicon_leg_limits.py`, rubicon_offline.py grid 0.1 m, 16-connected moves, along-track
+uphill <= limit, downhill <= 10.6, lateral <= 20 deg; rocks not modelled):
+
+| leg | dh | straight | mean grade | max 0.5 m window up | min admissible path @ 2.8 / 2.5 / 2.0 deg |
+|---|---|---|---|---|---|
+| 1 start->(-8.5,1.5) | +0.00 m | 2.50 m | 0.0 | 2.2 | 2.5 / 2.5 / 2.5 m |
+| 2 ->(-6.5,2.0) | -0.18 | 2.06 | -4.9 | -1.7 | 2.1 / 2.1 / 2.1 |
+| 3 ->(-6.5,0.0) | -0.03 | 2.00 | -0.7 | 1.7 | 2.0 / 2.0 / 2.0 |
+| 4 ->(-9.5,0.0) | +0.30 | 3.00 | +5.7 | 10.3 | 7.3 (2.4x) / 8.2 (2.7x) / 11.6 (3.9x) |
+| 5 ->(-10.5,2.0) | -0.05 | 2.24 | -1.3 | 3.7 | 2.2 / 2.2 / 2.3 |
+| 6 ->(-11.5,0.5) | +0.23 | 1.80 | +7.3 | 14.8 | 5.9 (3.3x) / 6.7 (3.7x) / 10.0 (5.6x) |
+| 7 ->(-11.0,-1.5) | -0.06 | 2.06 | -1.7 | 1.9 | 2.1 / 2.1 / 2.1 |
+| 8 ->(-9.0,-2.0) | -0.22 | 2.06 | -6.0 | -0.4 | 2.1 / 2.1 / 2.1 |
+| 9 ->(-7.5,-1.0) | -0.05 | 1.80 | -1.5 | 2.1 | 1.8 / 1.8 / 1.8 |
+| 10 ->(-8.5,-1.0) | +0.05 | 1.00 | +2.8 | 4.3 | 1.2 / 1.3 / 1.5 |
+
+- Physically impossible for this motor: the STRAIGHT legs 4 (5.7 deg mean, 10.3 deg peak) and 6 (7.3 deg mean,
+  14.8 deg peak), any turn in place on the 5-14 deg ground around goals 3-6, and any back-up / climb steeper than
+  ~2.5 deg once the windings are hot. Leg 10's straight line peaks at 4.3 deg (over the hot limit).
+- Possible only in principle: legs 4 and 6 as switchbacks of 7.3-11.6 m and 5.9-10 m that never exceed ~2.5 deg along
+  track, followed without turning (heading lock) and without straying onto steeper cells. At the climb speed 0.1 m/s
+  leg 4 alone takes 73-116 s of the 120 s goal timeout, and the margin is 0.1-0.3 deg against the hot motor: one
+  wheel-scale bump (> 3 deg over 0.1-0.3 m, common on this heightmap) stalls it. The gate is chained, so a failure
+  at leg 4 leaves legs 5-10 starting from wherever the robot stopped.
+- Not caused by the motor: the remaining failures near goals 2/3/8 (0.13-0.2 m short) are final-approach dithering
+  (MPPI at 0.01-0.05 m/s with changing direction; modules re-steer, little net motion).

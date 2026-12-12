@@ -3,3 +3,73 @@ world up after 8s
 controllers active: 6/6
 REGRESS {"id": "vc.controllers_active", "value": 6, "detail": "follower_controller, joint_state_broadcaster, lift_controller, steering_controller, wheel_controller, width_controller", "unit": ""}
 stage controllers: 0 s wall, sim t 7.3
+REGRESS {"id": "vc.rate.scan", "value": 1.017775, "detail": "56 stamps in 10.0 s sim = 5.6 Hz, nominal 5.5 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.camera.image_raw", "value": 0.9996, "detail": "300 stamps in 10.0 s sim = 30.0 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.camera.depth.image_raw", "value": 1.002932, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.camera_rear.image_raw", "value": 0.9996, "detail": "150 stamps in 10.0 s sim = 15.0 Hz, nominal 15.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.imu.data", "value": 0.9996, "detail": "1000 stamps in 10.0 s sim = 100.0 Hz, nominal 100.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.imu.a.data", "value": 1.0001, "detail": "2001 stamps in 10.0 s sim = 200.0 Hz, nominal 200.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.imu.b.data", "value": 1.0001, "detail": "2001 stamps in 10.0 s sim = 200.0 Hz, nominal 200.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.imu.c.data", "value": 1.0001, "detail": "2001 stamps in 10.0 s sim = 200.0 Hz, nominal 200.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.joint_states", "value": 0.9996, "detail": "1000 stamps in 10.0 s sim = 100.0 Hz, nominal 100.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.fl_obstacle", "value": 1.002932, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.fl_cliff", "value": 1.002932, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.fr_obstacle", "value": 1.002932, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.fr_cliff", "value": 1.002932, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.bl_obstacle", "value": 1.002932, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.bl_cliff", "value": 1.002932, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.br_obstacle", "value": 1.002932, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rate.tof.br_cliff", "value": 1.002932, "detail": "301 stamps in 10.0 s sim = 30.1 Hz, nominal 30.0 Hz", "unit": ""}
+REGRESS {"id": "vc.rtf_at_rest_with_sensors", "value": 0.228531, "detail": "sim s / wall s during the rate window (info)", "unit": ""}
+stage rates: 52 s wall, sim t 19.3
+REGRESS {"id": "vc.odom_gap.switch_ok", "value": true, "detail": "deactivate True, activate True, gap 1.02 s sim", "unit": ""}
+REGRESS {"id": "vc.odom_gap.odom_resumed", "value": true, "detail": "280 /odom msgs in the 2.8 s after the gap", "unit": ""}
+REGRESS {"id": "vc.odom_gap.nodes_lost", "value": 0, "detail": "all 23 nodes alive", "unit": ""}
+REGRESS {"id": "vc.odom_gap.gap_warning_logged", "value": true, "detail": "\"joint_states gap\" lines in the spawn log 0 -> 1", "unit": ""}
+stage odom_gap: 17 s wall, sim t 23.3
+REGRESS {"id": "vc.ekf.drift_20s_m", "value": 0.0, "detail": "/odometry/filtered over 20.0 s sim at rest", "unit": "m"}
+REGRESS {"id": "vc.ekf.wheel_odom_drift_20s_m", "value": 0.0, "detail": "/odom over the same window", "unit": "m"}
+stage ekf: 97 s wall, sim t 46.3
+REGRESS {"id": "vc.wind.rest_10ms.drift_mm", "value": 0.0, "detail": "9.2 N side force at rest, mu 1 floor", "unit": "mm"}
+REGRESS {"id": "vc.wind.rest_10ms.max_roll_deg", "value": 0.03, "detail": "", "unit": "deg"}
+REGRESS {"id": "vc.wind.rest_20ms.drift_mm", "value": 0.0, "detail": "37.0 N side force at rest, mu 1 floor", "unit": "mm"}
+REGRESS {"id": "vc.wind.rest_20ms.max_roll_deg", "value": 1.41, "detail": "", "unit": "deg"}
+REGRESS {"id": "vc.wind.rest_30ms.drift_mm", "value": 0.1, "detail": "83.2 N side force at rest, mu 1 floor", "unit": "mm"}
+REGRESS {"id": "vc.wind.rest_30ms.max_roll_deg", "value": 3.13, "detail": "", "unit": "deg"}
+REGRESS {"id": "vc.wind.drive_20ms.side_drift_mm", "value": 0.1, "detail": "37.0 N while driving 0.3 m/s for 4 s", "unit": "mm"}
+REGRESS {"id": "vc.wind.drive_20ms.heading_change_deg", "value": 0.0, "detail": "", "unit": "deg"}
+REGRESS {"id": "vc.wind.drive_20ms.forward_m", "value": 1.109, "detail": "distance in 4 s at 0.3 m/s (motor model on)", "unit": "m", "suggest": {"tol": 0.08}}
+stage wind: 147 s wall, sim t 77.1
+REGRESS {"id": "vc.wrench.lowmu_disp_mm", "value": 216.653656, "detail": "side displacement under 83.2 N on mu 0.4; push ~0.42 s sim", "unit": "mm"}
+REGRESS {"id": "vc.wrench.lowmu_accel_mps2", "value": 1.559537, "detail": "quadratic fit of y(t); hand (F - mu m g) / m = 1.64 m/s^2", "unit": "m/s^2"}
+stage wrench: 35 s wall, sim t 84.9
+REGRESS {"id": "vc.effort_rest.5deg.joint_effort_nm", "value": 0.127751, "detail": "mean of the 4 wheel efforts over 2 s (200 msgs); hand m g r sin(a) / 4 = 0.1279", "unit": "N m"}
+REGRESS {"id": "vc.effort_rest.5deg.motor_tau_load_nm", "value": 0.1279, "detail": "/motor_model/state tau_load mean (20 msgs)", "unit": "N m"}
+REGRESS {"id": "vc.effort_rest.5deg.pitch_deg", "value": 5.942031, "detail": "robot on the board", "unit": "deg"}
+REGRESS {"id": "vc.effort_rest.10deg.joint_effort_nm", "value": 0.254533, "detail": "mean of the 4 wheel efforts over 2 s (200 msgs); hand m g r sin(a) / 4 = 0.2548", "unit": "N m"}
+REGRESS {"id": "vc.effort_rest.10deg.motor_tau_load_nm", "value": 0.2548, "detail": "/motor_model/state tau_load mean (20 msgs)", "unit": "N m"}
+REGRESS {"id": "vc.effort_rest.10deg.pitch_deg", "value": 11.968286, "detail": "robot on the board", "unit": "deg"}
+stage effort_rest: 66 s wall, sim t 99.3
+REGRESS {"id": "vc.slope.5.outcome", "value": "slow", "detail": "v_end 0.208 m/s, progress 0.407 m", "unit": "", "suggest": {"tier": "quick"}}
+REGRESS {"id": "vc.slope.5.progress_m", "value": 0.407, "detail": "distance up the board at the hold", "unit": "m", "suggest": {"tol": 0.06, "tier": "quick"}}
+REGRESS {"id": "vc.slope.5.v_end_mps", "value": 0.208, "detail": "climb speed over the last 2 s", "unit": "m/s", "suggest": {"tol": 0.04, "tier": "quick"}}
+REGRESS {"id": "vc.slope.5.max_pitch_deg", "value": 5.7, "detail": "", "unit": "deg", "suggest": {"tol": 1.5, "tier": "quick"}}
+REGRESS {"id": "vc.slope.5.mean_batt_a", "value": 5.62, "detail": "mean battery current while driving (info)", "unit": "A", "suggest": {"tol": 1.0, "tier": "quick"}}
+REGRESS {"id": "vc.slope.10.outcome", "value": "stall", "detail": "v_end 0.1 m/s, progress 0.19 m", "unit": "", "suggest": {"tier": "quick"}}
+REGRESS {"id": "vc.slope.10.progress_m", "value": 0.19, "detail": "distance up the board at the hold", "unit": "m", "suggest": {"tol": 0.06, "tier": "quick"}}
+REGRESS {"id": "vc.slope.10.v_end_mps", "value": 0.1, "detail": "climb speed over the last 2 s", "unit": "m/s", "suggest": {"tol": 0.04, "tier": "quick"}}
+REGRESS {"id": "vc.slope.10.max_pitch_deg", "value": 11.8, "detail": "", "unit": "deg", "suggest": {"tol": 1.5, "tier": "quick"}}
+REGRESS {"id": "vc.slope.10.mean_batt_a", "value": 5.76, "detail": "mean battery current while driving (info)", "unit": "A", "suggest": {"tol": 1.0, "tier": "quick"}}
+stage slope: 221 s wall, sim t 146.1
+REGRESS {"id": "vc.step75.outcome", "value": "stall", "detail": "C3_std vx 0.2 for 12 s; x_end 0.8205689722728571", "unit": ""}
+REGRESS {"id": "vc.step75.x_end_m", "value": 0.820569, "detail": "robot centre x at the end (up-edge at x = 1.00)", "unit": "m"}
+REGRESS {"id": "vc.step75.max_pitch_deg", "value": 2.109885, "detail": "", "unit": "deg", "suggest": {"tol": 2.0}}
+REGRESS {"id": "vc.step75.max_roll_deg", "value": 0.000222, "detail": "", "unit": "deg", "suggest": {"tol": 2.0}}
+stage step75: 95 s wall, sim t 166.2
+REGRESS {"id": "vc.log.world_custommeshshape", "value": 0, "detail": "world log \"CustomMeshShape ... submesh will be ignored\"", "unit": ""}
+REGRESS {"id": "vc.log.process_died", "value": 0, "detail": "spawn + world + EKF logs, before shutdown", "unit": ""}
+REGRESS {"id": "vc.log.traceback", "value": 0, "detail": "spawn + EKF logs, before shutdown", "unit": ""}
+REGRESS {"id": "vc.log.attributeerror", "value": 0, "detail": "spawn + EKF logs (the .warn() crash)", "unit": ""}
+stage logs: 0 s wall, sim t 166.2
+REGRESS {"id": "vc.sim_s", "value": 158.975, "detail": "sim time used by the checks (info)", "unit": "s"}
+REGRESS {"id": "vc.rtf_mean", "value": 0.217796, "detail": "mean RTF over all checks (info)", "unit": ""}
