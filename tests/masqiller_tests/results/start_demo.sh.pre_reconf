@@ -1,0 +1,59 @@
+#!/bin/bash
+# start_demo.sh [maze|yosemite]   Live view: Gazebo window + RViz (lidar, map, costmaps, paths, depth) + vision/sensor window,
+# with the robot driving a goal tour through Nav2. Stop everything with ./stop_demo.sh
+# Env: TOUR=0 (no automatic goals; use RViz "2D Goal Pose"), PERCEPTION=0 (no terrain classifier), MOTOR=ideal
+D=$HOME/swerve_metrics/masqiller_tests/planning/demo; L=$D/logs; mkdir -p $L; cd $D
+export ROS_DOMAIN_ID=39 GZ_PARTITION=plandemo GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST TAG=demo
+export DEMO_WORLD=${1:-maze}; echo $DEMO_WORLD > $L/world
+$D/stop_demo.sh
+$HOME/swerve_metrics/masqiller_tests/sim_gate.sh ${MEM_MIN:-7500} || exit 1
+source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
+SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
+case $DEMO_WORLD in
+  maze) SDF=$SH/worlds/roboterrain/rt_maze.sdf; POSE="x:=-2.0 y:=0.0 z:=0.25 yaw:=1.5708"; RV=demo.rviz;;
+  yosemite) SDF=$D/yosemite_demo.sdf; POSE="x:=36.2 y:=-29.8 z:=5.09 yaw:=-2.013"; RV=demo_yosemite.rviz;;  # road route
+  *) echo "world?"; exit 2;;
+esac
+WN=$(grep -o '<world name="[^"]*' $SDF | head -1 | cut -d'"' -f2)
+export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
+export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
+export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia
+export FASTDDS_DEFAULT_PROFILES_FILE=$SH/config/dds/fastdds_large_data.xml
+[ -f "$FASTDDS_DEFAULT_PROFILES_FILE" ] || unset FASTDDS_DEFAULT_PROFILES_FILE
+bg() { n=$1; shift; setsid "$@" > $L/$n.log 2>&1 < /dev/null & }
+say() { echo "$(date +%T) $*"; }
+MV=${MOTOR:-jgb37_520_12v_330rpm}
+if [ "$MV" = ideal ]; then ML=""; NV=""; else ML="motor_model:=true motor_variant:=$MV"; NV="motor_variant:=$MV"; fi
+say "world $WN, motor $MV"
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
+bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock
+for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && break; sleep 3; done
+say "world up"
+bg spawn ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN $POSE \
+  sensors:=true cascade:=stages odom_tf:=false stability_guard:=true $ML
+for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge 6 ] && break; sleep 2; done
+say "robot up: $(grep -c 'Configured and activated' $L/spawn.log)/6 controllers"
+# Gazebo window in its own memory cap: if it grows too big only the window closes, not the laptop
+QT_QPA_PLATFORM=xcb bg gui systemd-run --user --scope --quiet -p MemoryMax=5500M -p MemorySwapMax=3G gz sim -g
+# Nav2 parameters: the normal file (Yosemite: the rough-terrain variant the gates use) + the controller's paths for RViz
+NP=$HOME/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/nav2_params.yaml
+if [ $DEMO_WORLD = yosemite ]; then
+  python3 $D/../make_rough_params.py $L/nav2_rough.yaml; NP=$L/nav2_rough.yaml; NV="slam:=false"
+  bg maptf ros2 run tf2_ros static_transform_publisher --frame-id map --child-frame-id odom --ros-args -p use_sim_time:=true
+fi
+python3 - $NP $L/nav2_demo.yaml <<'PY'
+import sys, yaml
+p = yaml.safe_load(open(sys.argv[1])); f = p['controller_server']['ros__parameters']['FollowPath']
+f['visualize'] = f['publish_optimal_trajectory'] = True
+yaml.safe_dump(p, open(sys.argv[2], 'w'), sort_keys=False)
+PY
+bg localization ros2 launch masqiller_navigation localization.launch.py sim:=true
+bg nav ros2 launch masqiller_navigation nav.launch.py sim:=true params_file:=$L/nav2_demo.yaml $NV
+bg dashboard ros2 launch masqiller_bringup field_dashboard.launch.py rviz:=false elevation:=false \
+  perception:=$([ "${PERCEPTION:-1}" = 1 ] && echo true || echo false)
+QT_QPA_PLATFORM=xcb bg rviz ros2 run rviz2 rviz2 -d $D/$RV --ros-args -p use_sim_time:=true
+QT_QPA_PLATFORM=xcb bg panel python3 $D/demo_panel.py --ros-args -p use_sim_time:=true
+[ "${TOUR:-1}" = 1 ] && bg tour python3 $D/demo_tour.py --ros-args -p use_sim_time:=true
+sleep 12; python3 $D/win.py place
+gz topic -t /gui/track -m gz.msgs.CameraTrack -p 'track_mode: FOLLOW, follow_target: {name: "masqiller"}, follow_offset: {x: -2.4, y: 0.0, z: 1.8}, follow_pgain: 0.05, track_pgain: 0.05'
+say "all started; logs in $L"

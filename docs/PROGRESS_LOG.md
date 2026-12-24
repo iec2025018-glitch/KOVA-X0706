@@ -2376,3 +2376,17 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **Seen live:**
   - the terrain recogniser labels the maze floor as riverbed/water (trained on Yosemite only); on the Yosemite road it looks right (asphalt). The driving stack here doesn't use the label.
   - visual odometry gives no estimate in the maze (pnp_fail / few_tracked: plain surfaces); on the road it reads 0.30 m/s, same as the wheels.
+
+## 19:45 (24 Dec; work done 12 Dec 17:30-18:15) — live view: width and height change with the terrain (planning/demo/)
+- New: `start_demo.sh reconf` (test course) and `start_demo.sh yosemite_reconf` (Yosemite road). The masqiller_reconfig stack drives laps (out and back) with demo settings in `reconf_demo.yaml`. The package config is unchanged.
+  - Demo settings: changes shape while driving (no stop-and-wait), v_nominal 0.75, lookahead 3.2 m, settle 0.5 s, tipping reserve 45 deg (normal 10) so that widening on a side slope is visible. Actuator speeds are real and unchanged (width 0.05 m/s, lift 0.012 m/s). Motor: JGB37-520 330 rpm.
+  - Vision window: body-shape drawing from behind and from above (to scale), width/lift numbers vs target, reason in words, 40 s history. Feature tracking is off in this view (saves CPU).
+  - `rec_start.sh` / `rec_true.py`: video at true robot speed (one frame per 1/15 s of sim time).
+- **Yosemite course:** demo copy `yosemite_reconf.sdf` with ADDED obstacles on a flat stretch of the real road (origin 35,-29, heading 242.5 deg): two fallen logs 620 mm apart, four granite rocks 80-90 mm, a 15 deg earth bank. The source world is unchanged.
+  - Why not natural ground: the road has no side slope. Meadow side slopes (up to 15 deg exist, e.g. -94,44) have rolling drag ~9 N, above the ~8.5 N the 330 rpm motor gives, plus visual-only grass the depth camera sees as obstacles.
+- **Result (Yosemite, take 2):** logs: 476 -> 350 mm, lift 40 mm, 0.5 m/s. Clear road: back to 476 mm, 0.75 m/s. Rocks: lift 60 mm at 0.5 m/s, passed. Bank: widened to 660 mm and leaned (corner lifts 1/18/12/17 mm), but crawled at 0.1 m/s: the policy flagged climb_limited on the bank's rise (~2-3 deg, close to the motor's 3.2 deg limit) and the BT went impassable -> attempt. The run was stopped there (the laptop was later restarted).
+- **Bug found and fixed (demo only):** the first Yosemite run 'stalled' at the rocks. Cause: my lap node read the robot pose from gz /pose/info, which lists all 605 objects in Yosemite. Python fell behind, the pose arrived seconds late, and the follower steered on stale positions (wheels spun at commanded speed, robot did not move). Fixed: dynamic_pose/info, throttled to 40/s, stamped with the pose's own sim time. research/reconfig_bt/rig.py uses /pose/info too: fine in its small worlds, but don't reuse it in Yosemite.
+- **Speed:** new spawn arg `max_wheel_speed` (default empty = driver 15 rad/s = 0.60 m/s; demo 19 rad/s = 0.76 m/s; URDF limit 20). Backup results/spawn_masqiller.launch.py.pre_wheelspeed.
+- **Sim speed:** RTF 0.10-0.13. The GNOME screen recorder used ~5-6 cores and the laptop was on battery.
+- **Videos (planning/demo/videos):** reconf_take1.mp4 (course, 11 s), yosemite_reconf_take1.mp4 (83 s, the stale-pose run). yosemite_reconf_take2.mp4 is NOT playable (recorder was not closed cleanly).
+- **Open:** bank climb_limited crawl (lower the bank rise or make the hinge outside the right wheel); re-record take 2.

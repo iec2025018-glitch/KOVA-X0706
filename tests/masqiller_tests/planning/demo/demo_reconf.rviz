@@ -1,0 +1,92 @@
+Panels:
+- Class: rviz_common/Displays
+  Name: Displays
+  Help Height: 0
+  Property Tree Widget:
+    Expanded: null
+    Splitter Ratio: 0.7
+Visualization Manager:
+  Class: ''
+  Displays:
+  - Class: rviz_default_plugins/Grid
+    Name: Grid
+    Enabled: true
+    Cell Size: 1
+    Plane Cell Count: 40
+    Color: 70; 74; 82
+    Reference Frame: <Fixed Frame>
+  - Class: rviz_default_plugins/PointCloud2
+    Name: Terrain height map (depth camera)
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /elevation_map/cells
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Style: Boxes
+    Size (m): 0.05
+    Alpha: 1.0
+    Decay Time: 0
+    Position Transformer: XYZ
+    Selectable: true
+    Use Fixed Frame: true
+    Use rainbow: true
+    Color Transformer: AxisColor
+    Axis: Z
+    Autocompute Value Bounds:
+      Value: true
+  - Class: rviz_default_plugins/RobotModel
+    Name: Robot
+    Enabled: true
+    Value: true
+    Description Source: Topic
+    Description Topic:
+      Value: /robot_description
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Visual Enabled: true
+    Collision Enabled: false
+    Alpha: 1
+  Enabled: true
+  Global Options:
+    Fixed Frame: odom
+    Background Color: 28; 30; 36
+    Frame Rate: 15
+  Tools:
+  - Class: rviz_default_plugins/MoveCamera
+  - Class: rviz_default_plugins/Select
+  - Class: rviz_default_plugins/SetGoal
+    Topic:
+      Value: /goal_pose
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  - Class: rviz_default_plugins/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Target Frame: base_footprint
+      Distance: 4.2
+      Focal Point:
+        X: 0.8
+        Y: 0
+        Z: 0
+      Pitch: 0.55
+      Yaw: 3.7
+      Near Clip Distance: 0.01
+      Value: Orbit (rviz)
+    Saved: null
+Window Geometry:
+  Width: 960
+  Height: 530
+  X: 960
+  Y: 64
+  Displays:
+    collapsed: false

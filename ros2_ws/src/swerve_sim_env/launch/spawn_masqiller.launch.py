@@ -495,7 +495,8 @@ def setup(context):
                   parameters=[sim] + ([{'steer_rate_scale_topic': '/stepper_model/steer_rate_scale'}]
                                       if 'steer' in stp_axes and arg('steer_encoders') == 'true' else [])
                   + ([fault_aware] if fault_aware else [])
-                  + ([{'speed_scale_topic': '/safety/speed_scale'}] if arg('safety') == 'true' else []),
+                  + ([{'speed_scale_topic': '/safety/speed_scale'}] if arg('safety') == 'true' else [])
+                  + ([{'max_wheel_speed': float(arg('max_wheel_speed'))}] if arg('max_wheel_speed') else []),
                   remappings=([('/cmd_vel', '/cmd_vel_safe'), ('/track_width_offset', '/track_width_offset_safe')]
                               if guard_on else []) + js_hw
                   + ([('/steering_controller/commands', '/steering_controller/commands_raw')] if fault_inj else []))
@@ -681,6 +682,8 @@ def generate_launch_description():
         DeclareLaunchArgument('safety', default_value='false',
                               description='true: masqiller_safety supervisor + teensy_sim (watchdogs, E-stop latch, LiPo '
                                           'cut-off, over-current); swerve_driver gets speed_scale_topic. Use with motor_model:=true'),
+        DeclareLaunchArgument('max_wheel_speed', default_value='',
+                              description='swerve_driver wheel speed limit, rad/s (empty = its default 15 = 0.60 m/s; the URDF joint limit is 20)'),
         DeclareLaunchArgument('stability_guard', default_value='false',
                               description='true: stability_guard.py filters /cmd_vel and /track_width_offset by the live tip margin (Stage D1)'),
         DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', ''),

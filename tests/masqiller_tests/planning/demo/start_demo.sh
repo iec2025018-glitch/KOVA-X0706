@@ -1,5 +1,6 @@
 #!/bin/bash
-# start_demo.sh [maze|yosemite]   Live view: Gazebo window + RViz (lidar, map, costmaps, paths, depth) + vision/sensor window,
+# start_demo.sh [maze|yosemite|reconf|yosemite_reconf]   (reconf: the robot changes width and height with the terrain)
+#   Live view: Gazebo window + RViz (lidar, map, costmaps, paths, depth) + vision/sensor window,
 # with the robot driving a goal tour through Nav2. Stop everything with ./stop_demo.sh
 # Env: TOUR=0 (no automatic goals; use RViz "2D Goal Pose"), PERCEPTION=0 (no terrain classifier), MOTOR=ideal
 D=$HOME/swerve_metrics/masqiller_tests/planning/demo; L=$D/logs; mkdir -p $L; cd $D
@@ -12,6 +13,10 @@ SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 case $DEMO_WORLD in
   maze) SDF=$SH/worlds/roboterrain/rt_maze.sdf; POSE="x:=-2.0 y:=0.0 z:=0.25 yaw:=1.5708"; RV=demo.rviz;;
   yosemite) SDF=$D/yosemite_demo.sdf; POSE="x:=36.2 y:=-29.8 z:=5.09 yaw:=-2.013"; RV=demo_yosemite.rviz;;  # road route
+  reconf) SDF=$D/reconf_demo.sdf; POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0"; RV=demo_reconf.rviz
+    XA="leveler:=false drop_sensors:=camera_rear,lidar sensor_rates:=d435i:10 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_clean.config";;
+  yosemite_reconf) SDF=$D/yosemite_reconf.sdf; POSE="x:=35.0 y:=-29.0 z:=$(python3 $D/make_yosemite_reconf.py | awk '{print $3}') yaw:=4.2324"; RV=demo_reconf.rviz
+    XA="leveler:=false drop_sensors:=camera_rear,lidar sensor_rates:=d435i:8 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_yosemite.config";;
   *) echo "world?"; exit 2;;
 esac
 WN=$(grep -o '<world name="[^"]*' $SDF | head -1 | cut -d'"' -f2)
@@ -30,11 +35,15 @@ bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[
 for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && break; sleep 3; done
 say "world up"
 bg spawn ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN $POSE \
-  sensors:=true cascade:=stages odom_tf:=false stability_guard:=true $ML
+  sensors:=true cascade:=stages odom_tf:=false stability_guard:=true $ML ${XA:-}
 for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge 6 ] && break; sleep 2; done
 say "robot up: $(grep -c 'Configured and activated' $L/spawn.log)/6 controllers"
 # Gazebo window in its own memory cap: if it grows too big only the window closes, not the laptop
-QT_QPA_PLATFORM=xcb bg gui systemd-run --user --scope --quiet -p MemoryMax=5500M -p MemorySwapMax=3G gz sim -g
+QT_QPA_PLATFORM=xcb bg gui systemd-run --user --scope --quiet -p MemoryMax=5500M -p MemorySwapMax=3G gz sim -g ${GC:-}
+if [[ $DEMO_WORLD = *reconf ]]; then
+  bg stack ros2 launch $D/reconf_demo.launch.py
+  bg laps python3 $D/demo_reconf.py --ros-args -p use_sim_time:=true
+else
 # Nav2 parameters: the normal file (Yosemite: the rough-terrain variant the gates use) + the controller's paths for RViz
 NP=$HOME/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/nav2_params.yaml
 if [ $DEMO_WORLD = yosemite ]; then
@@ -51,9 +60,11 @@ bg localization ros2 launch masqiller_navigation localization.launch.py sim:=tru
 bg nav ros2 launch masqiller_navigation nav.launch.py sim:=true params_file:=$L/nav2_demo.yaml $NV
 bg dashboard ros2 launch masqiller_bringup field_dashboard.launch.py rviz:=false elevation:=false \
   perception:=$([ "${PERCEPTION:-1}" = 1 ] && echo true || echo false)
+fi
 QT_QPA_PLATFORM=xcb bg rviz ros2 run rviz2 rviz2 -d $D/$RV --ros-args -p use_sim_time:=true
 QT_QPA_PLATFORM=xcb bg panel python3 $D/demo_panel.py --ros-args -p use_sim_time:=true
-[ "${TOUR:-1}" = 1 ] && bg tour python3 $D/demo_tour.py --ros-args -p use_sim_time:=true
+[ "${TOUR:-1}" = 1 ] && [[ $DEMO_WORLD != *reconf ]] && bg tour python3 $D/demo_tour.py --ros-args -p use_sim_time:=true
 sleep 12; python3 $D/win.py place
-gz topic -t /gui/track -m gz.msgs.CameraTrack -p 'track_mode: FOLLOW, follow_target: {name: "masqiller"}, follow_offset: {x: -2.4, y: 0.0, z: 1.8}, follow_pgain: 0.05, track_pgain: 0.05'
+OFF='x: -2.4, y: 0.0, z: 1.8'; [[ $DEMO_WORLD = *reconf ]] && OFF='x: -1.5, y: -0.55, z: 0.75'     # close, low: shows width and height
+gz topic -t /gui/track -m gz.msgs.CameraTrack -p "track_mode: FOLLOW, follow_target: {name: \"masqiller\"}, follow_offset: {$OFF}, follow_pgain: 0.05, track_pgain: 0.05"
 say "all started; logs in $L"
