@@ -1,0 +1,47 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-25-03-47-47-181641-asus-tuf-287692
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [elevation_mapper.py-1]: process started with pid [287789]
+[INFO] [terrain_proprioception.py-2]: process started with pid [287791]
+[INFO] [reconfig_policy.py-3]: process started with pid [287792]
+[INFO] [corner_leveler.py-4]: process started with pid [287793]
+[INFO] [lift_arbiter.py-5]: process started with pid [287794]
+[INFO] [mission_bt.py-6]: process started with pid [287795]
+[reconfig_policy.py-3] [INFO] [1798150668.927178955] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 67.84 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 14.96, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 67.84, "stall_tau_nm": 1.6847, "hold_deg": 90.0, "curve": {"0.00": 90.0, "0.10": 67.839, "0.20": 54.993, "0.30": 45.4, "0.40": 37.228, "0.50": 29.863, "0.60": 23.01, "0.70": 16.49}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 64.44}})
+[reconfig_policy.py-3] [INFO] [1798150669.248888254] [reconfig_policy]: reconfig_policy mode anticipatory, lookahead 3.2 m
+[reconfig_policy.py-3] [INFO] [1798150669.311642486] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 62.10 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 15.68, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 62.1, "stall_tau_nm": 1.6847, "hold_deg": 80.37, "curve": {"0.00": 80.373, "0.10": 62.1, "0.20": 51.409, "0.30": 42.802, "0.40": 35.262, "0.50": 28.37, "0.60": 21.901, "0.70": 15.715}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 59.39}})
+[elevation_mapper.py-1] [INFO] [1798150669.313699339] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[elevation_mapper.py-1] [INFO] [1798150669.436847278] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[elevation_mapper.py-1] [INFO] [1798150669.455781182] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[elevation_mapper.py-1] [INFO] [1798150669.456470933] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[terrain_proprioception.py-2] [INFO] [1798150669.632840861] [terrain_proprioception]: terrain_proprioception: imu /imu/data, torque_source auto
+[mission_bt.py-6] [INFO] [1798150669.712036760] [mission_bt]: mission_bt: backend follow, 0 waypoints
+[mission_bt.py-6] [INFO] [1798150669.753353245] [mission_bt]: goal_reached: None
+[elevation_mapper.py-1] [INFO] [1798150669.894048303] [elevation_mapper]: depth intrinsics 640x480 fx 337.2: 19200 rays per frame
+[reconfig_policy.py-3] [INFO] [1798150670.660123090] [reconfig_policy]: tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: 29.3 / 52.5 / 62.4 deg
+[mission_bt.py-6] [INFO] [1798150671.756714811] [mission_bt]: goal: {'n': 31}
+[mission_bt.py-6] [INFO] [1798150672.635151250] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-6] [INFO] [1798150685.070375736] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-6] [INFO] [1798150686.178055039] [mission_bt]: attempt: ['step_too_high']
+[terrain_proprioception.py-2] [INFO] [1798150720.974229655] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798150722.484111904] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798150726.985724939] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-6] [INFO] [1798150728.078293675] [mission_bt]: attempt: ['step_too_high']
+[mission_bt.py-6] [INFO] [1798150751.478943705] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-6] [INFO] [1798150752.610825820] [mission_bt]: attempt: ['step_too_high']
+[elevation_mapper.py-1] [INFO] [1798150819.735497925] [elevation_mapper]: driving in grass at 0.15 m/s, mean wheel load 0.03 < 0.8, crr 0.043
+[elevation_mapper.py-1] [INFO] [1798150820.906502580] [elevation_mapper]: driving in grass at 0.15 m/s, mean wheel load 0.01 < 0.8, crr 0.046
+[mission_bt.py-6] [INFO] [1798150828.064698471] [mission_bt]: impassable: ['height_conflict', 'step_too_high', 'width_conflict']
+[elevation_mapper.py-1] [INFO] [1798150860.015380194] [elevation_mapper]: driving in grass at 0.15 m/s, mean wheel load 0.01 < 0.8, crr 0.047
+[mission_bt.py-6] [INFO] [1798150869.808352354] [mission_bt]: goal_reached: None
+[mission_bt.py-6] [INFO] [1798150869.987070682] [mission_bt]: goal: {'n': 30}
+[mission_bt.py-6] [INFO] [1798150885.449534521] [mission_bt]: path_blocked: {'clear_m': 0.173, 'seen': 1.0, 'along': 0.242, 'across': 0.354, 'travel_body': -3.136, 'ground_z': 0.103, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798150924.221118644] [mission_bt]: mission_failed: path_blocked
+[mission_bt.py-6] [INFO] [1798150924.610262725] [mission_bt]: goal: {'n': 28}
+[mission_bt.py-6] [INFO] [1798150924.821060383] [mission_bt]: path_blocked: {'clear_m': 0.133, 'seen': 1.0, 'along': 0.244, 'across': 0.356, 'travel_body': -3.13, 'ground_z': 0.103, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798150975.116435759] [mission_bt]: path_blocked: {'clear_m': 0.136, 'seen': 1.0, 'along': 0.242, 'across': 0.354, 'travel_body': -3.137, 'ground_z': 0.069, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798150986.911870768] [mission_bt]: impassable: ['height_conflict', 'step_too_high']
+[mission_bt.py-6] [INFO] [1798150988.023215252] [mission_bt]: attempt: ['height_conflict', 'step_too_high']
+[mission_bt.py-6] [INFO] [1798151001.235159731] [mission_bt]: path_blocked: {'clear_m': 0.194, 'seen': 0.943, 'along': 0.241, 'across': 0.353, 'travel_body': -3.14, 'ground_z': 0.028, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798151011.423641595] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-6] [INFO] [1798151012.407400764] [mission_bt]: attempt: ['step_too_high']
+[mission_bt.py-6] [INFO] [1798151031.416870331] [mission_bt]: path_blocked: {'clear_m': 0.241, 'seen': 1.0, 'along': 0.24, 'across': 0.353, 'travel_body': -3.141, 'ground_z': 0.062, 'v_cap': 0.0}

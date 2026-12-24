@@ -105,3 +105,19 @@ if __name__ == '__main__':
     test_reverse_exit_keeps_narrow_until_trailing_end_is_out()
     test_old_behaviour_reproduced_without_memory()
     test_blind_width_never_widens_without_a_map()
+
+
+def test_gap_in_vegetation_is_not_remembered():
+    pol = policy()
+    st = state(pol, 9.0, 0.0, 0.0, 10.0, 0.0)
+    R = [dict(u=0.4, kind='gap', val=0.5, w_max=-0.09), dict(u=0.3, kind='vegetation', val=0.12, v_cap=0.15)]
+    pol.gap_memory(R, st)
+    st2 = state(pol, 9.4, math.pi, 0.0, 30.0, 0.0)          # reversing back over the spot
+    assert pol.gap_memory([], st2) == [], 'a gap read in grass must not be stored'
+    pol.gap_memory([dict(u=0.4, kind='gap', val=0.5, w_max=-0.09)], state(pol, 9.0, 0.0, 0.0, 40.0, 0.0))
+    assert pol.gap_memory([], state(pol, 9.4, math.pi, 0.0, 50.0, 0.0)), 'a solid passage is still stored'
+    print('PASS test_gap_in_vegetation_is_not_remembered')
+
+
+if __name__ == '__main__':
+    test_gap_in_vegetation_is_not_remembered()

@@ -983,8 +983,12 @@ class Policy:
             return []
         mem = self.__dict__.setdefault('gprof', {})
         c, s, res = math.cos(hd), math.sin(hd), P['gap_mem_res']
+        # never store a 'gap' read in vegetation (Y2b meadow v7z, 25 Dec: tufts either side read as passage walls on leg
+        # 0, the memory forced width_conflict / gap_too_narrow and a 236 mm target on the reverse leg): a passage worth
+        # remembering has solid walls; with a vegetation requirement active the gap is not recorded
+        veg = any(r['kind'] == 'vegetation' for r in R) or bool((st.get('veg') or {}).get('veg_h'))
         for r in R:
-            if r['kind'] == 'gap' and r.get('w_max') is not None:
+            if r['kind'] == 'gap' and r.get('w_max') is not None and not veg:
                 k = (int(round((pose[0] + r['u'] * c) / res)), int(round((pose[1] + r['u'] * s) / res)))
                 old = mem.get(k)
                 fresh = old is not None and t - old[1] < 5.0

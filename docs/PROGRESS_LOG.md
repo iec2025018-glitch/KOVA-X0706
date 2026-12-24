@@ -2583,3 +2583,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Pothole paper test (Windows, n=200, GM37-555): 30 mm escape 81.5 % / rolling 97.5 %; 45 mm escape 70 % / rolling 96 %; 60 mm escape 52.5 %. Rolling-only beats the scripted lift escape at 30 and 45 mm (check: the 45 s budget vs the slower lift sequence?). ppo_cpu (old Windows copy) ~1.5 %: rerun with the final policies after 04:45.
 - GPU RL upd2370: 0.97 (stuck 1.00, ditch 0.94). MuJoCo CPU eval upd840: 0.42 (best 0.50 saved).
 - Laptop 2: lane A now gm37_abl; physics check; status feed naming fixed.
+- 03:48 R10_zbase_rep (alone, RTF 0.60) ALL PASS -> zbase KEPT. Known-good stack for the 05:00 RL trial + exhibition = lift comp + zanchor + zbase + passage fix + v7 vegetation + shutdown fix + gapveg (installed 03:46:57, reconfig_core 97d961a9). Y2b v7g running (ends ~04:05); the test lead's final report ~04:20.
