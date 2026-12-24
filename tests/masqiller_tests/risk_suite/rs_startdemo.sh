@@ -60,5 +60,7 @@ TE=$(date +%s)
   echo "alive: $(for p in $(ours); do tr '\0' ' ' < /proc/$p/cmdline | awk '{for(i=1;i<=NF;i++) if($i ~ /\.py$|gz$|rviz2$/){n=$i; sub(/.*\//,"",n); printf "%s ", n; break}}'; done)"
 } >> $H/result.txt
 cleanup; sleep 2; LO=$(ours); echo "leftover after cleanup: $(echo $LO | wc -w)" >> $H/result.txt
+# stop-time red: tracebacks / non-zero exits that appeared during the SIGINT stop (shutdown-fix check)
+for f in $H/logs/*.log; do t=$(grep -c Traceback $f); dd=$(grep -cE 'process has died' $f); [ $((t+dd)) -gt 0 ] && echo "after stop $(basename $f): tracebacks $t, died $dd ($(grep -oE '\[[a-z_]+\.py-[0-9]+\]: process has died' $f | tr '\n' ' '))"; done >> $H/result.txt
 rm -rf $H/drv/logs/*.png $H/drv/__pycache__ $H/yw/yosemite_reconf.sdf
 echo "RESULT $TAG ready=$OK" >> $H/result.txt; cat $H/result.txt

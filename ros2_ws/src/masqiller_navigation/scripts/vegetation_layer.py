@@ -489,7 +489,11 @@ class VegetationLayer:
                 nch0 = pool(self.nc_hi[sl])
                 colveg = (nch0 >= P['veg_col_hits']) & (pool(self.nv_hi[sl]) >= P['veg_col_conf'] * nch0)
                 colveg &= ~((self.nc_hi[sl] >= P['veg_col_hits']) & (self.nv_hi[sl] < P['veg_col_min'] * self.nc_hi[sl]))
-                body = surf & up
+                # a body top is a surface with nothing seen below it inside the cell (box / rock / log top: the lowest hit
+                # is the top itself); a tuft crown hit again and again at the same height (the 360 deg lidar from a
+                # standing robot: f_top 0.87) still has blade hits down the column (spread) or rays that passed through
+                # it below its top (its zlo crept up to the crown when only the crown is seen) -> no body (Y2b v3)
+                body = surf & up & ~spread & ~passed
                 body &= _box_sum(body, 5) >= P['veg_col_body_min']
                 bg = int(P['veg_col_body_grow'])
                 near_body = _box_sum(body, 2 * bg + 1) > 0 if bg > 0 else body

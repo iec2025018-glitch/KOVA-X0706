@@ -1,0 +1,28 @@
+compare R1_live_lean (rtf 0.379) vs R3_live_lean_rep (rtf 0.484): DIFFER
+  ok  arrival x>=3 m (sim s): 6.8 | 4.0 
+  XX  arrival x>=6 m (sim s): 15.3 | 8.6 
+  XX  arrival x>=9 m (sim s): 21.7 | 18.5 
+  ok  arrival x>=12 m (sim s): 29.9 | 27.5 
+  ok  arrival x>=15 m (sim s): 44.5 | 41.9 
+  ok  arrival x>=18 m (sim s): 55.4 | 55.9 
+  ok  arrival x>=21 m (sim s): 67.0 | 69.6 
+  XX  arrival x>=24 m (sim s): 71.1 | 79.6 
+  XX  profile RMS diff width_mm over 24.2 m: 0 | 49.9 tol 25
+  XX  profile RMS diff lift_mean_mm over 24.2 m: 0 | 17.0 tol 10
+  ok  profile RMS diff lean_mm over 24.2 m: 0 | 11.5 tol 15
+  ok  zone passage1 reached/ok: (True, True) | (True, True) 
+  ok  zone passage1 width_min mm: 250.0 | 250.0 
+  ok  zone passage1 lift max mm: 44.0 | 43.5 
+  ok  zone passage2 reached/ok: (True, True) | (True, True) 
+  ok  zone passage2 width_min mm: 250.0 | 249.0 
+  ok  zone passage2 lift max mm: 56.0 | 66.2 
+  ok  zone rocks reached/ok: (True, True) | (True, True) 
+  ok  zone rocks width_min mm: 476.0 | 476.0 
+  ok  zone rocks lift max mm: 60.2 | 58.2 
+  ok  zone slope reached/ok: (True, True) | (True, True) 
+  ok  zone slope width_min mm: 474.0 | 474.0 
+  ok  zone slope lift max mm: 43.0 | 50.5 
+  XX  x at common end 344 sim s: 15.89 | 0.31 
+  XX  legs: 2 | 4 
+  ok  BT stop episodes >= 2 s: [] | [] 
+  XX  stall count: 1 | 0 
