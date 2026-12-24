@@ -1,0 +1,513 @@
+[1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="masqiller"]/link[@name="base_footprint"]/sensor[@name="d435i"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="masqiller"]/link[@name="base_footprint"]/sensor[@name="d435i_color"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="masqiller"]/link[@name="base_footprint"]/sensor[@name="imu"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[1;33mWarning [Utils.cc:132][0m [/sdf/model[@name="masqiller"]/link[@name="base_footprint"]/sensor[@name="lidar_l2"]/gz_frame_id:<urdf-string>:L0]: XML Element[gz_frame_id], child of element[sensor], not defined in SDF. Copying[gz_frame_id] as children of [sensor].
+[INFO] [1798156494.814655218] [gz_ros_control]: Loading controller_manager
+[INFO] [1798156494.846140462] [controller_manager]: Using ROS clock for triggering controller manager cycles.
+[WARN] [1798156494.846207510] [controller_manager]: The resource manager is not yet initialized, will wait for the robot description to initialize it..
+[INFO] [1798156494.860989805] [controller_manager]: Subscribing to '/robot_description' topic for robot description.
+[WARN] [1798156494.861132451] [gz_ros_control]: Waiting RM to load and initialize hardware...
+[INFO] [1798156494.871621200] [controller_manager]: Received robot description from topic.
+[INFO] [1798156494.871805137] [controller_manager]: Enforcing command limits is enabled...
+[INFO] [1798156494.877743794] [gz_ros_control]: Using JointLimiter for joint 'right_width_stage6_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.06, 0.054]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.877809752] [gz_ros_control]: Creating JointSaturationLimiter for joint 'right_width_stage6_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877845119] [gz_ros_control]: Using JointLimiter for joint 'right_width_stage2_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.06, 0.054]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.877850262] [gz_ros_control]: Creating JointSaturationLimiter for joint 'right_width_stage2_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877857081] [gz_ros_control]: Using JointLimiter for joint 'right_width_stage1_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.03, 0.027]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.877861446] [gz_ros_control]: Creating JointSaturationLimiter for joint 'right_width_stage1_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877868250] [gz_ros_control]: Using JointLimiter for joint 'left_width_stage5_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.03, 0.027]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.877874743] [gz_ros_control]: Creating JointSaturationLimiter for joint 'left_width_stage5_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877881300] [gz_ros_control]: Using JointLimiter for joint 'left_width_stage3_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.09, 0.081]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.877897413] [gz_ros_control]: Creating JointSaturationLimiter for joint 'left_width_stage3_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877904034] [gz_ros_control]: Using JointLimiter for joint 'rear_left_suspension_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.025, 0.0095]
+  has velocity limits: true [1]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [500]
+  angle wraparound: false'
+[INFO] [1798156494.877907973] [gz_ros_control]: Creating JointSaturationLimiter for joint 'rear_left_suspension_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877914841] [gz_ros_control]: Using JointLimiter for joint 'front_left_suspension_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.025, 0.0095]
+  has velocity limits: true [1]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [500]
+  angle wraparound: false'
+[INFO] [1798156494.877931703] [gz_ros_control]: Creating JointSaturationLimiter for joint 'front_left_suspension_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877938807] [gz_ros_control]: Using JointLimiter for joint 'left_width_stage2_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.06, 0.054]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.877942859] [gz_ros_control]: Creating JointSaturationLimiter for joint 'left_width_stage2_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877949524] [gz_ros_control]: Using JointLimiter for joint 'rear_right_wheel_joint' in hardware 'MasqillerGazebo' : '  has position limits: false [nan, nan]
+  has velocity limits: true [20]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [1.5]
+  angle wraparound: true'
+[INFO] [1798156494.877954014] [gz_ros_control]: Creating JointSaturationLimiter for joint 'rear_right_wheel_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877960415] [gz_ros_control]: Using JointLimiter for joint 'left_width_stage6_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.06, 0.054]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.877967475] [gz_ros_control]: Creating JointSaturationLimiter for joint 'left_width_stage6_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877973793] [gz_ros_control]: Using JointLimiter for joint 'rear_right_suspension_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.025, 0.0095]
+  has velocity limits: true [1]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [500]
+  angle wraparound: false'
+[INFO] [1798156494.877979224] [gz_ros_control]: Creating JointSaturationLimiter for joint 'rear_right_suspension_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877985842] [gz_ros_control]: Using JointLimiter for joint 'width_left_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.12, 0.108]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.877990643] [gz_ros_control]: Creating JointSaturationLimiter for joint 'width_left_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.877997536] [gz_ros_control]: Using JointLimiter for joint 'front_right_steer_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-1.5708, 1.5708]
+  has velocity limits: true [3]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [1.2]
+  angle wraparound: false'
+[INFO] [1798156494.878003485] [gz_ros_control]: Creating JointSaturationLimiter for joint 'front_right_steer_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878010406] [gz_ros_control]: Using JointLimiter for joint 'width_right_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.12, 0.108]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.878014523] [gz_ros_control]: Creating JointSaturationLimiter for joint 'width_right_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878018532] [gz_ros_control]: Joint limits are disabled for joint 'front_left_lift_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878026923] [gz_ros_control]: Using JointLimiter for joint 'left_width_stage1_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.03, 0.027]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.878031401] [gz_ros_control]: Creating JointSaturationLimiter for joint 'left_width_stage1_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878039712] [gz_ros_control]: Using JointLimiter for joint 'front_left_steer_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-1.5708, 1.5708]
+  has velocity limits: true [3]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [1.2]
+  angle wraparound: false'
+[INFO] [1798156494.878043693] [gz_ros_control]: Creating JointSaturationLimiter for joint 'front_left_steer_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878050432] [gz_ros_control]: Using JointLimiter for joint 'right_width_stage3_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.09, 0.081]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.878054308] [gz_ros_control]: Creating JointSaturationLimiter for joint 'right_width_stage3_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878061014] [gz_ros_control]: Using JointLimiter for joint 'front_right_suspension_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.025, 0.0095]
+  has velocity limits: true [1]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [500]
+  angle wraparound: false'
+[INFO] [1798156494.878067070] [gz_ros_control]: Creating JointSaturationLimiter for joint 'front_right_suspension_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878073204] [gz_ros_control]: Using JointLimiter for joint 'front_left_wheel_joint' in hardware 'MasqillerGazebo' : '  has position limits: false [nan, nan]
+  has velocity limits: true [20]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [1.5]
+  angle wraparound: true'
+[INFO] [1798156494.878077342] [gz_ros_control]: Creating JointSaturationLimiter for joint 'front_left_wheel_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878083769] [gz_ros_control]: Using JointLimiter for joint 'front_right_wheel_joint' in hardware 'MasqillerGazebo' : '  has position limits: false [nan, nan]
+  has velocity limits: true [20]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [1.5]
+  angle wraparound: true'
+[INFO] [1798156494.878089491] [gz_ros_control]: Creating JointSaturationLimiter for joint 'front_right_wheel_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878096022] [gz_ros_control]: Using JointLimiter for joint 'rear_right_steer_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-1.5708, 1.5708]
+  has velocity limits: true [3]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [1.2]
+  angle wraparound: false'
+[INFO] [1798156494.878101298] [gz_ros_control]: Creating JointSaturationLimiter for joint 'rear_right_steer_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878107891] [gz_ros_control]: Using JointLimiter for joint 'right_width_stage5_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-0.03, 0.027]
+  has velocity limits: true [0.05]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [300]
+  angle wraparound: false'
+[INFO] [1798156494.878114599] [gz_ros_control]: Creating JointSaturationLimiter for joint 'right_width_stage5_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878118533] [gz_ros_control]: Joint limits are disabled for joint 'front_right_lift_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878122097] [gz_ros_control]: Joint limits are disabled for joint 'rear_left_lift_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878127459] [gz_ros_control]: Using JointLimiter for joint 'rear_left_steer_joint' in hardware 'MasqillerGazebo' : '  has position limits: true [-1.5708, 1.5708]
+  has velocity limits: true [3]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [1.2]
+  angle wraparound: false'
+[INFO] [1798156494.878131635] [gz_ros_control]: Creating JointSaturationLimiter for joint 'rear_left_steer_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878137591] [gz_ros_control]: Using JointLimiter for joint 'rear_left_wheel_joint' in hardware 'MasqillerGazebo' : '  has position limits: false [nan, nan]
+  has velocity limits: true [20]
+  has acceleration limits: false [nan]
+  has deceleration limits: false [nan]
+  has jerk limits: false [nan]
+  has effort limits: true [1.5]
+  angle wraparound: true'
+[INFO] [1798156494.878141938] [gz_ros_control]: Creating JointSaturationLimiter for joint 'rear_left_wheel_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.878145628] [gz_ros_control]: Joint limits are disabled for joint 'rear_right_lift_joint' in hardware 'MasqillerGazebo'
+[INFO] [1798156494.884629837] [gz_ros_control]: The position_proportional_gain has been set to: 0.1
+[INFO] [1798156494.884749141] [gz_ros_control]: Loading joint: width_left_joint
+[INFO] [1798156494.884757840] [gz_ros_control]: 	State:
+[INFO] [1798156494.884764024] [gz_ros_control]: 		 position
+[INFO] [1798156494.884778659] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.884788358] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.884791948] [gz_ros_control]: 	Command:
+[INFO] [1798156494.884795228] [gz_ros_control]: 		 position
+[INFO] [1798156494.884818369] [gz_ros_control]: Loading joint: width_right_joint
+[INFO] [1798156494.884822181] [gz_ros_control]: 	State:
+[INFO] [1798156494.884825812] [gz_ros_control]: 		 position
+[INFO] [1798156494.884828649] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.884832241] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.884834920] [gz_ros_control]: 	Command:
+[INFO] [1798156494.884842735] [gz_ros_control]: 		 position
+[INFO] [1798156494.884857772] [gz_ros_control]: Loading joint: front_left_lift_joint
+[INFO] [1798156494.884861149] [gz_ros_control]: 	State:
+[INFO] [1798156494.884864080] [gz_ros_control]: 		 position
+[INFO] [1798156494.884866488] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.884869558] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.884872514] [gz_ros_control]: 		 effort
+[INFO] [1798156494.884882218] [gz_ros_control]: 	Command:
+[INFO] [1798156494.884884990] [gz_ros_control]: 		 position
+[INFO] [1798156494.884898466] [gz_ros_control]: Loading joint: front_left_steer_joint
+[INFO] [1798156494.884901876] [gz_ros_control]: 	State:
+[INFO] [1798156494.884904449] [gz_ros_control]: 		 position
+[INFO] [1798156494.884906892] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.884910212] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.884912995] [gz_ros_control]: 		 effort
+[INFO] [1798156494.884915774] [gz_ros_control]: 	Command:
+[INFO] [1798156494.884918349] [gz_ros_control]: 		 position
+[INFO] [1798156494.884931183] [gz_ros_control]: Loading joint: front_left_wheel_joint
+[INFO] [1798156494.884934387] [gz_ros_control]: 	State:
+[INFO] [1798156494.884936965] [gz_ros_control]: 		 position
+[INFO] [1798156494.884939574] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.884942247] [gz_ros_control]: 		 effort
+[INFO] [1798156494.884944843] [gz_ros_control]: 	Command:
+[INFO] [1798156494.884947799] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.884968988] [gz_ros_control]: Loading joint: front_right_lift_joint
+[INFO] [1798156494.884972165] [gz_ros_control]: 	State:
+[INFO] [1798156494.884974922] [gz_ros_control]: 		 position
+[INFO] [1798156494.884977722] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.884981143] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.884983886] [gz_ros_control]: 		 effort
+[INFO] [1798156494.884987593] [gz_ros_control]: 	Command:
+[INFO] [1798156494.884990582] [gz_ros_control]: 		 position
+[INFO] [1798156494.885005220] [gz_ros_control]: Loading joint: front_right_steer_joint
+[INFO] [1798156494.885009033] [gz_ros_control]: 	State:
+[INFO] [1798156494.885014874] [gz_ros_control]: 		 position
+[INFO] [1798156494.885018733] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.885021917] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885025957] [gz_ros_control]: 		 effort
+[INFO] [1798156494.885028802] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885031217] [gz_ros_control]: 		 position
+[INFO] [1798156494.885044069] [gz_ros_control]: Loading joint: front_right_wheel_joint
+[INFO] [1798156494.885047193] [gz_ros_control]: 	State:
+[INFO] [1798156494.885049819] [gz_ros_control]: 		 position
+[INFO] [1798156494.885052528] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885055399] [gz_ros_control]: 		 effort
+[INFO] [1798156494.885057939] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885060447] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885072483] [gz_ros_control]: Loading joint: rear_left_lift_joint
+[INFO] [1798156494.885075472] [gz_ros_control]: 	State:
+[INFO] [1798156494.885078084] [gz_ros_control]: 		 position
+[INFO] [1798156494.885080460] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.885083543] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885086242] [gz_ros_control]: 		 effort
+[INFO] [1798156494.885089114] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885091547] [gz_ros_control]: 		 position
+[INFO] [1798156494.885106003] [gz_ros_control]: Loading joint: rear_left_steer_joint
+[INFO] [1798156494.885108951] [gz_ros_control]: 	State:
+[INFO] [1798156494.885111646] [gz_ros_control]: 		 position
+[INFO] [1798156494.885114047] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.885117878] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885120782] [gz_ros_control]: 		 effort
+[INFO] [1798156494.885123413] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885125824] [gz_ros_control]: 		 position
+[INFO] [1798156494.885137089] [gz_ros_control]: Loading joint: rear_left_wheel_joint
+[INFO] [1798156494.885140029] [gz_ros_control]: 	State:
+[INFO] [1798156494.885142791] [gz_ros_control]: 		 position
+[INFO] [1798156494.885145510] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885148218] [gz_ros_control]: 		 effort
+[INFO] [1798156494.885150861] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885153502] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885165091] [gz_ros_control]: Loading joint: rear_right_lift_joint
+[INFO] [1798156494.885169411] [gz_ros_control]: 	State:
+[INFO] [1798156494.885172120] [gz_ros_control]: 		 position
+[INFO] [1798156494.885175989] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.885178930] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885181997] [gz_ros_control]: 		 effort
+[INFO] [1798156494.885184579] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885187088] [gz_ros_control]: 		 position
+[INFO] [1798156494.885200687] [gz_ros_control]: Loading joint: rear_right_steer_joint
+[INFO] [1798156494.885203708] [gz_ros_control]: 	State:
+[INFO] [1798156494.885206205] [gz_ros_control]: 		 position
+[INFO] [1798156494.885208509] [gz_ros_control]: 			 found initial value: 0.000000
+[INFO] [1798156494.885211632] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885214412] [gz_ros_control]: 		 effort
+[INFO] [1798156494.885217127] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885219701] [gz_ros_control]: 		 position
+[INFO] [1798156494.885232756] [gz_ros_control]: Loading joint: rear_right_wheel_joint
+[INFO] [1798156494.885237502] [gz_ros_control]: 	State:
+[INFO] [1798156494.885240304] [gz_ros_control]: 		 position
+[INFO] [1798156494.885243009] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885245624] [gz_ros_control]: 		 effort
+[INFO] [1798156494.885248153] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885250662] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885262475] [gz_ros_control]: Loading joint: front_left_suspension_joint
+[INFO] [1798156494.885265531] [gz_ros_control]: 	State:
+[INFO] [1798156494.885268078] [gz_ros_control]: 		 position
+[INFO] [1798156494.885270700] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885273466] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885284264] [gz_ros_control]: Loading joint: front_right_suspension_joint
+[INFO] [1798156494.885287373] [gz_ros_control]: 	State:
+[INFO] [1798156494.885289945] [gz_ros_control]: 		 position
+[INFO] [1798156494.885292822] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885295428] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885309708] [gz_ros_control]: Loading joint: rear_left_suspension_joint
+[INFO] [1798156494.885312994] [gz_ros_control]: 	State:
+[INFO] [1798156494.885315554] [gz_ros_control]: 		 position
+[INFO] [1798156494.885318406] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885321129] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885332176] [gz_ros_control]: Loading joint: rear_right_suspension_joint
+[INFO] [1798156494.885339765] [gz_ros_control]: 	State:
+[INFO] [1798156494.885342361] [gz_ros_control]: 		 position
+[INFO] [1798156494.885344984] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885347498] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885359130] [gz_ros_control]: Loading joint: left_width_stage1_joint
+[INFO] [1798156494.885364399] [gz_ros_control]: 	State:
+[INFO] [1798156494.885367160] [gz_ros_control]: 		 position
+[INFO] [1798156494.885370295] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885372874] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885375767] [gz_ros_control]: 		 position
+[INFO] [1798156494.885386453] [gz_ros_control]: Loading joint: left_width_stage2_joint
+[INFO] [1798156494.885389574] [gz_ros_control]: 	State:
+[INFO] [1798156494.885392708] [gz_ros_control]: 		 position
+[INFO] [1798156494.885395609] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885398513] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885401031] [gz_ros_control]: 		 position
+[INFO] [1798156494.885412149] [gz_ros_control]: Loading joint: left_width_stage3_joint
+[INFO] [1798156494.885415272] [gz_ros_control]: 	State:
+[INFO] [1798156494.885417884] [gz_ros_control]: 		 position
+[INFO] [1798156494.885420528] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885423209] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885428156] [gz_ros_control]: 		 position
+[INFO] [1798156494.885438930] [gz_ros_control]: Loading joint: left_width_stage5_joint
+[INFO] [1798156494.885441956] [gz_ros_control]: 	State:
+[INFO] [1798156494.885444866] [gz_ros_control]: 		 position
+[INFO] [1798156494.885447639] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885451851] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885454378] [gz_ros_control]: 		 position
+[INFO] [1798156494.885464644] [gz_ros_control]: Loading joint: left_width_stage6_joint
+[INFO] [1798156494.885467977] [gz_ros_control]: 	State:
+[INFO] [1798156494.885470600] [gz_ros_control]: 		 position
+[INFO] [1798156494.885473213] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885475822] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885478284] [gz_ros_control]: 		 position
+[INFO] [1798156494.885489026] [gz_ros_control]: Loading joint: right_width_stage1_joint
+[INFO] [1798156494.885492375] [gz_ros_control]: 	State:
+[INFO] [1798156494.885494868] [gz_ros_control]: 		 position
+[INFO] [1798156494.885497383] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885499999] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885502485] [gz_ros_control]: 		 position
+[INFO] [1798156494.885512628] [gz_ros_control]: Loading joint: right_width_stage2_joint
+[INFO] [1798156494.885515768] [gz_ros_control]: 	State:
+[INFO] [1798156494.885520850] [gz_ros_control]: 		 position
+[INFO] [1798156494.885523527] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885526171] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885528691] [gz_ros_control]: 		 position
+[INFO] [1798156494.885540994] [gz_ros_control]: Loading joint: right_width_stage3_joint
+[INFO] [1798156494.885544084] [gz_ros_control]: 	State:
+[INFO] [1798156494.885546697] [gz_ros_control]: 		 position
+[INFO] [1798156494.885549289] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885551995] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885556601] [gz_ros_control]: 		 position
+[INFO] [1798156494.885569478] [gz_ros_control]: Loading joint: right_width_stage5_joint
+[INFO] [1798156494.885572360] [gz_ros_control]: 	State:
+[INFO] [1798156494.885575014] [gz_ros_control]: 		 position
+[INFO] [1798156494.885577858] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885580727] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885583257] [gz_ros_control]: 		 position
+[INFO] [1798156494.885593809] [gz_ros_control]: Loading joint: right_width_stage6_joint
+[INFO] [1798156494.885596745] [gz_ros_control]: 	State:
+[INFO] [1798156494.885599394] [gz_ros_control]: 		 position
+[INFO] [1798156494.885602088] [gz_ros_control]: 		 velocity
+[INFO] [1798156494.885604674] [gz_ros_control]: 	Command:
+[INFO] [1798156494.885607031] [gz_ros_control]: 		 position
+[INFO] [1798156494.885721277] [gz_ros_control]: Loading sensor: imu
+[INFO] [1798156494.885728931] [gz_ros_control]: 	State:
+[WARN] [1798156494.885733672] [gz_ros_control]: IMU sensor 'imu' not found in hardware_info, skipping.
+[INFO] [1798156494.886126306] [gz_ros_control]: Initialize hardware 'MasqillerGazebo' 
+[INFO] [1798156494.894594085] [gz_ros_control]: Successful initialization of hardware 'MasqillerGazebo'
+[INFO] [1798156494.894953313] [controller_manager]: Activating component 'MasqillerGazebo'.
+[INFO] [1798156494.894980395] [resource_manager]: 'configure' hardware 'MasqillerGazebo' 
+[INFO] [1798156494.894987121] [gz_ros_control]: System Successfully configured!
+[INFO] [1798156494.894992720] [resource_manager]: Successful 'configure' of hardware 'MasqillerGazebo'
+[INFO] [1798156494.895009840] [resource_manager]: 'activate' hardware 'MasqillerGazebo' 
+[INFO] [1798156494.895027271] [resource_manager]: Successful 'activate' of hardware 'MasqillerGazebo'
+[WARN] [1798156494.895099773] [controller_manager]: Component 'MasqillerGazebo' does not have read or write statistics initialized, skipping registration.
+[INFO] [1798156494.895111344] [controller_manager]: Resource Manager has been successfully initialized. Starting Controller Manager services...
+[INFO] [1798156495.062208792] [controller_manager]: Loading controller : 'joint_state_broadcaster' of type 'joint_state_broadcaster/JointStateBroadcaster'
+[INFO] [1798156495.062278943] [controller_manager]: Loading controller 'joint_state_broadcaster'
+[INFO] [1798156495.070002351] [controller_manager]: Controller 'joint_state_broadcaster' node arguments: '--ros-args --param use_sim_time:=true'
+[INFO] [1798156495.082856419] [controller_manager]: Configuring controller: 'joint_state_broadcaster'
+[INFO] [1798156495.083118713] [joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. Will try to publish all available state interfaces of the URDF joints.
+[INFO] [1798156495.092515781] [controller_manager]: Activating controllers: [ joint_state_broadcaster ]
+[WARN] [1798156496.910829272] [gz_ros_control]:  Desired controller update period (0.01 s) is slower than the gazebo simulation period (0.001 s).
+[WARN] [1798156496.913154045] [controller_manager]: No clock received, using time argument instead! Check your node's clock configuration (use_sim_time parameter) and if a valid clock source is available
+[INFO] [1798156496.913318856] [controller_manager]: Requested controller switch from non-realtime loop
+[INFO] [1798156496.913537449] [controller_manager]: Successfully switched controllers!
+[INFO] [1798156501.607021018] [controller_manager]: Loading controller : 'follower_controller' of type 'forward_command_controller/ForwardCommandController'
+[INFO] [1798156501.607112248] [controller_manager]: Loading controller 'follower_controller'
+[INFO] [1798156501.615211600] [controller_manager]: Controller 'follower_controller' node arguments: '--ros-args --params-file /home/asus_kash/.ros/masqiller_sim/rs_final_G1_soc30/controllers.yaml --param use_sim_time:=true'
+[INFO] [1798156501.641819396] [controller_manager]: Configuring controller: 'follower_controller'
+[INFO] [1798156501.643571986] [follower_controller]: configure successful
+[WARN] [1798156501.650259136] [follower_controller]: Can't accept new commands. Controller is not active.
+[INFO] [1798156501.652932028] [controller_manager]: Activating controllers: [ follower_controller ]
+[INFO] [1798156501.661532140] [controller_manager]: Requested controller switch from non-realtime loop
+[INFO] [1798156501.661745556] [follower_controller]: activate successful
+[INFO] [1798156501.661794123] [controller_manager]: Successfully switched controllers!
+[INFO] [1798156502.095787480] [controller_manager]: Loading controller : 'lift_controller' of type 'forward_command_controller/ForwardCommandController'
+[INFO] [1798156502.095922563] [controller_manager]: Loading controller 'lift_controller'
+[INFO] [1798156502.096069605] [controller_manager]: Controller 'lift_controller' node arguments: '--ros-args --params-file /home/asus_kash/.ros/masqiller_sim/rs_final_G1_soc30/controllers.yaml --param use_sim_time:=true --ros-args -r /lift_controller/commands:=/lift_controller/slewed'
+[INFO] [1798156502.133906939] [controller_manager]: Configuring controller: 'lift_controller'
+[INFO] [1798156502.135248119] [lift_controller]: configure successful
+[INFO] [1798156502.145843222] [controller_manager]: Activating controllers: [ lift_controller ]
+[INFO] [1798156502.154649635] [controller_manager]: Requested controller switch from non-realtime loop
+[INFO] [1798156502.154848067] [lift_controller]: activate successful
+[INFO] [1798156502.154904348] [controller_manager]: Successfully switched controllers!
+[INFO] [1798156504.586641615] [controller_manager]: Loading controller : 'steering_controller' of type 'forward_command_controller/ForwardCommandController'
+[INFO] [1798156504.586737045] [controller_manager]: Loading controller 'steering_controller'
+[INFO] [1798156504.586928626] [controller_manager]: Controller 'steering_controller' node arguments: '--ros-args --params-file /home/asus_kash/.ros/masqiller_sim/rs_final_G1_soc30/controllers.yaml --param use_sim_time:=true'
+[INFO] [1798156504.621668907] [controller_manager]: Configuring controller: 'steering_controller'
+[INFO] [1798156504.623147350] [steering_controller]: configure successful
+[WARN] [1798156504.626012235] [steering_controller]: Can't accept new commands. Controller is not active.
+[INFO] [1798156504.631304395] [controller_manager]: Activating controllers: [ steering_controller ]
+[INFO] [1798156504.641320709] [controller_manager]: Requested controller switch from non-realtime loop
+[INFO] [1798156504.641612491] [steering_controller]: activate successful
+[INFO] [1798156504.641707235] [controller_manager]: Successfully switched controllers!
+[INFO] [1798156505.070643540] [controller_manager]: Loading controller : 'width_controller' of type 'forward_command_controller/ForwardCommandController'
+[INFO] [1798156505.070753906] [controller_manager]: Loading controller 'width_controller'
+[INFO] [1798156505.071073637] [controller_manager]: Controller 'width_controller' node arguments: '--ros-args --params-file /home/asus_kash/.ros/masqiller_sim/rs_final_G1_soc30/controllers.yaml --param use_sim_time:=true'
+[INFO] [1798156505.100469934] [controller_manager]: Configuring controller: 'width_controller'
+[INFO] [1798156505.102263461] [width_controller]: configure successful
+[INFO] [1798156505.109980911] [controller_manager]: Activating controllers: [ width_controller ]
+[INFO] [1798156505.117118423] [controller_manager]: Requested controller switch from non-realtime loop
+[INFO] [1798156505.117316813] [width_controller]: activate successful
+[INFO] [1798156505.117360578] [controller_manager]: Successfully switched controllers!
+[INFO] [1798156505.564326290] [controller_manager]: Loading controller : 'wheel_controller' of type 'forward_command_controller/ForwardCommandController'
+[INFO] [1798156505.593382209] [controller_manager]: Loading controller 'wheel_controller'
+[INFO] [1798156505.593576075] [controller_manager]: Controller 'wheel_controller' node arguments: '--ros-args --params-file /home/asus_kash/.ros/masqiller_sim/rs_final_G1_soc30/controllers.yaml --param use_sim_time:=true --ros-args -r /wheel_controller/commands:=/wheel_controller/motor'
+[INFO] [1798156505.627205351] [controller_manager]: Configuring controller: 'wheel_controller'
+[INFO] [1798156505.628727140] [wheel_controller]: configure successful
+[INFO] [1798156505.634892103] [controller_manager]: Activating controllers: [ wheel_controller ]
+[INFO] [1798156505.641916260] [controller_manager]: Requested controller switch from non-realtime loop
+[INFO] [1798156505.642073736] [wheel_controller]: activate successful
+[INFO] [1798156505.642111018] [controller_manager]: Successfully switched controllers!
+[ERROR] [1798156512.618791412] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: -0.000013, velocity: 0.000005, effort: -0.050560], command: [Joint: 'front_left_steer_joint', position: -0.054012], limited: [Joint: 'front_left_steer_joint', position: -0.030012]) with desired period : 0.010000 sec.
+[ERROR] [1798156513.628970717] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.031069, velocity: -0.044788], command: [Joint: 'width_left_joint', position: -0.036000], limited: [Joint: 'width_left_joint', position: -0.035600]) with desired period : 0.010000 sec.
+[ERROR] [1798156516.672891562] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: -0.000099, velocity: 0.000321, effort: -0.016559], command: [Joint: 'front_left_steer_joint', position: -0.054070], limited: [Joint: 'front_left_steer_joint', position: -0.030070]) with desired period : 0.010000 sec.
+[ERROR] [1798156518.038481982] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: -0.004020, velocity: 0.019454, effort: -0.448727], command: [Joint: 'front_left_steer_joint', position: -0.056269], limited: [Joint: 'front_left_steer_joint', position: -0.032269]) with desired period : 0.010000 sec.
+[ERROR] [1798156521.291160070] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: 0.000063, velocity: 0.000265, effort: 0.033600], command: [Joint: 'front_left_steer_joint', position: 0.054087], limited: [Joint: 'front_left_steer_joint', position: 0.030087]) with desired period : 0.010000 sec.
+[ERROR] [1798156522.299120528] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.084624, velocity: 0.044714], command: [Joint: 'width_left_joint', position: -0.079700], limited: [Joint: 'width_left_joint', position: -0.080100]) with desired period : 0.010000 sec.
+[ERROR] [1798156523.324010330] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.049526, velocity: 0.044737], command: [Joint: 'width_left_joint', position: -0.044600], limited: [Joint: 'width_left_joint', position: -0.045000]) with desired period : 0.010000 sec.
+[ERROR] [1798156524.324739425] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.015326, velocity: 0.044737], command: [Joint: 'width_left_joint', position: -0.010400], limited: [Joint: 'width_left_joint', position: -0.010800]) with desired period : 0.010000 sec.
+[ERROR] [1798156535.956254404] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: 0.000001, velocity: -0.000003, effort: -0.111493], command: [Joint: 'front_left_steer_joint', position: 0.054001], limited: [Joint: 'front_left_steer_joint', position: 0.030001]) with desired period : 0.010000 sec.
+[ERROR] [1798156536.959992530] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.028376, velocity: 0.044714], command: [Joint: 'width_left_joint', position: 0.033300], limited: [Joint: 'width_left_joint', position: 0.032900]) with desired period : 0.010000 sec.
+[ERROR] [1798156537.967476354] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.060774, velocity: 0.044737], command: [Joint: 'width_left_joint', position: 0.065700], limited: [Joint: 'width_left_joint', position: 0.065300]) with desired period : 0.010000 sec.
+[ERROR] [1798156538.988358678] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.094074, velocity: 0.044737], command: [Joint: 'width_left_joint', position: 0.099000], limited: [Joint: 'width_left_joint', position: 0.098600]) with desired period : 0.010000 sec.
+[ERROR] [1798156541.389112851] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: 0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156543.114964904] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'left_width_stage1_joint', (actual: [Joint: 'left_width_stage1_joint', position: 0.027000, velocity: 0.000000], command: [Joint: 'left_width_stage1_joint', position: 0.027000], limited: [Joint: 'left_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156544.116854643] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'left_width_stage1_joint', (actual: [Joint: 'left_width_stage1_joint', position: 0.027000, velocity: 0.000000], command: [Joint: 'left_width_stage1_joint', position: 0.027000], limited: [Joint: 'left_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156546.368210175] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: 0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156548.080262045] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: -0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156549.241574227] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: -0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156550.625592297] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: 0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156551.751971749] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: 0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156552.759094456] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: 0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156553.765273504] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: 0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156554.774418476] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: -0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156555.782912668] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'right_width_stage1_joint', (actual: [Joint: 'right_width_stage1_joint', position: 0.027000, velocity: -0.000000], command: [Joint: 'right_width_stage1_joint', position: 0.027000], limited: [Joint: 'right_width_stage1_joint', position: 0.027000]) with desired period : 0.010000 sec.
+[ERROR] [1798156568.243222805] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: -0.031227, velocity: 0.000617, effort: -0.002655], command: [Joint: 'front_left_steer_joint', position: -0.085172], limited: [Joint: 'front_left_steer_joint', position: -0.061172]) with desired period : 0.010000 sec.
+[ERROR] [1798156569.260958754] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.076925, velocity: -0.044725], command: [Joint: 'width_left_joint', position: 0.072000], limited: [Joint: 'width_left_joint', position: 0.072400]) with desired period : 0.010000 sec.
+[ERROR] [1798156570.293745215] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.044526, velocity: -0.044737], command: [Joint: 'width_left_joint', position: 0.039600], limited: [Joint: 'width_left_joint', position: 0.040000]) with desired period : 0.010000 sec.
+[ERROR] [1798156571.297081385] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.010326, velocity: -0.044737], command: [Joint: 'width_left_joint', position: 0.005400], limited: [Joint: 'width_left_joint', position: 0.005800]) with desired period : 0.010000 sec.
+[ERROR] [1798156572.324766989] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.022974, velocity: -0.044737], command: [Joint: 'width_left_joint', position: -0.027900], limited: [Joint: 'width_left_joint', position: -0.027500]) with desired period : 0.010000 sec.
+[ERROR] [1798156573.338475709] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.057174, velocity: -0.044737], command: [Joint: 'width_left_joint', position: -0.062100], limited: [Joint: 'width_left_joint', position: -0.061700]) with desired period : 0.010000 sec.
+[ERROR] [1798156574.354900536] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.089574, velocity: -0.044737], command: [Joint: 'width_left_joint', position: -0.094500], limited: [Joint: 'width_left_joint', position: -0.094100]) with desired period : 0.010000 sec.
+[ERROR] [1798156593.688645203] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: 0.000009, velocity: -0.000021, effort: -0.076300], command: [Joint: 'front_left_steer_joint', position: 0.054007], limited: [Joint: 'front_left_steer_joint', position: 0.030007]) with desired period : 0.010000 sec.
+[ERROR] [1798156594.690448879] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.083925, velocity: 0.044718], command: [Joint: 'width_left_joint', position: -0.079000], limited: [Joint: 'width_left_joint', position: -0.079400]) with desired period : 0.010000 sec.
+[ERROR] [1798156595.711281090] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.049726, velocity: 0.044737], command: [Joint: 'width_left_joint', position: -0.044800], limited: [Joint: 'width_left_joint', position: -0.045200]) with desired period : 0.010000 sec.
+[ERROR] [1798156596.724180583] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: 1.344700, velocity: 2.397583, effort: 0.567090], command: [Joint: 'front_left_steer_joint', position: 1.506482], limited: [Joint: 'front_left_steer_joint', position: 1.530482]) with desired period : 0.010000 sec.
+[ERROR] [1798156597.746154259] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.027284, velocity: -0.044624], command: [Joint: 'width_left_joint', position: -0.032200], limited: [Joint: 'width_left_joint', position: -0.031800]) with desired period : 0.010000 sec.
+[ERROR] [1798156598.751024566] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.061474, velocity: -0.044737], command: [Joint: 'width_left_joint', position: -0.066400], limited: [Joint: 'width_left_joint', position: -0.066000]) with desired period : 0.010000 sec.
+[ERROR] [1798156599.771384850] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.095176, velocity: -0.040263], command: [Joint: 'width_left_joint', position: -0.099700], limited: [Joint: 'width_left_joint', position: -0.099300]) with desired period : 0.010000 sec.
+[ERROR] [1798156609.949612259] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: -0.000193, velocity: -0.000002, effort: -0.101216], command: [Joint: 'front_left_steer_joint', position: -0.054193], limited: [Joint: 'front_left_steer_joint', position: -0.030193]) with desired period : 0.010000 sec.
+[ERROR] [1798156610.981564331] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.083125, velocity: 0.044722], command: [Joint: 'width_left_joint', position: -0.078200], limited: [Joint: 'width_left_joint', position: -0.078600]) with desired period : 0.010000 sec.
+[ERROR] [1798156611.994158571] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.052526, velocity: 0.044737], command: [Joint: 'width_left_joint', position: -0.047600], limited: [Joint: 'width_left_joint', position: -0.048000]) with desired period : 0.010000 sec.
+[ERROR] [1798156613.030284033] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: -0.018326, velocity: 0.044737], command: [Joint: 'width_left_joint', position: -0.013400], limited: [Joint: 'width_left_joint', position: -0.013800]) with desired period : 0.010000 sec.
+[ERROR] [1798156614.048884872] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.014974, velocity: 0.044737], command: [Joint: 'width_left_joint', position: 0.019900], limited: [Joint: 'width_left_joint', position: 0.019500]) with desired period : 0.010000 sec.
+[ERROR] [1798156615.072175030] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.049168, velocity: 0.044800], command: [Joint: 'width_left_joint', position: 0.054100], limited: [Joint: 'width_left_joint', position: 0.053700]) with desired period : 0.010000 sec.
+[ERROR] [1798156616.076021659] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.081853, velocity: 0.043860], command: [Joint: 'width_left_joint', position: 0.086500], limited: [Joint: 'width_left_joint', position: 0.086300]) with desired period : 0.010000 sec.
+[ERROR] [1798156651.487485653] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: 0.033384, velocity: 0.009781, effort: -0.381291], command: [Joint: 'front_left_steer_joint', position: 0.088208], limited: [Joint: 'front_left_steer_joint', position: 0.064208]) with desired period : 0.010000 sec.
+[ERROR] [1798156652.518462881] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.072925, velocity: -0.044725], command: [Joint: 'width_left_joint', position: 0.068000], limited: [Joint: 'width_left_joint', position: 0.068400]) with desired period : 0.010000 sec.
+[ERROR] [1798156653.541113609] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'width_left_joint', (actual: [Joint: 'width_left_joint', position: 0.037834, velocity: -0.044822], command: [Joint: 'width_left_joint', position: 0.032900], limited: [Joint: 'width_left_joint', position: 0.033300]) with desired period : 0.010000 sec.
+[ERROR] [1798156655.541441202] [gz_ros_control]: Command of at least one joint is out of limits (throttled log). Joint: 'front_left_steer_joint', (actual: [Joint: 'front_left_steer_joint', position: 0.028126, velocity: -0.001384, effort: 0.471372], command: [Joint: 'front_left_steer_joint', position: -0.025998], limited: [Joint: 'front_left_steer_joint', position: -0.001998]) with desired period : 0.010000 sec.

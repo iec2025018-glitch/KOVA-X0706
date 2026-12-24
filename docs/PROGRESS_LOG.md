@@ -2612,3 +2612,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Finished: CPU RL training (5.6 h budget) -> final eval running (final_eval_mt.py, 2 procs). Grass v9 (rear-camera colour, opt-in) staged + docs page 21. Change-reasons docs (22 pages) pushed.
 - Yosemite trials so far: rocks_base PASS x1, rocks_gpubest PASS (rocks needed no RL start), steps_base FAIL x2 (40 mm kerb, too_many_recoveries) = repeatable baseline failure. Policy runs from 04:47 use the fixed runner.
 - Running: GPU RL update 3060 held-out 0.960 (best 0.983); laptop 2 both WSL slots busy (load 21.9 on 8 vCPU, 4 jobs waiting), pothole 18 cells; test helper (faults/BMS/repeat/soak), MuJoCo video + Gazebo recorder helpers.
+
+## 05:14 25 Dec — status
+- CPU RL FINAL eval (n=200/task, seed 4242, mt_final_summary.json), PPO vs scripted: steps 0.75 vs 0.525 (better), ditch 0.065 vs 0.0, stuck 0.125 vs 0.65 (worse), slope 0.40 vs 0.45, side 0.61 vs 0.74 (worse). Slope/side tipped rates include the false-tip-at-start env bug (fix + re-measure running). Verdict: CPU policy only useful for kerb steps; GPU policy is the stuck/ditch policy.
+- GPU RL update 3450: held-out 0.960, new best 0.991.
+- Yosemite: rocks_gpu_final PASS, rocks_cpu_final PASS (no RL start needed on rocks). Recorded kerb runs (CPU, GPU, CPU repeat) running.
+- Done: MuJoCo RL videos (16 + 2 side-by-side, pushed), headless Gazebo recorder (REC=1, no measurable RTF cost).
+- Main laptop RAM tight (2 GB avail, swap 3.4 GB) with Yosemite + GPU RL + test helper; within the sim_gate reserve.

@@ -1,0 +1,31 @@
+[INFO] [1798153587.828978140] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[INFO] [1798153587.883778249] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[INFO] [1798153587.916996896] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[INFO] [1798153587.920060605] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[INFO] [1798153588.834219852] [elevation_mapper]: depth intrinsics 640x480 fx 337.2: 19200 rays per frame
+[WARN] [1798153589.022001863] [elevation_mapper]: tf: "odom" passed to lookupTransform argument target_frame does not exist. 
+[ros2run]: Received signal:  Interrupt
+Traceback (most recent call last):
+  File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 861, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 851, in main
+    rclpy.spin(n)
+    ~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 325, in spin
+    executor.spin_once()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1045, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1025, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 995, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 901, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException
+[ros2run]: Process exited with failure 1

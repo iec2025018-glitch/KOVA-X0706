@@ -138,3 +138,37 @@ kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.
 kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
 kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
 mission_bt rl_skills True | section steps
+./rl_yosemite_trial.sh: line 189: 464477 Segmentation fault         (core dumped) ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST setsid /usr/bin/python3 $RECD/sim_rec.py --world $(grep -o '<world name="[^"]*' $H/yw/$WF | head -1 | cut -d'"' -f2) --out $H/video.mp4 --tag "$TAG" --trace $TR --status $H/rec/status.txt > $H/rec/rec.log 2>&1 < /dev/null
+rl_yosemite_trial steps_cpu_final_rec: section steps, npz /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
+start 05:01:25 load 12.72 mem_avail 7248
+robot up after 771 s: 05:14:14 robot up: 6/6 controllers
+PASS=0  max u 31.254 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 5 ok 0 fail 5 | other extraction events 12 | driver watchdog fallbacks 5
+mission_failed: mission_failed: too_many_recoveries
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': 0.0018771157068416644}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.12198301261342237}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.13424982567061733}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.0}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.23411948998302815}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.24465433785712384}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'no_progress', 'params': {'axis_yaw': -0.28883180627413707}}
+world: lines 927, tracebacks 0, died 0
+spawn: lines 99, tracebacks 0, died 0
+stack: lines 403, tracebacks 0, died 0
+laps: lines 2, tracebacks 0, died 0
+rlrunner: lines 12, tracebacks 0, died 0
+video: 05:24:31 sim_rec: done {"out": "/home/asus_kash/swerve_metrics/masqiller_tests/rlbridge/runs/steps_cpu_final_rec/video.mp4", "tag": "steps_cpu_final_rec", "frames": 2560, "filled": 0, "dropped": 0, "size_mb": 19.82, "size": [960, 540], "fps": 10.0, "sim_s": 253.9, "wall_s": 595.4, "rtf_frames": 0.426, "rtf_stats_mean": 0.425, "status": "FAIL  max u 31.254 (pass at 31.8)  t_pass never  mission_fail
+rtf (lap lines): rtf 0.439  (sim 8.3 s / wall 18.9 s, u 24.60 -> 25.30, 2 lap lines)   whole run: rtf 0.422 (sim 259.3 s / wall 614.4 s)
+leftover after cleanup: 0
+RESULT steps_cpu_final_rec pass=0
+05:24:40 [rec] end rc=0 ./rl_yosemite_trial.sh /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz steps steps_cpu_final_rec
+05:24:40 [rec] start ./rl_yosemite_trial.sh /home/asus_kash/rl_runs/gpu/deploy_0445.npz steps steps_gpu_final_rec
+policy /home/asus_kash/rl_runs/gpu/deploy_0445.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
+kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.4: 41 / 40 mm
+kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
+kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
+mission_bt rl_skills True | section steps

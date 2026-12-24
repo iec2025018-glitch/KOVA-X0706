@@ -803,3 +803,6 @@ paper tests: 22 jobs on 2 processes, code d19e5d82db, policies {'ppo_cpu': '/hom
 05:07:54 pothole rolling  m555  30 mm: 196/200 success  CI (0.9497, 0.9922)
 05:08:59 pothole ppo_cpu  m555  30 mm: 1/200 success  CI (0.0009, 0.0278)
 05:12:00 pothole escape   m555  45 mm: 142/200 success  CI (0.6436, 0.7685)
+05:13:40 pothole ppo_gpu  m555  30 mm: 200/200 success  CI (0.9812, 1.0)
+Terminated                 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 nice -n 10 $PY paper_tests_mj.py --procs 2
+=== all done Fri Dec 25 05:13:42 AM IST 2026 ===
