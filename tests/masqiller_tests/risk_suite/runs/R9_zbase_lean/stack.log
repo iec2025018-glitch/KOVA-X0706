@@ -1,0 +1,48 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-25-03-17-24-321013-asus-tuf-264662
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [elevation_mapper.py-1]: process started with pid [264752]
+[INFO] [terrain_proprioception.py-2]: process started with pid [264753]
+[INFO] [reconfig_policy.py-3]: process started with pid [264765]
+[INFO] [corner_leveler.py-4]: process started with pid [264766]
+[INFO] [lift_arbiter.py-5]: process started with pid [264767]
+[INFO] [mission_bt.py-6]: process started with pid [264769]
+[elevation_mapper.py-1] [INFO] [1798148847.811457753] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[elevation_mapper.py-1] [INFO] [1798148847.940947425] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[elevation_mapper.py-1] [INFO] [1798148848.002964653] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[elevation_mapper.py-1] [INFO] [1798148848.005717218] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[elevation_mapper.py-1] [INFO] [1798148848.495476141] [elevation_mapper]: depth intrinsics 640x480 fx 337.2: 19200 rays per frame
+[elevation_mapper.py-1] [WARN] [1798148848.601177865] [elevation_mapper]: tf (/lidar/points): "odom" passed to lookupTransform argument target_frame does not exist. 
+[elevation_mapper.py-1] [WARN] [1798148848.855277968] [elevation_mapper]: tf: "odom" passed to lookupTransform argument target_frame does not exist. 
+[terrain_proprioception.py-2] [INFO] [1798148851.231263235] [terrain_proprioception]: terrain_proprioception: imu /imu/data, torque_source auto
+[mission_bt.py-6] [INFO] [1798148851.306436308] [mission_bt]: mission_bt: backend follow, 0 waypoints
+[mission_bt.py-6] [INFO] [1798148851.417332072] [mission_bt]: goal_reached: None
+[reconfig_policy.py-3] [INFO] [1798148851.822708671] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 67.84 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 14.96, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 67.84, "stall_tau_nm": 1.6847, "hold_deg": 90.0, "curve": {"0.00": 90.0, "0.10": 67.839, "0.20": 54.993, "0.30": 45.4, "0.40": 37.228, "0.50": 29.863, "0.60": 23.01, "0.70": 16.49}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 64.44}})
+[reconfig_policy.py-3] [INFO] [1798148852.445739267] [reconfig_policy]: reconfig_policy mode anticipatory, lookahead 3.2 m
+[reconfig_policy.py-3] [INFO] [1798148852.607885900] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 62.10 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 15.68, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 62.1, "stall_tau_nm": 1.6847, "hold_deg": 80.37, "curve": {"0.00": 80.373, "0.10": 62.1, "0.20": 51.409, "0.30": 42.802, "0.40": 35.262, "0.50": 28.37, "0.60": 21.901, "0.70": 15.715}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 59.39}})
+[reconfig_policy.py-3] [INFO] [1798148856.683894896] [reconfig_policy]: tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: 29.3 / 52.5 / 62.4 deg
+[mission_bt.py-6] [INFO] [1798148857.990715448] [mission_bt]: goal: {'n': 49}
+[terrain_proprioception.py-2] [INFO] [1798148870.590610363] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798148870.591219183] [terrain_proprioception]: front_right: OK -> SLIPPING
+[mission_bt.py-6] [INFO] [1798148871.174320628] [mission_bt]: path_blocked: {'clear_m': 0.033, 'seen': 1.0, 'along': 0.24, 'across': 0.342, 'travel_body': 0.001, 'ground_z': -0.004, 'passage_cells': 22, 'v_cap': 0.0}
+[terrain_proprioception.py-2] [INFO] [1798148874.234039857] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798148874.740202336] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798148875.762337125] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798148876.032426268] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798148876.313896621] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798148876.385056952] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798148877.388129154] [mission_bt]: path_blocked: {'clear_m': 0.04, 'seen': 1.0, 'along': 0.267, 'across': 0.283, 'travel_body': 0.109, 'ground_z': -0.004, 'passage_cells': 2, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798148881.590371310] [mission_bt]: path_blocked: {'clear_m': 0.042, 'seen': 1.0, 'along': 0.264, 'across': 0.286, 'travel_body': 0.095, 'ground_z': -0.004, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798148887.667430279] [mission_bt]: path_blocked: {'clear_m': 0.042, 'seen': 1.0, 'along': 0.264, 'across': 0.286, 'travel_body': 0.093, 'ground_z': -0.004, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798148889.747335273] [mission_bt]: path_blocked: {'clear_m': 0.042, 'seen': 1.0, 'along': 0.263, 'across': 0.285, 'travel_body': 0.09, 'ground_z': -0.004, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798148891.643538833] [mission_bt]: path_blocked: {'clear_m': 0.039, 'seen': 1.0, 'along': 0.261, 'across': 0.284, 'travel_body': 0.084, 'ground_z': -0.004, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798148898.040338898] [mission_bt]: path_blocked: {'clear_m': 0.041, 'seen': 1.0, 'along': 0.262, 'across': 0.284, 'travel_body': 0.085, 'ground_z': -0.004, 'passage_cells': 2, 'v_cap': 0.0}
+[terrain_proprioception.py-2] [INFO] [1798148903.429790415] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798148903.574251543] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798148904.639645285] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798148906.709002945] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798149073.177563238] [mission_bt]: goal_reached: None
+[mission_bt.py-6] [INFO] [1798149073.445079659] [mission_bt]: goal: {'n': 49}
+[terrain_proprioception.py-2] [INFO] [1798149075.156836191] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798149078.316617322] [terrain_proprioception]: front_right: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798149090.686177290] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798149092.433281242] [mission_bt]: attempt: ['ditch_wide']

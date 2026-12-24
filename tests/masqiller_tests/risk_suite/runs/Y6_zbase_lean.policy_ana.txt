@@ -1,0 +1,7 @@
+== ana_rev reverse 8.5-10.5
+leg 0: t 14-84 (70 s) x -0.00->24.25 | yaw -0.6..0.4 | recovery entries 0 failed 0 | width tgt changes 22 | window x 8.5-10.5: n 42 blind 0 lift tgt min 50.0 max 54.0 time 4 s | branches {'navigate': 698, 'goal': 2}
+leg 1: t 84-176 (92 s) x 24.27->0.36 | yaw -0.7..0.7 | recovery entries 0 failed 0 | width tgt changes 25 | window x 8.5-10.5: n 75 blind 0 lift tgt min 40.0 max 40.0 time 8 s | branches {'navigate': 893, 'impassable': 25, 'goal': 2}
+leg 2: t 176-176 (0 s) x 0.33->0.33 | yaw -0.3..-0.3 | recovery entries 0 failed 0 | width tgt changes 0 | window x 8.5-10.5: n 0 blind 0 lift tgt min None max None time 0 s | branches {'impassable': 1}
+== check_width_osc
+PASS runs/Y6_zbase_lean/reconf_trace.csv: max width-target reversals while stationary in 30 s = 0
+== out of limits: 0
