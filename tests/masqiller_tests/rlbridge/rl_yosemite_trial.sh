@@ -7,12 +7,13 @@
 #   * mission_bt with rl_skills:=true: RLSkill FIRST in the extraction fallback, HeadingGuard escape if it fails
 # Sections (lane u = metres along the yosemite_reconf lane; the demo lap driver sends the goals to u 24.6):
 #   rocks  start u START_U (6.5), granite rocks u 8.6..10.0 in the belly band; pass = u >= 11.0, no mission_failed
-#   steps  yosemite_reconf has NO steps/kerb section: the same rocks drive, every stuck class -> steps_cross
-#          (the rocks are the nearest step-like obstacle). A real steps test needs a kerb added to make_yosemite_reconf.
+#   steps  the opt-in kerb section (make_yosemite_reconf.py YR_STEPS=1 -> yosemite_reconf_steps.sdf; default world
+#          unchanged): kerbs rising 40 / 60 / 80 mm at u 25.6 / 27.8 / 30.0, 1.0 m tops, after the bank. Start u 24.6,
+#          lap goal u 32.6, every stuck class -> steps_cross; pass = u >= 31.8 (all three kerbs), no mission_failed
 # Isolation = risk_suite/rs_startdemo.sh recipe, done as checked string replacements on a copy of start_demo.sh:
 #   ROS_DOMAIN_ID $DOM (56) / GZ_PARTITION rlbridge_<tag>, logs + copies of demo_reconf / launch / yaml / world
 #   generator in runs/<tag>, stop_demo.sh NOT called (the user's demo is untouched), sim_gate.sh decides when to start.
-# Env: DOM=56  T_MAX=900 (wall s after the robot is up)  START_U=6.5  PASS_U=11.0  MEM_MIN=5000
+# Env: DOM=56  T_MAX=900 (wall s after the robot is up)  START_U=6.5|24.6  PASS_U=11.0|31.8  MEM_MIN=5000
 #      BASELINE=1  same drive with the scripted controller only (rl_skills false, no runner, no passthrough) = the
 #                  number the policy has to beat
 #      SHOW=1      Gazebo window + RViz + panels on the user's screen (default headless: GUI=0, no RViz/panels)
@@ -30,7 +31,9 @@ NPZ=$(realpath -e "$1" 2>/dev/null) || { [ "$BASELINE" = 1 ] && NPZ=none || { ec
 SEC=${2:-rocks}; TAG=${3:-${SEC}$([ "$BASELINE" = 1 ] && echo _base)_$(date +%m%d_%H%M)}
 case $SEC in rocks|steps) ;; *) echo "section must be rocks or steps"; exit 2;; esac
 DOM=${DOM:-56}; PART=rlbridge_$TAG; H=$RB/runs/$TAG
-START_U=${START_U:-6.5}; PASS_U=${PASS_U:-11.0}; T_MAX=${T_MAX:-900}
+if [ $SEC = steps ]; then START_U=${START_U:-24.6}; PASS_U=${PASS_U:-31.8}; END_U=32.6; WF=yosemite_reconf_steps.sdf
+else START_U=${START_U:-6.5}; PASS_U=${PASS_U:-11.0}; END_U=24.6; WF=yosemite_reconf.sdf; fi
+T_MAX=${T_MAX:-900}
 
 # ---- the policy must load and be an mt_modules actor (14 actions, 87/160 obs) before a sim is started
 if [ "$BASELINE" != 1 ]; then
@@ -48,7 +51,18 @@ fi
 rm -rf $H; mkdir -p $H/drv/logs $H/logs $H/yw
 cp -p $D/demo_reconf.py $D/demo_panel.py $D/explain_window.py $D/reconf_demo.launch.py $H/drv/
 cp -p $D/make_yosemite_reconf.py $H/yw/; ln -sf $D/yosemite_demo.sdf $H/yw/yosemite_demo.sdf
-# spawn pose on the lane at START_U (the generator writes $H/yw/yosemite_reconf.sdf as a side effect)
+# lap driver copy: lane end (and zone text) for the kerb section; checked replacement
+python3 - $H/drv/demo_reconf.py $END_U $START_U <<'PY' || exit 2
+import sys
+p, e, s = sys.argv[1:]; t = open(p).read()
+a = 'math.radians(242.5)), (24.6, 0.0), ('; b = "(12.6, 24.1, 'earth bank, tilts 15 deg')))"
+assert t.count(a) == 1 and t.count(b) == 1, 'demo_reconf.py: the yosemite_reconf lane entry changed'
+if float(e) != 24.6:
+    t = t.replace(a, f'math.radians(242.5)), ({e}, {s}), (').replace(b, b[:-2] + ", (25.6, 31.0, 'kerbs 40 / 60 / 80 mm')))")
+open(p, 'w').write(t)
+PY
+[ $SEC = steps ] && export YR_STEPS=1
+# spawn pose on the lane at START_U (the generator writes $H/yw/$WF as a side effect)
 POSE=$(cd $H/yw && python3 - $START_U <<'PY'
 import runpy, sys, io, contextlib, math
 with contextlib.redirect_stdout(io.StringIO()):
@@ -81,9 +95,9 @@ print('mission_bt rl_skills', b.get('rl_skills', False), '| section', sec)
 PY
 
 # ---- start_demo.sh copy: every replacement must apply, then no reference to the user's demo may remain
-python3 - $D/start_demo.sh $H/start_demo_test.sh "$H" "$DOM" "$PART" "$POSE" $BASELINE ${SHOW:-0} <<'PY' || { echo "transform failed" | tee $H/result.txt; exit 3; }
+python3 - $D/start_demo.sh $H/start_demo_test.sh "$H" "$DOM" "$PART" "$POSE" $BASELINE ${SHOW:-0} $WF <<'PY' || { echo "transform failed" | tee $H/result.txt; exit 3; }
 import sys
-src, dst, H, DOM, PART, POSE, base, show = sys.argv[1:]
+src, dst, H, DOM, PART, POSE, base, show, WF = sys.argv[1:]
 t = open(src).read()
 def rep(a, b, need=True):
     global t
@@ -94,7 +108,7 @@ rep('L=$D/logs;', f'L={H}/logs;')
 rep('ROS_DOMAIN_ID=39 GZ_PARTITION=plandemo', f'ROS_DOMAIN_ID={DOM} GZ_PARTITION={PART}')
 rep('\n$D/stop_demo.sh\n', '\n: stop_demo skipped\n')
 rep('''POSE="x:=35.0 y:=-29.0 z:=$(python3 $D/make_yosemite_reconf.py | awk '{print $3}') yaw:=4.2324"''', f'POSE="{POSE}"')
-rep('SDF=$D/yosemite_reconf.sdf', f'SDF={H}/yw/yosemite_reconf.sdf')
+rep('SDF=$D/yosemite_reconf.sdf', f'SDF={H}/yw/{WF}')
 rep('$D/reconf_demo.launch.py', f'{H}/drv/reconf_demo.launch.py')
 for f in ('demo_reconf.py', 'demo_panel.py', 'explain_window.py'):
     rep(f'$D/{f}', f'{H}/drv/{f}', f == 'demo_reconf.py')
@@ -167,5 +181,5 @@ import json; json.dump(dict(tag='$TAG', section='$SEC', npz='$NPZ', baseline=$BA
 PY
 [ "${KEEP:-0}" = 1 ] && { echo "KEEP=1: sim left running (domain $DOM, partition $PART)" >> $H/result.txt; cat $H/result.txt; exit 0; }
 cleanup; sleep 2; echo "leftover after cleanup: $(ours | wc -w)" >> $H/result.txt
-rm -rf $H/drv/__pycache__ $H/yw/yosemite_reconf.sdf $H/drv/logs/*.png
+rm -rf $H/drv/__pycache__ $H/yw/yosemite_reconf*.sdf $H/drv/logs/*.png
 echo "RESULT $TAG pass=$PASS" >> $H/result.txt; cat $H/result.txt

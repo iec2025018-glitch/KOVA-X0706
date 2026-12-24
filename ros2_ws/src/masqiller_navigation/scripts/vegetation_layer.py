@@ -315,17 +315,21 @@ class VegetationLayer:
             self.nc_lo.reshape(-1)[mc] = 0.0
             self.nv_lo.reshape(-1)[mc] = 0.0
             zc[mc] = zl[mc]
+            # colour evidence fades only where the colour camera saw the cell again (its FOV is narrower than the
+            # depth camera's: a tuft confirmed further out keeps its colour when it moves into the depth-only near field)
+            dkc = np.where(np.bincount(flat, weights=has, minlength=NN)[cells] > 0, dk, 1.0)
             for arr, w in ((self.nc_hi, hi), (self.nv_hi, hi & (cf == 1)), (self.nc_lo, lo), (self.nv_lo, lo & (cf == 1))):
                 a = arr.reshape(-1)
-                a[cells] = a[cells] * dk + np.bincount(flat, weights=w, minlength=NN)[cells]
+                a[cells] = a[cells] * dkc + np.bincount(flat, weights=w, minlength=NN)[cells]
         if tex is not None and self.P['veg_texture']:
             te = tex[ok]
             has = np.isfinite(te)
             ragged = has & (te > P['veg_tex_rel'] + P['veg_tex_k'] * 2.45 * sigma_range[ok] / np.maximum(d[ok], 0.1))
             hi = has & (z > zl[flat] + 0.5 * self._thr(flat))
+            dkt = np.where(np.bincount(flat, weights=has, minlength=NN)[cells] > 0, dk, 1.0)
             for arr, w in ((self.nt_hi, hi), (self.nr_hi, hi & ragged)):
                 a = arr.reshape(-1)
-                a[cells] = a[cells] * dk + np.bincount(flat, weights=w, minlength=NN)[cells]
+                a[cells] = a[cells] * dkt + np.bincount(flat, weights=w, minlength=NN)[cells]
         self.h_prev = hf.copy()
         if tnow - self.last_ray_t >= 1.0 / P['veg_ray_rate']:
             self.last_ray_t = tnow

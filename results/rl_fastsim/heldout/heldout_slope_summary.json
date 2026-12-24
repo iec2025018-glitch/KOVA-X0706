@@ -9,9 +9,12 @@
   "heur_motor": "heuristic_motoraware.MotorAwareSlope(factor 0.8, v 0.3)",
   "heur_motor_v": "heuristic_motoraware.MotorAwareSlope(factor 0.8, speed_opt)",
   "zero": "zero twist",
+  "ppo_lap2_u720_retsel": "/home/asus_kash/rl_runs/laptop2_slope/best.pt (update 720, 23.6M steps)",
+  "ppo_lap2_u1600_latest": "/home/asus_kash/rl_runs/laptop2_slope/latest.pt (update 1600, 52.4M steps)",
+  "ppo_gm_s1_sel": "/home/asus_kash/rl_runs/seeds_s1/slope_gm/snap_u00760.pt (update 760, 24.9M steps)",
   "heur_motor_tuned": "MotorAwareSlope, per-motor config from /home/asus_kash/swerve_metrics/fastsim/rl/heldout/motoraware_tuned.json (validation seed 777)"
  },
- "wall_s": 834.2,
+ "wall_s": 316.1,
  "variants_done": 8,
  "variants_total": 8,
  "metric": "m up the board at episode end",
@@ -35,6 +38,78 @@
    "succ_3_6deg": 0.9972,
    "succ_6_9deg": 1.0,
    "succ_9_12deg": 1.0
+  },
+  {
+   "variant": "gm37_555pm_12v_250rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_gm_s1_sel",
+   "success": 0.36,
+   "wilson95": [
+    0.3308,
+    0.3902
+   ],
+   "ret": 7.538,
+   "metric": 0.8271,
+   "tipped": 0.001,
+   "timeout": 0.006,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.3684,
+   "succ_6_9deg": 0.3526,
+   "succ_9_12deg": 0.3581,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 639,
+    "this_only": 0,
+    "p": 8.77e-193
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_250rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u1600_latest",
+   "success": 0.954,
+   "wilson95": [
+    0.9392,
+    0.9653
+   ],
+   "ret": 31.206,
+   "metric": 2.5036,
+   "tipped": 0.026,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 1.0,
+   "succ_6_9deg": 1.0,
+   "succ_9_12deg": 0.8516,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 46,
+    "this_only": 1,
+    "p": 6.82e-13
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_250rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u720_retsel",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 32.069,
+   "metric": 2.5114,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 1.0,
+   "succ_6_9deg": 1.0,
+   "succ_9_12deg": 1.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 1,
+    "p": 1.0
+   }
   },
   {
    "variant": "gm37_555pm_12v_250rpm_enc",
@@ -184,6 +259,78 @@
   {
    "variant": "gm37_555pm_12v_160rpm_enc",
    "driver": "vnh5019",
+   "policy": "ppo_gm_s1_sel",
+   "success": 0.357,
+   "wilson95": [
+    0.3279,
+    0.3872
+   ],
+   "ret": 7.255,
+   "metric": 0.8174,
+   "tipped": 0.0,
+   "timeout": 0.005,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.3435,
+   "succ_6_9deg": 0.3495,
+   "succ_9_12deg": 0.3806,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 642,
+    "this_only": 0,
+    "p": 1.1e-193
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_160rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u1600_latest",
+   "success": 0.967,
+   "wilson95": [
+    0.954,
+    0.9764
+   ],
+   "ret": 31.496,
+   "metric": 2.5075,
+   "tipped": 0.011,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 1.0,
+   "succ_6_9deg": 1.0,
+   "succ_9_12deg": 0.8935,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 33,
+    "this_only": 1,
+    "p": 4.07e-09
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_160rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u720_retsel",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 32.044,
+   "metric": 2.5116,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 1.0,
+   "succ_6_9deg": 1.0,
+   "succ_9_12deg": 1.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 1,
+    "p": 1.0
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_160rpm_enc",
+   "driver": "vnh5019",
    "policy": "heuristic",
    "success": 0.842,
    "wilson95": [
@@ -325,6 +472,78 @@
    "succ_3_6deg": 0.9972,
    "succ_6_9deg": 1.0,
    "succ_9_12deg": 1.0
+  },
+  {
+   "variant": "ga37_555_12v_200rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_gm_s1_sel",
+   "success": 0.373,
+   "wilson95": [
+    0.3436,
+    0.4034
+   ],
+   "ret": 8.659,
+   "metric": 0.8567,
+   "tipped": 0.0,
+   "timeout": 0.007,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.3657,
+   "succ_6_9deg": 0.3708,
+   "succ_9_12deg": 0.3839,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 626,
+    "this_only": 0,
+    "p": 7.18e-189
+   }
+  },
+  {
+   "variant": "ga37_555_12v_200rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u1600_latest",
+   "success": 0.957,
+   "wilson95": [
+    0.9426,
+    0.9679
+   ],
+   "ret": 31.203,
+   "metric": 2.5048,
+   "tipped": 0.029,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 1.0,
+   "succ_6_9deg": 1.0,
+   "succ_9_12deg": 0.8613,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 43,
+    "this_only": 1,
+    "p": 5.12e-12
+   }
+  },
+  {
+   "variant": "ga37_555_12v_200rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u720_retsel",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 32.046,
+   "metric": 2.5117,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 1.0,
+   "succ_6_9deg": 1.0,
+   "succ_9_12deg": 1.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 1,
+    "p": 1.0
+   }
   },
   {
    "variant": "ga37_555_12v_200rpm_enc",
@@ -474,6 +693,78 @@
   {
    "variant": "jgb37_520_12v_200rpm",
    "driver": "vnh5019",
+   "policy": "ppo_gm_s1_sel",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": 0.701,
+   "metric": 0.4242,
+   "tipped": 0.0,
+   "timeout": 0.942,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.0,
+   "succ_6_9deg": 0.0,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 191,
+    "this_only": 0,
+    "p": 6.37e-58
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_200rpm",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u1600_latest",
+   "success": 0.118,
+   "wilson95": [
+    0.0995,
+    0.1395
+   ],
+   "ret": 10.0,
+   "metric": 1.1391,
+   "tipped": 0.0,
+   "timeout": 0.042,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.3213,
+   "succ_6_9deg": 0.0061,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 77,
+    "this_only": 4,
+    "p": 1.45e-18
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_200rpm",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u720_retsel",
+   "success": 0.185,
+   "wilson95": [
+    0.1622,
+    0.2103
+   ],
+   "ret": 11.875,
+   "metric": 1.3955,
+   "tipped": 0.03,
+   "timeout": 0.11,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.4349,
+   "succ_6_9deg": 0.0851,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 17,
+    "this_only": 11,
+    "p": 0.345
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_200rpm",
+   "driver": "vnh5019",
    "policy": "heuristic",
    "success": 0.278,
    "wilson95": [
@@ -615,6 +906,78 @@
    "succ_3_6deg": 0.1108,
    "succ_6_9deg": 0.0,
    "succ_9_12deg": 0.0
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "vnh5019",
+   "policy": "ppo_gm_s1_sel",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -1.399,
+   "metric": -0.0066,
+   "tipped": 0.0,
+   "timeout": 0.988,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.0,
+   "succ_6_9deg": 0.0,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 40,
+    "this_only": 0,
+    "p": 1.82e-12
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u1600_latest",
+   "success": 0.03,
+   "wilson95": [
+    0.0211,
+    0.0425
+   ],
+   "ret": 4.893,
+   "metric": 0.5445,
+   "tipped": 0.0,
+   "timeout": 0.24,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.0831,
+   "succ_6_9deg": 0.0,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 14,
+    "this_only": 4,
+    "p": 0.0309
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u720_retsel",
+   "success": 0.051,
+   "wilson95": [
+    0.039,
+    0.0664
+   ],
+   "ret": 5.332,
+   "metric": 0.6702,
+   "tipped": 0.001,
+   "timeout": 0.389,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.1413,
+   "succ_6_9deg": 0.0,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 2,
+    "this_only": 13,
+    "p": 0.00739
+   }
   },
   {
    "variant": "jgb37_520_12v_330rpm",
@@ -764,6 +1127,78 @@
   {
    "variant": "jgb37_520_12v_330rpm_eta06",
    "driver": "vnh5019",
+   "policy": "ppo_gm_s1_sel",
+   "success": 0.046,
+   "wilson95": [
+    0.0347,
+    0.0608
+   ],
+   "ret": 3.163,
+   "metric": 0.6698,
+   "tipped": 0.0,
+   "timeout": 0.773,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.1025,
+   "succ_6_9deg": 0.0274,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 434,
+    "this_only": 0,
+    "p": 4.51e-131
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm_eta06",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u1600_latest",
+   "success": 0.336,
+   "wilson95": [
+    0.3074,
+    0.3659
+   ],
+   "ret": 16.477,
+   "metric": 1.6608,
+   "tipped": 0.0,
+   "timeout": 0.007,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.6953,
+   "succ_6_9deg": 0.2553,
+   "succ_9_12deg": 0.0032,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 145,
+    "this_only": 1,
+    "p": 3.3e-42
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm_eta06",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u720_retsel",
+   "success": 0.459,
+   "wilson95": [
+    0.4283,
+    0.49
+   ],
+   "ret": 19.419,
+   "metric": 1.9302,
+   "tipped": 0.03,
+   "timeout": 0.029,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.8172,
+   "succ_6_9deg": 0.459,
+   "succ_9_12deg": 0.0419,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 28,
+    "this_only": 7,
+    "p": 0.000508
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm_eta06",
+   "driver": "vnh5019",
    "policy": "heuristic",
    "success": 0.488,
    "wilson95": [
@@ -909,6 +1344,78 @@
   {
    "variant": "jgb37_520_12v_107rpm_enc",
    "driver": "vnh5019",
+   "policy": "ppo_gm_s1_sel",
+   "success": 0.224,
+   "wilson95": [
+    0.1992,
+    0.2509
+   ],
+   "ret": 11.735,
+   "metric": 1.461,
+   "tipped": 0.0,
+   "timeout": 0.525,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.3435,
+   "succ_6_9deg": 0.228,
+   "succ_9_12deg": 0.0806,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 523,
+    "this_only": 14,
+    "p": 7.32e-135
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_107rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u1600_latest",
+   "success": 0.412,
+   "wilson95": [
+    0.3819,
+    0.4428
+   ],
+   "ret": 20.947,
+   "metric": 2.0407,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.7562,
+   "succ_6_9deg": 0.4164,
+   "succ_9_12deg": 0.0065,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 333,
+    "this_only": 12,
+    "p": 1.42e-82
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_107rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_lap2_u720_retsel",
+   "success": 0.688,
+   "wilson95": [
+    0.6586,
+    0.716
+   ],
+   "ret": 26.31,
+   "metric": 2.3375,
+   "tipped": 0.012,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.9141,
+   "succ_6_9deg": 0.7933,
+   "succ_9_12deg": 0.3129,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 82,
+    "this_only": 37,
+    "p": 4.53e-05
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_107rpm_enc",
+   "driver": "vnh5019",
    "policy": "heuristic",
    "success": 0.665,
    "wilson95": [
@@ -1050,6 +1557,78 @@
    "succ_3_6deg": 0.0055,
    "succ_6_9deg": 0.0,
    "succ_9_12deg": 0.0
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "l298n",
+   "policy": "ppo_gm_s1_sel",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -1.368,
+   "metric": -0.1622,
+   "tipped": 0.0,
+   "timeout": 0.998,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.0,
+   "succ_6_9deg": 0.0,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 2,
+    "this_only": 0,
+    "p": 0.5
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "l298n",
+   "policy": "ppo_lap2_u1600_latest",
+   "success": 0.001,
+   "wilson95": [
+    0.0002,
+    0.0056
+   ],
+   "ret": 2.67,
+   "metric": 0.1978,
+   "tipped": 0.0,
+   "timeout": 0.381,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.0028,
+   "succ_6_9deg": 0.0,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 1,
+    "this_only": 0,
+    "p": 1.0
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "l298n",
+   "policy": "ppo_lap2_u720_retsel",
+   "success": 0.003,
+   "wilson95": [
+    0.001,
+    0.0088
+   ],
+   "ret": 2.493,
+   "metric": 0.2596,
+   "tipped": 0.0,
+   "timeout": 0.608,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "succ_3_6deg": 0.0083,
+   "succ_6_9deg": 0.0,
+   "succ_9_12deg": 0.0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 1,
+    "this_only": 2,
+    "p": 1.0
+   }
   },
   {
    "variant": "jgb37_520_12v_330rpm",

@@ -7,6 +7,7 @@
 * registers task 'slope_gm' = rl_envs.SlopeClimbGM (m555 re-centred on the GM37-555PM 250 rpm sheet, x0.85-1.15
   torque, x0.92-1.08 rpm; everything else as 'slope') with the 'slope' PPO config;
 * keeps EVERY eval checkpoint: each latest.pt save is also written as snap_u<update>.pt;
+* registers 'slope_gm_smooth' = rl_envs.SlopeClimbGMSmooth (opt-in action low-pass, --action-smoothing A, default 0.7);
 * stops cleanly after the first eval at or above --max-steps (the summary JSON of that eval is written first).
 Other arguments go to ppo_masq.main() unchanged (--hours stays the wall-clock cap / lr-anneal horizon).
 """
@@ -23,8 +24,10 @@ def main():
     argv = sys.argv[1:]; max_steps = float('inf')
     if '--max-steps' in argv:
         k = argv.index('--max-steps'); max_steps = float(argv[k + 1]); del argv[k:k + 2]
-    R.TASKS['slope_gm'] = R.SlopeClimbGM
-    P.TASK_CFG['slope_gm'] = dict(P.TASK_CFG['slope'])
+    if '--action-smoothing' in argv:
+        k = argv.index('--action-smoothing'); R.SlopeClimbGMSmooth.smooth = float(argv[k + 1]); del argv[k:k + 2]
+    R.TASKS['slope_gm'] = R.SlopeClimbGM; R.TASKS['slope_gm_smooth'] = R.SlopeClimbGMSmooth
+    P.TASK_CFG['slope_gm'] = dict(P.TASK_CFG['slope']); P.TASK_CFG['slope_gm_smooth'] = dict(P.TASK_CFG['slope'])
     import torch
     state = dict(stop=False)
     _save = torch.save

@@ -155,6 +155,12 @@ DEFAULTS = dict(
     stop_buffer=0.15,                 # m before a feature where the configuration must be complete
     # live margin
     margin_low=15.0, margin_crit=8.0,
+    tip_crawl_v=0.06,                 # deadlock fix (24 Dec R1 lap 2): a roll / side-slope WIDTH wait at a live tip margin
+    tip_crawl_margin_deg=20.0,        # >= tip_crawl_margin_deg crawls at tip_crawl_v instead of 0 (moving also lets the
+                                      # stationary width gate pass); below it the wait stops the robot as before
+    zero_cap_s=10.0,                  # speed cap 0 for this long without the robot moving 5 cm (and no margin_critical /
+                                      # path_blocked) -> flag 'config_stalled' (mission_bt: impassable -> attempt /
+                                      # recovery); <= 0 off
     lean=True,                        # leave lift travel for the corner leveler to lean (level) on slopes
     hysteresis_w=0.008, hysteresis_h=0.004,
     # direction-aware path check (24 Dec, blind reversing): looked along the actual travel direction (body frame
@@ -274,6 +280,10 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
     z = cells['z'][sel]
     step = cells['step_m'][sel]
     rough = cells['rough_m'][sel]
+    # vegetation (mapper's vegetation layer, 0 none / 1 veg / 2 confirmed / 3 proprioceptively blocked): vegetation alone
+    # never makes a ditch -- tufts cast occlusion shadows (unseen bands) and their support estimate lies a little low
+    vg = np.nan_to_num(cells['veg'][sel]) if 'veg' in cells else np.zeros_like(z)
+    vegc = (vg >= 1) & (vg < 3)
     # map sigma per cell (variance layer; 0 if absent): step / protrude / rough are discounted by noise_k sigma
     var = cells['variance'][sel] if 'variance' in cells else np.zeros_like(step)
     sig = P.get('noise_k', 0.0) * np.sqrt(np.clip(np.nan_to_num(var), 0.0, None))
@@ -377,7 +387,12 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
             j = i
             while j < len(out) and 'ground' in out[j] and out[j]['ground'] < out[i - 1]['ground'] - 0.03:
                 j += 1
-            if j < len(out) and 'ground' in out[j] and (j - i) * b <= 0.5:
+            dip_veg = any(np.mean(vegc[cor0 & (u >= out[k]['u'] - b / 2) & (u < out[k]['u'] + b / 2)]) >= P.get('veg_dip_share', 0.3)
+                          for k in range(i, j) if (cor0 & (u >= out[k]['u'] - b / 2) & (u < out[k]['u'] + b / 2)).any())
+            if dip_veg and P.get('veg_dip_share', 0.3) < 1.0:
+                for k in range(i, j):
+                    out[k]['veg_dip_m'] = max(out[k].get('veg_dip_m', 0.0), (j - i) * b)
+            elif j < len(out) and 'ground' in out[j] and (j - i) * b <= 0.5:
                 for k in range(i, j):
                     out[k]['hole_m'] = max(out[k].get('hole_m', 0.0), (j - i) * b)
     # holes: unseen bands across the wheel corridor flanked by seen ground (the D435i cannot see into a ditch),
@@ -399,9 +414,14 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
             # under the robot + the body's own sensor shadow (inverted / 3D lidar) are not a ditch rim (24 Dec)
             if i > 0 and j < len(sl) and sl[i - 1] >= foot_along:
                 L = (j - i) * r
+                # occlusion shadow of vegetation: vegetation cells in the corridor just before the band (tufts hide
+                # the ground behind them from a camera ~0.3 m up) explain the unseen band; it is no ditch rim
+                near = wheel_band & (u >= sl[i] - P.get('veg_shadow_m', 0.30)) & (u < sl[i])
+                shadow = int(np.count_nonzero(vegc[near])) >= P.get('veg_shadow_cells', 3)
+                key = 'veg_shadow_m' if shadow else 'hole_m'
                 for d in out:
                     if d['u'] - b / 2 < sl[j] and d['u'] + b / 2 > sl[i]:
-                        d['hole_m'] = max(d.get('hole_m', 0.0), L)
+                        d[key] = max(d.get(key, 0.0), L)
             i = j
         else:
             i += 1
@@ -958,26 +978,48 @@ class Policy:
         ready = t_w < P['hysteresis_w'] / P['w_rate'] + 0.2 and t_h < P['hysteresis_h'] / P['h_rate'] + 0.2
         v = P['v_nominal']
         caps = []
+        # configuration still missing: the COMMANDED target (st w_target / h_target) is short of the requirement by the
+        # node's hysteresis or more (the node then commands it: same test as its 'abs(w - w0) < hysteresis' hold), or
+        # the actuator still lags that target by more than the hysteresis. Deadlock fix (24 Dec R1 lap 2): the measured
+        # width 0.0998 vs w_min 0.108 asked for a wait, while the node kept the target 0.100 (0.108 - 0.100 = 0.0079999
+        # < hysteresis 0.008): it never commanded the widening -> speed 0 for 60+ s on the 20 deg slope.
+        wn, hn = st.get('w', 0.0), st.get('h', 0.0)
+        wt, ht = st.get('w_target', wn), st.get('h_target', hn)
+        hw, hh = P['hysteresis_w'], P['hysteresis_h']
         for r in active or []:
             if r.get('v_cap') is not None and r['u'] < 1.2:   # the feature's own speed cap, from 1 m before it
                 v = min(v, r['v_cap'])
                 if r['kind'] not in caps:
                     caps.append(r['kind'])
-            needs_w = ('w_min' in r and r['w_min'] > st.get('w', 0.0) + P['hysteresis_w']) or \
-                      ('w_max' in r and r['w_max'] < st.get('w', 0.0) - P['hysteresis_w'])
-            needs_h = ('h_min' in r and r['h_min'] > st.get('h', 0.0) + P['hysteresis_h']) or \
-                      ('h_max' in r and r['h_max'] < st.get('h', 0.0) - P['hysteresis_h'])
+            needs_w = ('w_min' in r and r['w_min'] > wn + hw and (r['w_min'] - wt >= hw or wt - wn > hw)) or \
+                      ('w_max' in r and r['w_max'] < wn - hw and (wt - r['w_max'] >= hw or wn - wt > hw))
+            needs_h = ('h_min' in r and r['h_min'] > hn + hh and (r['h_min'] - ht >= hh or ht - hn > hh)) or \
+                      ('h_max' in r and r['h_max'] < hn - hh and (ht - r['h_max'] >= hh or hn - ht > hh))
             if (needs_w or needs_h) and not r.get('no_wait'):
                 d = r['u'] - footprint_extent(P, P.get('travel_body', 0.0), st.get('w', 0.0))[0] - P['stop_buffer']
                 tr = (t_rem + P['settle_s'])
                 va = d / tr if d > 0 else 0.0
                 if va < P['v_creep']:
                     va = 0.0
+                if r['kind'] in ('roll', 'side_slope') and needs_w and not needs_h and \
+                        st.get('margin') is not None and st['margin'] >= P['tip_crawl_margin_deg']:
+                    va = max(va, P['tip_crawl_v'])      # widen while crawling: a healthy margin never parks the robot
                 v = min(v, va)
                 if 'wait_' + r['kind'] not in caps:
                     caps.append('wait_' + r['kind'])
         if 'margin_critical' in flags:
             v = 0.0
+        # zero-cap watchdog: a 0 cap that lasts with no BT stop reaches the BT as 'config_stalled' (impassable set)
+        t, pose = st.get('t'), st.get('pose_odom', st.get('pose'))
+        z = self.__dict__.setdefault('zero_cap', {})
+        if v > 0.0 or t is None or P['zero_cap_s'] <= 0 or flags & {'margin_critical', 'path_blocked'}:
+            z.clear()
+        else:
+            if not z or (pose is not None and z.get('pose') is not None and
+                         math.hypot(pose[0] - z['pose'][0], pose[1] - z['pose'][1]) > 0.05):
+                z.update(t=t, pose=None if pose is None else (float(pose[0]), float(pose[1])))
+            if t - z['t'] > P['zero_cap_s']:
+                flags.add('config_stalled')
         return dict(width=round(w, 4), height=round(h, 4), speed_limit=round(v, 3), ready=bool(ready),
                     t_remaining=round(t_rem, 2), flags=sorted(flags), reasons=reasons, caps=caps,
                     active=[{k: (round(x, 3) if isinstance(x, float) else x) for k, x in r.items()} for r in (active or [])][:12])
@@ -1001,6 +1043,9 @@ VEG_DEFAULTS = dict(
     veg_tall_h=0.30,          # m
     veg_thrust_margin=1.0,    # motor thrust x this must cover crr m g
     veg_block_min_cells=3,
+    veg_shadow_m=0.30,        # an unseen band with >= veg_shadow_cells vegetation cells this close before it: shadow
+    veg_shadow_cells=3,
+    veg_dip_share=0.3,        # a 'dip' bin with at least this share of vegetation cells is no ditch (1.0: off)
 )
 DEFAULTS.update(VEG_DEFAULTS)
 

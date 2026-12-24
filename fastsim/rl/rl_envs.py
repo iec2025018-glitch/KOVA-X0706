@@ -66,6 +66,16 @@ class MotorDR:
     m555 class attribute: 'range' (default) or 'gm37' (see motor_spec)."""
     driver_mode = 'mix'
     m555 = 'range'
+    # opt-in action smoothing (25 Dec): applied twist = smooth * previous applied + (1 - smooth) * action, reset to 0
+    # at every episode start; 0.0 (default) = off, the envs behave exactly as before
+    smooth = 0.0
+
+    def _apply(self, a):
+        if self.smooth > 0:
+            a = np.clip(np.asarray(a, float), -1, 1)
+            if getattr(self, '_a_s', None) is None or self._a_s.shape != a.shape: self._a_s = np.zeros_like(a)
+            self._a_s = self.smooth * self._a_s + (1.0 - self.smooth) * a; a = self._a_s
+        return super()._apply(a)
 
     def _init_dr(self, motor_class='mix', dr_motor=True):
         self.motor_class = motor_class; self.dr_motor = dr_motor
@@ -78,6 +88,7 @@ class MotorDR:
         return [mc[i % len(mc)] for i in idx]
 
     def _reset(self, m):
+        if getattr(self, '_a_s', None) is not None: self._a_s[m] = 0.0
         if getattr(self, 'dr_motor', False):
             s = self.sim; idx = np.flatnonzero(m); ymot = s.ymot
             for i, cls in zip(idx, self._pick_class(idx)):
@@ -181,6 +192,11 @@ class SlipRecoveryDR(MotorDR, E.SlipRecoveryEnv):
 class SlopeClimbGM(SlopeClimbDR):
     """SlopeClimbDR with the m555 class re-centred on the GM37-555PM 250 rpm sheet (motor_spec m555='gm37')."""
     m555 = 'gm37'
+
+
+class SlopeClimbGMSmooth(SlopeClimbGM):
+    """SlopeClimbGM with opt-in action smoothing (train_seeds.py --action-smoothing sets the value, default 0.7)."""
+    smooth = 0.7
 
 
 TASKS = {'slope': SlopeClimbDR, 'slip': SlipRecoveryDR}     # 'slope_gm' is registered by train_seeds.py

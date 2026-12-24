@@ -1,0 +1,16 @@
+23:59:21 course runner done
+23:59:22 run_remote[pf_yos_rev2]: on hold (~/remote_sim/HOLD present), waiting
+23:59:52 run_remote[pf_yos_rev2]: on hold (~/remote_sim/HOLD present), waiting
+00:00:22 run_remote[pf_yos_rev2]: on hold (~/remote_sim/HOLD present), waiting
+00:00:52 run_remote[pf_yos_rev2]: on hold (~/remote_sim/HOLD present), waiting
+00:01:24 run_remote[pf_yos_rev2]: slot 0 (ROS_DOMAIN_ID 60, GZ_PARTITION wsl0): cd /home/asus_kash/swerve_metrics/masqiller_tests/results/policyfix && PF_MAPPER=live PF_LAPS=pf_laps2.py PF_LEGS=2 PF_WALL_S=6600 ./pf_run.sh yosemite_reconf yos_rev /home/asus_kash/swerve_metrics/masqiller_tests/results/policyfix/code_live4 /home/asus_kash/swerve_metrics/masqiller_tests/planning/demo/reconf_demo.yaml
+00:01:30 run_remote[pf_yos_rev2]: synced (2 changed paths); build: nothing
+00:01:30 run_remote[pf_yos_rev2]: running (timeout 7000 s, memory cap 7000M)
+00:08:26 run_remote[pf_yos_rev2]: command exit 137 (log: /home/asus_kash/swerve_metrics/masqiller_tests/remote_results/pf_yos_rev2/cmd.log)
+    00:07:22 mapper: ros2 run masqiller_navigation elevation_mapper.py
+    00:07:22 all started
+    ./pf_run.sh: line 73:    50 Killed                     setsid "$@" > $O/$n.log 2>&1 < /dev/null
+    ./pf_run.sh: line 31: /proc/50/environ: No such file or directory
+    bash: line 10:     5 Killed                     setpriv --reuid=1000 --regid=1000 --init-groups env -i HOME=$H USER=asus_kash LOGNAME=asus_kash SHELL=/bin/bash LANG=C.UTF-8 PATH=$H/remote_sim/bin:/usr/local/bin:/usr/bin:/bin TERM=dumb REMOTE_SLOT=$S ROS_DOMAIN_ID=$((60+S)) GZ_PARTITION=wsl$S GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST WSL_GATE_MAX_SIMS=${WSL_GATE_MAX_SIMS:-2} REMOTE_RUN_ID=$ID timeout -k 30 $TMO bash -c "source /opt/ros/lyrical/setup.bash; source $H/ros2_ws/install/setup.bash; cd $H; source $J"
+00:08:28 run_remote[pf_yos_rev2]: fetched /home/asus_kash/swerve_metrics/masqiller_tests/results/policyfix/runs/yos_rev -> /home/asus_kash/swerve_metrics/masqiller_tests/remote_results/pf_yos_rev2/files/home/asus_kash/swerve_metrics/masqiller_tests/results/policyfix/runs/yos_rev
+00:08:28 yos_rev rc=0

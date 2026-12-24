@@ -81,9 +81,9 @@ def mcnemar_exact(a, b):
     return n10, n01, min(1.0, p)
 
 
-def run(task, variant, driver, policy_name, policy, n, seed):
+def run(task, variant, driver, policy_name, policy, n, seed, smooth=0.0):
     env = R.TASKS[task](n_envs=n, randomize=True, seed=seed, motor_class='yaml:' + variant, auto_reset=False)
-    env.driver_mode = driver
+    env.driver_mode = driver; env.smooth = smooth
     obs = env.reset(seed=seed); s = env.sim
     if isinstance(policy, HM.MotorAwareSlope):
         policy.prepare(env); pol_fn = lambda env_, o, x_: policy(env_, o)
@@ -128,7 +128,7 @@ def main():
     ap.add_argument('--ckdir', default=os.path.expanduser('~/rl_runs'))
     ap.add_argument('--out', default=os.path.join(HERE, 'heldout'))
     ap.add_argument('--policies', default='')
-    ap.add_argument('--extra', action='append', default=[], help='name=path.pt: score another checkpoint too')
+    ap.add_argument('--extra', action='append', default=[], help='name=path.pt[@smooth]: score another checkpoint too (@0.7 = trained with action smoothing 0.7)')
     ap.add_argument('--cache', default=os.path.expanduser('~/rl_runs/heldout/cache'))
     ap.add_argument('--tuned', default=os.path.join(HERE, 'heldout', 'motoraware_tuned.json'))
     args = ap.parse_args()
@@ -145,10 +145,13 @@ def main():
     pols = ['ppo_best', 'ppo_latest', 'heuristic'] + (['heur_motor', 'heur_motor_v'] if task == 'slope' else []) + ['zero']
     if lmeta['update'] == bmeta['update']:
         pols.remove('ppo_latest'); ckinfo['ppo_latest'] += ' = best.pt: not evaluated separately'
-    extra = {}
+    extra = {}; smooth_of = {}
     for e in args.extra:
-        nm, pth = e.split('=', 1); a_, m_ = NumpyActor.from_pt(pth); extra[nm] = a_
-        ckinfo[nm] = '%s (update %d, %.1fM steps)' % (pth, m_['update'], m_['steps'] / 1e6); pols.insert(1, nm)
+        nm, pth = e.split('=', 1); sm = 0.0
+        if '@' in pth: pth, sm = pth.rsplit('@', 1); sm = float(sm)
+        a_, m_ = NumpyActor.from_pt(pth); extra[nm] = a_; smooth_of[nm] = sm
+        ckinfo[nm] = '%s (update %d, %.1fM steps%s)' % (pth, m_['update'], m_['steps'] / 1e6, ', action smoothing %.2f' % sm if sm else '')
+        pols.insert(1, nm)
     tuned = json.load(open(args.tuned)) if (task == 'slope' and os.path.exists(args.tuned)) else None
     if tuned:
         pols.insert(pols.index('zero'), 'heur_motor_tuned')
@@ -213,7 +216,7 @@ def main():
         r['dr'] = dr; return r
     for variant, driver in VARIANTS:
         for pn in pols:
-            cfgt = None; tag = tag_of.get(pn, ckinfo.get(pn, '').split(' ')[0].replace('/', '_')[-60:] if pn in extra else pn)
+            cfgt = None; tag = tag_of.get(pn, ckinfo.get(pn, '').split(' ')[0].replace('/', '_')[-60:] + ('_sm%g' % smooth_of[pn] if smooth_of.get(pn) else '') if pn in extra else pn)
             if pn == 'heur_motor_tuned':
                 cfgt = tuned['best']['%s|%s' % (variant, driver)]
                 tag = 'f%.2f_c%d_v%d' % (cfgt['factor'], cfgt['crr_sub'], cfgt['speed_opt'])
@@ -231,7 +234,7 @@ def main():
                                         crr_sub=bool(cfgt['crr_sub'])); pol = hm
             else: hm = HM.MotorAwareSlope(variant, driver, speed_opt=(pn == 'heur_motor_v')); pol = hm
             t0 = time.time()
-            r = run(task, variant, driver, pn, pol, args.n, args.seed)
+            r = run(task, variant, driver, pn, pol, args.n, args.seed, smooth_of.get(pn, 0.0))
             if hm is not None: r['grade_limit_deg'] = np.degrees(hm.limit); r['speed'] = hm.speed.copy()
             save_r(cpath, r); res[(variant, driver, pn)] = r
             log('%s %-28s %-7s %-16s succ %.3f ret %7.2f metric %.3f  scen %s  %.0fs' % (

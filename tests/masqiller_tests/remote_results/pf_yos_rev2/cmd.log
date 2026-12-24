@@ -1,0 +1,8 @@
+00:01:43 world yosemite_core_fast, motor gm37_555pm_12v_250rpm_enc (motor_model.yaml variant: gm37_555pm_12v_250rpm_enc), code /home/asus_kash/swerve_metrics/masqiller_tests/results/policyfix/code_live4, cfg /home/asus_kash/swerve_metrics/masqiller_tests/planning/demo/reconf_demo.yaml
+00:01:52 world up
+00:07:07 robot up: 0/6 controllers
+00:07:22 mapper: ros2 run masqiller_navigation elevation_mapper.py
+00:07:22 all started
+./pf_run.sh: line 73:    50 Killed                     setsid "$@" > $O/$n.log 2>&1 < /dev/null
+./pf_run.sh: line 31: /proc/50/environ: No such file or directory
+bash: line 10:     5 Killed                     setpriv --reuid=1000 --regid=1000 --init-groups env -i HOME=$H USER=asus_kash LOGNAME=asus_kash SHELL=/bin/bash LANG=C.UTF-8 PATH=$H/remote_sim/bin:/usr/local/bin:/usr/bin:/bin TERM=dumb REMOTE_SLOT=$S ROS_DOMAIN_ID=$((60+S)) GZ_PARTITION=wsl$S GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST WSL_GATE_MAX_SIMS=${WSL_GATE_MAX_SIMS:-2} REMOTE_RUN_ID=$ID timeout -k 30 $TMO bash -c "source /opt/ros/lyrical/setup.bash; source $H/ros2_ws/install/setup.bash; cd $H; source $J"

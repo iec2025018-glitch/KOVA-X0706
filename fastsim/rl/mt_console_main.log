@@ -217,3 +217,108 @@ BrokenPipeError: [Errno 32] Broken pipe
 23:50:25 update 160 | 2.46M steps | 748 steps/s | episode return -1.39 | success 0.3389 | RAM 1.3 GB | elapsed 0.91 h of 5.6 h
 23:50:25     per task success: stuck 0.4  ditch 0.373  slope 0.0  side 0.0  steps 0.097  narrow   slip   omni 
 23:50:25     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:53:32 update 170 | 2.61M steps | 752 steps/s | episode return -0.68 | success 0.3467 | RAM 1.3 GB | elapsed 0.96 h of 5.6 h
+23:53:32     per task success: stuck 0.427  ditch 0.367  slope   side 0.0  steps   narrow   slip   omni 
+23:53:32     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+Process SpawnProcess-2:
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 320, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/fastsim/mujoco/ppo_mt.py", line 59, in worker
+    remote.send((obs, r, d, out))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 213, in send
+    self._send_bytes(_ForkingPickler.dumps(obj))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 438, in _send_bytes
+    self._send(header)
+    ~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 401, in _send
+    n = write(self._handle, buf)
+BrokenPipeError: [Errno 32] Broken pipe
+Process SpawnProcess-3:
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 320, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/fastsim/mujoco/ppo_mt.py", line 59, in worker
+    remote.send((obs, r, d, out))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 213, in send
+    self._send_bytes(_ForkingPickler.dumps(obj))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 438, in _send_bytes
+    self._send(header)
+    ~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 401, in _send
+    n = write(self._handle, buf)
+BrokenPipeError: [Errno 32] Broken pipe
+Process SpawnProcess-4:
+Traceback (most recent call last):
+Process SpawnProcess-1:
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 320, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/fastsim/mujoco/ppo_mt.py", line 59, in worker
+    remote.send((obs, r, d, out))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 213, in send
+    self._send_bytes(_ForkingPickler.dumps(obj))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 438, in _send_bytes
+    self._send(header)
+    ~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 401, in _send
+    n = write(self._handle, buf)
+BrokenPipeError: [Errno 32] Broken pipe
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 320, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/fastsim/mujoco/ppo_mt.py", line 59, in worker
+    remote.send((obs, r, d, out))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 213, in send
+    self._send_bytes(_ForkingPickler.dumps(obj))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 438, in _send_bytes
+    self._send(header)
+    ~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 401, in _send
+    n = write(self._handle, buf)
+BrokenPipeError: [Errno 32] Broken pipe
+23:53:42 code version da0bf98544, obs deployable-v1 (160), active tasks ['stuck', 'ditch', 'slope', 'side', 'steps']
+23:53:42 trainer PID 51991, worker PIDs [52015, 52016, 52017, 52018], RAM 0.30 GB
+23:53:42 scripted baseline success 0.47: stuck 0.62  ditch 0.00  slope 0.62  side 0.62  steps 0.50
+23:53:45 resumed at update 170, 2.6M steps
+23:53:45 start N=120 (4 workers x 30) T=128 od=334 budget 5.6 h
+23:56:54 update 180 | 2.76M steps | 755 steps/s | episode return -4.371 | success 0.1667 | RAM 1.1 GB | elapsed 1.02 h of 5.6 h
+23:56:54     per task success: stuck 0.571  ditch   slope 0.0  side   steps 0.284  narrow   slip   omni 
+23:56:54     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:57:52 ==== EVAL update 180: success 0.15 (scripted baseline 0.47), best score 0.144, 58 s
+23:57:52      RL       : stuck 0.50  ditch 0.00  slope 0.00  side 0.00  steps 0.25
+23:57:52      baseline : stuck 0.62  ditch 0.00  slope 0.62  side 0.62  steps 0.50
+23:57:52      Yosemite ground (RL): slope 0.00  side 0.00  steps 0.25
+23:57:52      widest ditch crossed (555): RL 0 mm, baseline 0 mm
+00:01:02 update 190 | 2.92M steps | 746 steps/s | episode return -4.72 | success 0.1641 | RAM 1.3 GB | elapsed 1.09 h of 5.6 h
+00:01:02     per task success: stuck 0.353  ditch   slope   side   steps 0.313  narrow   slip   omni 
+00:01:02     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+00:04:24 update 200 | 3.07M steps | 747 steps/s | episode return -1.907 | success 0.347 | RAM 1.3 GB | elapsed 1.14 h of 5.6 h
+00:04:24     per task success: stuck 0.385  ditch   slope 0.091  side   steps 0.513  narrow   slip   omni 
+00:04:24     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+00:07:32 update 210 | 3.23M steps | 750 steps/s | episode return -0.736 | success 0.3941 | RAM 1.3 GB | elapsed 1.19 h of 5.6 h
+00:07:32     per task success: stuck 0.442  ditch   slope   side   steps 0.58  narrow   slip   omni 
+00:07:32     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0

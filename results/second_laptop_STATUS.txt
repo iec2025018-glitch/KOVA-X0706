@@ -28,3 +28,5 @@
 [23:19] RL moved to the main laptop at 23:13 (handover gap ~20 s, resumed at 0.77M steps; laptop-2 trainer stopped). 681 steps/s. Stuck-wheel success 51 % at level 0 and rising; ditch not yet. This screen keeps the MuJoCo viewer + progress graph: the newest policy and graphs are copied here every 10 min.
 [23:22] Laptop 2: ROS 2 and Gazebo are installed. Starting the first test sim.
 [23:29] RL (main laptop): running, 670 steps/s, 1.4M steps. Stuck wheel ~40-50 % and ditch 30 % on the easy curriculum level, both rising; steps/slopes not yet. Applied the robot-only sensor contract v2 by resuming (no stop). This laptop only shows it: viewer + graph refresh every 10 min (tiny copy, no load). Training ends ~04:45, then a 200-episode test per task.
+[23:54] RL on the main laptop: the GPU trainer now does stuck wheel + ditch, so the CPU run switched (resume, no stop) to rocks/steps 50 %, side slope 30 %, slope 15 %, stuck 5 %. 2.6M steps, 750 steps/s. Still ends ~04:45 with the automatic 200-episode test.
+[23:58] Laptop 2: restarting the Linux part (WSL) for 1 minute so the Gazebo window can show on screen. Test jobs resume right after.

@@ -281,11 +281,12 @@ class MultiTaskEnv:
         self._box(i, k, x0, x1, y0, y1, 0.0, col='floor')
 
     def _setup_stuck(self, i, hard, mu):
-        rng = self.rng; soft = self.randomize and rng.random() < 0.2
+        rng = self.rng; soft = self.randomize and rng.random() < 0.2 and getattr(self, 'allow_soft', True)
         if soft:
             depth = 0.015 + 0.01 * rng.random(); mu_f = rng.uniform(0.25, 0.45); self.sim.c_rr[i] = rng.uniform(0.05, 0.10)
         else:
             depth = 0.03 + 0.03 * hard; mu_f = mu
+            if getattr(self, 'force_depth', None) is not None: depth = float(self.force_depth)   # paper pothole cells
         Lh, Wh = rng.uniform(0.16, 0.26), rng.uniform(0.14, 0.20)
         x0, x1, y0, y1 = -Lh / 2, Lh / 2, -Wh / 2, Wh / 2
         X0, X1, Y0, Y1 = -3.0, 4.0, -3.0, 3.0

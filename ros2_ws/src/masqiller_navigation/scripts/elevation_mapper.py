@@ -189,6 +189,7 @@ class ElevationMapper(Node):
         uu, vv = np.meshgrid(u, v)
         r = np.stack([(uu - cx) / fx, (vv - cy) / fy, np.ones_like(uu, dtype=float)], -1).reshape(-1, 3)
         self.rays = ((m.width, m.height), u, v, r)
+        self.depth_K = [float(q) for q in m.k]            # vegetation layer's range-texture cue
         self.get_logger().info(f'depth intrinsics {m.width}x{m.height} fx {fx:.1f}: {len(r)} rays per frame')
 
     def on_imu(self, m):
@@ -347,7 +348,7 @@ class ElevationMapper(Node):
         self.stats['cells_kalman'] = int(kal.sum())
         self.stats['fuse_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
         self.veg_observe(Rw @ tbc + tw, pw[inb], d, var, self.sigma0 + self.depth_k * d * d, tnow,
-                         cam=(m.header, Rw, tw, Rbc, tbc))
+                         cam=(m.header, Rw, tw, Rbc, tbc, img))
 
     # ------------------------------------------------------------------ extra 3D inputs (360 deg coverage)
     # Separate from on_depth on purpose (merge-friendly): every PointCloud2 in cloud_topics (default the Unitree L2
@@ -573,7 +574,7 @@ class ElevationMapper(Node):
         rgb = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width * 3].reshape(m.height, m.width, 3)
         if m.encoding == 'bgr8':
             rgb = rgb[:, :, ::-1]
-        _, Rw, tw, Rbc, tbc = cam
+        _, Rw, tw, Rbc, tbc = cam[:5]
         pc = ((pw - tw) @ Rw - tbc) @ Rbc          # odom -> base -> optical (same optical frame as the depth image)
         return self.veg.colour_flags(rgb, K[1], pc)
 
@@ -586,7 +587,11 @@ class ElevationMapper(Node):
         self.veg.sync(self.ox, self.oy)
         col = self.veg_colour(cam, pw)
         self.stats['veg_colour'] = col is not None
-        self.veg.observe(self.h, origin, pw, d, var, sigma_range, tnow, col)
+        tex = None
+        if cam is not None and len(cam) > 5 and getattr(self, 'depth_K', None) is not None and self.veg.P['veg_texture']:
+            _, Rw, tw, Rbc, tbc, img = cam
+            tex = self.veg.texture_resid(img, self.depth_K, ((pw - tw) @ Rw - tbc) @ Rbc)   # scale-free (mm or m)
+        self.veg.observe(self.h, origin, pw, d, var, sigma_range, tnow, col, tex)
         self.stats['veg_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
 
     def veg_support(self, r0, r1, c0, c1):
