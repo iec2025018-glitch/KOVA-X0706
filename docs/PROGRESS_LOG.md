@@ -2552,3 +2552,12 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - GPU RL upd1710: 0.925 (stuck 0.985, ditch 0.865). MuJoCo CPU eval upd660: 0.50 > scripted 0.47 (first time above baseline): side 0.75, steps 0.88, slope 0.50, stuck 0.25, ditch 0.12.
 - Laptop 2: stuck-wheel matrix 44 rows, physics check p_1ms running, pothole paper test on Windows.
 - 02:48 Grass v7 handed over (USE_V7 touched 02:47:45). Leg-2 block at x 10.15 = a grass tuft (no solid in the SDF there) whose veg memory stored a sunk top (0.126) -> the rear L2 saw 0.22 -> treated as new geometry. v7 veg_mem_peak keeps the highest colour-confirmed top. Offline v6 rec: 71 blocked frames -> 3 single blips; v5 leg 1 stays 0; solids unchanged. The queue runs Y2b_meadow_lean_v7 after R8 (~03:12).
+- 02:58 R8_zanchor_lean ALL PASS (4 legs, RTF 0.59; |cloud_dz| <= 0.039; 0 path_blocked at the lap-2 start; gap_memory OK both reverse passes; reverse rocks clean). Residual phantom step_up at the lap-2 start halved (10 rows, lift 59 mm vs R5 20 rows / 80 mm) -> rear-lidar agent. R7: passage exit PASS, stuck at the lap-2 start from the zalign bug (pre-zanchor). Y2b_meadow_lean_v7 running (v7 installed 02:57:09). Laptop-2 status window back (MasqActivity) + 5-min STATUS feed.
+- 03:00 Leftover phantom step cause: base_z wanders (+0.007 -> -0.508 in R8); the camera writes at base z, the L2 at the map level (offset up to the 4 cm cap = step_climb_max). zbase fix staged (zalign also moves base z, gain 1.0; test_cloud_zalign 4 PASS). Test lead installs after Y5, then the regression set R9 (reconf) + Y6 (yosemite_reconf) + Y2b v7z; rollback = .pre_zbase or gain 0. Main laptop free of sims by 04:40 for the RL evals.
+
+## 03:01 25 Dec — status
+- GPU RL upd1890: held-out 0.96 (stuck 1.00, ditch 0.92), best 0.972.
+- MuJoCo CPU eval upd720: 0.50 (scripted 0.47): slope 0.62, side 0.62, steps 0.88, stuck 0.25, ditch 0.12.
+- Y2b_meadow_lean_v7 running (since 02:57; 0 path_blocked so far, at the earth bank x 10.3 on leg 1). Then Y5_turn, zbase install, regression R9 / Y6 / Y2b v7z; the main laptop is free by 04:40.
+- Laptop 2: stuck-wheel matrix 51+ rows; physics check; pothole paper test (Windows) first cell: scripted escape m555 30 mm 163/200 = 81.5 % (CI 0.755-0.863).
+- Main laptop memory tight but OK (1.7 GB available, swap 13.9 GB free).

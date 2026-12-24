@@ -93,6 +93,11 @@ DEFAULTS = dict(
                                 # come back (e.g. reversing on the lane with only the rear lidar) a cell whose top is not
                                 # higher than remembered is vegetation again, on its remembered ground
     veg_mem_tol=0.05,           # m a re-observed top may exceed the remembered one (higher: something new -> geometry)
+    veg_mem_peak=True,          # remember the HIGHEST top seen while the cell was vegetation (and keep it through frames where
+                                # the cell reads as low ground: blades flattened / only their base seen), not the top at the
+                                # moment the cell leaves the map: the max-height cell sank from 0.31 to 0.13 m before leaving,
+                                # the rear lidar re-saw the tuft at 0.22 m > 0.13 + tol -> 'geometry' -> path_blocked
+                                # reversing (Y2b v6 leg 2, x 10.15). A cell that becomes elevated geometry is still forgotten.
     veg_mem_max=400000,         # remembered cells (oldest dropped; 400k = 1000 m^2 at 5 cm)
     veg_col_win=3,              # colour / texture shares of the colour path pooled over this window (1: per cell)
     veg_texture=True,           # range-texture cue: inverse-depth planarity residual at each hit (blades are ragged;
@@ -171,6 +176,7 @@ class VegetationLayer:
         self.s_last, self.top_last = f(), f()                         # last support / top (for the memory)
         self.mem_s, self.mem_top = f(), f()                           # remembered vegetation ground / top in the window
         self.por_last = np.zeros((N, N), bool)
+        self.vm_s, self.vm_top = f(), f()                             # vegetation seen here: its ground / highest top
         self.mem = {}                            # zlo the low-layer colour counts belong to
         self.state = np.zeros((N, N), np.uint8)       # proprioceptive: 0 / STATE_OK / STATE_BLOCK
         self.crr_cell = f()                            # measured under the wheels
@@ -197,7 +203,8 @@ class VegetationLayer:
         if self.P['veg_mem']:
             self._mem_store(sx, sy)
         for name in ('zlo', 'zfree', 'vhit', 'nlow', 'npass', 'ntot', 'ntop', 'nlo', 'state', 'crr_cell', 'porous', 'veg_h',
-                     'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol', 'nt_hi', 'nr_hi', 's_last', 'top_last', 'mem_s', 'mem_top', 'por_last'):
+                     'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol', 'nt_hi', 'nr_hi', 's_last', 'top_last', 'mem_s', 'mem_top', 'por_last',
+                     'vm_s', 'vm_top'):
             a = getattr(self, name)
             fill = np.nan if a.dtype.kind == 'f' and name not in ('nlow', 'npass', 'ntot', 'ntop', 'nlo', 'veg_h', 'nc_hi', 'nv_hi',
                                                                   'nc_lo', 'nv_lo', 'nt_hi', 'nr_hi') else 0
@@ -233,13 +240,20 @@ class VegetationLayer:
     def _mem_store(self, sx, sy):
         L = self._band(sx, sy, True)
         gx0, gy0 = int(round(self.ox / self.res)), int(round(self.oy / self.res))
-        iy, ix = np.nonzero(L & self.por_last & np.isfinite(self.s_last) & np.isfinite(self.top_last))
-        for a, b, s_, t_ in zip(iy.tolist(), ix.tolist(), self.s_last[iy, ix].tolist(), self.top_last[iy, ix].tolist()):
+        ms_, mt_ = self.s_last, self.top_last
+        keep = self.por_last & np.isfinite(ms_) & np.isfinite(mt_)
+        if self.P['veg_mem_peak']:
+            pk = np.isfinite(self.vm_s) & np.isfinite(self.vm_top)
+            ms_ = np.where(keep, ms_, self.vm_s)
+            mt_ = np.where(keep, np.fmax(mt_, self.vm_top), self.vm_top)
+            keep = keep | pk
+        iy, ix = np.nonzero(L & keep)
+        for a, b, s_, t_ in zip(iy.tolist(), ix.tolist(), ms_[iy, ix].tolist(), mt_[iy, ix].tolist()):
             k = (gx0 + b, gy0 + a)
             self.mem.pop(k, None)
             self.mem[k] = (s_, t_)
         # a cell that leaves while it is geometry again (classified otherwise since) is forgotten
-        iy, ix = np.nonzero(L & ~self.por_last & np.isfinite(self.top_last))
+        iy, ix = np.nonzero(L & ~keep & np.isfinite(self.top_last))
         for a, b in zip(iy.tolist(), ix.tolist()):
             self.mem.pop((gx0 + b, gy0 + a), None)
         over = len(self.mem) - int(self.P['veg_mem_max'])
@@ -255,6 +269,7 @@ class VegetationLayer:
             v = self.mem.get((gx0 + b, gy0 + a))
             if v is not None:
                 self.mem_s[a, b], self.mem_top[a, b] = v
+                self.vm_s[a, b], self.vm_top[a, b] = v
 
     def _flat(self, x, y):
         ix = np.floor((x - self.ox) / self.res).astype(np.int64)
@@ -573,6 +588,15 @@ class VegetationLayer:
         self.por_last[sl] = por
         self.s_last[sl] = np.where(known, s, np.nan)
         self.top_last[sl] = np.where(known, hw, np.nan)
+        if P['veg_mem_peak']:
+            # peak of COLOUR-CONFIRMED vegetation only (camera: vegetation-coloured, ragged crown, no body near; a wall
+            # cell that joined vegetation by growth / porosity for one frame must not lend its top to the memory)
+            vs, vt = self.vm_s[sl], self.vm_top[sl]
+            pk = por & por_c
+            # geometry again: not vegetation now and higher than the vegetation's ground (+thr): forget (a new object)
+            geo = known & ~por & ~(np.isfinite(vs) & (hw <= vs + thr))
+            self.vm_s[sl] = np.where(pk, s, np.where(geo, np.nan, vs))
+            self.vm_top[sl] = np.where(pk, np.fmax(vt, hw), np.where(geo, np.nan, vt))
         self.veg_h[:] = 0.0
         self.veg_h[sl] = veg_h
         st = self.state[sl]
