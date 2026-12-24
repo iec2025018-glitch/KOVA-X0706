@@ -2577,3 +2577,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Pothole (Windows, older policy copies): ppo_gpu 30 mm 46 % (stale policy), rolling 97.5 %, escape 81.5 %; 45 mm escape 70 %.
 - 03:34 zbase: Y6 = Y4 ALL PASS, R9 fixes the lap-start step (0 rows), base_z bounded; R9 had a new 15 s pause at the passage-1 entry (at half RTF beside another sim) -> R10 alone decides keep/rollback (~03:50). Y2b v7z: leg 1 PASS, leg 2 blocked at x 9.11 with gap/gap_memory reasons on a gap-free meadow (worse than v7's 5.36) -> suspect gap_memory storing tufts as passage walls; sent to the rear-lidar agent for offline confirm + fix by 04:00.
 - 03:36 v7z block: the trigger is a path_clearance 'obstacle' in grass behind the robot at x ~9.2 (v7 had a 2 s block there that cleared; v7z never cleared); gap_memory was secondary (1136/1142 meadow gap rows with veg active) -> gapveg guard staged (no gap memory while vegetation is active; tests pass). Last run before 04:40: Y2b v7g = guard + zbase off (cloud_zalign_base_gain 0) to isolate zbase vs grass.
+
+## 03:44 25 Dec — status
+- R9_zbase_lean: no_false_stop FAIL (the 15 s pause at the passage-1 entry, run at half RTF beside v7z). R10_zbase_rep alone: lap 1 passage 1 clean so far; verdict ~03:50. Then Y2b v7g (gapveg guard + zbase off via harness param) until ~04:35.
+- Pothole paper test (Windows, n=200, GM37-555): 30 mm escape 81.5 % / rolling 97.5 %; 45 mm escape 70 % / rolling 96 %; 60 mm escape 52.5 %. Rolling-only beats the scripted lift escape at 30 and 45 mm (check: the 45 s budget vs the slower lift sequence?). ppo_cpu (old Windows copy) ~1.5 %: rerun with the final policies after 04:45.
+- GPU RL upd2370: 0.97 (stuck 1.00, ditch 0.94). MuJoCo CPU eval upd840: 0.42 (best 0.50 saved).
+- Laptop 2: lane A now gm37_abl; physics check; status feed naming fixed.

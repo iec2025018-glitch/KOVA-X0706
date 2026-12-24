@@ -63,7 +63,7 @@ if [ "${MEADOW:-0}" = 1 ]; then   # lap driver copy: the yosemite_reconf lane tu
   grep -q 'math.radians(60.0)), (15.0, 0.0)' $L/drv/demo_reconf.py || { echo "meadow lane patch failed" >> $L/run.txt; exit 3; }
 fi
 { echo "date $(date '+%F %T') world $WORLD sdf $SDF motor $MV profile ${PROFILE:-default} frozen ${FROZEN:-live}"
-  echo "spawn_args $XA"; [ "${DEMO_TURN:-0}" = 1 ] && echo "env DEMO_TURN=1"; echo "spawn_extra ${SPAWN_EXTRA:-} inject ${INJECT:-} load $(cut -d' ' -f1-3 /proc/loadavg) mem_avail_mb $(free -m | awk '/^Mem:/{print $7}')"
+  echo "spawn_args $XA"; [ "${DEMO_TURN:-0}" = 1 ] && echo "env DEMO_TURN=1"; [ -n "${STACK_LAUNCH:-}" ] && echo "stack_launch $STACK_LAUNCH mapper_params ${MAPPER_PARAMS:-}"; echo "spawn_extra ${SPAWN_EXTRA:-} inject ${INJECT:-} load $(cut -d' ' -f1-3 /proc/loadavg) mem_avail_mb $(free -m | awk '/^Mem:/{print $7}')"
   cd $HOME/ros2_ws/src && md5sum masqiller_navigation/scripts/elevation_mapper.py masqiller_navigation/scripts/vegetation_layer.py \
     masqiller_reconfig/scripts/{mission_bt,reconfig_core,reconfig_policy,lift_arbiter,stuck_escape,bt_lite}.py \
     masqiller_recovery/scripts/terrain_proprioception.py masqiller_description/scripts/corner_leveler.py \
@@ -83,7 +83,7 @@ bg spawn ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN $P
 for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge 6 ] && break; sleep 2; done
 NC=$(grep -c 'Configured and activated' $L/spawn.log); say "robot up: $NC/6 controllers after $((SECONDS-T0)) s"
 if [ -n "${FROZEN:-}" ]; then FROZEN=$FROZEN bg stack ros2 launch $RS/stack.launch.py
-else bg stack ros2 launch $D/reconf_demo.launch.py; fi
+else bg stack ros2 launch ${STACK_LAUNCH:-$D/reconf_demo.launch.py}; fi   # STACK_LAUNCH: harness copy (e.g. stack_mapperparam.launch.py + MAPPER_PARAMS)
 bg laps python3 $L/drv/demo_reconf.py --ros-args -p use_sim_time:=true
 if [ "${WINDOWS:-1}" = 1 ]; then
   QT_QPA_PLATFORM=offscreen bg panel python3 $L/drv/demo_panel.py --ros-args -p use_sim_time:=true
