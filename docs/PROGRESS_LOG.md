@@ -2551,3 +2551,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - R7_passage_lean: gap_memory works (width <= 248 mm through passage 2 in reverse), but stuck at the lap-2 start from the phantom.
 - GPU RL upd1710: 0.925 (stuck 0.985, ditch 0.865). MuJoCo CPU eval upd660: 0.50 > scripted 0.47 (first time above baseline): side 0.75, steps 0.88, slope 0.50, stuck 0.25, ditch 0.12.
 - Laptop 2: stuck-wheel matrix 44 rows, physics check p_1ms running, pothole paper test on Windows.
+- 02:48 Grass v7 handed over (USE_V7 touched 02:47:45). Leg-2 block at x 10.15 = a grass tuft (no solid in the SDF there) whose veg memory stored a sunk top (0.126) -> the rear L2 saw 0.22 -> treated as new geometry. v7 veg_mem_peak keeps the highest colour-confirmed top. Offline v6 rec: 71 blocked frames -> 3 single blips; v5 leg 1 stays 0; solids unchanged. The queue runs Y2b_meadow_lean_v7 after R8 (~03:12).

@@ -139,7 +139,7 @@ def main(d):
         seen[(r['pid'], r['name'])].append((fnum(r['t_wall']), fnum(r['rss_kb'])))
     tend = max((fnum(r['t_wall']) for r in mem), default=0)
     died = [dict(pid=p, name=n, last_seen_wall_s=v[-1][0]) for (p, n), v in seen.items() if v[-1][0] < tend - 40 and v[0][0] < tend - 60
-            and not n.startswith(('ros2_', 'timeout', 'gz_service', 'gz_topic', 'sleep', 'bash', 'ps', 'grep', 'cat', 'tr'))]
+            and n not in ('tapwatch.py', 'tap.py', 'ltap.py') and not n.startswith(('ros2_', 'timeout', 'gz_service', 'gz_topic', 'sleep', 'bash', 'ps', 'grep', 'cat', 'tr'))]
     # processes that first appear > 30 wall s after monitoring started were not launched by rs_run (they come from an
     # external GUI attach with this run's env: gz-sim-main -g, gz-sim-gui-client, a second demo_panel, sh). Their exit
     # when the GUI closes is not a crash: list them apart.

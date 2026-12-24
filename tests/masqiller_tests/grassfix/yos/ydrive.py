@@ -10,6 +10,7 @@ ap = argparse.ArgumentParser(); ap.add_argument('rec'); ap.add_argument('--mods'
 ap.add_argument('--set', nargs='*', default=[]); ap.add_argument('--zcam', default='live'); ap.add_argument('--out', default='')
 ap.add_argument('--veg', type=int, default=1); ap.add_argument('--xmax', type=float, default=1e9); ap.add_argument('--rset', nargs='*', default=[]); ap.add_argument('--dump', type=int, default=0)
 ap.add_argument('--probe', nargs='*', default=[], help='x,y odom cells to trace per camera frame')
+ap.add_argument('--zmax', type=float, default=0.0, help='cloud_zalign_max: |dz| above it is not applied (0: off)')
 ap.add_argument('--liftcomp', default='', help='reconf_trace.csv: add the mean lift (h1..h4 mm) at the frame stamp to the sensor height (elevation_mapper lift_compensation)')
 a = ap.parse_args()
 sys.path.insert(0, a.mods); sys.path.insert(1, os.path.expanduser('~/ros2_ws/src/masqiller_reconfig/scripts'))
@@ -43,6 +44,7 @@ for f in sorted(glob.glob(a.rec + '/lidar/clouds/c*.npz')):
     t = float(np.load(f)['stamp'])
     if t - last >= 0.2 - 1e-3: ev.append((t, 'cloud', f)); last = t
 ev.sort()
+DZS = []
 def zalign(pw, flat_tol=0.02, gate=0.15, min_cells=30):
     ix = np.floor((pw[:, 0] - S.ox) / S.res).astype(np.int64); iy = np.floor((pw[:, 1] - S.oy) / S.res).astype(np.int64)
     ok = (ix >= 0) & (ix < S.N) & (iy >= 0) & (iy < S.N); f = iy[ok] * S.N + ix[ok]; z = pw[ok, 2]
@@ -50,7 +52,9 @@ def zalign(pw, flat_tol=0.02, gate=0.15, min_cells=30):
     np.maximum.at(zmx, f, z); np.minimum.at(zmn, f, z); cnt = np.bincount(f, minlength=NN)
     h = S.h.reshape(-1); c = np.nonzero((cnt >= 2) & (zmx - zmn < flat_tol) & np.isfinite(h))[0]
     d = h[c] - zmx[c]; d = d[np.abs(d) < gate]
-    return float(np.median(d)) if len(d) >= min_cells else None
+    if len(d) < min_cells: return None
+    dz = float(np.median(d)); DZS.append(dz)
+    return None if a.zmax > 0 and abs(dz) > a.zmax else dz
 P = dict(rc.DEFAULTS); P.update(rparams); P['travel_body'] = 0.0; P['width_now'] = 0.0
 pol = rc.Policy(P)
 LT = None
@@ -158,6 +162,7 @@ for t, kind, f in ev:
 xs = [r_['x'] for r_ in rows]
 print(f'mods {a.mods} set {params} rset {rparams}: frames {len(rows)} x {min(xs):.2f}..{max(xs):.2f}  first path_blocked {first_block}  blocked frames {nblk}')
 print('  flags', dict(fl.most_common(8)))
+if DZS: print('  cloud_dz raw min %.3f median %.3f max %.3f, |dz|>zmax %d of %d' % (min(DZS), float(np.median(DZS)), max(DZS), sum(abs(q) > a.zmax for q in DZS) if a.zmax > 0 else 0, len(DZS)))
 if a.out:
     with open(a.out, 'w', newline='') as fo:
         w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)

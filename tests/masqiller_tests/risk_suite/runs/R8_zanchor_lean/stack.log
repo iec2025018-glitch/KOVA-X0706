@@ -1,0 +1,31 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-25-02-47-54-720270-asus-tuf-233374
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [elevation_mapper.py-1]: process started with pid [233466]
+[INFO] [terrain_proprioception.py-2]: process started with pid [233467]
+[INFO] [reconfig_policy.py-3]: process started with pid [233468]
+[INFO] [corner_leveler.py-4]: process started with pid [233469]
+[INFO] [lift_arbiter.py-5]: process started with pid [233470]
+[INFO] [mission_bt.py-6]: process started with pid [233471]
+[terrain_proprioception.py-2] [INFO] [1798147076.653346820] [terrain_proprioception]: terrain_proprioception: imu /imu/data, torque_source auto
+[elevation_mapper.py-1] [INFO] [1798147076.884313946] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[elevation_mapper.py-1] [INFO] [1798147076.931887447] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[elevation_mapper.py-1] [INFO] [1798147076.955598523] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[elevation_mapper.py-1] [INFO] [1798147076.956250535] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[reconfig_policy.py-3] [INFO] [1798147076.961873600] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 67.84 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 14.96, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 67.84, "stall_tau_nm": 1.6847, "hold_deg": 90.0, "curve": {"0.00": 90.0, "0.10": 67.839, "0.20": 54.993, "0.30": 45.4, "0.40": 37.228, "0.50": 29.863, "0.60": 23.01, "0.70": 16.49}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 64.44}})
+[elevation_mapper.py-1] [INFO] [1798147077.080708198] [elevation_mapper]: depth intrinsics 640x480 fx 337.2: 19200 rays per frame
+[reconfig_policy.py-3] [INFO] [1798147077.144510814] [reconfig_policy]: reconfig_policy mode anticipatory, lookahead 3.2 m
+[mission_bt.py-6] [INFO] [1798147077.182094842] [mission_bt]: mission_bt: backend follow, 0 waypoints
+[reconfig_policy.py-3] [INFO] [1798147077.222605391] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 62.10 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 15.68, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 62.1, "stall_tau_nm": 1.6847, "hold_deg": 80.37, "curve": {"0.00": 80.373, "0.10": 62.1, "0.20": 51.409, "0.30": 42.802, "0.40": 35.262, "0.50": 28.37, "0.60": 21.901, "0.70": 15.715}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 59.39}})
+[mission_bt.py-6] [INFO] [1798147077.238249409] [mission_bt]: goal_reached: None
+[reconfig_policy.py-3] [INFO] [1798147078.687439211] [reconfig_policy]: tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: 29.3 / 52.5 / 62.4 deg
+[mission_bt.py-6] [INFO] [1798147079.000881145] [mission_bt]: goal: {'n': 49}
+[mission_bt.py-6] [INFO] [1798147184.678812428] [mission_bt]: goal_reached: None
+[mission_bt.py-6] [INFO] [1798147184.841488644] [mission_bt]: goal: {'n': 49}
+[terrain_proprioception.py-2] [INFO] [1798147185.658394855] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798147185.658808646] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[mission_bt.py-6] [INFO] [1798147186.010163302] [mission_bt]: impassable: ['height_conflict', 'step_too_high']
+[terrain_proprioception.py-2] [INFO] [1798147186.714624987] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798147186.937518321] [mission_bt]: attempt: ['ditch_wide', 'height_conflict', 'step_too_high']
+[terrain_proprioception.py-2] [INFO] [1798147187.445986016] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798147188.274976456] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798147188.405877754] [terrain_proprioception]: front_right: SLIPPING -> OK

@@ -372,6 +372,13 @@ class ElevationMapper(Node):
         self.cloud_zalign_flat = P('cloud_zalign_flat', 0.02)  # m z spread of a cell's points in this frame: 'flat'
         self.cloud_zalign_gate = P('cloud_zalign_gate', 0.15)  # m offsets beyond this are other surfaces (not used)
         self.cloud_zalign_min = int(P('cloud_zalign_min', 30))
+        # anchor (phantom terrain 25 Dec, R7 / L1 / L2 lap-2 start): the clouds were aligned to a map the L2 itself had
+        # written, so its level walked away from the base z (cloud_dz -0.085 .. -0.12 for the whole reverse leg) while
+        # the camera (never aligned) kept writing at the base z: a 0.115 m step where camera cells meet L2 cells ->
+        # step_up 0.12 / rough / a 'gap' at the edge / obstacle -> lift 80 mm, path_blocked at x 0.2 (R7). An offset
+        # beyond cloud_zalign_max is the map being wrong, not frame drift: the cloud is fused unshifted (the Kalman
+        # gate then resets the walked cells to the base-z level).
+        self.cloud_zalign_max = P('cloud_zalign_max', 0.04)
         self.cloud_T = {}                                     # frame_id -> (R, t) sensor -> base (static)
         self.cloud_last = {}
         self.stats['clouds'] = {}
@@ -530,7 +537,12 @@ class ElevationMapper(Node):
         m = (cnt >= 2) & (zmax - zmin < self.cloud_zalign_flat) & np.isfinite(h)
         d = h[m] - zmax[m]
         d = d[np.abs(d) < self.cloud_zalign_gate]
-        return float(np.median(d)) if len(d) >= self.cloud_zalign_min else None
+        if len(d) < self.cloud_zalign_min:
+            return None
+        dz = float(np.median(d))
+        self.stats['cloud_dz_raw'] = round(dz, 4)
+        mx = getattr(self, 'cloud_zalign_max', 0.0)
+        return None if mx > 0 and abs(dz) > mx else dz
 
     def fuse_world(self, pw, var, tnow):
         """fuse odom-frame points (N, 3) with per-point variance into h / v: highest point and lowest variance per
