@@ -120,3 +120,35 @@
 [terrain_proprioception.py-2] [INFO] [1798142237.537353930] [terrain_proprioception]: rear_right: SLIPPING -> OK
 [mission_bt.py-6] [INFO] [1798142332.923238232] [mission_bt]: impassable: ['ditch_wide', 'height_conflict']
 [mission_bt.py-6] [INFO] [1798142400.669092994] [mission_bt]: path_blocked: {'clear_m': 0.088, 'seen': 1.0, 'along': 0.24, 'across': 0.353, 'travel_body': 3.141, 'ground_z': 0.085, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798142460.431639084] [mission_bt]: mission_failed: path_blocked
+[mission_bt.py-6] [INFO] [1798142460.964270938] [mission_bt]: goal: {'n': 19}
+[mission_bt.py-6] [INFO] [1798142461.250488953] [mission_bt]: path_blocked: {'clear_m': 0.044, 'seen': 1.0, 'along': 0.24, 'across': 0.353, 'travel_body': 3.141, 'ground_z': 0.104, 'v_cap': 0.0}
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 123564]
+[elevation_mapper.py-1] Traceback (most recent call last):
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 816, in <module>
+[elevation_mapper.py-1]     main()
+[elevation_mapper.py-1]     ~~~~^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 806, in main
+[elevation_mapper.py-1]     rclpy.spin(n)
+[elevation_mapper.py-1]     ~~~~~~~~~~^^^
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+[elevation_mapper.py-1]     executor.spin_once()
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~^^
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+[elevation_mapper.py-1]     self._spin_once_impl(timeout_sec)
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+[elevation_mapper.py-1]     handler, entity, node = self.wait_for_ready_callbacks(
+[elevation_mapper.py-1]                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+[elevation_mapper.py-1]         timeout_sec, None, wait_condition)
+[elevation_mapper.py-1]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+[elevation_mapper.py-1]     return next(self._cb_iter)
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 889, in _wait_for_ready_callbacks
+[elevation_mapper.py-1]     raise ExternalShutdownException()
+[elevation_mapper.py-1] rclpy.executors.ExternalShutdownException
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 123563]
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 123551]
+[INFO] [reconfig_policy.py-3]: process has finished cleanly [pid 123562]
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 123565]
+[ERROR] [elevation_mapper.py-1]: process has died [pid 123550, exit code 1, cmd '/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py --ros-args -r __node:=elevation_mapper --params-file /home/asus_kash/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/sensors.yaml --params-file /tmp/launch_params_wl5m9sqm --params-file /tmp/launch_params_olk93s85'].

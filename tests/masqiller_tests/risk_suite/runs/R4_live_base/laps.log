@@ -42,3 +42,23 @@
 [INFO] [1798142330.121572011] [demo_reconf]: x 12.20: Lap 2: clear ground
 [INFO] [1798142339.044593053] [demo_reconf]: x 11.79: Lap 2: tall rocks, 90 mm ahead
 [INFO] [1798142398.104187044] [demo_reconf]: x 9.30: Lap 2: tall rocks, 90 mm under the robot
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/R4_live_base/drv/demo_reconf.py", line 206, in <module>
+    rclpy.spin(n)
+    ~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+    executor.spin_once()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 889, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException

@@ -81,3 +81,25 @@
 [swerve_odometry.py-13] [WARN] [1798141713.516739514] [swerve_odometry]: joint_states gap 0.050 s (v=(-0.00,0.00,0.00))
 [motor_model.py-16] [WARN] [1798141725.123209108] [motor_model]: battery LV: pack 9.58 V < cut-off 9.90 V (or SoC 0); BMS latches in 1.0 s if it stays. t=17.22 V=9.58 I=37.50 A soc=0.119 loads_a={"wheels": 31.17, "servos": 2.45, "lifts": 1.85, "electronics": 2.03} w_meas=[0.01, 0.01, -0.0, -0.0] req=[2.53, 2.53, 2.53, 2.53] cmd=[1.8, 1.8, 1.8, 1.8] i_motor=[7.4, 7.4, 7.41, 7.41] p_batt_w=[84.3, 84.3, 84.4, 84.4] board_mode=None
 [stability_guard.py-15] [INFO] [1798141738.487089687] [stability_guard]: body-frame limits ready (35.4 s): body tilt deg at tip, uniform lift 0 / max, narrow / home / wide: +x 39.6/34.4 39.6/34.4 39.6/34.4; -x 39.9/34.8 39.9/34.8 39.9/34.8; +y 34.9/29.9 54.9/50.2 63.7/59.8; -y 34.3/29.4 54.6/49.9 63.5/59.6
+[robot_state_publisher-1] [INFO] [1798142439.136302020] [rclcpp]: signal_handler(signum=2)
+[parameter_bridge-3] [INFO] [1798142439.142487661] [rclcpp]: signal_handler(signum=2)
+[swerve_driver.py-12] [FATAL] [1798142439.411696552] [swerve_driver]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_driver.py-12] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_driver.py-12] [WARN] [1798142439.431086744] [swerve_driver]: Error occurred at:
+[swerve_driver.py-12]   File "/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/swerve_driver.py", line 660, in step
+[swerve_driver.py-12]     self.pub_w.publish(Float64MultiArray(data=speeds))
+[swerve_driver.py-12]     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[swerve_driver.py-12]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[swerve_driver.py-12]     self.__publisher.publish(msg)
+[swerve_driver.py-12]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[swerve_driver.py-12] 
+[swerve_driver.py-12] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [parameter_bridge-3]: process has finished cleanly [pid 128023]
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 128021]
+[INFO] [imu_cov_fill.py-5]: process has finished cleanly [pid 128025]
+[INFO] [swerve_odometry.py-13]: process has finished cleanly [pid 128237]
+[INFO] [swerve_driver.py-12]: process has finished cleanly [pid 128236]
+[INFO] [lift_actuator.py-11]: process has finished cleanly [pid 128235]
+[INFO] [motor_model.py-16]: process has finished cleanly [pid 128240]
+[INFO] [mimic_follower.py-14]: process has finished cleanly [pid 128238]
+[INFO] [stability_guard.py-15]: process has finished cleanly [pid 128239]

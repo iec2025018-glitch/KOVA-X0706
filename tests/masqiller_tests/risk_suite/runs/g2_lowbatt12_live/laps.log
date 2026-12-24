@@ -6,3 +6,30 @@
 [INFO] [1798141802.726529676] [demo_reconf]: x 9.31: Lap 1: clear ground
 [INFO] [1798141805.366903139] [demo_reconf]: x 9.71: Lap 1: side slope, 20 deg ahead
 [INFO] [1798141827.960752605] [demo_reconf]: x 12.23: Lap 1: side slope, 20 deg under the robot
+[FATAL] [1798142439.188996006] [demo_reconf]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[WARN] [1798142439.239042650] [demo_reconf]: Error occurred at:
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/g2_lowbatt12_live/drv/demo_reconf.py", line 125, in odom
+    s.po.publish(o)
+    ~~~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+
+Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/g2_lowbatt12_live/drv/demo_reconf.py", line 206, in <module>
+    rclpy.spin(n)
+    ~~~~~~~~~~^^^
+  File "/home/asus_kash/ros2_ws/install/masqiller_sim_perf/share/masqiller_sim_perf/fastpy/sitecustomize.py", line 81, in wrapper
+    return fn(*a, **k)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+    executor.spin_once()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/g2_lowbatt12_live/drv/demo_reconf.py", line 125, in odom
+    s.po.publish(o)
+    ~~~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427

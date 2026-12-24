@@ -72,3 +72,50 @@
 [mission_bt.py-6] [INFO] [1798142386.524668383] [mission_bt]: mission_failed: path_blocked
 [mission_bt.py-6] [INFO] [1798142387.147171538] [mission_bt]: goal: {'n': 23}
 [mission_bt.py-6] [INFO] [1798142387.323850658] [mission_bt]: path_blocked: {'clear_m': 0.0, 'seen': 1.0, 'along': 0.412, 'across': 0.519, 'travel_body': 0.435, 'ground_z': -0.061, 'v_cap': 0.0}
+[terrain_proprioception.py-2] [FATAL] [1798142439.186349427] [terrain_proprioception]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[terrain_proprioception.py-2] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[terrain_proprioception.py-2] [WARN] [1798142439.281340280] [terrain_proprioception]: Error occurred at:
+[terrain_proprioception.py-2]   File "/home/asus_kash/ros2_ws/install/masqiller_recovery/lib/masqiller_recovery/terrain_proprioception.py", line 1016, in tick
+[terrain_proprioception.py-2]     s.pub_stuck.publish(s.Bool(data=bool(out['stuck'])))
+[terrain_proprioception.py-2]     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[terrain_proprioception.py-2]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[terrain_proprioception.py-2]     self.__publisher.publish(msg)
+[terrain_proprioception.py-2]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[terrain_proprioception.py-2] 
+[terrain_proprioception.py-2] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[reconfig_policy.py-3] [FATAL] [1798142439.777421491] [reconfig_policy]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[reconfig_policy.py-3] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[reconfig_policy.py-3] [WARN] [1798142439.781724903] [reconfig_policy]: Error occurred at:
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py", line 397, in tick
+[reconfig_policy.py-3]     self.pub_w.publish(Float64(data=float(w)))
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+[reconfig_policy.py-3]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[reconfig_policy.py-3]     self.__publisher.publish(msg)
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[reconfig_policy.py-3] 
+[reconfig_policy.py-3] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[reconfig_policy.py-3] Traceback (most recent call last):
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py", line 442, in <module>
+[reconfig_policy.py-3]     main()
+[reconfig_policy.py-3]     ~~~~^^
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py", line 435, in main
+[reconfig_policy.py-3]     rclpy.spin(n)
+[reconfig_policy.py-3]     ~~~~~~~~~~^^^
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_sim_perf/share/masqiller_sim_perf/fastpy/sitecustomize.py", line 81, in wrapper
+[reconfig_policy.py-3]     return fn(*a, **k)
+[reconfig_policy.py-3]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+[reconfig_policy.py-3]     executor.spin_once()
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~^^
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py", line 397, in tick
+[reconfig_policy.py-3]     self.pub_w.publish(Float64(data=float(w)))
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+[reconfig_policy.py-3]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[reconfig_policy.py-3]     self.__publisher.publish(msg)
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[reconfig_policy.py-3] rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 128678]
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 128681]
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 128680]
+[INFO] [elevation_mapper.py-1]: process has finished cleanly [pid 128677]
+[ERROR] [reconfig_policy.py-3]: process has died [pid 128679, exit code 1, cmd '/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py --ros-args -r __node:=reconfig_policy --params-file /home/asus_kash/swerve_metrics/masqiller_tests/planning/demo/reconf_demo.yaml --params-file /tmp/launch_params_3a3n8kuz --params-file /tmp/launch_params_bt22lftm'].
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 128682]

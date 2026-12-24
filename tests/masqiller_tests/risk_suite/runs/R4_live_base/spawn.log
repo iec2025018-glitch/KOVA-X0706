@@ -92,3 +92,64 @@
 [swerve_odometry.py-13] [WARN] [1798141830.159562741] [swerve_odometry]: joint_states gap 0.058 s (v=(-0.10,-0.00,0.00))
 [swerve_odometry.py-13] [WARN] [1798141833.354803625] [swerve_odometry]: joint_states gap 0.059 s (v=(-0.30,0.00,-0.01))
 [swerve_odometry.py-13] [WARN] [1798141983.972242956] [swerve_odometry]: joint_states gap 0.055 s (v=(0.30,0.00,0.00))
+[parameter_bridge-3] [INFO] [1798142504.537831923] [rclcpp]: signal_handler(signum=2)
+[robot_state_publisher-1] [INFO] [1798142504.540930776] [rclcpp]: signal_handler(signum=2)
+[imu_cov_fill.py-5] Traceback (most recent call last):
+[imu_cov_fill.py-5]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/imu_cov_fill.py", line 53, in <module>
+[imu_cov_fill.py-5]     main()
+[imu_cov_fill.py-5]     ~~~~^^
+[imu_cov_fill.py-5]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/imu_cov_fill.py", line 49, in main
+[imu_cov_fill.py-5]     rclpy.spin(CovFill())
+[imu_cov_fill.py-5]     ~~~~~~~~~~^^^^^^^^^^^
+[imu_cov_fill.py-5]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+[imu_cov_fill.py-5]     executor.spin_once()
+[imu_cov_fill.py-5]     ~~~~~~~~~~~~~~~~~~^^
+[imu_cov_fill.py-5]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+[imu_cov_fill.py-5]     self._spin_once_impl(timeout_sec)
+[imu_cov_fill.py-5]     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+[imu_cov_fill.py-5]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+[imu_cov_fill.py-5]     handler, entity, node = self.wait_for_ready_callbacks(
+[imu_cov_fill.py-5]                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+[imu_cov_fill.py-5]         timeout_sec, None, wait_condition)
+[imu_cov_fill.py-5]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[imu_cov_fill.py-5]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+[imu_cov_fill.py-5]     return next(self._cb_iter)
+[imu_cov_fill.py-5]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 861, in _wait_for_ready_callbacks
+[imu_cov_fill.py-5]     wait_set = _rclpy.WaitSet(
+[imu_cov_fill.py-5]         entity_count.num_subscriptions,
+[imu_cov_fill.py-5]     ...<4 lines>...
+[imu_cov_fill.py-5]         entity_count.num_events,
+[imu_cov_fill.py-5]         self._context.handle)
+[imu_cov_fill.py-5] rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:110
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 122868]
+[stability_guard.py-15] Traceback (most recent call last):
+[stability_guard.py-15]   File "/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/stability_guard.py", line 509, in <module>
+[stability_guard.py-15]     main()
+[stability_guard.py-15]     ~~~~^^
+[stability_guard.py-15]   File "/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/stability_guard.py", line 505, in main
+[stability_guard.py-15]     rclpy.spin(Guard())
+[stability_guard.py-15]     ~~~~~~~~~~^^^^^^^^^
+[stability_guard.py-15]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+[stability_guard.py-15]     executor.spin_once()
+[stability_guard.py-15]     ~~~~~~~~~~~~~~~~~~^^
+[stability_guard.py-15]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+[stability_guard.py-15]     self._spin_once_impl(timeout_sec)
+[stability_guard.py-15]     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+[stability_guard.py-15]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+[stability_guard.py-15]     handler, entity, node = self.wait_for_ready_callbacks(
+[stability_guard.py-15]                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+[stability_guard.py-15]         timeout_sec, None, wait_condition)
+[stability_guard.py-15]         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[stability_guard.py-15]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+[stability_guard.py-15]     return next(self._cb_iter)
+[stability_guard.py-15]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 889, in _wait_for_ready_callbacks
+[stability_guard.py-15]     raise ExternalShutdownException()
+[stability_guard.py-15] rclpy.executors.ExternalShutdownException
+[INFO] [parameter_bridge-3]: process has finished cleanly [pid 122870]
+[INFO] [lift_actuator.py-11]: process has finished cleanly [pid 123065]
+[INFO] [mimic_follower.py-14]: process has finished cleanly [pid 123068]
+[INFO] [swerve_driver.py-12]: process has finished cleanly [pid 123066]
+[INFO] [motor_model.py-16]: process has finished cleanly [pid 123070]
+[ERROR] [imu_cov_fill.py-5]: process has died [pid 122872, exit code 1, cmd '/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/imu_cov_fill.py --ros-args --params-file /tmp/launch_params_9gsqspse --params-file /tmp/launch_params_hiork5rm'].
+[INFO] [swerve_odometry.py-13]: process has finished cleanly [pid 123067]
+[ERROR] [stability_guard.py-15]: process has died [pid 123069, exit code 1, cmd '/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/stability_guard.py --ros-args --params-file /tmp/launch_params_zm9t5ge8'].

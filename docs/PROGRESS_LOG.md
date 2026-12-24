@@ -2503,3 +2503,11 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Laptop 2: slot 0 = stuck-wheel matrix gm37_main (~5 h). Slot 1 = dl_slope_R1b (ends <=01:32), then rtf_yfast2 (Yosemite RTF) by priority (the other waiting runners paused via SIGSTOP until it starts, then resumed).
 - Grass agent is analysing the v4 leg-1 regression.
 - 01:21 Grass v5 installed 01:20:07 (backups .pre_v5): L2 clouds can no longer creep zlo upward (veg_up_rate_cloud 0); veg_hold_s back to 0. Offline: lane lethal 36 -> 10, leg-2 replay 21 -> 12; solids still lethal. The v4 block = L2-only tufts outside the camera view; v3 code gives the same block on that tap. v5 runs with recorders, inserted after R4. R4 and g2 are pre-v5.
+
+## 01:41 25 Dec — status
+- Y2b_meadow_lean_v5 FAIL: leg 1 blocked at x 10.40 (v4 13.13, v3 14.76); ground_z -0.112. Grass agent told: offline-only on the v5 recordings until a replay passes x 14.8; otherwise revert to v3 and document grass reversing as a limitation.
+- g2_lowbatt12_live: blocked on the side slope at x 13.45 (obstacle|roll, tip_limited); battery not the cause (2.0 A peak, no limiting, SoC 11.9 -> 6.8 %).
+- R4_live_base: no_false_stop FAIL, path_blocked at the rocks x 9.16 on the lap-2 reverse leg (19 s + 13 s), intermittent (R2/R3 passed). Sent with g2 to the rear-lidar/deadlock agent.
+- dl_slope_R1b (laptop 2) hit its 3600 s timeout; partial results fetched.
+- Laptop 2 RTF job: yb1.txt was never synced (run_remote syncs only py/sh/sdf/yaml/md...). rtf_yfast2 and 3 ran only the physics check. Copied yb1.txt via heredoc; rtf_yfast4 is queued next after gf_before_def (which grabbed the slot); other waiters paused until it starts. GUI follower now prefers Yosemite sims (show_gui.sh.pre_yospref).
+- GPU RL upd870: 0.86 (stuck 0.99, ditch 0.73). Slope seed 3 held-out 0.654 vs 0.50.
