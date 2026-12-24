@@ -9,6 +9,7 @@ import numpy as np
 ap = argparse.ArgumentParser(); ap.add_argument('rec'); ap.add_argument('--mods', default=os.path.expanduser('~/ros2_ws/src/masqiller_navigation/scripts'))
 ap.add_argument('--set', nargs='*', default=[]); ap.add_argument('--zcam', default='live'); ap.add_argument('--out', default='')
 ap.add_argument('--veg', type=int, default=1); ap.add_argument('--xmax', type=float, default=1e9); ap.add_argument('--rset', nargs='*', default=[]); ap.add_argument('--dump', type=int, default=0)
+ap.add_argument('--probe', nargs='*', default=[], help='x,y odom cells to trace per camera frame')
 ap.add_argument('--liftcomp', default='', help='reconf_trace.csv: add the mean lift (h1..h4 mm) at the frame stamp to the sensor height (elevation_mapper lift_compensation)')
 a = ap.parse_args()
 sys.path.insert(0, a.mods); sys.path.insert(1, os.path.expanduser('~/ros2_ws/src/masqiller_reconfig/scripts'))
@@ -56,6 +57,15 @@ LT = None
 if a.liftcomp:
     _r = list(csv.DictReader(open(a.liftcomp)))
     LT = (np.array([float(q['t']) for q in _r]), np.array([sum(float(q[k]) for k in ('h1', 'h2', 'h3', 'h4')) / 4e3 for q in _r]))
+TX = None
+if a.liftcomp:     # travel direction from the trace: x decreasing (yaw ~0, leg 2 reverses) -> heading yaw + pi
+    TX = (np.array([float(q['t']) for q in _r]), np.array([float(q['x']) for q in _r]), np.array([float(q['yaw']) for q in _r]))
+T_REV = None
+if TX is not None:   # leg 2 (reverse) starts at the far end: the trace's max x; from then on the commanded travel is reverse
+    T_REV = float(TX[0][int(np.argmax(TX[1]))])
+def travel(t, yaw):
+    if TX is None: return 0.0
+    return math.pi if t > T_REV + 0.5 else 0.0
 def lift(t):
     return float(np.interp(t, LT[0], LT[1])) if LT is not None else 0.0
 rows = []; first_block = None; fl = collections.Counter(); nblk = 0
@@ -94,27 +104,37 @@ for t, kind, f in ev:
                      slope_deg=slope[k], grad_x=gxm[k], grad_y=gym[k], variance=S.v[k], top_z=S.h[k])
         if extra:
             for fn in ('veg', 'veg_h', 'crr'): cells[fn] = np.asarray(extra[fn])[k]
-        pose = (x, y, yaw)
-        bins, _ = rc.features(cells, pose, yaw, P); cl = rc.path_clearance(cells, pose, yaw, P, 0.0)
-        vg = rc.vegetation_ahead(cells, pose, yaw, P, 0.0)
+        for pr in a.probe:
+            px, py = map(float, pr.split(',')); bx = int((px - S.ox) / S.res); by = int((py - S.oy) / S.res)
+            if 0 <= bx < S.N and 0 <= by < S.N:
+                gk = (int(round(veg.ox / veg.res)) + bx, int(round(veg.oy / veg.res)) + by)
+                print(f'PROBE {pr} t {t:.1f} rx {x:.2f} h {S.h[by, bx]:.3f} s {hs[by, bx]:.3f} por {int(veg.por_last[by, bx]) if veg.por_last is not None else -1} '
+                      f'ntot {veg.ntot[by, bx]:.1f} nc {veg.nc_hi[by, bx]:.1f} nv {veg.nv_hi[by, bx]:.1f} zlo {veg.zlo[by, bx]:.3f} npass {veg.npass[by, bx]:.1f} '
+                      f'ms {veg.mem_s[by, bx]:.3f} mt {veg.mem_top[by, bx]:.3f} inmem {veg.mem.get(gk)}')
+            else:
+                print(f'PROBE {pr} t {t:.1f} rx {x:.2f} out of map')
+        pose = (x, y, yaw); tbd = travel(t, yaw); P['travel_body'] = tbd; pol.P['travel_body'] = tbd
+        hd = math.atan2(math.sin(yaw + tbd), math.cos(yaw + tbd))
+        bins, _ = rc.features(cells, pose, hd, P); cl = rc.path_clearance(cells, pose, hd, P, 0.0)
+        vg = rc.vegetation_ahead(cells, pose, hd, P, 0.0)
         st = dict(w=0.0, h=0.0, v=0.15, margin=None, worst_edge=None, roll_deg=0.0, pitch_deg=0.0, mu=None, slip_count=0,
-                  stuck=False, cmd={}, clear=cl, w_hint=None, pose=pose, heading=yaw, t=t, pose_odom=pose, heading_odom=yaw, veg=vg)
+                  stuck=False, cmd={}, clear=cl, w_hint=None, pose=pose, heading=hd, t=t, pose_odom=pose, heading_odom=yaw, veg=vg)
         out = pol.decide(bins, st)
         blk = 'path_blocked' in out['flags']
         for q_ in out['flags']: fl[q_] += 1
         nblk += blk
         if blk and first_block is None: first_block = (round(t, 1), round(x, 2))
         if blk and a.dump:
-            al, ac = rc.footprint_extent(P, 0.0, 0.0); c_, s_ = math.cos(yaw), math.sin(yaw)
+            al, ac = rc.footprint_extent(P, tbd, 0.0); c_, s_ = math.cos(hd), math.sin(hd)
             U = (cells['x'] - x) * c_ + (cells['y'] - y) * s_; V = -(cells['x'] - x) * s_ + (cells['y'] - y) * c_
             ob = (U > al - 0.05) & (U < al + P['obstacle_check_m']) & (np.abs(V) < ac) & (np.nan_to_num(cells['step_m']) >= P['obstacle_stop_h'])
-            print(f'BLOCK t {t:.1f} x {x:.2f} clear {cl.get("clear_m")} ground {cl.get("ground_z")} obst cells {int(ob.sum())}')
+            print(f'BLOCK t {t:.1f} x {x:.2f} tb {tbd:.2f} clear {cl.get("clear_m")} ground {cl.get("ground_z")} obst cells {int(ob.sum())}')
             for i in np.where(ob)[0][:6]:
                 cx_ = int((cells['x'][i] - S.ox) / S.res); cy_ = int((cells['y'][i] - S.oy) / S.res)
                 dd = {kk: int(mm[cy_, cx_]) for kk, mm in getattr(veg, 'dbg', {}).items()} if veg is not None else {}
                 print(f'   u {U[i]:.2f} v {V[i]:+.2f} z {cells["z"][i]:.3f} step {cells["step_m"][i]:.3f} veg {cells.get("veg", np.zeros(1))[i] if "veg" in cells else -1:.0f}'
-                      f' nc {veg.nc_hi[cy_, cx_]:.1f} nv {veg.nv_hi[cy_, cx_]:.1f} nt {veg.nt_hi[cy_, cx_]:.1f} nr {veg.nr_hi[cy_, cx_]:.1f} ntot {veg.ntot[cy_, cx_]:.1f} zlo {veg.zlo[cy_, cx_]:.3f} npass {veg.npass[cy_, cx_]:.1f} {dd}')
-        rows.append(dict(t=round(t, 2), x=round(x, 3), clear=cl.get('clear_m'), ground=cl.get('ground_z'), blocked=int(blk),
+                      f' nc {veg.nc_hi[cy_, cx_]:.1f} nv {veg.nv_hi[cy_, cx_]:.1f} nt {veg.nt_hi[cy_, cx_]:.1f} nr {veg.nr_hi[cy_, cx_]:.1f} ntot {veg.ntot[cy_, cx_]:.1f} zlo {veg.zlo[cy_, cx_]:.3f} npass {veg.npass[cy_, cx_]:.1f} ms {veg.mem_s[cy_, cx_]:.3f} mt {veg.mem_top[cy_, cx_]:.3f} wx {cells['x'][i]:.2f} wy {cells['y'][i]:.2f} {dd}')
+        rows.append(dict(t=round(t, 2), x=round(x, 3), tb=round(tbd, 2), clear=cl.get('clear_m'), ground=cl.get('ground_z'), blocked=int(blk),
                          flags='|'.join(out['flags']), reasons='|'.join(out['reasons']), h=out['height'], w=out['width'], veg_n=vg.get('n')))
     else:
         ps = D['xyz'].astype(np.float64); ps = ps[np.isfinite(ps).all(1)]
