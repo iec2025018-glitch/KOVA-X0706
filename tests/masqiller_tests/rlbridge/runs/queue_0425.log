@@ -119,3 +119,22 @@ RESULT rocks_gpu_final pass=1
 04:52:46 start ./rl_yosemite_trial.sh /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz rocks rocks_cpu_final
 policy /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
 mission_bt rl_skills True | section rocks
+rl_yosemite_trial rocks_cpu_final: section rocks, npz /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz, baseline 0, start u 6.5 (x:=31.999 y:=-34.766 z:=4.91 yaw:=4.2324), pass u >= 11.0
+start 04:52:47 load 12.56 mem_avail 7943
+robot up after 446 s: 05:00:11 robot up: 6/6 controllers
+PASS=1  max u 12.87 (pass at 11.0), sim s from start to pass: 10.4
+rl_skill: start 0 ok 0 fail 0 | other extraction events 0 | driver watchdog fallbacks 0
+mission_failed: none
+world: lines 467, tracebacks 0, died 0
+spawn: lines 86, tracebacks 0, died 0
+stack: lines 22, tracebacks 0, died 0
+laps: lines 4, tracebacks 0, died 0
+rlrunner: lines 1, tracebacks 0, died 0
+leftover after cleanup: 0
+RESULT rocks_cpu_final pass=1
+05:01:24 [rec] start ./rl_yosemite_trial.sh /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz steps steps_cpu_final_rec
+policy /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
+kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.4: 41 / 40 mm
+kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
+kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
+mission_bt rl_skills True | section steps

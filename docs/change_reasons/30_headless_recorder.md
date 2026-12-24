@@ -115,4 +115,20 @@ mean during the REC runs (0.448 and 0.42) agrees with the frame-stamp RTF (0.453
 paired exclusive A/B (`MAX_SIMS=1`, back to back). It was not run, because it would block the RL trial queue. If
 REC ever looks costly, `REC_SIZE=640x360` makes the main render cheaper.
 
-**rs_run.sh REC=1:** camera injection validated offline (`gz sdf -k` Valid for the reconf world copy). Live test: see below.
+**Test 3 (rs_run.sh REC=1):** `REC=1 DOM=55 MEM_MIN=3000 PROFILE=lean T_SIM=40 WINDOWS=0 ./rs_run.sh rec_test_rs reconf`.
+Video: 317 frames, 1.2 MB, 29.6 sim s at RTF 0.72. The robot went from u 0 to 12.6 (narrow passage, tall rocks). set_pose:
+613 ok, 1 failed. rs_analyze ran normally afterwards. Verdict: started, no_stall, no_crash and no_segv all PASS; progress
+PARTIAL because of the 40 s limit. 0 leftover processes.
+The world copy is `runs/<tag>/rec/world_rec.sdf` (reconf), or `runs/<tag>/yw/yosemite_reconf_rec_<tag>.sdf` (Yosemite lanes,
+not live-tested; same code path as the trial).
+
+**Known limits**
+- `gz-transport`'s Python `request()` makes the C++ library print "Error removing request handler" when a set_pose reply
+  arrives late. sim_rec filters these messages out of its log and counts them (`gz_reply_race_msgs` in `<video>.json`).
+  They are harmless: set_pose succeeded 1358 times of 1359.
+- The bitrate cannot be set from cv2 (libx264 defaults, about 2 Mbit/s at 960x540). That is roughly 160 s of video
+  (= 160 sim s, 1600 frames) per 40 MB before the automatic smaller re-encode starts.
+- The follow camera has no collision, so on steep terrain it can dip into a bank. With the 1 m height offset this
+  was not seen.
+- rs_run's video gets the monitor's end line; the pass/fail verdict (`rs_analyze`) is computed after the sim is gone,
+  so it is in `run.txt`, not burned into the video.

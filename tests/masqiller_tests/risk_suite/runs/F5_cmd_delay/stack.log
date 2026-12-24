@@ -39,3 +39,50 @@
 [mission_bt.py-6] [INFO] [1798154744.795286321] [mission_bt]: attempt: ['ditch_wide']
 [mission_bt.py-6] [INFO] [1798154768.260003817] [mission_bt]: impassable: ['ditch_wide']
 [mission_bt.py-6] [INFO] [1798154769.180131232] [mission_bt]: attempt: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798154789.546413699] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798154790.442963610] [mission_bt]: attempt: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798154809.005314040] [mission_bt]: goal_reached: None
+[mission_bt.py-6] [INFO] [1798154809.168769771] [mission_bt]: goal: {'n': 49}
+[mission_bt.py-6] [INFO] [1798154809.473893662] [mission_bt]: impassable: ['ditch_wide']
+[elevation_mapper.py-1] [FATAL] [1798154880.376288571] [elevation_mapper]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[elevation_mapper.py-1] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[elevation_mapper.py-1] [WARN] [1798154880.436210387] [elevation_mapper]: Error occurred at:
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 828, in publish
+[elevation_mapper.py-1]     self.veg_extend(msg, arr, known, vex)
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 714, in veg_extend
+[elevation_mapper.py-1]     self.pub_veg.publish(String(data=json.dumps(info)))
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[elevation_mapper.py-1]     self.__publisher.publish(msg)
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[elevation_mapper.py-1] 
+[elevation_mapper.py-1] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[elevation_mapper.py-1] Traceback (most recent call last):
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 861, in <module>
+[elevation_mapper.py-1]     main()
+[elevation_mapper.py-1]     ~~~~^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 851, in main
+[elevation_mapper.py-1]     rclpy.spin(n)
+[elevation_mapper.py-1]     ~~~~~~~~~~^^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_sim_perf/share/masqiller_sim_perf/fastpy/sitecustomize.py", line 81, in wrapper
+[elevation_mapper.py-1]     return fn(*a, **k)
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+[elevation_mapper.py-1]     executor.spin_once()
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 828, in publish
+[elevation_mapper.py-1]     self.veg_extend(msg, arr, known, vex)
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 714, in veg_extend
+[elevation_mapper.py-1]     self.pub_veg.publish(String(data=json.dumps(info)))
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[elevation_mapper.py-1]     self.__publisher.publish(msg)
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[elevation_mapper.py-1] rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [reconfig_policy.py-3]: process has finished cleanly [pid 419956]
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 419959]
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 419957]
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 419958]
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 419955]
+[ERROR] [elevation_mapper.py-1]: process has died [pid 419954, exit code 1, cmd '/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py --ros-args -r __node:=elevation_mapper --params-file /home/asus_kash/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/sensors.yaml --params-file /tmp/launch_params_y4xp_35r --params-file /tmp/launch_params_hh_9akps'].

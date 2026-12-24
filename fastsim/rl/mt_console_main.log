@@ -669,3 +669,137 @@ final eval: 10 jobs (('stuck', 'ditch', 'slope', 'side', 'steps') x ['baseline',
 04:50:41  slope  ppo      success 0.400  (1122 s)
 04:52:41  side   baseline success 0.740  (1241 s)
 04:54:03  side   ppo      success 0.610  (1324 s)
+04:57:46  steps  baseline success 0.525  (1546 s)
+04:58:16  steps  ppo      success 0.750  (1576 s)
+{
+ "code": "357e1a14ae",
+ "seed": 4242,
+ "n": 200,
+ "policy": "/home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz",
+ "created": "2026-12-25 04:58:16",
+ "stuck_baseline": {
+  "success": 0.65,
+  "tipped": 0.0,
+  "succ_m555": 0.6791044776119403,
+  "succ_m330": 0.5151515151515151,
+  "succ_m107enc": 0.6666666666666666
+ },
+ "stuck_ppo": {
+  "success": 0.125,
+  "tipped": 0.035,
+  "succ_m555": 0.007462686567164179,
+  "succ_m330": 0.36363636363636365,
+  "succ_m107enc": 0.36363636363636365
+ },
+ "ditch_baseline": {
+  "success": 0.0,
+  "tipped": 0.0,
+  "succ_m555": 0.0,
+  "succ_m330": 0.0,
+  "succ_m107enc": 0.0,
+  "widest_crossed_mm_m555": 0.0
+ },
+ "ditch_ppo": {
+  "success": 0.065,
+  "tipped": 0.035,
+  "succ_m555": 0.08955223880597014,
+  "succ_m330": 0.0,
+  "succ_m107enc": 0.030303030303030304,
+  "widest_crossed_mm_m555": 228.3
+ },
+ "slope_baseline": {
+  "success": 0.45,
+  "tipped": 0.32,
+  "succ_m555": 0.6119402985074627,
+  "succ_m330": 0.0,
+  "succ_m107enc": 0.24242424242424243,
+  "succ_yosemite": 0.29,
+  "succ_synthetic": 0.61
+ },
+ "slope_ppo": {
+  "success": 0.4,
+  "tipped": 0.365,
+  "succ_m555": 0.5746268656716418,
+  "succ_m330": 0.0,
+  "succ_m107enc": 0.09090909090909091,
+  "succ_yosemite": 0.23,
+  "succ_synthetic": 0.57
+ },
+ "side_baseline": {
+  "success": 0.74,
+  "tipped": 0.155,
+  "succ_m555": 0.7089552238805971,
+  "succ_m330": 0.9393939393939394,
+  "succ_m107enc": 0.6666666666666666,
+  "succ_yosemite": 0.61,
+  "succ_synthetic": 0.87
+ },
+ "side_ppo": {
+  "success": 0.61,
+  "tipped": 0.305,
+  "succ_m555": 0.6940298507462687,
+  "succ_m330": 0.48484848484848486,
+  "succ_m107enc": 0.3939393939393939,
+  "succ_yosemite": 0.51,
+  "succ_synthetic": 0.71
+ },
+ "steps_baseline": {
+  "success": 0.525,
+  "tipped": 0.015,
+  "succ_m555": 0.5522388059701493,
+  "succ_m330": 0.030303030303030304,
+  "succ_m107enc": 0.9090909090909091,
+  "succ_yosemite": 0.89,
+  "succ_synthetic": 0.16
+ },
+ "steps_ppo": {
+  "success": 0.75,
+  "tipped": 0.025,
+  "succ_m555": 0.8656716417910447,
+  "succ_m330": 0.24242424242424243,
+  "succ_m107enc": 0.7878787878787878,
+  "succ_yosemite": 0.88,
+  "succ_synthetic": 0.62
+ }
+}
+paper tests: 22 jobs on 2 processes, code d19e5d82db, policies {'ppo_cpu': '/home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz', 'ppo_gpu': '/home/asus_kash/rl_runs/gpu/best_policy.npz'}
+04:58:19 climb gm37_555pm_12v_160rpm_enc  v 0.1 soc 1.0 -> 29.4 deg (model m1.0 pack 90.0)
+04:58:20 climb gm37_555pm_12v_250rpm_enc  v 0.1 soc 1.0 -> 22.2 deg (model m1.0 pack 63.7)
+04:58:21 climb gm37_555pm_12v_160rpm_enc  v 0.1 soc 0.8 -> 29.6 deg (model m1.0 pack 90.0)
+04:58:23 climb gm37_555pm_12v_250rpm_enc  v 0.1 soc 0.8 -> 22.2 deg (model m1.0 pack 63.7)
+04:58:23 climb gm37_555pm_12v_160rpm_enc  v 0.1 soc 0.6 -> 29.8 deg (model m1.0 pack 90.0)
+04:58:26 climb gm37_555pm_12v_250rpm_enc  v 0.1 soc 0.6 -> 27.7 deg (model m1.0 pack 63.7)
+04:58:27 climb gm37_555pm_12v_160rpm_enc  v 0.3 soc 1.0 -> 28.9 deg (model m1.0 pack 90.0)
+04:58:30 climb gm37_555pm_12v_250rpm_enc  v 0.3 soc 1.0 -> 26.5 deg (model m1.0 pack 60.8)
+04:58:30 climb gm37_555pm_12v_160rpm_enc  v 0.3 soc 0.8 -> 29.1 deg (model m1.0 pack 81.2)
+04:58:34 climb gm37_555pm_12v_250rpm_enc  v 0.3 soc 0.8 -> 25.6 deg (model m1.0 pack 55.1)
+04:58:34 climb gm37_555pm_12v_160rpm_enc  v 0.3 soc 0.6 -> 29.4 deg (model m1.0 pack 66.9)
+04:58:38 climb gm37_555pm_12v_250rpm_enc  v 0.3 soc 0.6 -> 24.5 deg (model m1.0 pack 50.9)
+04:58:38 climb gm37_555pm_12v_160rpm_enc  v 0.5 soc 1.0 -> 26.3 deg (model m1.0 pack 32.7)
+04:58:42 climb gm37_555pm_12v_250rpm_enc  v 0.5 soc 1.0 -> 23.1 deg (model m1.0 pack 40.9)
+04:58:43 climb gm37_555pm_12v_160rpm_enc  v 0.5 soc 0.8 -> 25.9 deg (model m1.0 pack 27.3)
+04:58:47 climb gm37_555pm_12v_160rpm_enc  v 0.5 soc 0.6 -> 24.5 deg (model m1.0 pack 22.9)
+04:58:47 climb gm37_555pm_12v_250rpm_enc  v 0.5 soc 0.8 -> 22.9 deg (model m1.0 pack 37.0)
+04:58:50 climb jgb37_520_12v_330rpm       v 0.1 soc 1.0 -> 3.8 deg (model m1.0 pack 3.8)
+04:58:52 climb gm37_555pm_12v_250rpm_enc  v 0.5 soc 0.6 -> 22.6 deg (model m1.0 pack 33.9)
+04:58:52 climb jgb37_520_12v_330rpm       v 0.1 soc 0.8 -> 3.6 deg (model m1.0 pack 3.6)
+04:58:55 climb jgb37_520_12v_330rpm       v 0.1 soc 0.6 -> 3.4 deg (model m1.0 pack 3.4)
+04:58:56 climb jgb37_520_12v_107rpm_enc   v 0.1 soc 1.0 -> 14.3 deg (model m1.0 pack 14.1)
+04:58:58 climb jgb37_520_12v_330rpm       v 0.3 soc 1.0 -> 3.3 deg (model m1.0 pack 3.2)
+04:58:59 climb jgb37_520_12v_107rpm_enc   v 0.1 soc 0.8 -> 13.6 deg (model m1.0 pack 13.2)
+04:59:00 climb jgb37_520_12v_330rpm       v 0.3 soc 0.8 -> 3.1 deg (model m1.0 pack 3.0)
+04:59:02 climb jgb37_520_12v_107rpm_enc   v 0.1 soc 0.6 -> 12.9 deg (model m1.0 pack 12.5)
+04:59:03 climb jgb37_520_12v_330rpm       v 0.3 soc 0.6 -> 2.9 deg (model m1.0 pack 2.9)
+04:59:04 climb jgb37_520_12v_107rpm_enc   v 0.3 soc 1.0 -> 8.3 deg (model m1.0 pack 6.5)
+04:59:06 climb jgb37_520_12v_330rpm       v 0.5 soc 1.0 -> 2.7 deg (model m1.0 pack 2.7)
+04:59:07 climb jgb37_520_12v_107rpm_enc   v 0.3 soc 0.8 -> 7.6 deg (model m1.0 pack 5.6)
+04:59:09 climb jgb37_520_12v_330rpm       v 0.5 soc 0.8 -> 2.5 deg (model m1.0 pack 2.5)
+04:59:11 climb jgb37_520_12v_107rpm_enc   v 0.3 soc 0.6 -> 6.9 deg (model m1.0 pack 5.0)
+04:59:14 climb jgb37_520_12v_330rpm       v 0.5 soc 0.6 -> 2.4 deg (model m1.0 pack 2.3)
+04:59:15 climb jgb37_520_12v_107rpm_enc   v 0.5 soc 1.0 -> 2.5 deg (model m1.0 pack 0.0)
+04:59:20 climb jgb37_520_12v_107rpm_enc   v 0.5 soc 0.8 -> 1.7 deg (model m1.0 pack 0.0)
+04:59:23 climb jgb37_520_12v_107rpm_enc   v 0.5 soc 0.6 -> 1.0 deg (model m1.0 pack 0.0)
+05:02:57 pothole escape   m555  30 mm: 163/200 success  CI (0.7554, 0.8627)
+05:07:54 pothole rolling  m555  30 mm: 196/200 success  CI (0.9497, 0.9922)
+05:08:59 pothole ppo_cpu  m555  30 mm: 1/200 success  CI (0.0009, 0.0278)
+05:12:00 pothole escape   m555  45 mm: 142/200 success  CI (0.6436, 0.7685)

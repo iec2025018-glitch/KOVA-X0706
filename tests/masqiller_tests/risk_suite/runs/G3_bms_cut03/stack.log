@@ -1,0 +1,109 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-25-05-01-35-285417-asus-tuf-449473
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [elevation_mapper.py-1]: process started with pid [449555]
+[INFO] [terrain_proprioception.py-2]: process started with pid [449556]
+[INFO] [reconfig_policy.py-3]: process started with pid [449557]
+[INFO] [corner_leveler.py-4]: process started with pid [449563]
+[INFO] [lift_arbiter.py-5]: process started with pid [449567]
+[INFO] [mission_bt.py-6]: process started with pid [449568]
+[mission_bt.py-6] [INFO] [1798155097.429504837] [mission_bt]: mission_bt: backend follow, 0 waypoints
+[mission_bt.py-6] [INFO] [1798155097.517085938] [mission_bt]: goal_reached: None
+[terrain_proprioception.py-2] [INFO] [1798155097.858467016] [terrain_proprioception]: terrain_proprioception: imu /imu/data, torque_source auto
+[elevation_mapper.py-1] [INFO] [1798155097.919054823] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[reconfig_policy.py-3] [INFO] [1798155097.932909850] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 67.84 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 14.96, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 67.84, "stall_tau_nm": 1.6847, "hold_deg": 90.0, "curve": {"0.00": 90.0, "0.10": 67.839, "0.20": 54.993, "0.30": 45.4, "0.40": 37.228, "0.50": 29.863, "0.60": 23.01, "0.70": 16.49}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 64.44}})
+[elevation_mapper.py-1] [INFO] [1798155098.000341682] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[elevation_mapper.py-1] [INFO] [1798155098.048111850] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[elevation_mapper.py-1] [INFO] [1798155098.049230922] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[reconfig_policy.py-3] [INFO] [1798155098.176026370] [reconfig_policy]: reconfig_policy mode anticipatory, lookahead 3.2 m
+[reconfig_policy.py-3] [INFO] [1798155098.262934771] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 62.10 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 15.68, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 62.1, "stall_tau_nm": 1.6847, "hold_deg": 80.37, "curve": {"0.00": 80.373, "0.10": 62.1, "0.20": 51.409, "0.30": 42.802, "0.40": 35.262, "0.50": 28.37, "0.60": 21.901, "0.70": 15.715}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 59.39}})
+[elevation_mapper.py-1] [WARN] [1798155098.915337037] [elevation_mapper]: tf (/lidar/points): "lidar_link" passed to lookupTransform argument source_frame does not exist. 
+[elevation_mapper.py-1] [INFO] [1798155099.074078759] [elevation_mapper]: depth intrinsics 640x480 fx 337.2: 19200 rays per frame
+[reconfig_policy.py-3] [INFO] [1798155100.245028026] [reconfig_policy]: tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: 29.3 / 52.5 / 62.4 deg
+[mission_bt.py-6] [INFO] [1798155100.601664535] [mission_bt]: goal: {'n': 49}
+[terrain_proprioception.py-2] [INFO] [1798155184.496207643] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798155185.596533019] [terrain_proprioception]: front_left: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798155192.703023024] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798155193.766215830] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798155193.773966154] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798155202.863640259] [mission_bt]: extract_fail: reverse
+[mission_bt.py-6] [INFO] [1798155202.866296396] [mission_bt]: extract_start: push_pull
+[terrain_proprioception.py-2] [WARN] [1798155210.891660590] [terrain_proprioception]: front_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798155210.893490145] [terrain_proprioception]: front_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798155210.893942997] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798155210.894266704] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798155219.884766012] [mission_bt]: extract_fail: push_pull
+[mission_bt.py-6] [INFO] [1798155219.887524936] [mission_bt]: mission_failed: extraction_exhausted
+[mission_bt.py-6] [INFO] [1798155220.183971775] [mission_bt]: goal: {'n': 13}
+[terrain_proprioception.py-2] [INFO] [1798155220.749602047] [terrain_proprioception]: front_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798155220.750037839] [terrain_proprioception]: front_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798155220.750372157] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798155220.750694414] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[mission_bt.py-6] [INFO] [1798155228.417345160] [mission_bt]: impassable: ['config_stalled']
+[mission_bt.py-6] [INFO] [1798155229.498750685] [mission_bt]: attempt: ['config_stalled']
+[mission_bt.py-6] [INFO] [1798155236.391509518] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798155237.507216355] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798155237.507820144] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798155245.836049576] [mission_bt]: extract_fail: reverse
+[mission_bt.py-6] [INFO] [1798155245.838023867] [mission_bt]: extract_start: push_pull
+[mission_bt.py-6] [INFO] [1798155265.712938714] [mission_bt]: extract_fail: push_pull
+[mission_bt.py-6] [INFO] [1798155265.717198106] [mission_bt]: mission_failed: extraction_exhausted
+[mission_bt.py-6] [INFO] [1798155266.171406176] [mission_bt]: goal: {'n': 13}
+[mission_bt.py-6] [INFO] [1798155274.325201120] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798155275.682529671] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798155275.683200616] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798155284.157420853] [mission_bt]: extract_fail: reverse
+[mission_bt.py-6] [INFO] [1798155284.165068097] [mission_bt]: extract_start: push_pull
+[mission_bt.py-6] [INFO] [1798155300.976588717] [mission_bt]: extract_fail: push_pull
+[mission_bt.py-6] [INFO] [1798155300.977995587] [mission_bt]: mission_failed: extraction_exhausted
+[mission_bt.py-6] [INFO] [1798155301.312421334] [mission_bt]: goal: {'n': 13}
+[mission_bt.py-6] [INFO] [1798155308.309691571] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798155309.524004722] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798155309.525244608] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798155317.944819562] [mission_bt]: extract_fail: reverse
+[mission_bt.py-6] [INFO] [1798155317.946898996] [mission_bt]: extract_start: push_pull
+[mission_bt.py-6] [INFO] [1798155334.929880512] [mission_bt]: extract_fail: push_pull
+[mission_bt.py-6] [INFO] [1798155334.932394560] [mission_bt]: mission_failed: extraction_exhausted
+[mission_bt.py-6] [INFO] [1798155335.301568574] [mission_bt]: goal: {'n': 13}
+[mission_bt.py-6] [INFO] [1798155342.242615437] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798155343.521069492] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798155343.521930883] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798155351.729736674] [mission_bt]: extract_fail: reverse
+[mission_bt.py-6] [INFO] [1798155351.731287402] [mission_bt]: extract_start: push_pull
+[mission_bt.py-6] [INFO] [1798155368.661903048] [mission_bt]: extract_fail: push_pull
+[mission_bt.py-6] [INFO] [1798155368.665532489] [mission_bt]: mission_failed: extraction_exhausted
+[mission_bt.py-6] [INFO] [1798155369.006063382] [mission_bt]: goal: {'n': 13}
+[mission_bt.py-6] [INFO] [1798155375.864641994] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798155377.097882811] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798155377.099334384] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798155385.487021395] [mission_bt]: extract_fail: reverse
+[mission_bt.py-6] [INFO] [1798155385.489785357] [mission_bt]: extract_start: push_pull
+[mission_bt.py-6] [INFO] [1798155403.563789817] [mission_bt]: extract_fail: push_pull
+[mission_bt.py-6] [INFO] [1798155403.566505591] [mission_bt]: mission_failed: extraction_exhausted
+[mission_bt.py-6] [INFO] [1798155403.912119240] [mission_bt]: goal: {'n': 13}
+[mission_bt.py-6] [INFO] [1798155412.049949120] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798155413.562289243] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798155413.563396966] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798155423.452984060] [mission_bt]: extract_fail: reverse
+[mission_bt.py-6] [INFO] [1798155423.455930385] [mission_bt]: extract_start: push_pull
+[mission_bt.py-6] [INFO] [1798155440.339141007] [mission_bt]: extract_fail: push_pull
+[mission_bt.py-6] [INFO] [1798155440.340695114] [mission_bt]: mission_failed: extraction_exhausted
+[mission_bt.py-6] [INFO] [1798155440.674323765] [mission_bt]: goal: {'n': 13}
+[mission_bt.py-6] [INFO] [1798155447.763901898] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798155448.979211906] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798155448.979814328] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798155457.329248146] [mission_bt]: extract_fail: reverse
+[mission_bt.py-6] [INFO] [1798155457.332508305] [mission_bt]: extract_start: push_pull
+[mission_bt.py-6] [INFO] [1798155474.316928014] [mission_bt]: extract_fail: push_pull
+[mission_bt.py-6] [INFO] [1798155474.318780865] [mission_bt]: mission_failed: extraction_exhausted
+[mission_bt.py-6] [INFO] [1798155474.693182550] [mission_bt]: goal: {'n': 13}
+[mission_bt.py-6] [INFO] [1798155481.653986993] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798155482.885429613] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798155482.886311363] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798155491.557138210] [mission_bt]: extract_fail: reverse
+[mission_bt.py-6] [INFO] [1798155491.567100185] [mission_bt]: extract_start: push_pull
+[INFO] [reconfig_policy.py-3]: process has finished cleanly [pid 449557]
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 449563]
+[INFO] [elevation_mapper.py-1]: process has finished cleanly [pid 449555]
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 449567]
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 449556]
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 449568]
