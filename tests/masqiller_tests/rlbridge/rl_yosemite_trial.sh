@@ -193,7 +193,7 @@ fi
   for n in world spawn stack laps rlrunner; do f=$H/logs/$n.log; [ -f $f ] || continue
     echo "$n: lines $(wc -l < $f), tracebacks $(grep -c Traceback $f), died $(grep -cE 'process has died|exit code -' $f)"; done
 } >> $H/result.txt
-[ "${REC:-0}" = 1 ] && { echo "video: $(tail -1 $H/rec/rec.log | cut -c1-400)"; echo "rtf (lap lines): $(python3 $RECD/run_rtf.py $H 2>&1)"; } >> $H/result.txt
+[ "${REC:-0}" = 1 ] && { echo "video: $(grep 'sim_rec:' $H/rec/rec.log | tail -1 | cut -c1-400)"; echo "rtf (lap lines): $(python3 $RECD/run_rtf.py $H 2>&1)"; } >> $H/result.txt
 python3 - $H/summary.json <<PY
 import json; json.dump(dict(tag='$TAG', section='$SEC', npz='$NPZ', baseline=$BASELINE, start_u=$START_U, pass_u=$PASS_U,
     passed=bool($PASS), u_max=float('${UMAX:-0}' or 0), t_pass=${T_PASS:-None}, rl_start=$RL_START, rl_ok=$RL_OK,

@@ -1,0 +1,121 @@
+{
+ "file": "/home/asus_kash/rl_runs/gpu/deploy_0445.npz",
+ "exported": "2026-12-25 04:45:02",
+ "check": {
+  "in_dim": 334,
+  "out_dim": 14,
+  "contract": 2,
+  "obs_dim": 160,
+  "act_dim": 14,
+  "spec_version": "deployable-v1",
+  "spec_max_time": {
+   "stuck": 45.0,
+   "ditch": 40.0,
+   "slope": 35.0,
+   "side": 30.0,
+   "steps": 30.0,
+   "narrow": 35.0,
+   "slip": 25.0,
+   "omni": 25.0
+  },
+  "keys": [
+   "code",
+   "contract",
+   "layout",
+   "log_std",
+   "obs_mean",
+   "obs_var",
+   "pi_0_bias",
+   "pi_0_weight",
+   "pi_2_bias",
+   "pi_2_weight",
+   "pi_4_bias",
+   "pi_4_weight",
+   "spec",
+   "tasks"
+  ],
+  "forward_ok": true
+ },
+ "policy": {
+  "update": 2640,
+  "env_steps": 129925120,
+  "time": "2026-12-25 04:06:19",
+  "score": 0.9828075663125515,
+  "eval": {
+   "success": 0.97,
+   "tipped": 0.0025,
+   "ret": 12.807566312551499,
+   "succ_stuck": 0.995,
+   "ret_stuck": 16.251854796409607,
+   "tip_stuck": 0.005,
+   "stuck_m555": 0.9925925925925926,
+   "stuck_m330": 1.0,
+   "stuck_m107enc": 1.0,
+   "succ_ditch": 0.945,
+   "ret_ditch": 9.36327782869339,
+   "tip_ditch": 0.0,
+   "ditch_m555": 0.9777777777777777,
+   "ditch_m330": 0.7714285714285715,
+   "ditch_m107enc": 1.0,
+   "ditch_80_120mm": 0.9555555555555556,
+   "ditch_120_160mm": 0.96,
+   "ditch_160_200mm": 0.9555555555555556,
+   "ditch_200_250mm": 0.9166666666666666,
+   "ditch_max_w_m555": 0.24787500500679016
+  },
+  "eval_set": "held-out seed 4242, 200 episodes per task, d = 1, mean action",
+  "levels": {
+   "stuck": 1.0,
+   "ditch": 1.0
+  },
+  "code": "943cd93fc3"
+ },
+ "scripted_baseline": {
+  "stuck": {
+   "success": 0.67,
+   "tipped": 0.0,
+   "n": 200,
+   "wall_s": 266,
+   "m555": 0.725925925925926,
+   "m330": 0.5714285714285714,
+   "m107enc": 0.5333333333333333
+  },
+  "ditch": {
+   "success": 0.0,
+   "tipped": 0.0,
+   "n": 200,
+   "wall_s": 312,
+   "m555": 0.0,
+   "m330": 0.0,
+   "m107enc": 0.0,
+   "ditch_80_120mm": 0.0,
+   "ditch_120_160mm": 0.0,
+   "ditch_160_200mm": 0.0,
+   "ditch_200_250mm": 0.0
+  },
+  "note": "CPU MuJoCo env (tasks_env), scripted Baseline, held-out seed 4242, 200 episodes per task, d = 1"
+ },
+ "zero_action": {
+  "success": 0.0,
+  "tipped": 0.0,
+  "ret": -4.111860823482275,
+  "succ_stuck": 0.0,
+  "ret_stuck": -4.218578540980816,
+  "tip_stuck": 0.0,
+  "stuck_m555": 0.0,
+  "stuck_m330": 0.0,
+  "stuck_m107enc": 0.0,
+  "succ_ditch": 0.0,
+  "ret_ditch": -4.005143105983734,
+  "tip_ditch": 0.0,
+  "ditch_m555": 0.0,
+  "ditch_m330": 0.0,
+  "ditch_m107enc": 0.0,
+  "ditch_80_120mm": 0.0,
+  "ditch_120_160mm": 0.0,
+  "ditch_160_200mm": 0.0,
+  "ditch_200_250mm": 0.0,
+  "ditch_max_w_m555": 0.0
+ },
+ "note": "policy eval = ppo_gpu.py held-out eval (seed 4242, 200 episodes per task, d = 1, mean action, GPU sim); the same set selects the best checkpoint, so it is slightly optimistic. Baseline = CPU MuJoCo env, same 400 scenarios."
+}

@@ -2607,3 +2607,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Added steps_cpu_final (CPU policy is the one trained on steps) after the main queue.
 - Code-fix helper finished: 4 more fixes staged (motor BRAKE creep, 555 board profile, hold-vs-stall I2t, battery power clamp); 555 suite 48/48, 520 42/42. Assumed 555 limits + thermal placeholders added to DEFERRED.md.
 - Started: MuJoCo RL videos + headless Gazebo recorder (recordings/ folder synced to GitHub), change-reasons doc helper.
+
+## 04:44 25 Dec — status
+- Finished: CPU RL training (5.6 h budget) -> final eval running (final_eval_mt.py, 2 procs). Grass v9 (rear-camera colour, opt-in) staged + docs page 21. Change-reasons docs (22 pages) pushed.
+- Yosemite trials so far: rocks_base PASS x1, rocks_gpubest PASS (rocks needed no RL start), steps_base FAIL x2 (40 mm kerb, too_many_recoveries) = repeatable baseline failure. Policy runs from 04:47 use the fixed runner.
+- Running: GPU RL update 3060 held-out 0.960 (best 0.983); laptop 2 both WSL slots busy (load 21.9 on 8 vCPU, 4 jobs waiting), pothole 18 cells; test helper (faults/BMS/repeat/soak), MuJoCo video + Gazebo recorder helpers.

@@ -112,7 +112,7 @@ say "monitor: $(tail -1 $L/mon.log) after $((SECONDS-T0)) s"
 if [ "${REC:-0}" = 1 ]; then
   echo "monitor: $(tail -1 $L/mon.log | cut -c1-80)" >> $L/rec/status.txt
   kill -INT $RECPID 2>/dev/null; for i in $(seq 180); do kill -0 $RECPID 2>/dev/null || break; sleep 1; done
-  say "video: $(tail -1 $L/rec/rec.log | cut -c1-300)"
+  say "video: $(grep 'sim_rec:' $L/rec/rec.log | tail -1 | cut -c1-300)"
 fi
 cp -p $L/drv/logs/reconf_trace.csv $L/ 2>/dev/null
 ps -o pid=,stat=,comm= $(ours) 2>/dev/null > $L/procs_at_end.txt

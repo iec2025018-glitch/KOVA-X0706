@@ -3,9 +3,11 @@
 Opt-in, default off. Files and md5s:
 - `vegetation_layer.py`: 94bbd7f9
 - `elevation_mapper.py`: 49114cf4
-- `spawn_masqiller.launch.py`: 23975cb2
+- `spawn_masqiller.launch.py`: 35385486, rebased on the codefix_staged version ddcad323
 
-Install with `install.sh`. It refuses unless the installed files are v8 veg 604fe6f2, v8 mapper 236fb3af and launch d74e82a1. Backups go to `results/*.pre_v9`. The install is symlinked, so no build is needed.
+Install order is codefix → v8 → v9. Install with `install.sh` (`--check` runs the guards only). It refuses unless the installed files are v8 veg 604fe6f2, v8 mapper 236fb3af and the codefix launch ddcad323.
+
+The order was dry-run on a temp copy of the tree (HOME=<tmp>, gz-age check shimmed): v9 refuses before the other two, codefix installs 11 files, v9 still refuses after codefix alone, v8 installs, v9 `--check` passes, v9 installs, and a second v9 run refuses. File modes were kept (veg 664, mapper 775, launch 664). The rebased launch declares both `electronics` and `sensor_res`, and fix_urdf gives camera_rear 320×240 at 5 Hz. Backups go to `results/*.pre_v9`. The install is symlinked, so no build is needed.
 
 ## Why
 
@@ -68,3 +70,23 @@ Install with `install.sh`. It refuses unless the installed files are v8 veg 604f
 
 - None of the recordings have rear-camera data, so the live run is the first end-to-end test of real images. Things to watch: TF `camera_rear_optical_frame`, the real colour of the Yosemite meadow in the rear view, and the `veg_rear` stat (number of hits that got colour).
 - If dry meadow tufts are straw-coloured rather than green (hue outside 40–170), neither camera confirms them. That limit is the same for the forward camera.
+
+## Live command (main laptop, after the three installs)
+
+`~/swerve_metrics/masqiller_tests/grassfix/staged_v9/live_v9.sh` is the same as:
+
+```
+XA_OVERRIDE="leveler:=false drop_sensors:=lidar_2d,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10,camera_rear:5 sensor_res:=camera_rear:320x240 max_wheel_speed:=19.0" \
+STACK_LAUNCH=$HOME/swerve_metrics/masqiller_tests/risk_suite/stack_mapperparam.launch.py \
+MAPPER_PARAMS='{"veg_rear_colour": true}' \
+~/swerve_metrics/masqiller_tests/grassfix/yos/rec_y2b.sh Y2b_meadow_lean_v9
+```
+
+The codefix start_demo.sh does not change the yosemite_reconf XA, so this override still matches it. stack_mapperparam.launch.py is in sync with reconf_demo.launch.py apart from MAPPER_PARAMS.
+
+Check afterwards:
+- `provenance.txt` / `run.txt` show `spawn_args` with camera_rear absent from the drop list.
+- The mapper log contains "rear-camera colour for the lidar hits ON".
+- The mapper stats `veg_rear` is an int (the number of hits that got colour), not 'no image' or 'old image'.
+- On the reverse leg, `rear_cc` is > 0.
+- `mon.csv` RTF vs v8.

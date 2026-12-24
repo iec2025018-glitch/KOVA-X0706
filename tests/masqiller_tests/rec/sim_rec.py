@@ -26,13 +26,31 @@ ap.add_argument('--world', required=True); ap.add_argument('--out', required=Tru
 ap.add_argument('--robot', default='masqiller'); ap.add_argument('--trace'); ap.add_argument('--status')
 ap.add_argument('--fps', type=float, default=10.0); ap.add_argument('--max-sim', type=float, default=900.0)
 ap.add_argument('--max-mb', type=float, default=38.0); ap.add_argument('--no-follow', action='store_true')
-ap.add_argument('--offset', default='-1.5,-0.55,0.75', help='follow cam offset in the robot yaw frame (back, left, up) m')
+ap.add_argument('--offset', default='-2.0,-0.7,1.0', help='follow cam offset in the robot yaw frame (back, left, up) m')
 ap.add_argument('--wait', type=float, default=120.0, help='wall s to wait for the first camera frame')
 a = ap.parse_args()
 DT = 1.0 / a.fps
 stop = threading.Event()
 signal.signal(signal.SIGINT, lambda *_: stop.set()); signal.signal(signal.SIGTERM, lambda *_: stop.set())
 log = lambda *m: print(time.strftime('%T'), 'sim_rec:', *m, flush=True)
+noise = {'n': 0}
+
+
+def _stderr_filter():
+    """gz-transport prints 'NodeShare::RecvSrvResponse(): Error removing request handler' for every set_pose reply that
+    lands after the Python request() returned (harmless race in the binding). Count it instead of filling the log."""
+    r, w = os.pipe(); os.dup2(w, 2); os.close(w)
+    def pump():
+        with os.fdopen(r, 'r', errors='ignore') as f:
+            for ln in f:
+                if 'Error removing request handler' in ln:
+                    noise['n'] += 1
+                else:
+                    sys.stdout.write(ln); sys.stdout.flush()
+    threading.Thread(target=pump, daemon=True).start()
+
+
+_stderr_filter()
 
 lock = threading.Lock()
 qmain = collections.deque(maxlen=400)       # (stamp, bgr)
@@ -97,6 +115,7 @@ node.subscribe(WorldStatistics, f'/world/{W}/stats', on_stats)
 def follower():
     """Moves rec_cam_follow behind/above the robot (~15 Hz wall). Low-pass on position and yaw: no shake on rocks."""
     bx, by, bz = (float(s) for s in a.offset.split(',')); cp = None; cyaw = None; fails = 0
+    global n_pose_ok, n_pose_fail
     while not stop.is_set():
         time.sleep(0.066)
         r = last['robot']
@@ -118,12 +137,14 @@ def follower():
         try:
             ok, rep = node.request(f'/world/{W}/set_pose', req, Pose, Boolean, 200)
             fails = 0 if ok else fails + 1
+            n_pose_ok += bool(ok); n_pose_fail += not ok
         except Exception as e:      # never let the camera kill the recording
-            fails += 1
+            fails += 1; n_pose_fail += 1
         if fails == 50:
             log('warning: set_pose keeps failing (follow camera frozen)')
 
 
+n_pose_ok = n_pose_fail = 0
 if not a.no_follow:
     threading.Thread(target=follower, daemon=True).start()
 
@@ -261,6 +282,7 @@ sim_span = last_t - first_t; wall_span = max(w_last - w_first, 1e-3)
 rh = [r for r in rtf_hist if r > 0]
 st = dict(out=a.out, tag=a.tag, frames=n_frames, filled=n_fill, dropped=n_drop, size_mb=round(mb, 2), size=[Ww, Hh],
           fps=a.fps, sim_s=round(sim_span, 2), wall_s=round(wall_span, 1), rtf_frames=round(sim_span / wall_span, 3),
-          rtf_stats_mean=round(float(np.mean(rh)), 3) if rh else None, status=read_status(), note=note)
+          rtf_stats_mean=round(float(np.mean(rh)), 3) if rh else None, status=read_status(), note=note,
+          set_pose_ok=n_pose_ok, set_pose_fail=n_pose_fail, gz_reply_race_msgs=noise['n'])
 json.dump(st, open(a.out + '.json', 'w'), indent=1)
 log('done', json.dumps(st))

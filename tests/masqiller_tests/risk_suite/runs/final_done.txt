@@ -4,3 +4,5 @@
 04:30:01 F2_cam_freeze start T_SIM=200 T_WALL=1800 SPAWN_EXTRA=timing:=realistic INJECT=50:sigstop=timing_relay;80:sigcont=timing_relay
 04:38:36 F2_cam_freeze VERDICT F2_cam_freeze started=PASS progress=PARTIAL no_stall=FAIL no_false_stop=FAIL reconfig=PASS no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=PASS
 04:38:36 F3_noise_x2 start T_SIM=200 T_WALL=1800 SPAWN_EXTRA=sensor_noise:=x2 depth_noise:=false sensor_delay:=false
+04:48:20 F3_noise_x2 VERDICT F3_noise_x2 started=PASS progress=FAIL no_stall=FAIL no_false_stop=FAIL reconfig=PARTIAL no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=PASS
+04:48:20 F5_cmd_delay start T_SIM=200 T_WALL=1800 SPAWN_EXTRA=timing:=realistic timing_overrides:={"link":{"latency_down":[0.15,0.25]}}

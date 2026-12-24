@@ -39,6 +39,7 @@ written for the project owner and for reviewers who were not there.
 | [18](18_sync_github_change_reasons.md) | ≤ 04:22 | sync_github.sh | sync this folder (and recordings) to the repo | user asked for the reasons in the repo docs | live | not recorded |
 | [19](19_laptop2_show_gui_yosemite_pref.md) | ~01:41 | laptop-2 show_gui.sh | GUI follower prefers Yosemite sims | user wanted to watch Yosemite | inactive (showcase off 02:16) | not recorded |
 | [20](20_other_backups_24_25dec.md) | 24 Dec 19:43 → 25 Dec | many | index of the other 24–25 Dec backups with recorded reasons | – | live unless noted | see file |
+| [21](21_grass_v8_v9_rear_colour.md) | 25 Dec 04:43 | vegetation_layer / elevation_mapper / spawn | grass v8 memory fixes + v9 rear-camera colour (opt-in) | reverse-leg grass is lidar-only and looks solid | staged | live Y2b_v9 run ~07:45 |
 | [31](31_rl_v2_action_split.md) | 04:31 | rl_skill_core `MTObsV2` | add the missing `action_split` (written by the RL-bridge agent, not by this pass) | contract-v2 policies crashed at their first step, so the 04:20 policy trials are invalid as RL results | live | per that file: unit 9/9; Yosemite RL trials from 04:47 |
 
 **Known-good live stack (risk suite, 04:00):** lift comp (03) + rocks plane (04) + z-align/anchor (05) + zbase (06) +
