@@ -435,7 +435,17 @@ def main():
         rclpy.spin(n)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
-    rclpy.try_shutdown()
+    except Exception:
+        # SIGINT shuts the context down while spin()/a timer is mid-call: rclpy then raises RCLError
+        # ('context is not valid' / 'publisher's context is invalid') instead of ExternalShutdownException.
+        if rclpy.ok():
+            raise                      # a real error while running: keep the traceback
+    finally:
+        try:
+            n.destroy_node()
+        except Exception:
+            pass
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':

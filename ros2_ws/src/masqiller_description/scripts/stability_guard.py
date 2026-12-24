@@ -60,6 +60,7 @@ import threading
 import time
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from sensor_msgs.msg import Imu, JointState
@@ -502,7 +503,22 @@ class Guard(Node):
 
 def main():
     rclpy.init()
-    rclpy.spin(Guard())
+    n = Guard()
+    try:
+        rclpy.spin(n)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    except Exception:
+        # SIGINT shuts the context down while spin()/a timer is mid-call: rclpy then raises RCLError
+        # ('context is not valid' / 'publisher's context is invalid') instead of ExternalShutdownException.
+        if rclpy.ok():
+            raise                      # a real error while running: keep the traceback
+    finally:
+        try:
+            n.destroy_node()
+        except Exception:
+            pass
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':

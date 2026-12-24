@@ -12,6 +12,7 @@ sigma = noise density * sqrt(rate) (the convention masq_sensor_noise.py uses for
   orientation: left at 0 (gz orientation is ground truth; nothing fuses it)
 """
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Imu
@@ -46,7 +47,22 @@ class CovFill(Node):
 
 def main():
     rclpy.init()
-    rclpy.spin(CovFill())
+    n = CovFill()
+    try:
+        rclpy.spin(n)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    except Exception:
+        # SIGINT shuts the context down while spin()/a timer is mid-call: rclpy then raises RCLError
+        # ('context is not valid' / 'publisher's context is invalid') instead of ExternalShutdownException.
+        if rclpy.ok():
+            raise                      # a real error while running: keep the traceback
+    finally:
+        try:
+            n.destroy_node()
+        except Exception:
+            pass
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':
