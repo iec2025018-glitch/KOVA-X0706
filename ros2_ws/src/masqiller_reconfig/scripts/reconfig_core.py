@@ -199,9 +199,15 @@ DEFAULTS = dict(
     lean_body_deg=2.0,                # lean-then-go: side slope / roll caps are v_level only while the leveler still has
     lean_sat_m=0.070,                 # work (body roll above this, off below half, and the lift spread below lean_sat_m,
                                       # i.e. not saturated; or a lean that adds tilt); else v_side_lean (lean frozen)
+    lift_mem=True,                    # lift memory (lift_memory): the lift the terrain needed, stored on an odom grid
+    lift_mem_res=0.20,                # m cell; while the travel direction is blind (reversing without a rear map, no
+    lift_mem_keep_s=900.0,            # map) the stored lift along the corridor applies and the lift is never lowered;
+    lift_mem_reach=1.5,               # m beyond the footprint edge. A wheel STUCK with the body low stores H_MAX there
     width_dwell_s=3.0,                # stationary width gate (width_gate): while not driving, the width target changes at
     width_reverse_m=0.10,             # most once per width_dwell_s, and reverses direction only after the robot moved
     v_still=0.02,                     # width_reverse_m (no 250 <-> 500 mm limit cycle when parked; tip-critical exempt)
+    width_reverse_persist_s=1.0,      # s a REVERSAL of the last width change must be wanted continuously (also driving:
+                                      # Y2 meadow, target 236 <-> 476 mm every 0.1-0.2 s from a flickering gap)
     grade_reach=2.5,                  # m: map grade used up to here (robot-scale median of 3 bins); <= 0: old per bin
 )
 
@@ -410,14 +416,20 @@ def width_gate(gs, w, w_prev, t, pos, v, P, critical=False):
     reverses its last change before the robot has moved width_reverse_m; driving, or a tip-critical margin, passes.
     gs: state dict (kept by the caller). -> (w, held flag or None)"""
     if w_prev is None or w == w_prev:
+        gs['rev_since'] = None
         return w, None
     d = 1 if w > w_prev else -1
+    if gs.get('t') is not None and d != gs['dir'] and not critical:
+        if gs.get('rev_since') is None:
+            gs['rev_since'] = t
+        if t - gs['rev_since'] < P['width_reverse_persist_s']:
+            return w_prev, 'width_hold_reverse'
     if v < P['v_still'] and not critical and gs.get('t') is not None:
         moved = math.hypot(pos[0] - gs['pos'][0], pos[1] - gs['pos'][1]) if pos is not None and gs.get('pos') is not None \
             else 0.0
         if t - gs['t'] < P['width_dwell_s'] or (d != gs['dir'] and moved < P['width_reverse_m']):
             return w_prev, 'width_hold_still'
-    gs.update(t=t, dir=d, pos=None if pos is None else (float(pos[0]), float(pos[1])))
+    gs.update(t=t, dir=d, pos=None if pos is None else (float(pos[0]), float(pos[1])), rev_since=None)
     return w, None
 
 
@@ -859,6 +871,8 @@ class Policy:
         if P['v_blind'] > 0 and cl.get('seen') is not None and cl['seen'] < P['blind_min_seen']:
             R.append(dict(u=0.0, kind='blind', val=cl['seen'], v_cap=P['v_blind'], no_wait=True, flag='blind_ahead'))
         R += veg_requirements(P, st.get('veg'))   # vegetation speed governor / motor limit (grass fix, see below)
+        blind = (cl.get('seen') is not None and cl['seen'] < P['blind_min_seen']) or not bins
+        R += self.lift_memory(R, st, blind)
         # intersect, nearest first; a farther requirement that conflicts waits until the nearer one is passed
         Wlo, Whi, Hlo, Hhi = W_MIN, W_MAX, H_MIN, H_MAX
         active = []
@@ -892,6 +906,46 @@ class Policy:
             reasons.append('hold')
         reasons += sorted({r['kind'] for r in active})
         return self._out(w, h, active, st, flags, reasons, R)
+
+    def lift_memory(self, R, st, blind):
+        """odom-grid memory of the lift the terrain asked for (24 Dec, Yosemite Y3: reversing over the rocks mapped on
+        the way out, no rear map -> lift target 0, body on the 90 mm rocks, 4 x stuck / recovery / retry). Records the
+        confirmed lift requirements (h_min of step / rough / protrude / ditch) at their odom spot, and H_MAX under the
+        footprint when a wheel is STUCK with the body low (proprioceptive latch). Blind (corridor seen < blind_min_seen
+        or no map): the stored lifts along the corridor (footprint .. + lift_mem_reach) are requirements again and the
+        lift target is held (never lowered while blind). Not blind: only the STUCK latches apply (the map rules)."""
+        P = self.P
+        pose = st.get('pose_odom', st.get('pose'))
+        hd, t = st.get('heading_odom', st.get('heading')), st.get('t')
+        if not P.get('lift_mem') or pose is None or hd is None or t is None:
+            return []
+        mem = self.__dict__.setdefault('hprof', {})
+        c, s, res = math.cos(hd), math.sin(hd), P['lift_mem_res']
+        key = lambda x, y: (int(round(x / res)), int(round(y / res)))                  # noqa: E731
+        for r in R:
+            if r.get('h_min', 0.0) > 0.0 and r['kind'] in ('step_up', 'step_down', 'rough', 'protrude', 'ditch'):
+                k = key(pose[0] + r['u'] * c, pose[1] + r['u'] * s)
+                old = mem.get(k)
+                keep = old is not None and (old[2] or t - old[1] < 5.0) and old[0] >= r['h_min']
+                mem[k] = old if keep else (r['h_min'], t, False)
+        along, across = footprint_extent(P, P.get('travel_body', 0.0), st.get('w', 0.0))
+        if st.get('stuck') and st.get('h', 0.0) < H_MAX - 0.01:
+            for a in np.arange(-along, along + 1e-9, res):
+                mem[key(pose[0] + a * c, pose[1] + a * s)] = (H_MAX, t, True)
+        if len(mem) > 4000:
+            for k in [k for k, e in mem.items() if t - e[1] > P['lift_mem_keep_s']]:
+                del mem[k]
+        out = []
+        for (i, j), (h, tt, latch) in mem.items():
+            if t - tt > P['lift_mem_keep_s'] or not (blind or latch):
+                continue
+            dx, dy = i * res - pose[0], j * res - pose[1]
+            u, v = dx * c + dy * s, -dx * s + dy * c
+            if -along - res <= u <= along + P['lift_mem_reach'] and abs(v) <= across + res:
+                out.append(dict(u=round(max(0.0, u), 3), kind='lift_memory', val=round(h, 3), h_min=h))
+        if blind and st.get('h_target') is not None and st['h_target'] > H_MIN:
+            out.append(dict(u=0.0, kind='blind_hold', val=st['h_target'], h_min=st['h_target'], no_wait=True))
+        return out
 
     def _out(self, w, h, active, st, flags, reasons, R):
         P = self.P

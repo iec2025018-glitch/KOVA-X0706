@@ -35,7 +35,7 @@ from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from sensor_msgs.msg import BatteryState, Imu, JointState
+from sensor_msgs.msg import BatteryState, Imu, JointState, PointCloud2
 from std_msgs.msg import Float64, Float64MultiArray, String
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -85,6 +85,8 @@ class RLSkillRunner(Node):
         self.create_subscription(BatteryState, '/battery_state', self.on_batt, 10)
         self.create_subscription(String, P('motor_state_topic', '/motor_model/state'), self.on_motor, 10)
         self.create_subscription(String, '/reconfig/status', self.on_rstatus, 10)
+        self.elev = C.ElevGrid(P('elevation_resolution', 0.05)); self.elev_max_age = P('elevation_max_age_s', 2.0)
+        self.create_subscription(PointCloud2, P('elevation_topic', '/elevation_map/cells'), self.on_cells, 2)
         self.ctl_timer = None
         self.create_timer(0.2, self.publish_status)
         self.get_logger().info(f'rl_skill_runner: skills {sorted(self.skills)}')
@@ -128,6 +130,9 @@ class RLSkillRunner(Node):
 
     def on_odom(self, m, filtered):
         now = self.t()
+        if not filtered:                        # contract v2 obs: the wheel-odometry twist as is
+            t = m.twist.twist
+            self.st.vb_wheel = np.array([t.linear.x, t.linear.y, t.angular.z])
         if filtered:
             self.t_filtered = now
         elif now - self.t_filtered < 0.3:       # a fresh /odometry/filtered wins (sees slip, unlike wheel odometry)
@@ -167,6 +172,23 @@ class RLSkillRunner(Node):
         if self.st.vbat is None and d.get('v_batt'):
             self.st.vbat = float(d['v_batt'])
 
+    def on_cells(self, m):
+        """/elevation_map/cells (PointCloud2 float32 x y z ..., frame odom) -> ElevGrid."""
+        off = {f.name: f.offset for f in m.fields}
+        if not all(k in off for k in 'xyz') or m.width * m.height == 0:
+            return
+        a = np.frombuffer(bytes(m.data), dtype=np.uint8).reshape(-1, m.point_step)
+        col = lambda k: a[:, off[k]:off[k] + 4].copy().view(np.float32)[:, 0]  # noqa: E731
+        self.elev.update(col('x'), col('y'), col('z'), self.t())
+
+    def scan_fn(self, pts):
+        """body-yaw points -> map heights (NaN unknown); None when the map is missing or stale."""
+        if self.elev.t is None or self.t() - self.elev.t > self.elev_max_age:
+            return None
+        st = self.st; c, s = math.cos(st.yaw), math.sin(st.yaw)
+        px = st.odom_xy[0] + c * pts[:, 0] - s * pts[:, 1]; py = st.odom_xy[1] + s * pts[:, 0] + c * pts[:, 1]
+        return self.elev.sample(px, py)
+
     def on_rstatus(self, m):
         try:
             f = (json.loads(m.data).get('features') or {})
@@ -200,9 +222,13 @@ class RLSkillRunner(Node):
         except (OSError, ValueError, KeyError) as e:
             return self.reject(name, f'no_policy: {e}')
         fam = spec['family']
-        ob = C.LiteObs(spec, params) if fam == 'lite_twist' else C.MTObs(spec, params)
         na = pol.out_dim; od = (pol.in_dim - na) // 2
-        need = {'lite_twist': (22, 3), 'mt_modules': (87, 14)}[fam]
+        if fam == 'lite_twist':
+            ob, need, ver = C.LiteObs(spec, params), (22, 3), 'lite'
+        elif C.mt_version(pol) == 2:            # contract v2: tasks_env 'deployable-v1', 160
+            ob, need, ver = C.MTObsV2(spec, params, scan_fn=self.scan_fn), (160, 14), 'v2'
+        else:
+            ob, need, ver = C.MTObs(spec, params), (87, 14), 'v1'
         if (od, na) != need:
             return self.reject(name, f'policy shape obs {od} act {na} != contract {need}')
         self.active = dict(name=name, spec=spec, params=params, pol=pol, obs=ob, stack=C.Stack(na), fam=fam,
@@ -213,7 +239,7 @@ class RLSkillRunner(Node):
         if self.ctl_timer is not None:
             self.destroy_timer(self.ctl_timer)
         self.ctl_timer = self.create_timer(dt, self.step)
-        self.get_logger().info(f'skill {name} requested ({fam}, {os.path.basename(path)}, params {params})')
+        self.get_logger().info(f'skill {name} requested ({fam} contract {ver}, {os.path.basename(path)}, params {params})')
         self.publish_status()
 
     def reject(self, name, reason):
@@ -279,7 +305,7 @@ class RLSkillRunner(Node):
             return self.finish('failed', f'timeout {a["max_time"]:.0f} s')
         # ---- observation, outcome, policy
         o = ob.obs(st) if a['fam'] == 'lite_twist' else ob.obs_t(st, now - a['t0'])
-        margin = o[14] if a['fam'] == 'lite_twist' else o[32]
+        margin = o[14] if a['fam'] == 'lite_twist' else (o[32] if len(o) == 87 else ob.margin(st))
         if margin < self.min_margin:
             return self.finish('failed', f'tip_margin {margin:.3f}')
         res, why = ob.outcome()

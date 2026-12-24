@@ -125,7 +125,8 @@ class MultiTaskEnv:
         # deployable-observation noise / latency state (per episode): IMU bias, map offset, obs delay 1-2 steps
         self.imu_bias = np.zeros((N, 2)); self.map_off = np.zeros(N); self.odo_scale = np.ones(N)
         self.odelay = np.ones(N, int); self.obuf = None
-        self.i_gain = np.ones(N); self.i_hold = np.zeros((N, 4)); self.goal_rw = np.zeros((N, 2)); self.sbuf = None
+        self.i_gain = np.ones(N); self.i_hold = np.zeros((N, 4)); self.sbuf = None
+        self.dr = np.zeros((N, 3))          # dead-reckoned pose (x, y, yaw) from the wheel odometry, as the runner has it
 
     # ------------------------------------------------------------------------------------------------ terrain helpers
     def _box(self, i, k, x0, x1, y0, y1, ztop, zbot=None, col='deck', mu=None):
@@ -236,13 +237,13 @@ class MultiTaskEnv:
             self.map_off[i] = rng.normal(0, 0.01) if self.randomize else 0.0
             self.odo_scale[i] = rng.uniform(0.95, 1.05) if self.randomize else 1.0
             self.i_gain[i] = rng.uniform(0.9, 1.1) if self.randomize else 1.0
-            self.goal_rw[i] = 0.0
         s.reset(mask=m, x=X, y=Y, z=ZS, yaw=YAW, lift=L, width=Wd, soc=SOC, settle=1.0,
                 vel=np.where(setvel[:, None], vel, 0.0) if setvel[m].any() else None)
         if setvel[m].any():
             for i in np.flatnonzero(m & setvel):
                 c, sn = math.cos(s.yaw[i]), math.sin(s.yaw[i]); s.drv.v_ramp[i] = (c * vel[i, 0] + sn * vel[i, 1], -sn * vel[i, 0] + c * vel[i, 1], vel[i, 2])
         self.start[m] = np.stack([s.pos[:, 0], s.pos[:, 1], s.yaw], 1)[m]
+        self.dr[m] = self.start[m]          # skill frame starts at the true pose; afterwards only odometry
         self.abuf[:, m] = 0.0; self.ok_steps[m] = 0; self.ep_ret[m] = 0; self.ep_len[m] = 0
         s.drv.mod_steer[m] = s.delta[m]; s.drv.mod_speed[m] = 0.0; s.drv.cmd_mode = 'module'
         self.prev_phi[m] = self._phi()[0][m]
@@ -386,6 +387,11 @@ class MultiTaskEnv:
         wd = 0.006 + 0.114 * a[:, 12:14].mean(1, keepdims=True)     # the robot has ONE width drive: L = R = mean
         s.set_width(np.repeat(wd, 2, 1))
         s.step(self.ticks)
+        od = self._odom()                   # dead reckoning at 20 Hz from the (slip-blind) wheel odometry
+        if self.obs_noise > 0: od = od + self.rng.normal(0, 0.02, od.shape)
+        c_, s_ = np.cos(self.dr[:, 2]), np.sin(self.dr[:, 2]); dt = self.control_dt
+        self.dr[:, 0] += (c_ * od[:, 0] - s_ * od[:, 1]) * dt; self.dr[:, 1] += (s_ * od[:, 0] + c_ * od[:, 1]) * dt
+        self.dr[:, 2] += od[:, 2] * dt
         phi, ok, others, herr = self._phi()
         rew = phi - self.prev_phi; self.prev_phi = phi
         tk = np.array(TASKS)[self.task]
@@ -437,6 +443,8 @@ class MultiTaskEnv:
         cy, sy = np.cos(s.yaw), np.sin(s.yaw)
         px = s.pos[:, 0:1] + cy[:, None] * SCAN[None, :, 0] - sy[:, None] * SCAN[None, :, 1]
         py = s.pos[:, 1:2] + sy[:, None] * SCAN[None, :, 0] + cy[:, None] * SCAN[None, :, 1]
+        if nz:                              # +-2.5 cm sampling jitter (map cell / registration error at step edges)
+            px = px + rn.uniform(-0.025, 0.025, px.shape); py = py + rn.uniform(-0.025, 0.025, py.shape)
         rel = self.heights(px, py) - np.median(self.heights(s.xw[..., 0], s.xw[..., 1]), axis=1, keepdims=True)
         if nz: rel = rel + self.map_off[:, None] + rn.normal(0, 0.02, rel.shape)
         scan = np.clip(rel, -0.15, 0.3) / 0.1
@@ -456,21 +464,21 @@ class MultiTaskEnv:
         s = self.sim; N = self.N; ar = np.arange(N); rn = self.rng; nz = self.obs_noise > 0
         gyro = s.sens[:, 4:7]; odo = self._odom(); rp = np.stack([s.roll, s.pitch], 1) + self.imu_bias
         hold = (self.ep_len % 2) == 0                                  # motor current published at 10 Hz
-        self.i_hold = np.where(hold[:, None], s.i_motor * self.i_gain[:, None], self.i_hold)
+        self.i_hold = np.where(hold[:, None], np.abs(s.i_motor) * self.i_gain[:, None], self.i_hold)   # VNH5019 CS: |I|
         Ib = self.i_hold; st_ = s.delta; ww = s.w; lf = s.lift; wdt = s.width; vb = s.vbat
         if nz:
             rp = rp + rn.normal(0, math.radians(0.5), rp.shape); gyro = gyro + rn.normal(0, 0.02, gyro.shape)
             odo = odo + rn.normal(0, 0.02, odo.shape); Ib = Ib + rn.normal(0, 0.1, Ib.shape)
             st_ = st_ + rn.normal(0, 0.01, st_.shape); ww = ww + rn.normal(0, 0.2, ww.shape)
             lf = lf + rn.normal(0, 0.001, lf.shape); wdt = wdt + rn.normal(0, 0.001, wdt.shape); vb = vb + rn.normal(0, 0.05, vb.shape)
-            self.goal_rw += rn.normal(0, 0.01 * math.sqrt(self.control_dt), self.goal_rw.shape)
         prop = np.concatenate([rp, gyro, odo, st_, ww / 15.0, Ib / 8.5, lf / 0.08, wdt / 0.108,
                                vb / 12.6, (s.t / self.max_t)[:, None]], 1)
         oh = np.zeros((N, len(TASKS))); oh[ar, self.task] = 1.0
-        cy, sy = np.cos(s.yaw), np.sin(s.yaw)
-        dx = self.goal[:, 0] + self.goal_rw[:, 0] - s.pos[:, 0]; dy = self.goal[:, 1] + self.goal_rw[:, 1] - s.pos[:, 1]
+        # goal from the dead-reckoned pose (wheel odometry integrated since the skill start: drifts with slip)
+        ey = self.dr[:, 2]; cy, sy = np.cos(ey), np.sin(ey)
+        dx = self.goal[:, 0] - self.dr[:, 0]; dy = self.goal[:, 1] - self.dr[:, 1]
         bx, by = cy * dx + sy * dy, -sy * dx + cy * dy; dist = np.hypot(dx, dy)
-        herr = np.arctan2(np.sin(s.yaw - self.goal[:, 2]), np.cos(s.yaw - self.goal[:, 2]))
+        herr = np.arctan2(np.sin(ey - self.goal[:, 2]), np.cos(ey - self.goal[:, 2]))
         isst = self.task == 0
         goal = np.stack([bx / 2, by / 2, np.minimum(dist, 4.0) / 2, np.sin(herr), np.cos(herr)], 1) * (~isst)[:, None]
         st = np.zeros((N, 4)); c = np.maximum(self.corner, 0); st[ar, c] = 1.0; st *= isst[:, None]
@@ -505,10 +513,11 @@ def obs_spec():
         training_noise=dict(imu_rp_sigma_deg=0.5, imu_bias_deg=1.0, gyro_sigma=0.02, odom_sigma=0.02, odom_scale='0.95-1.05',
                             odom='wheel-FK in 100 % of episodes (slip-blind)', steer_sigma=0.01, wheel_sigma=0.2,
                             motor_I='gain 0.9-1.1/episode, sigma 0.1 A, 10 Hz hold', lift_width_sigma_m=0.001, vbat_sigma=0.05,
-                            goal_random_walk='1 cm/sqrt(s)', map_sigma_m=0.02, map_offset_m=0.01,
+                            goal='from the wheel-odometry dead-reckoned pose (drifts with slip)', motor_I_abs=True,
+                            map_jitter_m=0.025, map_sigma_m=0.02, map_offset_m=0.01,
                             map_drop='10 %, 50 % for x < 0.15 m', map_latency='4 steps + obs latency (250-300 ms)',
                             latency_steps='1-2 obs, 0-2 action', width='trained with L = R (mean of the two width actions)'),
-        tasks=list(TASKS), corners=list(CORNERS)))
+        tasks=list(TASKS), corners=list(CORNERS), max_time={t: MAX_T[t] for t in TASKS}))
 
 
 # ================================================================================================ baselines

@@ -7,8 +7,9 @@ fastsim env's _obs() for the same state. The contract the policies follow: ~/swe
 Families
   lite_twist  fastsim lite policies (rl_envs.py SlopeClimbDR / SlipRecoveryDR): obs 22 = base 18 + task 4,
               stacked [obs_t, obs_t-1, a_t-1(3)]; action 3 = body twist (vx 0.5, vy 0.5, wz 2.0) -> /cmd_vel at 20 Hz.
-  mt_modules  MuJoCo multi-task policies (tasks_env.py, contract v1): obs 87, action 14 = 4 steer, 4 wheel,
-              4 lift, 2 width (needs the swerve driver to yield the modules; see the contract).
+  mt_modules  MuJoCo multi-task policies (tasks_env.py), action 14 = 4 steer, 4 wheel, 4 lift, 2 width (needs the
+              swerve driver to yield the modules; see the contract). Observation by contract version:
+              v1 obs 87 (MTObs, 35-cell scan)  |  v2 obs 160 = tasks_env 'deployable-v1' (MTObsV2, 115-cell scan)
 
 Privileged fastsim observations and their robot-side replacement (RobotState fields):
   V (horizontal body-yaw velocity)  odom twist (base frame, along the surface) tilted by IMU roll / pitch
@@ -79,6 +80,11 @@ class Policy:
                 self.meta = json.loads(str(d['contract']))
             except ValueError:
                 self.meta = {}
+        if 'spec' in d.files:                           # tasks_env.obs_spec() JSON (MuJoCo trainers, contract v2)
+            try:
+                self.meta = dict(json.loads(str(d['spec'])), **self.meta)
+            except ValueError:
+                pass
         if self.mean.shape[0] != self.in_dim:
             raise ValueError(f'{path}: obs_mean {self.mean.shape} != first layer input {self.in_dim}')
 
@@ -114,6 +120,7 @@ class RobotState:
         self.yaw = 0.0                                  # odometry yaw (odom frame), rad
         self.odom_xy = np.zeros(2)
         self.vb = np.zeros(3)                           # odom twist: vx, vy (base frame, m/s), wz (rad/s)
+        self.vb_wheel = None                            # /odom (wheel FK) twist only, never the EKF (contract v2)
         self.steer = np.zeros(4)                        # steering joint angles, rad, FL FR RL RR
         self.w = np.zeros(4)                            # wheel joint velocities, rad/s (+ = forward)
         self.lift = np.zeros(4)                         # lift joints, m (0 .. 0.08)
@@ -344,3 +351,86 @@ class MTObs(LiteObs):
         a = np.asarray(a, float)
         return a[0:4] * math.pi / 2, a[4:8] * 10.0, 0.04 + 0.04 * a[8:12], 0.006 + 0.114 * a[12:14]
 
+
+
+# ============================================================================================ contract v2 (160)
+GX2, GY2 = np.meshgrid(np.round(np.arange(-0.35, 0.7501, 0.05), 3), np.array([-0.30, -0.15, 0.0, 0.15, 0.30]))
+SCAN2 = np.stack([GX2.ravel(), GY2.ravel()], 1)               # (115, 2) body-yaw frame, index = iy * 23 + ix
+MT_MAX_T = {'stuck': 45.0, 'ditch': 40.0, 'slope': 35.0, 'side': 30.0, 'steps': 30.0, 'narrow': 35.0, 'slip': 25.0,
+            'omni': 25.0}
+
+
+def mt_version(pol):
+    """contract version of an mt policy: 2 for the 160-dim 'deployable-v1' obs, 1 for the 87-dim one."""
+    na = pol.out_dim; od = (pol.in_dim - na) // 2
+    v = pol.meta.get('version') or pol.meta.get('contract')
+    if od == 160 or v == 'deployable-v1' or v == 2:
+        return 2
+    return 1
+
+
+class ElevGrid:
+    """height lookup from /elevation_map/cells (x, y, z per known cell, frame odom, resolution res): nearest cell,
+    NaN where the map has no cell. Pure numpy; the node feeds it the decoded cloud."""
+    def __init__(self, res=0.05):
+        self.res = res; self.cells = {}; self.t = None
+
+    def update(self, x, y, z, t=None):
+        ix = np.floor(np.asarray(x) / self.res).astype(int); iy = np.floor(np.asarray(y) / self.res).astype(int)
+        self.cells = dict(zip(zip(ix.tolist(), iy.tolist()), np.asarray(z, float).tolist())); self.t = t
+
+    def sample(self, px, py):
+        ix = np.floor(np.asarray(px) / self.res).astype(int); iy = np.floor(np.asarray(py) / self.res).astype(int)
+        return np.array([self.cells.get((a, b), np.nan) for a, b in zip(ix.tolist(), iy.tolist())], float)
+
+
+class MTObsV2(LiteObs):
+    """contract v2 = tasks_env.MultiTaskEnv._obs_now ('deployable-v1', 160):
+    prop 28 [roll, pitch, gyro 3, odom vx vy wz, steer 4, wheel w/15 4, I/8.5 4, lift/0.08 4, width/0.108 2,
+    vbat/12.6, t/max_t] | task one-hot 8 | goal 5 [x/2, y/2 body-yaw, min(dist,4)/2, sin, cos heading error; zeros for
+    stuck] | stuck corner one-hot 4 (stuck only) | elevation 115: (h - median h at the 4 wheel contacts) clip
+    -0.15..0.30 / 0.1, unknown -> 0.
+    odom vx vy wz = the /odom twist AS IS (swerve_odometry: wheel forward kinematics, body frame, not tilt-projected):
+    tasks_env._odom is that same least-squares FK. scan_fn(points (P, 2) in the body-yaw frame) -> heights (P,) with
+    NaN for unknown cells (ElevGrid via the node), or None -> no map."""
+    SCAN = SCAN2
+
+    def __init__(self, spec, params, geom=GEOM, scan_fn=None):
+        super().__init__(dict(spec, task='slip'), params, geom)
+        self.mt_task = spec['task']; self.scan_fn = scan_fn; self.no_scan = False
+        self.max_t = float(params.get('max_time', MT_MAX_T.get(self.mt_task, spec['max_time'])))
+        self.goal = np.array(params.get('goal', [spec.get('goal_dist', 1.0), 0.0, 0.0]), float)   # skill frame x y yaw
+        self.corner = int(params.get('corner', 0)); self.q_est = np.zeros(4)
+
+    def wheel_points(self, st):
+        """wheel contact points (body-yaw frame, m) for the scan reference height."""
+        return np.stack([SX * self.g['Lh'], SY * (self.g['Th0'] + st.width[SIDE])], 1)
+
+    def obs_t(self, st, t):
+        self.last_st = st
+        im = st.i_motor if st.i_motor is not None else np.zeros(4)
+        vbat = st.vbat if st.vbat is not None else self.vbat_default
+        odo = st.vb_wheel if st.vb_wheel is not None else st.vb
+        prop = np.concatenate([[st.roll, st.pitch], st.gyro, odo, st.steer, st.w / 15.0, np.asarray(im, float) / 8.5,
+                               st.lift / 0.08, st.width / 0.108, [vbat / 12.6, t / self.max_t]])
+        oh = np.zeros(len(MT_TASKS)); oh[MT_TASKS.index(self.mt_task)] = 1.0
+        isst = self.mt_task == 'stuck'
+        x, y = self.pos; yaw = self.yaw_rel; c, s = math.cos(yaw), math.sin(yaw)
+        dx, dy = self.goal[0] - x, self.goal[1] - y; herr = math.atan2(math.sin(yaw - self.goal[2]), math.cos(yaw - self.goal[2]))
+        goal = np.zeros(5) if isst else np.array([(c * dx + s * dy) / 2, (-s * dx + c * dy) / 2,
+                                                   min(math.hypot(dx, dy), 4.0) / 2, math.sin(herr), math.cos(herr)])
+        stk = np.zeros(4)
+        if isst:
+            stk[self.corner] = 1.0
+        scan = np.zeros(len(self.SCAN)); self.no_scan = True
+        if self.scan_fn is not None:
+            h = self.scan_fn(self.SCAN); hw = self.scan_fn(self.wheel_points(st))
+            if h is not None and hw is not None and np.isfinite(hw).any():
+                rel = np.asarray(h, float) - float(np.nanmedian(hw))
+                scan = np.where(np.isfinite(rel), np.clip(rel, -0.15, 0.3) / 0.1, 0.0); self.no_scan = False
+        return np.concatenate([prop, oh, goal, stk, scan])
+
+    def margin(self, st):
+        return self.tip_margin(st, st.horizontal_velocity())[0]
+
+    outcome = MTObs.outcome

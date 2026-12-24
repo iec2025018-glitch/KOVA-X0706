@@ -14,6 +14,10 @@ pre-empts lower):
                        reverse, push_pull, unload_reverse, traction_vector) -> Resume (cautious: raised, slow)
                     stuck_escape:=true (default false) puts EscapeStuckWheel first in that Fallback for one-corner
                     classes (stuck_escape.py: lean -> tripod -> lift the stuck wheel out -> 3-wheel pull -> place)
+                    escape_heading_guard (default true, 24 Dec Y3 fix): every extraction holds the heading it had
+                    when the recovery began (stuck_escape.HeadingGuard); a heading trip fails that strategy and
+                    leaves only lift + straight ones (unload_reverse, lift_forward); traction_vector (sideways pull)
+                    only with a known corridor escape_lane_width wide enough to yaw in place
   5 wheel_fault     new entry on /fault/failed_wheels (fault_detector.py) -> EnterThreeWheel: stop, freeze width,
                     speed cap (driver fault_mode aware does the 3-wheel allocation; warned if it is not)
   6 goal_reached    -> Idle (SUCCESS)
@@ -167,8 +171,15 @@ class Extract(Leaf):
     push_pull        1.2 s back / 0.8 s forward rocking (RQ2 S1: 1/1 in the C8 pit)
     unload_reverse   trapped corner(s) lift 0, the others 80 mm, then reverse (RQ2 S2b)
     traction_vector  trapped corner unloaded, all modules steered to pull away from it through the body centre (S3)
+    lift_forward     unload posture as unload_reverse, then straight FORWARD along the travel direction (wheel carried
+                     over the trap; 24 Dec, the straight fallback after a heading trip)
+    Heading guard (escape_heading_guard, 24 Dec Yosemite Y3: rear wheels hooked on 90 mm rocks, the open-loop
+    'reverse' yawed the body 1 -> 49 deg in 2 s, parked at 63 deg in a 1.45 m lane): wz holds the heading the robot had
+    when the recovery began; a heading trip (error or uncommanded yaw rate) stops this strategy and only lift +
+    straight strategies remain; the sideways traction_vector needs a known corridor wide enough to yaw in place.
     Success: no wheel STUCK / HANGING / BLOCKED for clear_s, and the body moved >= min_move m."""
-    BUDGET = dict(reverse=5.0, push_pull=10.0, unload_reverse=14.0, traction_vector=14.0)
+    BUDGET = dict(reverse=5.0, push_pull=10.0, unload_reverse=14.0, traction_vector=14.0, lift_forward=14.0)
+    STRAIGHT_LIFT = ('unload_reverse', 'lift_forward')     # what may still run after a heading trip
 
     def __init__(self, name, n, strategy):
         super().__init__(name, n)
@@ -179,6 +190,12 @@ class Extract(Leaf):
         self.p0 = self.n.xy()
         self.clear_since = None
         self.applicable = self.s in (self.bb.get('strategies') or [])
+        self.hg = self.n.extract_heading_guard(self.bb) if self.applicable else None
+        if self.applicable:
+            why = self.n.extract_skip_reason(self.s, self.bb)
+            if why:
+                self.applicable = False
+                self.n.event('extract_skip', dict(strategy=self.s, why=why))
         if self.applicable:
             self.n.event('extract_start', self.s)
 
@@ -193,6 +210,21 @@ class Extract(Leaf):
             return bt.FAILURE
         back = n.last_dir + math.pi                    # odom-frame direction out of the trap
         V = n.v_extract
+        wz = 0.0
+        if self.hg is not None:
+            wz = self.hg.step(self.now(), n.yaw())
+            if self.hg.tripped:                        # the body rotates: stop pushing, lift + straight only from now
+                self.bb['heading_tripped'] = True
+                n.event('heading_trip', dict(strategy=self.s, why=self.hg.reason,
+                                             err_deg=round(math.degrees(self.hg.err), 1)))
+                n.override(None)
+                n.stop()
+                return bt.FAILURE
+        if self.s == 'lift_forward' and n.blocked_toward(n.last_dir):
+            n.event('extract_blocked', dict(strategy=self.s, clear=(n.rstatus or {}).get('clear')))
+            n.override(None)
+            n.stop()
+            return bt.FAILURE
         if self.s in ('reverse', 'push_pull', 'unload_reverse') and n.blocked_toward(back):
             n.event('extract_blocked', dict(strategy=self.s, clear=(n.rstatus or {}).get('clear')))
             n.override(None)
@@ -201,22 +233,24 @@ class Extract(Leaf):
         tr = self.bb.get('stuck_corners', [0])
         lifts = None
         if self.s == 'reverse':
-            n.drive_dir(back, V)
+            n.drive_dir(back, V, wz)
         elif self.s == 'push_pull':
             ph = t % 2.0
-            n.drive_dir(back if ph < 1.2 else back + math.pi, V)
+            n.drive_dir(back if ph < 1.2 else back + math.pi, V, wz)
         else:
             lifts = [0.0 if i in tr else 0.08 for i in range(4)]
             ready = t > 5.0 or all(abs(n.lift(i) - lifts[i]) < 0.008 for i in range(4))
             if not ready:
                 n.stop()
             elif self.s == 'unload_reverse':
-                n.drive_dir(back, V)
+                n.drive_dir(back, V, wz)
+            elif self.s == 'lift_forward':
+                n.drive_dir(n.last_dir, V, wz)
             else:
                 sx = sum(SIGNS[i][0] for i in tr) / len(tr)
                 sy = sum(SIGNS[i][1] for i in tr) / len(tr)
                 body = math.atan2(-sy * 0.238, -sx * 0.1403) if (sx or sy) else math.pi
-                n.drive_dir(n.yaw() + body, V)
+                n.drive_dir(n.yaw() + body, V, wz)
         n.override(lifts)
         # success test
         moved = math.dist(n.xy(), self.p0) if self.p0 and n.xy() else 0.0
@@ -256,7 +290,11 @@ class EscapeStuckWheel(Leaf):
             return
         a = n.last_dir - n.yaw()
         cls = se.SelectCore if n.escape_mode == 'select' else se.EscapeCore   # select: roll probe, then lift
-        self.core = cls(c, (math.cos(a), math.sin(a)), None, n.escape_params, log=lambda s: n.event('escape', s))
+        prm = dict(n.escape_params)
+        prm.setdefault('lane_width', n.escape_lane_width or None)            # unknown -> straight exits only
+        if n.heading_guard_on:
+            n.extract_heading_guard(bb)                                       # sets bb['heading0'] for this recovery
+        self.core = cls(c, (math.cos(a), math.sin(a)), None, prm, log=lambda s: n.event('escape', s))
         n.event('escape_start', dict(corner=CORNERS[c], depth=round(depth, 3)))
 
     def update(self):
@@ -269,6 +307,8 @@ class EscapeStuckWheel(Leaf):
         out = self.core.step(self.now(), p, n.yaw(), n.rp[0], n.rp[1], n.js, n.motor_state)
         if self.core.done:
             n.event('escape_ok' if self.core.ok else 'escape_fail', self.core.reason)
+            if not self.core.ok and str(self.core.reason).startswith('heading not held'):
+                self.bb['heading_tripped'] = True
             n.override(None); n.stop()
             if self.core.ok:
                 self.bb['last_extract'] = 'stuck_escape'
@@ -456,13 +496,14 @@ class MissionBT(Node):
         self.blocked_wait = P('blocked_wait_s', 20.0)
         self.blocked_tol = P('blocked_heading_tol', 0.6)
         self.strategy_table = json.loads(P('strategy_table', json.dumps({
-            'corner_in_hole': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector'],
-            'stuck_corner': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector'],
-            'axle_in_ditch': ['reverse', 'push_pull', 'unload_reverse'],
+            'corner_in_hole': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector', 'lift_forward'],
+            'stuck_corner': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector', 'lift_forward'],
+            'axle_in_ditch': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward'],
             'blocked_front': ['reverse'],
             'no_progress': ['reverse', 'push_pull'],
             'default': ['reverse', 'push_pull', 'unload_reverse']})))
         self.stuck_escape_setup(P)
+        self.heading_guard_setup(P)
         self.waypoints = [tuple(map(float, p.split(','))) for p in P('waypoints', ['']) if p]
         # state
         self.margin = None; self.margin_latched = False; self.t_margin_ok = None
@@ -507,7 +548,8 @@ class MissionBT(Node):
         recovery = bt.Sequence('recover', [
             StopRobot('stop', self), Classify('classify', self),
             bt.Fallback('extract', self.stuck_escape_leaves() + [Extract(f'extract_{s}', self, s)
-                                    for s in ('reverse', 'push_pull', 'unload_reverse', 'traction_vector')]
+                                    for s in ('reverse', 'push_pull', 'unload_reverse', 'traction_vector',
+                                              'lift_forward')]
                         + [RecoveryFailed('extraction_exhausted', self)]),
             Resume('resume', self)])
         caps = lambda bb: set((self.rstatus or {}).get('caps') or [])  # noqa: E731
@@ -556,6 +598,38 @@ class MissionBT(Node):
         self.escape_params = json.loads(P('escape_params', '{}'))   # overrides of stuck_escape.DEFAULTS
         self.create_subscription(String, P('motor_state_topic', '/motor_model/state'), self.on_motor_state, 10)
         self.get_logger().info('stuck_escape on: EscapeStuckWheel first in the extraction fallback')
+
+    def heading_guard_setup(self, P):
+        """Y3 fix (24 Dec): heading guard for every extraction / escape + the lane-room rule for sideways strategies."""
+        self.heading_guard_on = P('escape_heading_guard', True)
+        self.escape_lane_width = P('escape_lane_width', 0.0)        # m free corridor across the body; 0 = unknown
+        self.heading_guard_params = json.loads(P('escape_guard', '{}'))   # overrides of HeadingGuard (trip_deg ...)
+
+    def extract_heading_guard(self, bb):
+        """a HeadingGuard toward the heading the robot had when this recovery began (None if disabled)."""
+        if not self.heading_guard_on:
+            return None
+        import stuck_escape as se
+        rc = bb.get('recover_count')
+        if bb.get('heading0_rc') != rc or bb.get('heading0') is None:
+            bb['heading0'], bb['heading0_rc'] = self.yaw(), rc
+            bb['heading_tripped'] = False
+        g = dict(se.DEFAULTS['guard']); g.update(self.heading_guard_params)
+        if bb.get('heading_tripped'):
+            g['wz_max'] = min(g.get('wz_max', 0.3), 0.15)             # after a trip: correct back slowly
+        return se.HeadingGuard(bb['heading0'], **g)
+
+    def extract_skip_reason(self, strategy, bb):
+        """None, or why this extraction must not run: after a heading trip only lift + straight strategies; the
+        sideways traction_vector only in a known corridor wide enough to yaw in place."""
+        if not self.heading_guard_on:
+            return None
+        import stuck_escape as se
+        if bb.get('heading_tripped') and strategy not in Extract.STRAIGHT_LIFT:
+            return 'heading_tripped'
+        if strategy == 'traction_vector' and not se.turn_room_ok(self.escape_lane_width):
+            return 'lane_narrow_or_unknown'
+        return None
 
     def on_motor_state(self, m):
         try:
@@ -675,10 +749,10 @@ class MissionBT(Node):
     def stop(self):
         self.send(0.0, 0.0, 0.0)
 
-    def drive_dir(self, theta_odom, v):
-        """translate along an odom-frame direction at v (heading held)."""
+    def drive_dir(self, theta_odom, v, wz=0.0):
+        """translate along an odom-frame direction at v; wz: heading correction (HeadingGuard), 0 = open loop."""
         a = theta_odom - self.yaw()
-        self.send(v * math.cos(a), v * math.sin(a), 0.0)
+        self.send(v * math.cos(a), v * math.sin(a), wz)
 
     def query_fault_mode(self):
         """async GetParameters(fault_mode) on the driver; None if the service is not there."""

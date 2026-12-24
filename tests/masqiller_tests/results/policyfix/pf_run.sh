@@ -6,9 +6,10 @@ YV=$(grep -m1 -E '^\s+variant:' $MY | awk '{print $2}')     # the motor_model.ya
 W=$1; TAG=$2; CODE=$3; CFG=$4; MV=${5:-$YV}
 PF=$HOME/swerve_metrics/masqiller_tests/results/policyfix; D=$HOME/swerve_metrics/masqiller_tests/planning/demo
 O=$PF/runs/$TAG; rm -rf $O; mkdir -p $O; cd $O
-export ROS_DOMAIN_ID=44 GZ_PARTITION=policyfix GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+if [ -n "${REMOTE_SLOT:-}" ]; then DOM=$ROS_DOMAIN_ID; PART=$GZ_PARTITION; else DOM=44; PART=policyfix; fi   # laptop 2: run_remote slot
+export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 say() { echo "$(date +%T) $*" | tee -a $O/run.log; }
-SIM_GATE_HOLD=120 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh $([ $W != yosemite_reconf ] && echo 3000 || echo 6500) 3 2>>$O/run.log || exit 1
+[ -n "${REMOTE_SLOT:-}" ] || SIM_GATE_HOLD=120 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh $([ $W != yosemite_reconf ] && echo 3000 || echo 6500) 3 2>>$O/run.log || exit 1
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 case $W in
@@ -28,19 +29,21 @@ PIDS=""
 bg() { n=$1; shift; setsid "$@" > $O/$n.log 2>&1 < /dev/null & PIDS="$PIDS $!"; echo $PIDS > $O/pids; }
 cleanup() {
   for p in $PIDS; do e=$(tr '\0' '\n' < /proc/$p/environ 2>/dev/null) || continue
-    grep -qx ROS_DOMAIN_ID=44 <<< "$e" && grep -qx GZ_PARTITION=policyfix <<< "$e" && kill -INT -- -$p 2>/dev/null; done
+    grep -qx ROS_DOMAIN_ID=$DOM <<< "$e" && grep -qx GZ_PARTITION=$PART <<< "$e" && kill -INT -- -$p 2>/dev/null; done
   sleep 6
   for p in $PIDS; do e=$(tr '\0' '\n' < /proc/$p/environ 2>/dev/null) || continue
-    grep -qx ROS_DOMAIN_ID=44 <<< "$e" && grep -qx GZ_PARTITION=policyfix <<< "$e" && kill -9 -- -$p 2>/dev/null; done
+    grep -qx ROS_DOMAIN_ID=$DOM <<< "$e" && grep -qx GZ_PARTITION=$PART <<< "$e" && kill -9 -- -$p 2>/dev/null; done
   # leftovers in our sessions (children that outlived their leader)
   for p in $(ps -u $USER -o pid=); do e=$(tr '\0' '\n' < /proc/$p/environ 2>/dev/null) || continue
-    grep -qx ROS_DOMAIN_ID=44 <<< "$e" && grep -qx GZ_PARTITION=policyfix <<< "$e" && grep -qx PF_TAG=$TAG <<< "$e" && kill -9 $p 2>/dev/null; done
+    grep -qx ROS_DOMAIN_ID=$DOM <<< "$e" && grep -qx GZ_PARTITION=$PART <<< "$e" && grep -qx PF_TAG=$TAG <<< "$e" && kill -9 $p 2>/dev/null; done
   say "stopped"
 }
 export PF_TAG=$TAG
 trap cleanup EXIT
+SCOPE="systemd-run --user --scope -p MemoryMax=4500M -q"; [ -n "${REMOTE_SLOT:-}" ] && SCOPE=""
 say "world $WN, motor $MV (motor_model.yaml variant: $YV), code $CODE, cfg $CFG"
-__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world systemd-run --user --scope -p MemoryMax=4500M -q gz sim -r -s --headless-rendering $SDF
+if [ -n "${REMOTE_SLOT:-}" ]; then unset __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME; bg world gz sim -r -s --headless-rendering $SDF
+else __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world $SCOPE gz sim -r -s --headless-rendering $SDF; fi
 bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock
 for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && break; sleep 3; done
 say "world up"
@@ -63,7 +66,7 @@ bg arbiter python3 $CODE/lift_arbiter.py --ros-args -r __node:=lift_arbiter --pa
 bg bt python3 $CODE/mission_bt.py --ros-args -r __node:=mission_bt --params-file $CFG $ST -p backend:=follow
 export PF_REC=$O/rec DEMO_WORLD=$DW PF_TRACE=$O/trace.csv
 bg rec python3 $PF/pf_rec.py --ros-args $ST
-bg laps python3 $PF/pf_laps.py --ros-args $ST
+bg laps python3 $PF/${PF_LAPS:-pf_laps.py} --ros-args $ST
 say "all started"
 T0=$(date +%s); LIM=${PF_WALL_S:-2700}
 while [ ! -f $O/trace.csv.done ] && [ $(( $(date +%s) - T0 )) -lt $LIM ]; do sleep 10; done

@@ -49,8 +49,13 @@ COURSES = {
 }
 # strategies: chain = mission_bt Extract leaves (current BT); core = stuck_escape classes (+ ablation parameters)
 CHAINS = {'base': None, 'reverse': [('reverse', 15.0)]}
-CORES = {'escape': ('EscapeCore', {}), 'select': ('SelectCore', {}),
-         'escape_noorient': ('EscapeCore', {'orient_timeout': 0.0}), 'escape_nogate': ('EscapeCore', {'gate': False})}
+# v3.1: the trap lanes are open floor (3 m apart, nothing beside the robot) -> known corridor 2.0 m = 'wide' (side exits
+# allowed, as in v3); escape_narrow = lane unknown -> straight exits only (the mission_bt default)
+OPEN = {'lane_width': 2.0}
+CORES = {'escape': ('EscapeCore', dict(OPEN)), 'select': ('SelectCore', dict(OPEN)),
+         'escape_noorient': ('EscapeCore', dict(OPEN, orient_timeout=0.0)),
+         'escape_nogate': ('EscapeCore', dict(OPEN, gate=False)),
+         'escape_narrow': ('EscapeCore', {}), 'select_narrow': ('SelectCore', {})}
 
 
 def _stamp():
@@ -254,7 +259,8 @@ def trial(rig, course, strat, rep=0):
     t0 = rig.now(); tl = t0; peak = dict(roll=0.0, pitch=0.0, i=0.0)
     row = dict(seed=seed, rep=rep, **STAMP, ver=se.VERSION, variant=os.environ.get('MOTOR_VARIANT_USED'), yaml_default=os.environ.get('MOTOR_YAML_DEFAULT'), motor=MOTOR, course=course, strategy=strat, trapped=0, t_detect=None, corner=None, depth_est=None,
                success=0, t_escape=None, sub=None, peak_roll=None, peak_pitch=None, peak_i_motor=None, energy_j=None,
-               h_rel_max=None, exit=None, phases=None, reason=None, bms_cut=None, wall_s=None)
+               h_rel_max=None, exit=None, phases=None, reason=None, bms_cut=None, wall_s=None, yaw_dev_max=None,
+               heading_trips=None)
     stage = 'approach'; ts = None; core = None; t_ok = None; cmd = (V_APP, 0.0, 0.0); sub = None
     while True:
         rclpy.spin_once(rig, timeout_sec=0.005)
@@ -271,6 +277,7 @@ def trial(rig, course, strat, rep=0):
         if mot:
             peak['i'] = max(peak['i'], max(abs(v) for v in (mot.get('i_motor') or [0])))
         if stage != 'approach':
+            peak['yaw'] = max(peak.get('yaw', 0.0), abs(math.degrees(se.wrap(yaw - yaw0))))
             peak['roll'] = max(peak['roll'], abs(math.degrees(roll))); peak['pitch'] = max(peak['pitch'], abs(math.degrees(pitch)))
         lifts = None
         if stage == 'approach':
@@ -330,11 +337,12 @@ def trial(rig, course, strat, rep=0):
                    + ([round(v, 3) for v in (mot.get('i_motor') or [0] * 4)] if mot else [None] * 4))
     rig.spin_for(0.5, lambda _: (rig.cmd(), rig.override(None)))
     if core:
-        row.update(h_rel_max=round(core.stats['h_rel_max'], 3), exit=core.stats['exit_used'],
+        row.update(h_rel_max=round(core.stats['h_rel_max'] or -1.0, 3), exit=core.stats['exit_used'],
+                   heading_trips=core.stats.get('heading_trips'),
                    phases='|'.join(f'{a}:{b}' for a, b in core.stats['phases']))
     if stage == 'base':
         row['sub'] = sub
-    row.update(peak_roll=round(peak['roll'], 1), peak_pitch=round(peak['pitch'], 1), peak_i_motor=round(peak['i'], 2),
+    row.update(yaw_dev_max=round(peak.get('yaw', 0.0), 1), peak_roll=round(peak['roll'], 1), peak_pitch=round(peak['pitch'], 1), peak_i_motor=round(peak['i'], 2),
                energy_j=round(rig.e_bat, 1), bms_cut=(rig.motor or {}).get('bms_cut'), wall_s=round(time.time() - w0, 1))
     if soc0 is not None and rig.bat is not None:
         row['soc_start'] = round(soc0, 3)

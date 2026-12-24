@@ -354,6 +354,10 @@ class ReconfigPolicy(Node):
         # policyfix: requirement memory (odom pose, travel heading, time) and the lift lean / pitch the IMU grade and
         # the ground roll are corrected by
         st.update(pose=pose if bins is not None else None, heading=heading, t=now.nanoseconds * 1e-9)
+        # lift memory (rc.Policy.lift_memory): odom pose / travel heading also without a fresh map
+        st['pose_odom'] = pose
+        st['heading_odom'] = heading if heading is not None else (
+            None if pose is None else pose[2] + (self.heading_body if self.heading_body is not None else 0.0))
         ls = [self.js.get(k) for k in LIFTS]
         if all(x is not None for x in ls):
             hx, hy = self.P['half_wheelbase'], self.P['half_track_home'] + w_m

@@ -1,7 +1,8 @@
 #!/bin/bash
 # run_remote_matrix.sh A|B : the R2 paper matrix on laptop 2 (WSL, via ~/remote_sim/run_remote.sh), one lane per slot.
-#   lane A: gm37_main (P30/45/60/80 x base/escape/select x 5), gm37_abl (P60 x 3 ablations x 5), m107_p45 (P45 x 3 x 5)
-#   lane B: gm37_ditch (D80/150/200/250 x straight/walk x 3), m330_main (P30/45/60 x base/escape/select x 5)
+#   lane A: gm37_main (P30/45/60/80 x base/escape/select x 5), gm37_abl (P60 x noorient/nogate/reverse/narrow x 5), m107_p45 (P45 x 3 x 5)
+#   lane B: gm37_ditch (D80/150/200/250 x straight/walk x 3), m330_main (P30/45/60 x base/escape/select x 5), m330_narrow (P45/60 x 5)
+# stuck_escape v3.1 (heading guard, 24 Dec Y3 fix): escape/select = known open lane (side exits), *_narrow = lane unknown
 # Waits for ~/remote_sim/READY. Results come back in place: results/paper_<tag>.csv, logs/, traces/paper/.
 N=$HOME/swerve_metrics/masqiller_tests/stuck_wheel; RR=$HOME/remote_sim/run_remote.sh; L=$1
 until [ -e $HOME/remote_sim/READY ]; do sleep 60; done
@@ -16,10 +17,11 @@ run() {  # tag motor world test trials
 }
 if [ "$L" = A ]; then
   run gm37_main gm37   stuck_wheel sw_trials.py "$(gen P30,P45,P60,P80 base,escape,select 5)"
-  run gm37_abl  gm37   stuck_wheel sw_trials.py "$(gen P60 escape_noorient,escape_nogate,reverse 5)"
+  run gm37_abl  gm37   stuck_wheel sw_trials.py "$(gen P60 escape_noorient,escape_nogate,reverse,escape_narrow 5)"
   run m107_p45  m107enc stuck_wheel sw_trials.py "$(gen P45 base,escape,select 5)"
 else
   run gm37_ditch gm37  ditch_cross dc_trials.py "$(gen D80,D150,D200,D250 straight,walk 3)"
   run m330_main  m330  stuck_wheel sw_trials.py "$(gen P30,P45,P60 base,escape,select 5)"
+  run m330_narrow m330 stuck_wheel sw_trials.py "$(gen P45,P60 escape_narrow 5)"
 fi
 echo "=== lane $L done $(date +%T)"

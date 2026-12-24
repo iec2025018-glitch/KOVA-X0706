@@ -1,0 +1,30 @@
+flat                         anticipatory w +0.000 h 0.000 v 0.20 flags [] reasons [] caps []
+side 20 at 1.2 m             anticipatory w +0.000 h 0.000 v 0.14 flags [] reasons ['side_slope'] caps ['side_slope']
+side 20, start narrow+high   anticipatory w +0.000 h 0.000 v 0.09 flags [] reasons ['side_slope'] caps ['side_slope', 'wait_side_slope']
+side 20 reactive (far)       reactive     w +0.000 h 0.000 v 0.20 flags [] reasons [] caps []
+step 45 at 1.5               anticipatory w +0.000 h 0.034 v 0.20 flags ['step_too_high'] reasons ['rough', 'step_up'] caps ['wait_step_up']
+step 30 at 1.5               anticipatory w +0.000 h 0.019 v 0.20 flags [] reasons ['rough', 'step_up'] caps ['wait_step_up']
+gap 560 at 1.5               anticipatory w -0.095 h 0.000 v 0.20 flags [] reasons ['gap'] caps ['wait_gap']
+gap 560 reactive             reactive     w +0.000 h 0.000 v 0.20 flags [] reasons [] caps []
+ditch 120 (unseen)           anticipatory w +0.000 h 0.039 v 0.20 flags [] reasons ['ditch'] caps ['wait_ditch']
+gap 560, close, wide now     anticipatory w -0.095 h 0.000 v 0.00 flags [] reasons ['gap'] caps ['wait_gap']
+margin 6 deg                 anticipatory w +0.030 h 0.000 v 0.00 flags ['margin_critical'] reasons ['margin'] caps []
+fixed                        fixed        w -0.120 h 0.080 v 0.20 flags [] reasons ['fixed'] caps []
+belly rock 60 mm at 1.5      anticipatory w +0.000 h 0.029 v 0.20 flags [] reasons ['rough'] caps ['wait_rough']
+rock then 25 deg slope       anticipatory w +0.000 h 0.029 v 0.20 flags [] reasons ['rough'] caps ['wait_rough']
+past rock, slope ahead       anticipatory w +0.000 h 0.000 v 0.20 flags [] reasons ['side_slope'] caps ['wait_side_slope']
+tip table (analytic fallback) side tip narrow/home/wide at lift 0: [28.7, 51.8, 61.8]
+climb limit at 0.1 m/s, 11.1 V, margin 0.9: catalogue eta 0.297 -> 3.20 deg, eta 0.6 -> 6.46 deg (hold 3.47 / 7.02)
+passage, walls in the rough window: no lift ['gap']
+30 mm step at 2 cm map sigma: no step; 45 mm noise-free: step_too_high
+requirement memory: confirm 3 ticks, hold 1 s, release
+motor curve: 2 deg -> 0.54 m/s, 5 deg ahead -> climb_limited at creep
+map grade under the robot 6 deg, IMU 1.5 deg: IMU wins 0.72
+frozen lean is no side slope; lean_settle caps at v_level until it is out
+rock then 25 deg slope: rock lift 0.029, slope width part active (was: slope dropped whole)
+555-shaped curve: 13 deg -> 0.50 m/s, 20 deg -> 0.37 m/s
+static climb caps: tip 30.2 deg (mu 0.8), grip 24.6 deg (mu 0.5); 25 deg ramp at mu 0.45 -> climb_limited (grip)
+lean-then-go: leaning in / lean adds tilt -> v_level; saturated or levelled -> v_side_lean
+stationary width gate: 100 s of 250/500 mm demands parked -> 1 target change (driving: 23)
+lift memory: reversing blind over the 45 mm step -> lift 0.034 (out: 0.034); blind hold; stuck latch H_MAX
+ALL OK
