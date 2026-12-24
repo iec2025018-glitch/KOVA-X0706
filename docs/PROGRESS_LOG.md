@@ -2590,3 +2590,20 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Running: Yosemite RTF comparison (y1_full sim up 04:02, y1_crop next, ends by 04:40); GPU RL update 2620, held-out 0.95 (best 0.983); CPU RL ends 04:45 then final eval; laptop 2 physics check + stuck-wheel lane A + pothole (9 cells).
 - Started: code-fix helper (mass, grip 40 N, paths, fault detector opt-in, atomic world gen, 555 board tests) and grass v8 helper — both stage only, report ~05:30 / ~05:45.
 - Note: main laptop RAM tight (2 GB free, swap 2.7 GB) while the Yosemite sim runs; watching.
+
+## 04:15 25 Dec — status (9 AM finish plan)
+- Done: Yosemite sim-speed test — cropped world rtf 0.465 vs full 0.424 (+10%) under full machine load; Python nodes use more CPU than Gazebo (4.6 vs 3.5 cpu-s per sim-s), so they are the next speed target.
+- Done: dry runs of the Yosemite RL trial (baseline, GPU, CPU policies) — all load and prepare OK.
+- Running: Yosemite RL queue (scripted baselines now; GPU/CPU policies after the 04:45 save; cutoff 07:15); GPU RL update 2730 held-out 0.963; CPU RL to 04:45; laptop 2 physics check + weak-motor stuck-wheel (lane B) + pothole 11 cells.
+- Next: 04:47 checkpoint, 07:17 install fixes + full combined Yosemite test, 08:23 wind-down + final report.
+
+## 04:20 25 Dec — Yosemite RL baselines
+- rocks_base_final (scripted, Yosemite rocks u 6.5->11): PASS, 10.3 sim s, 0 tracebacks/died.
+- steps_base_final (scripted, kerbs 40/60/80 mm): FAIL, stuck at the 40 mm kerb (u 25.7), mission_failed too_many_recoveries; 0 tracebacks. This is the number RL must beat.
+- Started: GPU best policy on steps + rocks, repeat baselines (DOM 57, ends 04:40); test helper for faults/BMS/repeatability/soak/RViz/rocks margin (DOM 47, report 07:10).
+
+## 04:31 25 Dec — RL bridge bug found + fixed
+- steps_gpubest_0420 (first Yosemite trial with a learned policy): FAIL, but rlrunner traceback: MTObsV2 had no action_split -> runner died at step 1, policy never drove. Fixed (one line, reuse v1 mapping = training envs), regression test added, 9/9 pass. Doc: change_reasons/31_rl_v2_action_split.md. Policy trials before 04:31 invalid.
+- Added steps_cpu_final (CPU policy is the one trained on steps) after the main queue.
+- Code-fix helper finished: 4 more fixes staged (motor BRAKE creep, 555 board profile, hold-vs-stall I2t, battery power clamp); 555 suite 48/48, 520 42/42. Assumed 555 limits + thermal placeholders added to DEFERRED.md.
+- Started: MuJoCo RL videos + headless Gazebo recorder (recordings/ folder synced to GitHub), change-reasons doc helper.

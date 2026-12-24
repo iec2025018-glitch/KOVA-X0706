@@ -21,6 +21,9 @@
 #      KEEP=1      leave the sim running at the end (inspection)
 #      RL_SLOPE=1  also allow slope_climb (lite npz from ~/rl_runs/slope) on pitch / climb_limited (default off: only
 #                  the given npz runs)
+#      REC=1       headless video (25 Dec, rec/sim_rec.py): two camera sensors added to the run's world COPY (follow cam
+#                  + section cam), gz-transport -> runs/<tag>/video.mp4 (sim-time paced, 10 fps, overlay, end card).
+#                  Default off: without REC the script does exactly what it did before. REC_SIZE=960x540
 # Output: runs/<tag>/result.txt (+ summary.json): pass, max u, time to pass, RL starts/ok/fail, mission_failed, logs.
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 set -u                                                   # after the ROS setup (it reads unset vars)
@@ -71,6 +74,11 @@ u = float(sys.argv[1]); x, y = g['w'](u, 0.0)
 print(f'x:={x:.3f} y:={y:.3f} z:={g["gz"](u, 0.0) + 0.2:.2f} yaw:=4.2324')
 PY
 ) || { echo "pose failed"; exit 2; }
+RECD=$HOME/swerve_metrics/masqiller_tests/rec
+if [ "${REC:-0}" = 1 ]; then mkdir -p $H/rec   # REC=1: cameras only (no visual/collision) in the run's own world copy
+  python3 $RECD/rec_world.py $H/yw/$WF --dem --lane 35,-29,242.5 --seg $START_U,$([ $SEC = steps ] && echo 32.6 || echo 11.5) \
+    --start $START_U,0 --main ${REC_SIZE:-960x540} > $H/rec/cams.json || { echo "REC: camera injection failed"; exit 3; }
+fi
 
 # ---- mission_bt / runner parameters
 python3 - $D/reconf_demo.yaml $H/drv/reconf_demo.yaml $H/drv/rl_runner.yaml "$NPZ" $SEC $BASELINE ${RL_SLOPE:-0} <<'PY' || exit 2
@@ -154,6 +162,13 @@ for i in $(seq 360); do grep -q 'robot up' $H/start_demo.out 2>/dev/null && brea
 TU=$(date +%s); echo "robot up after $((TU-T0)) s: $(grep 'robot up' $H/start_demo.out)" >> $H/result.txt
 
 TR=$H/drv/logs/reconf_trace.csv; ST=$H/logs/stack.log; UMAX=""; T_PASS=""
+if [ "${REC:-0}" = 1 ]; then   # same domain + partition as the sim: cleanup() also stops it if the trial is interrupted
+  echo "$SEC $([ "$BASELINE" = 1 ] && echo baseline || echo "RL $(basename $NPZ)") | pass at u >= $PASS_U" > $H/rec/status.txt
+  ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST setsid /usr/bin/python3 $RECD/sim_rec.py \
+    --world $(grep -o '<world name="[^"]*' $H/yw/$WF | head -1 | cut -d'"' -f2) --out $H/video.mp4 --tag "$TAG" --trace $TR \
+    --status $H/rec/status.txt > $H/rec/rec.log 2>&1 < /dev/null &
+  RECPID=$!
+fi
 while [ $(( $(date +%s) - TU )) -lt $T_MAX ]; do
   sleep 10
   [ -s $TR ] && UMAX=$(awk -F, 'NR>1 && $3+0>m {m=$3+0} END{print m+0}' $TR)
@@ -167,6 +182,10 @@ RL_START=$(cnt 'rl_skill_start' $ST); RL_OK=$(cnt 'rl_skill_ok' $ST); RL_FAIL=$(
 MF=$(grep -m1 -o 'mission_failed: .*' $ST 2>/dev/null | tr -d "'\"")
 EXTRACT=$(cnt 'extract[a-z_]*: ' $ST); WD=$(cnt 'module passthrough: no command' $H/logs/spawn.log)
 PASS=0; [ -n "$T_PASS" ] && [ -z "$MF" ] && PASS=1
+if [ "${REC:-0}" = 1 ]; then
+  echo "$([ $PASS = 1 ] && echo PASS || echo FAIL)  max u ${UMAX:-?} (pass at $PASS_U)  t_pass ${T_PASS:-never}${MF:+  $MF}" >> $H/rec/status.txt
+  kill -INT $RECPID 2>/dev/null; for i in $(seq 180); do kill -0 $RECPID 2>/dev/null || break; sleep 1; done
+fi
 { echo "PASS=$PASS  max u ${UMAX:-?} (pass at $PASS_U), sim s from start to pass: ${T_PASS:-never}"
   echo "rl_skill: start $RL_START ok $RL_OK fail $RL_FAIL | other extraction events $EXTRACT | driver watchdog fallbacks $WD"
   echo "mission_failed: ${MF:-none}"
@@ -174,6 +193,7 @@ PASS=0; [ -n "$T_PASS" ] && [ -z "$MF" ] && PASS=1
   for n in world spawn stack laps rlrunner; do f=$H/logs/$n.log; [ -f $f ] || continue
     echo "$n: lines $(wc -l < $f), tracebacks $(grep -c Traceback $f), died $(grep -cE 'process has died|exit code -' $f)"; done
 } >> $H/result.txt
+[ "${REC:-0}" = 1 ] && { echo "video: $(tail -1 $H/rec/rec.log | cut -c1-400)"; echo "rtf (lap lines): $(python3 $RECD/run_rtf.py $H 2>&1)"; } >> $H/result.txt
 python3 - $H/summary.json <<PY
 import json; json.dump(dict(tag='$TAG', section='$SEC', npz='$NPZ', baseline=$BASELINE, start_u=$START_U, pass_u=$PASS_U,
     passed=bool($PASS), u_max=float('${UMAX:-0}' or 0), t_pass=${T_PASS:-None}, rl_start=$RL_START, rl_ok=$RL_OK,

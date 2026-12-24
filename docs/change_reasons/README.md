@@ -1,0 +1,93 @@
+# Reasons for change: masqiller sim, 24–25 Dec 2026
+
+This folder explains **why** each code or setting change made during the 24–25 Dec night campaign was made. Each file
+covers what failed, the root cause, what changed, the alternatives, the evidence, the risks and how to undo it. It is
+written for the project owner and for reviewers who were not there.
+
+- Locally the folder is `~/swerve_metrics/change_reasons/`. `sync_github.sh` copies it to `docs/change_reasons/` in the
+  repo (change 18).
+- Run IDs (R1…R10, Y1…Y6, Y2b_*, L1, L2, e1, g2, h1–h3, f0/f4) refer to rows in
+  `~/swerve_metrics/masqiller_tests/results/risk_suite_20261224.md`, with raw data in
+  `~/swerve_metrics/masqiller_tests/risk_suite/runs/<run>/` (`summary.json`, `mon.csv`, `*.analyze.txt`).
+- Sources used: the backups `results/*.pre_*` diffed against the live files in `~/ros2_ws/src`, the risk-suite table,
+  `PROGRESS_LOG.md` (24–25 Dec), `DEFERRED.md`, the install logs in `risk_suite/runs/`, and the staging folders.
+  Where a fact could not be found it says **"not recorded"**. Where a document gives its own engineering reasoning, as
+  opposed to what the agents wrote down, it says so ("reasoning for this document").
+- Written 25 Dec 04:25–04:45. Staged changes may have moved on after that; check the staging folders. File 31 was written by another agent (RL bridge) into this folder.
+
+## Index
+
+| NN | Date / time (25 Dec unless noted) | Component | What | Why | Status | Evidence run |
+|---|---|---|---|---|---|---|
+| [01](01_cloud_stamp_throttle.md) | ~00:04 | elevation_mapper `on_cloud` | L2 cloud throttle on the cloud stamp (sim time) | wall-clock throttle made the map depend on RTF | live | c1 (R4 vs R5); no isolated A/B |
+| [02](02_vegetation_grass_v1_to_v8.md) | 24 Dec 21:00 → 02:57 (v7); v8 04:22, v9 04:37 | vegetation_layer (+ mapper, reconfig_core hooks) | grass is porous vegetation, not geometry; v1→v7 live, v8 + v9 (rear-camera colour, opt-in) staged | visual-only Gazebo grass read as walls/steps; robot stopped on a flat meadow | v7 live, v8/v9 staged | Y2b_meadow_lean v1…v7g (leg 1 PASS since v6; reverse leg still FAIL) |
+| [03](03_lift_compensation.md) | 02:01:22 | elevation_mapper | add the mean lift-joint height to the sensor height | TF ignores the 0–80 mm body lift, so fresh ground read too low and 90 mm rocks became "0.125 m" | live | L1_liftcomp, L2_liftcomp_g2 (before: e1, R4, g2) |
+| [04](04_path_clearance_rocks.md) | 02:01:22 | reconfig_core path_clearance | fit the ground plane on the travel side; 2 cm step-layer tolerance | the far-side map patch and 1 cm noise pushed a 90 mm rock over the 0.11 m stop | live | L1, L2, R8/R10 (before: e1, R4) |
+| [05](05_cloud_zalign_and_anchor.md) | ≤ 00:24 (z-align), ~02:47 (anchor) | elevation_mapper z-align | align each L2 cloud to the map; refuse offsets > 4 cm | rear map inconsistent (18.5 % lethal); then the L2 followed its own writes, giving a 0.115 m phantom step | live | R8_zanchor_lean (before: R7) |
+| [06](06_cloud_zalign_base_gain.md) | 03:10:28 | elevation_mapper | accepted z-align offsets also correct the base z | camera (base z) and L2 (map) wrote up to 4 cm apart: lap-start step | live (kept); deadband staged in v8 | Y6, R9, R10 (before: R8); counter-evidence Y2b_v7z/v7g |
+| [07](07_passage_exit_gap_memory.md) | 02:36:11 | reconfig_core + reconfig_policy | gap_memory, blind_width, gap narrowing passes the width gate | reversing out of passage 2 the width went home with the tail inside: wedged 182 s | live | R7, R8, R10 (before: R6) |
+| [08](08_gap_in_vegetation_guard.md) | 03:46:57 | reconfig_core `gap_memory` | do not store gaps seen in vegetation | tufts stored as passage walls forced a narrow target on the meadow | live | Y2b_meadow_lean_v7g (confounded with zbase off) (before: v7z) |
+| [09](09_shutdown_tracebacks.md) | 02:24:06 | reconfig_policy, stability_guard, imu_cov_fill `main()` | swallow RCLError only after shutdown started; clean destroy | SIGINT tracebacks looked like crashes to the analyzer | live | sd1: L2, h1–h3 (before: R2) |
+| [10](10_harness_mapper_params.md) | 03:40 | risk-suite harness | per-run mapper params via `STACK_LAUNCH` / `MAPPER_PARAMS` | test zbase-off without editing live code | live (harness only) | Y2b_meadow_lean_v7g provenance + param check |
+| [11](11_yosemite_cropped_world.md) | world 24 Dec 22:53; measured ~04:05 | Yosemite world (sim setting) | drop mesh collisions > 50 m from the lane (209 of 484) | gz main thread caps Yosemite RTF | opt-in, not in the live demo | y1_full 0.424 vs y1_crop 0.465 (n = 1 each) |
+| [12](12_mass_electronics_and_wheel_fz.md) | staged 04:06 | spawn launch, slip_odometry, grip_presets | spawn the 16.31 kg robot; `wheel_fz` 40 N | sim robot 15.68 kg vs overlays/models at 16.31 kg (m3, m4) | staged; installed at 07:17 if gates pass | none yet (install-time checks only) |
+| [13](13_fault_detector_optin.md) | staged 04:07 | start_demo.sh | `FAULT_DETECTOR=1` opt-in | dead-wheel test f4: wheel_fault never fired | staged; installed at 07:17 if gates pass | none yet |
+| [14](14_atomic_world_generation.md) | staged 04:06 | make_yosemite_reconf.py | atomic write + skip unchanged | parallel sim starts could read a half-written world (preventive) | staged; installed at 07:17 if gates pass | install test only |
+| [15](15_board_mode_555_and_motor_profiles.md) | staged 04:18–04:29 | safety tests, safety_core / teensy_sim / supervisor | 555 board-mode suite; per-motor I2t/peak limits (assumed) | 520 suite 15/42 FAIL on the 555; 520 limits would trip a normal slope hold | staged; installed at 07:17 if gates pass | m2 (before); after: not recorded |
+| [16](16_motor_model_passive_friction_power_bound.md) | staged 04:24 | motor_model.py | friction inside the implicit passive step; battery power ≤ V_pack·\|i\| | BRAKE creep under-predicted (0.18 vs 0.41 rad/s); +103 V infeasible power → phantom BMS risk | staged; installed at 07:17 if gates pass | m2 (before); after: not recorded |
+| [17](17_rocks_sigma_stop_test.md) | staged 04:23 | reconfig_core path_clearance | sigma-discount the stop test | 100–105 mm rocks stop on map noise | staged, **after the exhibition** (not 07:17) | offline only |
+| [18](18_sync_github_change_reasons.md) | ≤ 04:22 | sync_github.sh | sync this folder (and recordings) to the repo | user asked for the reasons in the repo docs | live | not recorded |
+| [19](19_laptop2_show_gui_yosemite_pref.md) | ~01:41 | laptop-2 show_gui.sh | GUI follower prefers Yosemite sims | user wanted to watch Yosemite | inactive (showcase off 02:16) | not recorded |
+| [20](20_other_backups_24_25dec.md) | 24 Dec 19:43 → 25 Dec | many | index of the other 24–25 Dec backups with recorded reasons | – | live unless noted | see file |
+| [31](31_rl_v2_action_split.md) | 04:31 | rl_skill_core `MTObsV2` | add the missing `action_split` (written by the RL-bridge agent, not by this pass) | contract-v2 policies crashed at their first step, so the 04:20 policy trials are invalid as RL results | live | per that file: unit 9/9; Yosemite RL trials from 04:47 |
+
+**Known-good live stack (risk suite, 04:00):** lift comp (03) + rocks plane (04) + z-align/anchor (05) + zbase (06) +
+passage exit (07) + v7 vegetation (02) + gap guard (08) + shutdown fix (09). Evidence: R10 ALL PASS, Y6 = Y4 ALL PASS,
+L2 ALL PASS, Y5 (DEMO_TURN) ALL PASS, h 3/3. Gap guard 08 was installed after R10 started, so no reconf run covers it.
+
+**Install conflict to resolve before 07:17:** the code-fix bundle (12/15) and grass v9 (02) both replace `spawn_masqiller.launch.py`; each installer checks the current live file, so the second one refuses. Merge them first.
+
+**Open (not fixed by anything here):** Y2b meadow reverse leg (best x 5.31–5.36); rocks margin 20 mm (17 staged);
+reconf profile repeatability loose (R5 vs R6: width RMS 27 mm, lift 14.5 mm vs tolerances 25 / 10); load sensitivity
+(R9 pause at RTF 0.35); clock_throttle SIGINT segfault; new unit tests not wired into colcon; untested fault/soak/BMS
+cases (risk suite "Skipped").
+
+## How changes are made safely
+
+These are the rules the agents followed tonight, as seen in the install scripts (`grassfix/staged_v*/install.sh`,
+`codefix_staged/install.sh`) and the logs. The reason for each is given with it.
+
+1. **Backup first, outside the source tree.** Before any live file changes, it is copied with `cp -p` to
+   `~/swerve_metrics/masqiller_tests/results/<file>.pre_<tag>` (or `codefix_staged/backup/<path>.pre_codefix`).
+   *Why:* `src/` is a colcon symlink install, so a backup inside `src/` could be picked up or installed. `-p` keeps the
+   mode and mtime. The backup's mtime is therefore the time of the *previous* edit, not of the backup.
+   **Backups are a chain:** `.pre_X` is the file just before change X, so restoring an older `.pre_*` also removes
+   every later change. Each file here says when a parameter switch or a hand revert is the better rollback.
+2. **Stage, then install atomically.** Fixes are written to a staging folder (`grassfix/staged_vN/`, `codefix_staged/`,
+   `final_staged/`, `risk_suite/sdfix/`) and tested offline there. Install = copy to a temp file **in the target
+   directory**, `chmod --reference` the old file, then `mv` (rename). *Why:* rename is atomic, so a process that opens the
+   file sees the old or the new version, never half of one. `chmod --reference` keeps the exec bit (an earlier temp+mv
+   had dropped it).
+3. **Refuse if the base moved.** Each install script checks the live file's md5/sha256 against the version it was
+   staged against, and stops ("changed since staging: merge by hand") unless forced. *Why:* two agents edit the same
+   files (reconfig_core had agents for passage, rocks and grass), and a blind copy would silently undo someone's fix.
+4. **Refuse while a sim is starting.** Install scripts refuse if any `gz-sim-main` is younger than 90 s. *Why:* with a
+   symlink install, a source edit is live for every *new* process. A stack that is importing during the copy would
+   load a mix. Running processes keep the code they loaded.
+5. **Gates before "kept".** After install: `py_compile`/`bash -n`, the change's unit tests (e.g. test_passage_exit
+   3/3, test_cloud_zalign 4/4), then a live risk-suite run analysed by `rs_analyze.py`. A change is only "kept" after an
+   ALL PASS run without confounders. Example: zbase passed Y6 but R9 showed a pause; R9 ran beside another sim at RTF
+   0.345, so R10 was run **alone** and only then was zbase kept.
+6. **Provenance per run.** Every run writes `version.json` and the src sha into `summary.json` (risk suite v1), so each
+   result can be tied to the exact code. Where this failed it was recorded: R3 ran while a vegetation edit was live for
+   2 minutes and is marked "not a clean pair partner".
+7. **Never edit live code during an RL trial or a measured run.** Installs are queued *between* runs ("install v4 after
+   R3", "auto-install after R7", "zbase after Y5"). For a one-run variation the harness passes parameters per process
+   instead (change 10). RL training itself runs in fastsim/MuJoCo/GPU and does not load the ROS code. It was never
+   paused for a change (user rule: swap by checkpoint resume). The Yosemite RL trial queue does use the live stack: its
+   cutoff is 07:15, and the staged code fixes (12–16) install at 07:17, after it (PROGRESS_LOG 04:15).
+8. **Opt-in by default for anything behaviour-changing that is not yet validated:** `FAULT_DETECTOR`, the lean profile,
+   the Yosemite fast world, DEMO_TURN, RL skills and the driver passthrough are all off by default. Where a staged change
+   alters default behaviour, its file says so: 12 (mass +4 %), 16 (passive physics), 17 (`obstacle_noise_k` default 1.0).
+9. **Machine safety.** At most 2 Gazebo sims at once, a 2.5 GB memory reserve and gz in MemoryMax scopes (after the 22:59
+   OOM). Laptop 2 is not a dedicated test machine: capped load, own folders only, never its owner's files.

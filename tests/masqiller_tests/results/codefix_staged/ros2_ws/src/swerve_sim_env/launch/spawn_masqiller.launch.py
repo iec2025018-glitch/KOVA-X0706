@@ -631,10 +631,21 @@ def safety_nodes(arg, sim, motor_on):
         return []
     cfg = os.path.join(get_package_share_directory('masqiller_safety'), 'config', 'safety.yaml')
     over = {} if motor_on else {'current_source': 'none', 'battery_topic': '', 'require_battery': False}
+    # 25 Dec codefix: the board / supervisor channel limits follow the sim's drive motor (safety_core MOTOR_PROFILES;
+    # motor_variant '' = the motor_model.yaml variant, as the motor model itself)
+    mv = arg('motor_variant')
+    if not mv:
+        try:
+            with open(os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models',
+                                   'motor_model.yaml')) as f:
+                mv = str(yaml.safe_load(f)['motor_model']['variant'])
+        except Exception:  # noqa: BLE001
+            mv = ''
+    prof = {'motor_variant': mv}
     return [Node(package='masqiller_safety', executable='safety_supervisor.py', name='safety_supervisor',
-                 output='screen', parameters=[cfg, sim, over]),
+                 output='screen', parameters=[cfg, sim, over, prof]),
             Node(package='masqiller_safety', executable='teensy_sim.py', name='teensy_sim', output='screen',
-                 parameters=[sim])]
+                 parameters=[sim, prof])]
 
 
 def generate_launch_description():

@@ -397,6 +397,10 @@ class MTObsV2(LiteObs):
     NaN for unknown cells (ElevGrid via the node), or None -> no map."""
     SCAN = SCAN2
 
+    # contract v2 keeps the v1 action layout (npz layout string: steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a,
+    # width 0.006+0.114a = tasks_env / gpu_env); v2 shipped without it, so every v2 skill died at its first step (25 Dec)
+    action_split = staticmethod(MTObs.action_split)
+
     def __init__(self, spec, params, geom=GEOM, scan_fn=None):
         super().__init__(dict(spec, task='slip'), params, geom)
         self.mt_task = spec['task']; self.scan_fn = scan_fn; self.no_scan = False

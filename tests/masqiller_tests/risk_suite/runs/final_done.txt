@@ -1,0 +1,6 @@
+04:20:59 queue start drop=camera_rear,lidar_2d,imu_a,imu_b,imu_c,tof
+04:20:59 F1_cam_absent start T_SIM=150 T_WALL=1500 SPAWN_EXTRA=drop_sensors:=camera_rear,lidar_2d,imu_a,imu_b,imu_c,tof,d435i
+04:30:01 F1_cam_absent VERDICT F1_cam_absent started=PASS progress=FAIL no_stall=FAIL no_false_stop=FAIL reconfig=PARTIAL no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=WARN
+04:30:01 F2_cam_freeze start T_SIM=200 T_WALL=1800 SPAWN_EXTRA=timing:=realistic INJECT=50:sigstop=timing_relay;80:sigcont=timing_relay
+04:38:36 F2_cam_freeze VERDICT F2_cam_freeze started=PASS progress=PARTIAL no_stall=FAIL no_false_stop=FAIL reconfig=PASS no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=PASS
+04:38:36 F3_noise_x2 start T_SIM=200 T_WALL=1800 SPAWN_EXTRA=sensor_noise:=x2 depth_noise:=false sensor_delay:=false

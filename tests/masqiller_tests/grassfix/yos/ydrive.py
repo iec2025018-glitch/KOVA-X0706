@@ -12,6 +12,7 @@ ap.add_argument('--veg', type=int, default=1); ap.add_argument('--xmax', type=fl
 ap.add_argument('--probe', nargs='*', default=[], help='x,y odom cells to trace per camera frame')
 ap.add_argument('--zmax', type=float, default=0.0, help='cloud_zalign_max: |dz| above it is not applied (0: off)')
 ap.add_argument('--zbase', type=float, default=0.0, help='cloud_zalign_base_gain: each applied cloud dz is added to the base z (camera + L2 pose z)')
+ap.add_argument('--zbase_db', type=float, default=0.0, help='deadband on the base-z feed: only the part of |dz| beyond it moves the base z')
 ap.add_argument('--zbase_veg_max', type=float, default=1.0, help='guard: no base-z feed when the share of vegetation cells among the matched flat cells exceeds it')
 ap.add_argument('--liftcomp', default='', help='reconf_trace.csv: add the mean lift (h1..h4 mm) at the frame stamp to the sensor height (elevation_mapper lift_compensation)')
 a = ap.parse_args()
@@ -125,7 +126,7 @@ for t, kind, f in ev:
                 gk = (int(round(veg.ox / veg.res)) + bx, int(round(veg.oy / veg.res)) + by)
                 print(f'PROBE {pr} t {t:.1f} rx {x:.2f} h {S.h[by, bx]:.3f} s {hs[by, bx]:.3f} por {int(veg.por_last[by, bx]) if veg.por_last is not None else -1} '
                       f'ntot {veg.ntot[by, bx]:.1f} nc {veg.nc_hi[by, bx]:.1f} nv {veg.nv_hi[by, bx]:.1f} zlo {veg.zlo[by, bx]:.3f} npass {veg.npass[by, bx]:.1f} '
-                      f'ms {veg.mem_s[by, bx]:.3f} mt {veg.mem_top[by, bx]:.3f} inmem {veg.mem.get(gk)}')
+                      f'ftop {veg.ntop[by, bx] / max(veg.ntot[by, bx], 1e-9):.2f} nlow {veg.nlow[by, bx]:.1f} zfree {veg.zfree[by, bx]:.3f} ms {veg.mem_s[by, bx]:.3f} mt {veg.mem_top[by, bx]:.3f} inmem {veg.mem.get(gk)}')
             else:
                 print(f'PROBE {pr} t {t:.1f} rx {x:.2f} out of map')
         pose = (x, y, yaw); tbd = travel(t, yaw); P['travel_body'] = tbd; pol.P['travel_body'] = tbd
@@ -175,7 +176,7 @@ for t, kind, f in ev:
         dz = zalign(pw)
         if dz is not None:
             pw[:, 2] += dz
-            if VS[0] <= a.zbase_veg_max: ZB[0] += a.zbase * dz
+            if VS[0] <= a.zbase_veg_max: ZB[0] += a.zbase * math.copysign(max(abs(dz) - a.zbase_db, 0.0), dz)
         ZLOG.append((round(t, 1), round(x, 2), None if dz is None else round(dz, 4), round(VS[0], 2), round(ZB[0], 4)))
         EM.ElevationMapper.fuse_world(S, pw, var, t)
         if veg is not None:

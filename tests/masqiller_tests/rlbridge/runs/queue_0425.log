@@ -1,0 +1,86 @@
+04:14:49 start env BASELINE=1 ./rl_yosemite_trial.sh none rocks rocks_base_final
+mission_bt rl_skills False | section rocks
+rl_yosemite_trial rocks_base_final: section rocks, npz none, baseline 1, start u 6.5 (x:=31.999 y:=-34.766 z:=4.91 yaw:=4.2324), pass u >= 11.0
+start 04:14:51 load 6.99 mem_avail 8713
+robot up after 45 s: 04:15:31 robot up: 6/6 controllers
+PASS=1  max u 11.517 (pass at 11.0), sim s from start to pass: 10.3
+rl_skill: start 0 ok 0 fail 0 | other extraction events 0 | driver watchdog fallbacks 0
+mission_failed: none
+world: lines 462, tracebacks 0, died 0
+spawn: lines 85, tracebacks 0, died 0
+stack: lines 23, tracebacks 0, died 0
+laps: lines 3, tracebacks 0, died 0
+leftover after cleanup: 0
+RESULT rocks_base_final pass=1
+04:16:25 end rc=0 env BASELINE=1 ./rl_yosemite_trial.sh none rocks rocks_base_final
+04:16:25 start env BASELINE=1 ./rl_yosemite_trial.sh none steps steps_base_final
+kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.4: 41 / 40 mm
+kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
+kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
+mission_bt rl_skills False | section steps
+rl_yosemite_trial steps_base_final: section steps, npz none, baseline 1, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
+start 04:16:26 load 12.00 mem_avail 9269
+robot up after 35 s: 04:16:56 robot up: 6/6 controllers
+PASS=0  max u 25.7 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 0 ok 0 fail 0 | other extraction events 10 | driver watchdog fallbacks 0
+mission_failed: mission_failed: too_many_recoveries
+world: lines 466, tracebacks 0, died 0
+spawn: lines 85, tracebacks 0, died 0
+stack: lines 101, tracebacks 0, died 0
+laps: lines 4, tracebacks 0, died 0
+leftover after cleanup: 0
+RESULT steps_base_final pass=0
+04:19:24 end rc=0 env BASELINE=1 ./rl_yosemite_trial.sh none steps steps_base_final
+04:20:39 [early] start ./rl_yosemite_trial.sh /home/asus_kash/rl_runs/gpu/best_policy.npz steps steps_gpubest_0420
+policy /home/asus_kash/rl_runs/gpu/best_policy.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
+kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.4: 41 / 40 mm
+kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
+kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
+mission_bt rl_skills True | section steps
+rl_yosemite_trial steps_gpubest_0420: section steps, npz /home/asus_kash/rl_runs/gpu/best_policy.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
+start 04:20:40 load 10.91 mem_avail 9243
+robot up after 30 s: 04:21:10 robot up: 6/6 controllers
+PASS=0  max u 25.702 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 6 ok 0 fail 5 | other extraction events 10 | driver watchdog fallbacks 0
+mission_failed: mission_failed: too_many_recoveries
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': 8.45651540015026e-05}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'bt_timeout', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.02385350329729478}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'no_runner_status', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'axle_in_ditch', 'params': {'axis_yaw': -0.019915091602324846}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'no_runner_status', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'axle_in_ditch', 'params': {'axis_yaw': -0.015529320427493469}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'no_runner_status', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'axle_in_ditch', 'params': {'axis_yaw': -0.011081988809170891}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'no_runner_status', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.0059721507180155965}}
+world: lines 471, tracebacks 0, died 0
+spawn: lines 85, tracebacks 0, died 0
+stack: lines 121, tracebacks 0, died 0
+laps: lines 4, tracebacks 0, died 0
+rlrunner: lines 30, tracebacks 1, died 0
+leftover after cleanup: 0
+RESULT steps_gpubest_0420 pass=0
+04:26:26 [early] end rc=0 ./rl_yosemite_trial.sh /home/asus_kash/rl_runs/gpu/best_policy.npz steps steps_gpubest_0420
+04:26:26 [early] start ./rl_yosemite_trial.sh /home/asus_kash/rl_runs/gpu/best_policy.npz rocks rocks_gpubest_0420
+policy /home/asus_kash/rl_runs/gpu/best_policy.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
+mission_bt rl_skills True | section rocks
+rl_yosemite_trial rocks_gpubest_0420: section rocks, npz /home/asus_kash/rl_runs/gpu/best_policy.npz, baseline 0, start u 6.5 (x:=31.999 y:=-34.766 z:=4.91 yaw:=4.2324), pass u >= 11.0
+start 04:26:27 load 13.64 mem_avail 7036
+robot up after 256 s: 04:30:41 robot up: 6/6 controllers
+PASS=1  max u 12.827 (pass at 11.0), sim s from start to pass: 10.1
+rl_skill: start 0 ok 0 fail 0 | other extraction events 0 | driver watchdog fallbacks 0
+mission_failed: none
+world: lines 467, tracebacks 0, died 0
+spawn: lines 86, tracebacks 0, died 0
+stack: lines 22, tracebacks 0, died 0
+laps: lines 4, tracebacks 0, died 0
+rlrunner: lines 1, tracebacks 0, died 0
+leftover after cleanup: 0
+RESULT rocks_gpubest_0420 pass=1
+04:31:47 [early] end rc=0 ./rl_yosemite_trial.sh /home/asus_kash/rl_runs/gpu/best_policy.npz rocks rocks_gpubest_0420
+04:31:47 [early] start env BASELINE=1 ./rl_yosemite_trial.sh none steps steps_base_r2
+kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.4: 41 / 40 mm
+kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
+kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
+mission_bt rl_skills False | section steps

@@ -8,6 +8,8 @@
 # Env: DOM=50..55  PROFILE=lean (start_demo.sh opt-in: clock_throttle 200 Hz + fastpy)  FROZEN=<dir> (snapshot stack)
 #      SPAWN_EXTRA="arg:=v ..."  MOTOR=<variant>  T_SIM=300  T_WALL=3600  LEGS=0  INJECT="t:action;..." (rs_mon.py)
 #      WINDOWS=1|0  MAXSIMS=4 (sim_gate)  SDF=<world copy>
+#      REC=1  headless video (25 Dec, rec/sim_rec.py): follow + lane cameras added to a COPY of the world in runs/<tag>,
+#             gz-transport -> runs/<tag>/video.mp4 (sim-time paced 10 fps, overlay). Default off = unchanged behaviour.
 RS=$HOME/swerve_metrics/masqiller_tests/risk_suite; D=$HOME/swerve_metrics/masqiller_tests/planning/demo
 TAG=$1; WORLD=${2:-reconf}; DOM=${DOM:-50}; PART=test${DOM}_$TAG; L=$RS/runs/$TAG
 if [ -n "${REMOTE_SLOT:-}" ]; then DOM=$ROS_DOMAIN_ID; PART=${GZ_PARTITION}_$TAG   # laptop 2 (run_remote.sh): its slot's domain
@@ -50,6 +52,14 @@ case $WORLD in
   *) echo "world?"; exit 2;;
 esac
 WN=$(grep -o '<world name="[^"]*' $SDF | head -1 | cut -d'"' -f2)
+RECD=$HOME/swerve_metrics/masqiller_tests/rec
+if [ "${REC:-0}" = 1 ]; then   # REC=1: cameras only (no visual/collision) in a copy of the world next to the run
+  mkdir -p $L/rec; RSDF=$(dirname $SDF)/$(basename $SDF .sdf)_rec_$TAG.sdf; [[ $SDF = $L/* ]] || RSDF=$L/rec/world_rec.sdf
+  case $WORLD in reconf) RL="--lane 0,0,0 --z0 0 --seg 0,24.5";; yosemite_meadow) RL="--dem --lane 28,-28,60 --seg 0,15";;
+    *) RL="--dem --lane 35,-29,242.5 --seg 0,24.6";; esac
+  python3 $RECD/rec_world.py $SDF --out $RSDF $RL --start 0,0 --main ${REC_SIZE:-960x540} > $L/rec/cams.json \
+    && SDF=$RSDF || { echo "REC: camera injection failed" >> $L/run.txt; exit 3; }
+fi
 export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
 export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
 export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia
@@ -82,6 +92,12 @@ bg spawn ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN $P
   sensors:=true cascade:=stages odom_tf:=false stability_guard:=true motor_model:=true motor_variant:=$MV $XA ${SPAWN_EXTRA:-}
 for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge 6 ] && break; sleep 2; done
 NC=$(grep -c 'Configured and activated' $L/spawn.log); say "robot up: $NC/6 controllers after $((SECONDS-T0)) s"
+if [ "${REC:-0}" = 1 ]; then   # inherits our domain + partition: cleanup() stops it too if the run is interrupted
+  echo "$WORLD | inject ${INJECT:-none}" > $L/rec/status.txt
+  setsid /usr/bin/python3 $RECD/sim_rec.py --world $WN --out $L/video.mp4 --tag "$TAG" --trace $L/drv/logs/reconf_trace.csv \
+    --status $L/rec/status.txt > $L/rec/rec.log 2>&1 < /dev/null &
+  RECPID=$!
+fi
 if [ -n "${FROZEN:-}" ]; then FROZEN=$FROZEN bg stack ros2 launch $RS/stack.launch.py
 else bg stack ros2 launch ${STACK_LAUNCH:-$D/reconf_demo.launch.py}; fi   # STACK_LAUNCH: harness copy (e.g. stack_mapperparam.launch.py + MAPPER_PARAMS)
 bg laps python3 $L/drv/demo_reconf.py --ros-args -p use_sim_time:=true
@@ -93,6 +109,11 @@ say "stack started after $((SECONDS-T0)) s"
 OUT=$L T_SIM=${T_SIM:-300} T_WALL=${T_WALL:-3600} LEGS=${LEGS:-0} ENDS=$ENDS INJECT="${INJECT:-}" \
   python3 $RS/rs_mon.py --ros-args -p use_sim_time:=true > $L/mon.log 2>&1
 say "monitor: $(tail -1 $L/mon.log) after $((SECONDS-T0)) s"
+if [ "${REC:-0}" = 1 ]; then
+  echo "monitor: $(tail -1 $L/mon.log | cut -c1-80)" >> $L/rec/status.txt
+  kill -INT $RECPID 2>/dev/null; for i in $(seq 180); do kill -0 $RECPID 2>/dev/null || break; sleep 1; done
+  say "video: $(tail -1 $L/rec/rec.log | cut -c1-300)"
+fi
 cp -p $L/drv/logs/reconf_trace.csv $L/ 2>/dev/null
 ps -o pid=,stat=,comm= $(ours) 2>/dev/null > $L/procs_at_end.txt
 cleanup

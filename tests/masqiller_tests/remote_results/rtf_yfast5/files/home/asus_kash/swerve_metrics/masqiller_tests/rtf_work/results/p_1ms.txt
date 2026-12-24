@@ -1,0 +1,19 @@
+02:43:41 sim_gate(wsl): go (mem 7685 MB, sims 0/2)
+02:43:43 [p_1ms] world validation_courses (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/worlds/validation/validation_courses.sdf), load 11.20
+./demo_bench.sh: line 56:  1801 Killed                     sleep 3
+./demo_bench.sh: line 57:  1658 Killed                     setsid "$@" > $L/$n.log 2>&1 < /dev/null
+./demo_bench.sh: line 57:  1659 Killed                     setsid "$@" > $L/$n.log 2>&1 < /dev/null
+03:01:35 world up after 1072 s
+03:06:38 robot up: 0/6 controllers
+03:06:41 stack started
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/lift_test.py", line 34, in <module>
+    snap('start')
+    ~~~~^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/lift_test.py", line 22, in snap
+    rep['samples'].append(dict(tag=tag, t=round(now(), 2), body_z=z(),
+                                                                  ~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/lift_test.py", line 12, in z
+    return round(nums[-2][2], 4)
+                 ~~~~^^^^
+IndexError: list index out of range
