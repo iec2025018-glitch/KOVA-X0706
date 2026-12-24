@@ -2484,3 +2484,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 00:47 Y4 final ALL PASS (analyzer leg count fixed): out 24.25 m in 73 s, back to 0.35 m in 92 s. Rocks on the reverse leg: 0 recoveries (Y3: 17), yaw within 1 deg (Y3: 102 deg), lift 40 mm, rear map not blind. Motor peak 1.0 A, RTF 0.43.
 - 00:50 Y2b_meadow_lean_v3 FAIL, same as v2: leg 2 path_blocked at x 14.2. The blocking cell is at the same body-relative spot in v2 and v3 (~0.24 m back, 0.35 m to the side = rear corner module), so the suspect is L2 self-returns, not grass. Sent to the grass agent. Leg-1 flicker still present.
 - 00:57 Grass agent: self-return idea disproved (block = lidar-only tuft crown read as a solid top; width at home). v4 staged: solid-top test needs no column spread and no pass-through rays; veg_hold_s 3 s (lift toggles 29 -> 11 /100 s offline). Solids still lethal. R3 provenance tainted (veg edit live 00:52-00:54). Plan: install v4 after R3, run Y2b v4, then R4/R5/R6 on the new sha.
+
+## 01:00 25 Dec — status
+- GPU RL big jump: held-out eval upd540 overall 0.59, stuck 0.97 (scripted 0.67), ditch 0.21 (scripted 0). Curriculum stuck 1.0, ditch 0.8; 27.4M steps.
+- MuJoCo CPU eval upd360 0.28 (best 0.398; scripted 0.47): stuck 0.12, slope 0.25, side 0.25, steps 0.75 (beats scripted 0.50). Noisy and not converged; ends ~04:45.
+- Fastsim slope seed 3 (action smoothing 0.7): 15.1M steps, training success 0.59.
+- Main laptop: R3_live_lean_rep running (since 00:51); then Y2b v4 grass (staged fix installed after R3), then R4/R5/R6.
+- Laptop 2: stuck-wheel gm37_main 6 rows so far. 4 are NOT TRAPPED (3x P30, 1x P45): the robot passed x 1.2 with no trap detected, i.e. the 555 drove through the shallow pit. A valid outcome, but P30 yields no escape data. dl_slope_R1b running (deadline 01:32); rtf_yfast2 next.
