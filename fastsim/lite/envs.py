@@ -223,14 +223,16 @@ class SlipRecoveryEnv(MasqEnv):
         s.V[m, 0] = self.rng.uniform(0.3, 0.5, n); s.V[m, 1] = self.rng.uniform(-0.25, 0.25, n)
         s.V[m, 2] = self.rng.uniform(-1.5, 1.5, n); s.yaw[m] = self.rng.uniform(-0.5, 0.5, n)
         s.v_ramp[m, 0] = s.V[m, 0]; s.w[m] = (s.V[m, 0] / s.r)[:, None]
-        self.prev_x = s.pos[:, 0].copy()
+        self.prev_x = np.minimum(s.pos[:, 0], 4.0)
 
     def _task_obs(self):
         s = self.sim
         return np.stack([s.pos[:, 1], np.sin(s.yaw), np.cos(s.yaw), s.pos[:, 0]], 1)
 
     def _task_reward(self):
-        s = self.sim; dx = s.pos[:, 0] - self.prev_x; self.prev_x = s.pos[:, 0].copy()
+        # progress is capped at the x = 4 m goal line (24 Dec, RL): uncapped, driving on past x = 4 while staying off
+        # the line (so the success test never ends the episode) paid 5 per m more than succeeding
+        s = self.sim; xc = np.minimum(s.pos[:, 0], 4.0); dx = xc - self.prev_x; self.prev_x = xc
         rew = 5.0 * dx - 0.5 * np.abs(s.pos[:, 1]) * self.control_dt - 0.5 * np.abs(np.sin(s.yaw)) * self.control_dt \
             - 0.2 * np.clip(np.abs(s.slip).mean(1) - 0.1, 0, None)
         succ = (s.pos[:, 0] >= 4.0) & (np.abs(s.pos[:, 1]) < 0.15) & (np.abs(s.yaw) < 0.15)

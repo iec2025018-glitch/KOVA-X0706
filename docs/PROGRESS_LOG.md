@@ -2390,3 +2390,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **Sim speed:** RTF 0.10-0.13. The GNOME screen recorder used ~5-6 cores and the laptop was on battery.
 - **Videos (planning/demo/videos):** reconf_take1.mp4 (course, 11 s), yosemite_reconf_take1.mp4 (83 s, the stale-pose run). yosemite_reconf_take2.mp4 is NOT playable (recorder was not closed cleanly).
 - **Open:** bank climb_limited crawl (lower the bank rise or make the hinge outside the right wheel); re-record take 2.
+
+## 20:31 (24 Dec 2026): RL started (user approved), parallel fixes launched
+- **Done:** docs/SHOPPING_LIST.md on GitHub (motor upgrade options; the VNH5019 drivers already handle 555 motors, so no new driver). Stopped the shortcomings demo sim to free ~6 cores.
+- **Started in parallel:** (1) RL in fastsim (PPO, slip recovery + slope climb, motor-randomised so it transfers to any motor the user buys); (2) grass-not-a-wall perception fix; (3) 360° lidar/rear camera into the elevation map, so reversing needs no turn-around; (4) coordinated stuck-wheel escape on 30–60 mm ditches; (5) docs/CHASSIS_SHAPE.md (when the shape changes and when not).
+- **Not changed:** motor default (still 330 rpm, waiting for the user's pick); RTF/physics (not approved).
+- **20:34:** the user approved sim-speed (RTF) work. Started: (6) RTF agent (profiling, a lean profile, merging Python nodes, opt-in physics/collision tuning; target 2–4×); (7) passage lift-jitter + bank-crawl policy fix. Not doable in 12 h: camera terrain labels (~1 day), camera position drift (~½ day), near-real-time sim (needs C++ ports).
