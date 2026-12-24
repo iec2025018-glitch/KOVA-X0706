@@ -2,7 +2,7 @@
 """yosemite_reconf.sdf: yosemite_demo.sdf (1:1 Yosemite road) + obstacles ADDED for the width/height view (not in the real valley).
 Lane: origin (35, -29), heading 242.5 deg, 24 m of flat road. In lane coordinates (u ahead, v left):
   logs   two fallen logs, u 2.8..4.0, 620 mm apart          rocks  granite, 80-90 mm high, in the belly band, u 8.6..10.0
-  bank   earth bank 15 deg, u 16.2..18.2 (twisting 0 -> 15 -> 0 deg over u 13.2..16.2 and 18.2..21.2), hinged at v = -0.36"""
+  bank   earth bank 15 deg, u 17.58..19.08 (twisting 0 -> 15 -> 0 deg over u 12.6..17.58 and 19.08..24.06), hinged at v = -0.36"""
 import math, os
 import numpy as np
 X0, Y0, HD = 35.0, -29.0, math.radians(242.5); CX, SX = math.cos(HD), math.sin(HD)
@@ -31,7 +31,7 @@ for s in (1, -1):                                   # cylinder axis (z) laid alo
     o.append(part(f'log_{"lr"[s < 0]}', 3.4, v, gz(3.4, v) + 0.14, '<cylinder><radius>0.15</radius><length>1.2</length></cylinder>', (0.33, 0.22, 0.13), p=math.pi / 2))
 for i, (u, v, h, yaw) in enumerate(((8.7, 0.0, 0.085, .2), (9.1, 0.01, 0.09, -.3), (9.5, -0.01, 0.08, .4), (9.9, 0.0, 0.09, -.1))):
     o.append(part(f'rock_{i}', u, v, gz(u, v) - 0.02, f'<ellipsoid><radii>0.10 0.055 {h + 0.02:.3f}</radii></ellipsoid>', (0.55, 0.54, 0.52), yaw=yaw))
-N, L, PHI, VP, WID, T = 50, 0.06, 15.0, -0.36, 1.45, 0.4
+N, L, PHI, VP, WID, T = 83, 0.06, 15.0, -0.36, 1.45, 0.4
 
 
 def board(n, a, b, deg, k):
@@ -42,10 +42,10 @@ def board(n, a, b, deg, k):
 
 
 for k in range(N):
-    board(f'in_{k:02d}', 13.2 + k * L, 13.2 + (k + 1) * L, PHI * (k + 1) / (N + 1), k)
-    board(f'out_{k:02d}', 18.2 + k * L, 18.2 + (k + 1) * L, PHI * (N - k) / (N + 1), k)
-for k in range(8):
-    board(f'bank_{k}', 16.2 + k * .25, 16.2 + (k + 1) * .25, PHI, k)
+    board(f'in_{k:02d}', 12.6 + k * L, 12.6 + (k + 1) * L, PHI * (k + 1) / (N + 1), k)          # 12 Dec: 5 m twists (was 3 m): the
+    board(f'out_{k:02d}', 19.08 + k * L, 19.08 + (k + 1) * L, PHI * (N - k) / (N + 1), k)      # rise read as a >3 deg grade -> crawl
+for k in range(6):
+    board(f'bank_{k}', 17.58 + k * .25, 17.58 + (k + 1) * .25, PHI, k)
 D = os.path.dirname(os.path.abspath(__file__)); t = open(D + '/yosemite_demo.sdf').read(); assert t.count('</world>') == 1
 open(D + '/yosemite_reconf.sdf', 'w').write(t.replace('</world>', '<model name="demo_obstacles"><static>true</static><link name="link">\n' + ''.join(o) + '</link></model>\n</world>'))
 print('spawn z', round(gz(0, 0) + 0.2, 2), 'lane z', [round(gz(u, 0), 2) for u in range(0, 25, 3)])

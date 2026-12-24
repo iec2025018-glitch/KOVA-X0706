@@ -47,8 +47,10 @@ def clients(part):
 
 
 if sys.argv[1] == 'place':
+    ex = bool(clients('Masqiller: shortcoming now') or clients('Masqiller: feature now'))   # explain window: panel moves left
     for part, (x, y, w, h) in {'Gazebo Sim': (0, 64, 958, 520), '- RViz': (960, 64, 958, 520),
-                               'Masqiller: vision': (380, 625, 1120, 560)}.items():
+                               'Masqiller: vision': (0 if ex else 380, 625, 1120, 560), 'Masqiller: shortcoming now': (1122, 625, 796, 560),
+                               'Masqiller: feature now': (1122, 625, 796, 560)}.items():
         for c in clients(part):
             X.XMoveResizeWindow(d, c, x, y, w, h)
     X.XFlush(d); X.XSync.argtypes = [P, C.c_int]; X.XSync(d, 0)

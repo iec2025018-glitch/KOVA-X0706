@@ -14,9 +14,11 @@ case $DEMO_WORLD in
   maze) SDF=$SH/worlds/roboterrain/rt_maze.sdf; POSE="x:=-2.0 y:=0.0 z:=0.25 yaw:=1.5708"; RV=demo.rviz;;
   yosemite) SDF=$D/yosemite_demo.sdf; POSE="x:=36.2 y:=-29.8 z:=5.09 yaw:=-2.013"; RV=demo_yosemite.rviz;;  # road route
   reconf) SDF=$D/reconf_demo.sdf; POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0"; RV=demo_reconf.rviz
-    XA="leveler:=false drop_sensors:=camera_rear,lidar sensor_rates:=d435i:10 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_clean.config";;
+    XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_clean.config";;
   yosemite_reconf) SDF=$D/yosemite_reconf.sdf; POSE="x:=35.0 y:=-29.0 z:=$(python3 $D/make_yosemite_reconf.py | awk '{print $3}') yaw:=4.2324"; RV=demo_reconf.rviz
-    XA="leveler:=false drop_sensors:=camera_rear,lidar sensor_rates:=d435i:8 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_yosemite.config";;
+    XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_yosemite.config";;
+  flaws) SDF=$D/flaws_demo.sdf; POSE="x:=0.0 y:=0.0 z:=0.12 yaw:=0.0"; RV=demo_reconf.rviz
+    XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof_f,tof_bl_cliff,tof_br_cliff sensor_rates:=d435i:10,tof:10"; GC="--gui-config $D/gui_clean.config";;   # lean: rear obstacle ToFs kept (blind reversing)
   *) echo "world?"; exit 2;;
 esac
 WN=$(grep -o '<world name="[^"]*' $SDF | head -1 | cut -d'"' -f2)
@@ -40,7 +42,8 @@ for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge
 say "robot up: $(grep -c 'Configured and activated' $L/spawn.log)/6 controllers"
 # Gazebo window in its own memory cap: if it grows too big only the window closes, not the laptop
 QT_QPA_PLATFORM=xcb bg gui systemd-run --user --scope --quiet -p MemoryMax=5500M -p MemorySwapMax=3G gz sim -g ${GC:-}
-if [[ $DEMO_WORLD = *reconf ]]; then
+if [[ $DEMO_WORLD = *reconf || $DEMO_WORLD = flaws ]]; then
+  [ $DEMO_WORLD = flaws ] && bg perception ros2 launch masqiller_perception terrain_perception.launch.py use_sim_time:=true   # the label only (no dashboard)
   bg stack ros2 launch $D/reconf_demo.launch.py
   bg laps python3 $D/demo_reconf.py --ros-args -p use_sim_time:=true
 else
@@ -63,8 +66,9 @@ bg dashboard ros2 launch masqiller_bringup field_dashboard.launch.py rviz:=false
 fi
 QT_QPA_PLATFORM=xcb bg rviz ros2 run rviz2 rviz2 -d $D/$RV --ros-args -p use_sim_time:=true
 QT_QPA_PLATFORM=xcb bg panel python3 $D/demo_panel.py --ros-args -p use_sim_time:=true
-[ "${TOUR:-1}" = 1 ] && [[ $DEMO_WORLD != *reconf ]] && bg tour python3 $D/demo_tour.py --ros-args -p use_sim_time:=true
+[[ $DEMO_WORLD = *reconf || $DEMO_WORLD = flaws ]] && REC_FPS=10 EXPLAIN_KIND=$([ $DEMO_WORLD = flaws ] && echo shortcoming || echo feature) QT_QPA_PLATFORM=xcb bg explain python3 $D/explain_window.py --ros-args -p use_sim_time:=true
+[ "${TOUR:-1}" = 1 ] && [[ $DEMO_WORLD != *reconf && $DEMO_WORLD != flaws ]] && bg tour python3 $D/demo_tour.py --ros-args -p use_sim_time:=true
 sleep 12; python3 $D/win.py place
-OFF='x: -2.4, y: 0.0, z: 1.8'; [[ $DEMO_WORLD = *reconf ]] && OFF='x: -1.5, y: -0.55, z: 0.75'     # close, low: shows width and height
+OFF='x: -2.4, y: 0.0, z: 1.8'; [[ $DEMO_WORLD = *reconf || $DEMO_WORLD = flaws ]] && OFF='x: -1.5, y: -0.55, z: 0.75'     # close, low: shows width and height
 gz topic -t /gui/track -m gz.msgs.CameraTrack -p "track_mode: FOLLOW, follow_target: {name: \"masqiller\"}, follow_offset: {$OFF}, follow_pgain: 0.05, track_pgain: 0.05"
 say "all started; logs in $L"

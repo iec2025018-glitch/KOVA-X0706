@@ -23,7 +23,8 @@ from tf2_ros import Buffer, TransformListener
 sys.path.insert(0, str(Path.home() / 'ros2_ws/src/masqiller_localization/scripts'))
 from visual_odometry import VisualOdomCore, quat_to_R, tf_mat  # noqa: E402
 
-SHAPE = 'reconf' in os.environ.get('DEMO_WORLD', '')           # width/height view: body-shape drawing instead of the rear camera
+SHAPE = any(k in os.environ.get('DEMO_WORLD', '') for k in ('reconf', 'flaws'))
+LEAN = 'reconf' in os.environ.get('DEMO_WORLD', '')            # top view instead of feature tracking (saves CPU)           # width/height view: body-shape drawing instead of the rear camera
 WHY = {'gap': 'narrow passage ahead: pull wheels in', 'rough': 'rocks: lift the body', 'side_slope': 'side slope: spread wheels, lean',
        'roll': 'robot tilted: spread wheels', 'step_up': 'step: lift the body', 'step_down': 'step down: lift the body', 'grade': 'slope ahead',
        'margin': 'close to tipping: lower and widen', 'slip': 'wheels slipping: slow down', 'ditch': 'ditch: lift the body'}
@@ -63,6 +64,7 @@ class Panel(Node):
             sub(Odometry, '/odom_gt', lambda m: s.val('ekf', m), qos_profile_sensor_data)
         for n in TOF:
             sub(LaserScan, '/tof/' + n, lambda m, k=n: s.val(k, m), qos_profile_sensor_data)
+        s.pvo = s.create_publisher(String, '/demo/vo', 5)
         sub(String, '/demo/status', lambda m: s.val('tour', m),
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
 
@@ -81,8 +83,8 @@ class Panel(Node):
 
     def on_color(s, m):
         s.put('cam', m)
-        if SHAPE:
-            return                                             # no feature tracking here: saves CPU for the simulator
+        if LEAN or (SHAPE and 'plain floor' not in getattr(s.v.get('tour'), 'data', '')):
+            return                                             # feature tracking only where it is the point (VO segment): saves CPU for the simulator
         t = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
         if t - s.tvo < 0.095 or s.dep is None or abs(s.dep[0] - t) > 0.05 or len(s.K) < 2 or 'cam' not in s.img:
             return
@@ -105,6 +107,8 @@ class Panel(Node):
             for i, p in zip(s.core.prev['ids'], s.core.prev['pts']):
                 new[(k, int(i))] = (s.tracks.get((k, int(i)), []) + [tuple(p)])[-8:]
         s.tracks = new
+        v = s.vo or {}
+        s.pvo.publish(String(data=json.dumps(dict(ok=bool(v.get('ok')), why=v.get('why'), n=len(new), speed=round(math.hypot(*v['twist'][:2]), 2) if v.get('ok') else None))))
 
     # ------------------------------------------------------------------ drawing
     def tile(s, img, title, key):
@@ -199,9 +203,9 @@ class Panel(Node):
         if s.vo is not None:
             sp = f', {math.hypot(*s.vo["twist"][:2]):.2f} m/s' if s.vo.get('ok') else f', no estimate ({s.vo.get("why")})'
         terr = s.img.get('terrain')
-        top = np.hstack([s.tile(terr if terr is not None else s.img.get('cam'), 'Front camera' if SHAPE else 'Front camera + terrain recognition', 'cam' if SHAPE else 'terrain'),
+        top = np.hstack([s.tile(terr if terr is not None else s.img.get('cam'), 'Front camera' if LEAN else 'Front camera + terrain recognition', 'cam' if LEAN else 'terrain'),
                          s.tile(dep, 'Depth camera (red near, blue 6 m)', 'depth'),
-                         s.top() if SHAPE else s.tile(s.features(), f'Feature tracking: {n} points{sp}', 'cam')])
+                         s.top() if LEAN else s.tile(s.features(), f'Feature tracking: {n} points{sp}', 'cam')])
         bot = np.full((B, W * 3, 3), BG, np.uint8)
         bot[:, :W] = s.shape() if SHAPE else cv2.resize(s.tile(s.img.get('rear'), 'Rear camera', 'rear'), (W, B))
 
@@ -279,6 +283,10 @@ class Panel(Node):
             cv2.rectangle(bot, (xx, yy + 6), (xx + 130, yy + 14), (70, 66, 62), -1)
             cv2.rectangle(bot, (xx, yy + 6), (xx + int(130 * f), yy + 14), BAD if r and r < 0.15 and 'obst' in k else (200, 170, 90), -1)
             tx(xx + 138, yy + 14, f'{r:.2f}' if r else ('clear' if m else '-'), FG if m else DIM, 0.4)
+        m = s.v.get('tour')
+        if m and m.data.startswith('FLAW'):                    # caption band over the camera tiles
+            cv2.rectangle(top, (0, H - 34), (W * 3, H), (0, 0, 0), -1)
+            cv2.putText(top, m.data[:120], (10, H - 11), F, 0.55, (60, 220, 255), 1, cv2.LINE_AA)
         return np.vstack([top, bot])
 
 
@@ -289,7 +297,7 @@ def main():
     try:
         while rclpy.ok():
             rclpy.spin_once(n, timeout_sec=0.02)
-            if time.time() - t > 0.2:
+            if time.time() - t > (0.33 if SHAPE else 0.2):        # 3 Hz redraw in the width/height demos
                 t = time.time(); im = n.draw(); cv2.imshow(name, im); cv2.waitKey(1)
                 if t - tsave > 10:
                     tsave = t; cv2.imwrite(str(Path(__file__).parent / 'logs/panel_latest.png'), im)

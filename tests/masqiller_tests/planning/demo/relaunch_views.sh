@@ -1,7 +1,7 @@
 #!/bin/bash
 # relaunch_views.sh: (re)open RViz and the vision window of a running demo, e.g. after closing one. Then arranges all.
 D=$HOME/swerve_metrics/masqiller_tests/planning/demo; L=$D/logs; cd $D
-RV=demo.rviz; [[ "$(cat $L/world)" = *reconf ]] && RV=demo_reconf.rviz; export DEMO_WORLD=$(cat $L/world); [ "$(cat $L/world)" = yosemite ] && RV=demo_yosemite.rviz
+RV=demo.rviz; [[ "$(cat $L/world)" = *reconf || "$(cat $L/world)" = flaws ]] && RV=demo_reconf.rviz; export DEMO_WORLD=$(cat $L/world); [ "$(cat $L/world)" = yosemite ] && RV=demo_yosemite.rviz
 export ROS_DOMAIN_ID=39 GZ_PARTITION=plandemo GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST QT_QPA_PLATFORM=xcb
 export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
