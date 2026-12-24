@@ -514,7 +514,8 @@ class MissionBT(Node):
         flags = lambda bb: set((self.rstatus or {}).get('flags') or [])  # noqa: E731
         wait = lambda kinds: (lambda bb: self.react_wait and self.t() > bb.get('ignore_wait_until', -1)  # noqa: E731
                               and bool(caps(bb) & {'wait_' + k for k in kinds}))
-        impass = {'step_too_high', 'gap_too_narrow', 'ditch_wide', 'climb_limited', 'no_go_ahead'}
+        impass = {'step_too_high', 'gap_too_narrow', 'ditch_wide', 'climb_limited', 'no_go_ahead',
+                  'veg_motor_limited'}   # wheels stalled at the torque limit in vegetation (grass fix)
         terrain = bt.ReactiveFallback('terrain_gate', [
             bt.ReactiveSequence('step_ahead', [C('step_or_rough_wait', wait(('step_up', 'step_down', 'rough', 'ditch'))),
                                                WaitForConfig('raise_then_cross', self, 'raise_for_step')]),

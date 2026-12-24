@@ -53,15 +53,16 @@ def _patch(rclpy):
             ctx = rclpy.get_default_context()
             state['ex'] = EventsExecutor(context=ctx)
 
+            # Drop the reference (no ex.shutdown()): an EventsExecutor still alive at interpreter teardown segfaults
+            # (exit -11 in every node at SIGINT, rtf_work/micro/sig2.py); destroyed right after the context shuts
+            # down, or at atexit, it exits cleanly.
             def reset():
-                ex, state['ex'] = state['ex'], None
-                if ex is not None:
-                    try:
-                        ex.shutdown()
-                    except Exception:  # noqa: BLE001
-                        pass
+                state['ex'] = None
             ctx.on_shutdown(reset)
         return state['ex']
+
+    import atexit
+    atexit.register(lambda: state.__setitem__('ex', None))
 
     rclpy.get_global_executor = get_global_executor
     rclpy._masq_fast_executor = True

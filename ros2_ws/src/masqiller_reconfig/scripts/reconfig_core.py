@@ -16,11 +16,16 @@
                   ride height low so the corner leveler has travel to lean (level) the body
      gap          narrow so the overall width clears the gap by gap_clearance per side
      step / rocks raise for belly / bumper clearance (66 mm at lift 0); slow down; flag steps above climb_max
-     ditch        raise (belly clearance at the rim while one wheel is down), slow down; flag ditches >= wheelbase
-     grade        lower (fore/aft tip and leveler pitch travel); flag grades above the drive motors' climb limit
+     ditch        raise (belly clearance at the rim while one wheel is down), slow down; flag ditches >= hole_max
+                  (0.20 m: a single wheel drops in; conservative against the 0.281 m wheelbase)
+     grade        lower (fore/aft tip and leveler pitch travel); speed capped where the drive motors still climb it
+                  (speed-dependent motor line, climb_curve); flag climb_limited ahead if not even v_creep climbs it
      default      lower and home width (lowest CoG, fastest)
      live margin  below margin_low: lower and widen toward the worst edge; below margin_crit: flag for the BT
      slip         slow; with a side slope flag grip-limited
+   Noise / stability (policyfix, 24 Dec): step / protrude / rough discounted by the map sigma; floor cells next to
+   walls / logs left out of step / protrude / rough (wall halo); requirements confirmed over confirm_n ticks and held
+   mem_hold_s at their odom spot (requirement memory); map grade under the robot checked against the IMU.
    Anticipation (E3): requirements ahead are applied when the robot is within lookahead of them (anticipatory:
    2.5 m, reactive: footprint + 0.2 m, i.e. what the ToFs / wheels feel), and a speed governor slows (or stops)
    the robot so the configuration is reached before the feature arrives.
@@ -80,6 +85,18 @@ def climb_limit_from_motor(cfg, variant='', mass=None, v=0.10, margin=0.9, v_bat
     return th, dict(variant=var, driver=drv, eta=round(eta, 3), v_batt=round(v_batt, 2), mass_kg=round(m, 2),
                     margin=margin, v=v, tau_wheel_nm=round(tau, 4), climb_deg=round(th, 2),
                     stall_tau_nm=round(tau0, 4), hold_deg=round(th0, 2))
+
+
+def climb_curve_from_motor(cfg, variant='', mass=None, margin=0.9, v_batt=0.0, consts=None, v_max=1.0, dv=0.02):
+    """[[v, climb deg], ...] for v = 0 .. v_max (policyfix: the speed-dependent climb limit the policy governs with;
+    the motor line falls with speed: 330 rpm 3.47 deg held, 3.20 at 0.1 m/s, 2.1 at 0.5 m/s)."""
+    out = []
+    for v in np.arange(0.0, v_max + 1e-9, dv):
+        th, _ = climb_limit_from_motor(cfg, variant, mass, float(v), margin, v_batt, consts=consts)
+        out.append([round(float(v), 3), round(th, 3)])
+        if th <= 0:
+            break
+    return out
 
 
 H_MIN, H_MAX = 0.0, 0.080             # ride height (lift), m
@@ -146,6 +163,26 @@ DEFAULTS = dict(
     blind_check_m=0.6,                # m beyond the footprint edge where the map must have cells
     blind_min_seen=0.3,               # share of the swept corridor cells that must be known
     v_blind=0.08,                     # m/s cap while driving into unmapped ground (<= 0: no cap)
+    hole_outside_footprint=True,      # ditch rims only from seen ground outside the footprint (False: old rule)
+    # policyfix (24 Dec): map noise, wall halo, requirement memory, IMU grade anchor (+ P['climb_curve'], set by
+    # the node: [[v m/s, climb deg], ...] from climb_limit_from_motor; absent = the old fixed climb_max_deg rule)
+    noise_k=1.0,                      # step / protrude / rough discounted by noise_k x the cell's map sigma (variance
+                                      # layer: ~1.5 cm at 2-3 m) so depth / attitude noise far ahead is no step
+    wall_margin_step=0.10,            # m: floor cells this close (across) to an obstacle cell (wall, log) are left out
+    wall_margin_rough=0.225,          # of step / protrude (mixed depth pixels) and of rough (the mapper's rough is a
+                                      # 5 x 5 std about a 5 x 5 mean: a wall shows up to 4 cells = 0.2 m away; walls read
+                                      # as rough ground -> lift 40 mm in every passage)
+    confirm_n=3,                      # observations of a terrain requirement (same kind, same odom spot) before it acts
+    mem_hold_s=1.0,                   # s a confirmed requirement is kept after its last observation (no flip-flop)
+    mem_match=0.15,                   # m: observations closer than this (odom) are the same requirement
+    mem_n=5,                          # last observations per requirement; values = their median, flags = majority
+    grade_trust_u=0.45,               # m: map grade up to here (footprint front + 0.2: out of the camera view, stitched
+                                      # from older frames) replaced by the IMU grade under the robot; <= 0: off
+    v_level=0.14,                     # m/s: corner_leveler leans only at or below its drive_level_speed (0.15): side
+                                      # slope / roll / lean_settle caps never exceed this (<= 0: v_side_lean as before)
+    lean_settle_m=0.03,               # m corner-lift spread above which the lean is still in (lean_settle cap; leveling
+                                      # on uneven ground stays below it)
+    grade_reach=2.5,                  # m: map grade used up to here (robot-scale median of 3 bins); <= 0: old per bin
 )
 
 
@@ -211,6 +248,11 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
     z = cells['z'][sel]
     step = cells['step_m'][sel]
     rough = cells['rough_m'][sel]
+    # map sigma per cell (variance layer; 0 if absent): step / protrude / rough are discounted by noise_k sigma
+    var = cells['variance'][sel] if 'variance' in cells else np.zeros_like(step)
+    sig = P.get('noise_k', 0.0) * np.sqrt(np.clip(np.nan_to_num(var), 0.0, None))
+    step = np.where(np.isfinite(step), np.maximum(step - math.sqrt(2.0) * sig, 0.0), step)   # difference of 2 cells
+    rough = np.sqrt(np.clip(rough * rough - sig * sig, 0.0, None))
     gv = -cells['grad_x'][sel] * s + cells['grad_y'][sel] * c          # lateral gradient (+ rises to the left)
     gu = cells['grad_x'][sel] * c + cells['grad_y'][sel] * s           # along-track gradient (+ uphill)
     cor0 = np.abs(v) <= P['corridor']
@@ -248,22 +290,39 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
             zd_m = (z - v * tilt)[m]
             ground = float(np.median(zd_m))
             d['side_deg'], d['grade_deg'] = side, grade
-            st = step[m & wheels]
+            # wall halo: floor cells next to an obstacle cell (wall / log, > obstacle_h) carry mixed depth pixels
+            # (step, protrude) and the wall inside the mapper's rough window: left out of those features
+            near_s = near_r = np.zeros(len(v), bool)
+            if g0 is not None and (P.get('wall_margin_step', 0) > 0 or P.get('wall_margin_rough', 0) > 0):
+                # walls / logs beside the lane only: a rock under the belly is never a halo source
+                mr = max(P.get('wall_margin_step', 0.0), P.get('wall_margin_rough', 0.0))
+                ob = (np.abs(v) > P['belly_half_width']) & (np.abs(v) < P['gap_search']) & (u >= e0 - mr) \
+                    & (u < e0 + b + mr) & (zd - g0 >= P['obstacle_h'])
+                if ob.any():
+                    idx = np.where(m)[0]
+                    dmin = np.min(np.hypot(u[idx][:, None] - u[ob][None, :], v[idx][:, None] - v[ob][None, :]), axis=1)
+                    near_s = np.zeros(len(v), bool); near_r = np.zeros(len(v), bool)
+                    near_s[idx] = dmin < P.get('wall_margin_step', 0.0)
+                    near_r[idx] = dmin < P.get('wall_margin_rough', 0.0)
+            st = step[m & wheels & ~near_s]
             st = st[np.isfinite(st)]
             smax = float(st.max()) if len(st) else 0.0
             ref = prev_ground if prev_ground is not None else ground
             d['step_m'] = (1.0 if ground >= ref - 0.005 else -1.0) * smax
-            rr = rough[m]
+            rr = rough[m & ~near_r]
             rr = rr[np.isfinite(rr)]
             d['rough_m'] = float(np.percentile(rr, 90)) if len(rr) else 0.0
-            mb = m & belly
-            d['protrude_m'] = float(np.max(z[mb] - v[mb] * tilt) - ground) if mb.sum() else 0.0
+            mb = m & belly & ~near_s
+            d['protrude_m'] = float(np.max(z[mb] - v[mb] * tilt - math.sqrt(2.0) * sig[mb]) - ground) if mb.sum() else 0.0
             d['ground'] = ground
             prev_ground = ground
         # passage walls: cells well above the (detrended) ground, inside or outside the corridor
         gref = d.get('ground', g0 if g0 is not None else prev_ground)
         if gref is not None:
             obst = mg & (z - (gref + v * tilt) > P['obstacle_h'])
+            # policyfix: passage walls only beside the wheel tracks: a rock between the wheels (|v| < belly + wheel
+            # band) is no wall (course rocks 85-90 mm + map noise read as a 50 mm 'gap' -> gap_too_narrow)
+            obst &= np.abs(v) > P['belly_half_width'] + P['wheel_band']
             left = v[obst & (v > 0)]
             right = v[obst & (v < 0)]
         else:
@@ -298,6 +357,7 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
     # holes: unseen bands across the wheel corridor flanked by seen ground (the D435i cannot see into a ditch),
     # on map-resolution slices (a 120 mm ditch is only 2-3 cells long)
     r = P['map_res']
+    foot_along = footprint_extent(P, tb, P.get('width_now', 0.0))[0] if P.get('hole_outside_footprint', True) else -1e9
     sl = np.arange(-P['behind'], u_max + 1e-9, r)
     wheel_band = cor0 & (np.abs(v) <= P['corridor'] - 0.05)
     full = 2 * (P['corridor'] - 0.05) / r
@@ -309,7 +369,9 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
             j = i
             while j < len(sl) and not seen[j]:
                 j += 1
-            if i > 0 and j < len(sl):
+            # the seen slice before the band must lie outside the footprint (along the travel direction): stale cells
+            # under the robot + the body's own sensor shadow (inverted / 3D lidar) are not a ditch rim (24 Dec)
+            if i > 0 and j < len(sl) and sl[i - 1] >= foot_along:
                 L = (j - i) * r
                 for d in out:
                     if d['u'] - b / 2 < sl[j] and d['u'] + b / 2 > sl[i]:
@@ -356,7 +418,30 @@ def path_clearance(cells, pose, heading, P, width=0.0):
         above = z[win] - (z0 + g0 * dx[win] + g1 * dy[win])
         gw = np.hypot(gx[win], gy[win])
         steep = ~np.isfinite(gw) | (gw > P['edge_grad'])
-        obst |= (above >= P['obstacle_stop_h']) & steep
+        # a high cell the ground does not reach continuously: an unknown gap before it (its foot is in the body's /
+        # its own shadow) or a jump > obstacle_stop_h / 2 from the previous known profile bin. A ramp mapped all the
+        # way stays drivable; one whose start is hidden counts as an obstacle (conservative).
+        r = P['map_res']
+        hi = above >= P['obstacle_stop_h']
+        if hi.any():
+            kb = np.floor((u[win] - along) / r).astype(np.int64)
+            prof = {}
+            for k, a_ in zip(kb, above):
+                prof[k] = max(prof.get(k, -1e9), a_)
+            prev, gap, jump, plateau = 0.0, 0, set(), False
+            for k in range(-1, int(P['obstacle_check_m'] / r) + 1):
+                if k not in prof:
+                    gap += 1
+                    continue
+                high = prof[k] >= P['obstacle_stop_h']
+                if high and (gap >= 2 or prof[k] - prev >= 0.5 * P['obstacle_stop_h']):
+                    plateau = True                     # the jump ...
+                plateau = plateau and high             # ... and the high bins behind it (the top of the box)
+                if plateau:
+                    jump.add(k)
+                prev, gap = prof[k], 0
+            steep |= np.isin(kb, list(jump))
+        obst |= hi & steep
         out['ground_z'] = round(z0, 3)
     if obst.sum() >= P['obstacle_min_cells']:
         uo = np.sort(u[win][obst])
@@ -377,6 +462,102 @@ class Policy:
             self.P.update(params)
         self.tip = tip or TipTable()
 
+    def v_lean(self):
+        """speed cap while leaning on a side slope: v_side_lean, but never above v_level (the corner leveler holds its
+        lean above its drive_level_speed, 0.15 m/s: a faster cap freezes the lean half-way)."""
+        return min(self.P['v_side_lean'], self.P['v_level']) if self.P['v_level'] > 0 else self.P['v_side_lean']
+
+    def climb_speed(self, grade):
+        """fastest speed (m/s) at which the drive motors climb `grade` deg (P['climb_curve'], speed-dependent A5 motor
+        line); None if not even at v_creep."""
+        c = sorted(self.P['climb_curve'])
+        vs, th = [float(a[0]) for a in c], [float(a[1]) for a in c]
+        if grade > float(np.interp(self.P['v_creep'], vs, th)):
+            return None
+        if grade <= th[-1]:
+            return float('inf')                 # climbs it at any speed of the curve (no cap)
+        return float(np.interp(grade, th[::-1], vs[::-1]))
+
+    def anchor_grade(self, bins, st):
+        """IMU anchor of the map grade under the robot (policyfix). The cells under / just ahead of the robot are no
+        longer in the camera view; they were stitched from frames of different times, and the mapper's base z
+        (integrated along the mapped grade, camera height not following the lifts) drifts between those frames, so
+        they read up to 5-8 deg too steep (Yosemite bank: map 5-7 deg, IMU / ground truth 1-2.6 deg; flat course after
+        lowering: 7.7 deg). The IMU grade along the travel direction (body pitch / roll minus the lift pitch / roll the
+        corner leveler adds) is the second estimate there, but it fails on a twist (20 deg twist-out: body pitch 4.5 deg
+        on a path that is level at the centre). Bins with u <= grade_trust_u take the LESS steep of the two: a grade
+        both see is real; one seen by only one of them is that sensor's error."""
+        P = self.P
+        self.grade_bias = None
+        if not bins or st.get('pitch_deg') is None or P.get('grade_trust_u', 0) <= 0:
+            return bins
+        tb = P.get('travel_body', 0.0)
+        nose = -st['pitch_deg'] - st.get('lift_pitch_deg', 0.0)          # ground nose-up under the robot
+        left = (st.get('roll_deg') or 0.0) - st.get('lift_roll_deg', 0.0)   # ground left-up
+        g_imu = math.cos(tb) * nose + math.sin(tb) * left
+        under = [b['grade_deg'] for b in bins if abs(b['u']) <= P['half_length'] and math.isfinite(b.get('grade_deg', float('nan')))]
+        if under:
+            self.grade_bias = round(float(np.median(under)) - g_imu, 2)   # diagnostics (status)
+        pick = lambda gm: min((gm, g_imu), key=abs)                          # noqa: E731
+        return [dict(b, grade_deg=pick(b['grade_deg'])) if b['u'] <= P['grade_trust_u']
+                and math.isfinite(b.get('grade_deg', float('nan'))) else b for b in bins]
+
+    def remember(self, R, st, update):
+        """requirement memory (policyfix): terrain requirements are stamped into an odom grid (bin-sized cells, one per
+        kind). A requirement acts once seen in confirm_n ticks around that spot (a one-frame phantom never does), is
+        kept mem_hold_s after its last sighting (no flip-flop when the map drops it for a frame), with its values the
+        median of its last mem_n sightings and its flag by majority. Needs st pose / heading / t; else pass-through."""
+        P = self.P
+        pose, hd, t = st.get('pose'), st.get('heading'), st.get('t')
+        if pose is None or hd is None or t is None or P.get('confirm_n', 1) <= 1 and P.get('mem_hold_s', 0) <= 0:
+            return R
+        mem = {k: list(v) for k, v in getattr(self, 'mem', {}).items()}
+        c, s = math.cos(hd), math.sin(hd)
+        g = P['bin']
+        seen_now = set()
+        for r in R:
+            px, py = pose[0] + r['u'] * c, pose[1] + r['u'] * s
+            key = (r['kind'], int(math.floor(px / g)), int(math.floor(py / g)))
+            obs = mem.setdefault(key, [])
+            if obs and obs[-1][0] == t:
+                obs[-1] = (t, px, py, r) if r.get('flag') or not obs[-1][3].get('flag') else obs[-1]
+            else:
+                obs.append((t, px, py, r))
+            mem[key] = obs[-P['mem_n']:]
+            seen_now.add(key)
+        for k in [k for k, o in mem.items() if t - o[-1][0] > P['mem_hold_s'] or t < o[-1][0] - 1.0]:
+            del mem[k]
+        out = []
+        for key, obs in mem.items():
+            kind, ix, iy = key
+            ticks = set()
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for o in mem.get((kind, ix + dx, iy + dy), ()):
+                        if t - o[0] <= P['mem_hold_s'] + 1e-6:
+                            ticks.add(o[0])
+            if len(ticks) < P['confirm_n']:
+                continue
+            px = float(np.mean([o[1] for o in obs])); py = float(np.mean([o[2] for o in obs]))
+            u = (px - pose[0]) * c + (py - pose[1]) * s
+            if u < -P['behind'] - g:
+                continue
+            rs = [o[3] for o in obs]
+            m = dict(u=round(u, 3), kind=kind, mem=len(rs), fresh=key in seen_now)
+            for f in ('val', 'w_min', 'w_max', 'h_min', 'h_max', 'v_cap'):
+                vals = [x[f] for x in rs if x.get(f) is not None]
+                if 2 * len(vals) >= len(rs) and vals:
+                    m[f] = float(np.median(vals))
+            fl = [x['flag'] for x in rs if x.get('flag')]
+            if fl and 2 * len(fl) >= len(rs):
+                m['flag'] = max(set(fl), key=fl.count)
+            if any(x.get('no_wait') for x in rs):
+                m['no_wait'] = True
+            out.append(m)
+        if update:
+            self.mem = mem
+        return out
+
     def requirements(self, bins, mu, h_plan):
         """-> list of dicts (u, kind, w_min, w_max, h_min, h_max, v_cap, flag) from terrain bins."""
         P = self.P
@@ -388,7 +569,7 @@ class Policy:
                 side = d.get('side_deg', float('nan'))
                 if math.isfinite(side) and abs(side) >= P['side_on_deg']:
                     phi = abs(side)
-                    r = dict(u=u, kind='side_slope', val=round(side, 1), v_cap=P['v_side_lean'] if P['lean'] else None)
+                    r = dict(u=u, kind='side_slope', val=round(side, 1), v_cap=self.v_lean() if P['lean'] else None)
                     w = self.tip.width_for_side(phi, h_plan, P['tip_reserve_deg'])
                     slide = math.degrees(math.atan(mu))
                     wx = self.tip.width_crossover(mu, h_plan)
@@ -405,13 +586,35 @@ class Policy:
                     r['h_max'] = H_MIN
                     R.append(r)
                 grade = d.get('grade_deg', float('nan'))
-                if math.isfinite(grade) and abs(grade) >= P['grade_on_deg']:
-                    r = dict(u=u, kind='grade', val=round(grade, 1),
-                             h_max=max(H_MIN, H_MAX - 2 * hx * math.tan(math.radians(abs(grade)))) if P['lean'] else H_MIN)
-                    if grade > 0:
-                        r['v_cap'] = P['v_climb']
-                    if grade > (P['climb_max_deg'] if P['climb_max_deg'] > 0 else CLIMB_FALLBACK_DEG):
-                        r['flag'] = 'climb_limited'
+                if P.get('grade_reach', 0) > 0:
+                    # robot-scale grade (policyfix): median over the bin and its neighbours (0.5 m, ~ the footprint),
+                    # and none past grade_reach (map edge: few, far readings gave 4-6 deg on a 1.3 deg bank)
+                    gs = [x.get('grade_deg', float('nan')) for x in bins if abs(x['u'] - u) <= P['bin'] * 1.01
+                          and x.get('n', 0) >= P['min_cells']]
+                    gs = [x for x in gs if math.isfinite(x)]
+                    grade = float(np.median(gs)) if len(gs) >= 2 and u <= P['grade_reach'] else float('nan')
+                curve = P.get('climb_curve')          # set by the node only when climb_max_deg is derived
+                v_g = self.climb_speed(grade) if (curve and math.isfinite(grade) and grade > 0) else -1.0
+                motor_cap = curve and math.isfinite(grade) and grade > 0 and (v_g is None or v_g < P['v_nominal'])
+                if math.isfinite(grade) and (abs(grade) >= P['grade_on_deg'] or motor_cap):
+                    r = dict(u=u, kind='grade', val=round(grade, 1))
+                    if abs(grade) >= P['grade_on_deg']:
+                        r['h_max'] = max(H_MIN, H_MAX - 2 * hx * math.tan(math.radians(abs(grade)))) if P['lean'] else H_MIN
+                    if curve:
+                        # speed-dependent motor limit (policyfix): the fastest speed at which the drive motors still
+                        # climb this grade; climb_limited only if not even v_creep does, and only AHEAD of the
+                        # wheels: on the grade the robot crawls on (stopping there rolls it back past the hold limit)
+                        if v_g is None:
+                            r['v_cap'] = P['v_creep']
+                            if u > P['half_length']:
+                                r['flag'] = 'climb_limited'
+                        elif v_g < P['v_nominal']:
+                            r['v_cap'] = max(P['v_creep'], v_g)
+                    else:
+                        if grade > 0:
+                            r['v_cap'] = P['v_climb']
+                        if grade > (P['climb_max_deg'] if P['climb_max_deg'] > 0 else CLIMB_FALLBACK_DEG):
+                            r['flag'] = 'climb_limited'
                     R.append(r)
                 st = d.get('step_m', 0.0)
                 if abs(st) >= P['step_on']:
@@ -461,9 +664,9 @@ class Policy:
             h = cmd.get('height', P['fixed_height']) if cmd.get('mode') == 'set' else P['fixed_height']
             return self._out(w, h, None, st, flags, ['fixed' if P['mode'] == 'fixed' else 'bt_set'], [])
         reach = P['lookahead'] if P['mode'] == 'anticipatory' else P['reactive_reach']
-        bins = [b for b in (bins or []) if b['u'] <= reach]
+        bins = self.anchor_grade([b for b in (bins or []) if b['u'] <= reach], st)
         # pass 1: lift interval (needs only terrain); pass 2: widths with the planned lift
-        R1 = self.requirements(bins, mu, P['default_height'])
+        R1 = self.remember(self.requirements(bins, mu, P['default_height']), st, False)
         Hlo, Hhi = H_MIN, H_MAX
         for r in sorted(R1, key=lambda r: r['u']):
             lo, hi = max(Hlo, r.get('h_min', H_MIN)), min(Hhi, r.get('h_max', H_MAX))
@@ -472,13 +675,32 @@ class Policy:
             else:   # conflicting: the nearer feature wins, the farther one waits until it is passed
                 flags.add('height_conflict')
         h = min(max(P['default_height'], Hlo), Hhi)
-        R = self.requirements(bins, mu, h)
+        R = self.remember(self.requirements(bins, mu, h), st, True)
         # proprioceptive (both modes): the measured roll is a side slope under the robot
         roll = st.get('roll_deg')
-        if roll is not None and abs(roll) >= P['side_on_deg'] + 2.0:
-            w_need = self.tip.width_for_side(abs(roll), h, P['tip_reserve_deg'])
-            R.append(dict(u=0.0, kind='roll', val=round(roll, 1), w_min=W_MAX if w_need is None else w_need,
-                          v_cap=P['v_side_lean'] if P['lean'] else None))
+        if roll is not None:
+            # policyfix: the GROUND roll (body roll minus the lean the corner leveler adds with the lifts; a lean
+            # frozen after a slope read as a 7.7 deg side slope on flat ground -> width / speed flip every tick),
+            # on at side_on + 2 deg, off below side_on + 1 deg, width from the peak over mem_hold_s
+            roll = roll - st.get('lift_roll_deg', 0.0)
+            t = st.get('t')
+            if t is not None:
+                hist = [(a, b) for a, b in getattr(self, 'roll_hist', []) if t - P['mem_hold_s'] <= a <= t] + [(t, abs(roll))]
+                self.roll_hist = hist
+                on = getattr(self, 'roll_on', False)
+                self.roll_on = abs(roll) >= P['side_on_deg'] + (1.0 if on else 2.0)
+                peak = max(b for a, b in hist)
+            else:
+                self.roll_on, peak = abs(roll) >= P['side_on_deg'] + 2.0, abs(roll)
+            if self.roll_on:
+                w_need = self.tip.width_for_side(peak, h, P['tip_reserve_deg'])
+                R.append(dict(u=0.0, kind='roll', val=round(roll, 1), w_min=W_MAX if w_need is None else w_need,
+                              v_cap=self.v_lean() if P['lean'] else None))
+        # policyfix: after a slope the corner lifts still hold the lean; the leveler only moves them at or below its
+        # drive_level_speed, so stay at v_level until the lean has come back (else it stays frozen at speed)
+        if P['lean'] and P['v_level'] > 0 and st.get('lift_spread', 0.0) > P['lean_settle_m'] and \
+                not any(r['kind'] in ('side_slope', 'roll') for r in R):
+            R.append(dict(u=0.0, kind='lean_settle', val=round(st['lift_spread'], 3), v_cap=P['v_level'], no_wait=True))
         # corner_leveler width hint (load-balancing profile: narrowest track that covers the ground roll with
         # leaning). The leveler never writes the width itself under this stack: its hint is one more requirement.
         if st.get('w_hint') is not None:
@@ -510,21 +732,32 @@ class Policy:
             R.append(r)
         if P['v_blind'] > 0 and cl.get('seen') is not None and cl['seen'] < P['blind_min_seen']:
             R.append(dict(u=0.0, kind='blind', val=cl['seen'], v_cap=P['v_blind'], no_wait=True, flag='blind_ahead'))
+        R += veg_requirements(P, st.get('veg'))   # vegetation speed governor / motor limit (grass fix, see below)
         # intersect, nearest first; a farther requirement that conflicts waits until the nearer one is passed
         Wlo, Whi, Hlo, Hhi = W_MIN, W_MAX, H_MIN, H_MAX
         active = []
         for r in sorted(R, key=lambda r: r['u']):
             wlo, whi = max(Wlo, r.get('w_min', W_MIN)), min(Whi, r.get('w_max', W_MAX))
             hlo, hhi = max(Hlo, r.get('h_min', H_MIN)), min(Hhi, r.get('h_max', H_MAX))
-            if wlo > whi + 1e-9:
-                flags.add('width_conflict'); r['pending'] = True
+            w_ok, h_ok = wlo <= whi + 1e-9, hlo <= hhi + 1e-9
+            if not w_ok:
+                flags.add('width_conflict')
+            if not h_ok:
+                flags.add('height_conflict')
+            if not (w_ok or h_ok):
+                r['pending'] = True
                 continue
-            if hlo > hhi + 1e-9:
-                flags.add('height_conflict'); r['pending'] = True
-                continue
-            Wlo, Whi, Hlo, Hhi = wlo, whi, hlo, hhi
+            if not (w_ok and h_ok):
+                # policyfix: only the conflicting axis waits; the other still applies (a step just before a 20 deg
+                # slope dropped the slope's whole requirement -> the width target fell to home while on the slope)
+                r = {k: x for k, x in r.items() if k not in (('w_min', 'w_max') if not w_ok else ('h_min', 'h_max'))}
+                r['pending'] = 'width' if not w_ok else 'height'
+            if w_ok:
+                Wlo, Whi = wlo, whi
+            if h_ok:
+                Hlo, Hhi = hlo, hhi
             active.append(r)
-            if r.get('flag'):
+            if r.get('flag') and w_ok and h_ok:
                 flags.add(r['flag'])
         w = min(max(P['default_width'], Wlo), Whi)
         h = min(max(P['default_height'], Hlo), Hhi)
@@ -568,3 +801,90 @@ class Policy:
         return dict(width=round(w, 4), height=round(h, 4), speed_limit=round(v, 3), ready=bool(ready),
                     t_remaining=round(t_rem, 2), flags=sorted(flags), reasons=reasons, caps=caps,
                     active=[{k: (round(x, 3) if isinstance(x, float) else x) for k, x in r.items()} for r in (active or [])][:12])
+
+
+# ------------------------------------------------------------------ vegetation (grass fix, 24 Dec)
+# With veg_enabled the elevation map carries the SUPPORT surface under tall grass (z / step / slope: what the wheels
+# roll on) plus per-cell veg (0 none, 1 vegetation, 2 confirmed by the wheels, 3 impassable for this motor), veg_h
+# (vegetation height) and crr (rolling-resistance estimate: prior, learned from the wheel torques). Here:
+#   vegetation_ahead()  summary of the swept corridor ahead (travel direction)
+#   veg_requirements()  speed cap in vegetation (v_veg / v_veg_tall, and the highest speed at which the motors still
+#                       give crr m g: a DC motor gives more torque at lower speed, thrust(v) from motor_model.yaml),
+#                       flags veg_drag_marginal (advisory: predicted drag above the thrust at the slowest speed, the
+#                       wheels decide) and veg_motor_limited (impassable: the wheels stalled at the torque limit in
+#                       this vegetation, veg 3 ahead of the footprint)
+VEG_DEFAULTS = dict(
+    veg_check_m=1.0,          # m ahead of the footprint edge
+    veg_min_cells=6,          # vegetation cells in the corridor before it counts
+    v_veg=0.15,               # m/s in vegetation: support / hidden obstacles are seen late, at short range
+    v_veg_tall=0.10,          # m/s in vegetation at least veg_tall_h high
+    veg_tall_h=0.30,          # m
+    veg_thrust_margin=1.0,    # motor thrust x this must cover crr m g
+    veg_block_min_cells=3,
+)
+DEFAULTS.update(VEG_DEFAULTS)
+
+
+def thrust_table(cfg, variant='', mass=None, consts=None, v_batt=0.0,
+                 speeds=(0.03, 0.05, 0.08, 0.10, 0.12, 0.15, 0.20, 0.30, 0.40)):
+    """-> ([(v m/s, total drive force N of the 4 motors)], mass kg) on the steady line of the A5 motor model."""
+    out, m = [], None
+    for v in speeds:
+        _, info = climb_limit_from_motor(cfg, variant, mass, v, 1.0, v_batt, consts=consts)
+        r = float(dict(cfg['motor_model']).get('wheel_radius', 0.040))
+        out.append((v, round(4 * info['tau_wheel_nm'] / r, 3)))
+        m = info['mass_kg']
+    return out, m
+
+
+def vegetation_ahead(cells, pose, heading, P, width=0.0):
+    """vegetation in the swept corridor (under the footprint + veg_check_m ahead along heading) or None."""
+    if cells is None or 'veg' not in cells or not len(cells['x']):
+        return None
+    tb = math.atan2(math.sin(heading - pose[2]), math.cos(heading - pose[2]))
+    along, across = footprint_extent(P, tb, width)
+    dx, dy = cells['x'] - pose[0], cells['y'] - pose[1]
+    c, s = math.cos(heading), math.sin(heading)
+    u, v = dx * c + dy * s, -dx * s + dy * c
+    win = (u > -along) & (u < along + P['veg_check_m']) & (np.abs(v) < across + 0.05)
+    veg = np.nan_to_num(cells['veg'])
+    sel = win & (veg >= 1)
+    under = win & (u < along)
+    out = dict(n=int(sel.sum()), share=round(float(sel.sum()) / max(1, int(win.sum())), 3),
+               under=round(float((veg[under] >= 1).mean()), 2) if under.any() else 0.0)
+    if sel.any():
+        out['u'] = round(float(max(0.0, u[sel].min() - along)), 3)
+        out['veg_h'] = round(float(np.median(cells['veg_h'][sel])), 3)
+        cr = cells['crr'][sel]
+        cr = cr[np.isfinite(cr)]
+        out['crr'] = round(float(np.median(cr)), 4) if len(cr) else None
+        out['n_ok'] = int((sel & (veg == 2)).sum())
+        blk = win & (veg >= 3) & (u > along - 0.05)      # ahead of the front edge (backing out stays allowed)
+        out['n_block'] = int(blk.sum())
+        if blk.sum() >= P['veg_block_min_cells']:
+            ub = np.sort(u[blk])
+            out['block_m'] = round(float(max(0.0, ub[P['veg_block_min_cells'] - 1] - along)), 3)
+    return out
+
+
+def veg_requirements(P, vg):
+    """vegetation_ahead() summary -> requirement dicts (speed caps, flags)."""
+    if not vg or vg.get('n', 0) < P['veg_min_cells']:
+        return []
+    tall = (vg.get('veg_h') or 0.0) >= P['veg_tall_h']
+    r = dict(u=vg.get('u', 0.0), kind='vegetation', val=vg.get('veg_h'), v_cap=P['v_veg_tall'] if tall else P['v_veg'],
+             no_wait=True)
+    tab, m, crr = P.get('veg_thrust'), P.get('veg_mass'), vg.get('crr')
+    if tab and m and crr:
+        need = crr * m * G
+        ok = [vv for vv, F in tab if F * P['veg_thrust_margin'] >= need]
+        r['drag_n'] = round(need, 2)
+        if ok:
+            r['v_cap'] = min(r['v_cap'], max(ok))
+        else:
+            r['v_cap'] = min(r['v_cap'], tab[0][0])
+            r['flag'] = 'veg_drag_marginal'
+    R = [r]
+    if vg.get('block_m') is not None:
+        R.append(dict(u=vg['block_m'], kind='veg_block', val=vg.get('n_block'), no_wait=True, flag='veg_motor_limited'))
+    return R

@@ -44,8 +44,7 @@ DEFAULTS = dict(
     veg_ground_win=7,           # cells: window of the local ground under vegetation ...
     veg_ground_pct=30.0,        # ... low percentile of the support values in it
     veg_ground_wide_pct=20.0,   # wide ground (7 x 7 window on a 2x coarser grid, ~0.7 m): low percentile ...
-    veg_ground_wide_allow=0.02, # ... + this + its slope x 0.35 m: the local ground never sits higher (dense tuft
-                                # clusters hide the ground; the slope term keeps a grassy slope from being cut into steps)
+    veg_ground_wide_allow=0.02, # ... + this: the local ground never sits higher (dense tuft clusters hide the ground)
     veg_solid_margin=0.04,      # m: a dense layer this far above the local ground under vegetation is kept (hidden rock)
     veg_surface_tol=0.015,      # m (or 2 range sigma): hits within this of a layer belong to that surface
     veg_top_frac=0.5,           # share of a cell's hits on its top surface above which the top is a solid surface
@@ -54,11 +53,24 @@ DEFAULTS = dict(
     veg_hit_decay=0.9,          # per observation, hit counters
     veg_min_hits=3.0,           # fewer (decayed) hits: not enough to judge, the cell stays as measured (h)
     veg_grow=2,                 # cells: elevated cells without a solid top surface this close to vegetation join it
+    veg_nopass_nbr=4,           # permeable 3 x 3 neighbours a cell without its own pass-through needs (of 8, all known)
+    veg_grow_nbr=2,             # ... for a cell to join vegetation by growth
+    veg_nbr_known=6,            # known 3 x 3 neighbours (of 8) both need (the 3 cells behind a wall face are hidden)
     veg_surface_hits=5.0,       # a solid top surface needs this many consistent (decayed) hits
     veg_ray_stride=2,           # every n-th depth ray (of the mapper's pixel_stride grid) is ray-marched
     veg_ray_rate=3.0,           # Hz, ray-marching passes (hits are used at the full fusion rate)
     veg_ray_step=0.035,         # m along the ray
     veg_ray_margin=0.10,        # m before the hit (plus 3 range sigma) that does not count as passed
+    # semantic cue (colour; Woebbecke et al. 1995 colour indices, Manduchi et al. 2005 colour + geometry): a hit is
+    # vegetation-coloured when its colour pixel is saturated and green-yellow (green AND dry grass; grey granite,
+    # asphalt, brown soil are not). Only ever makes the map MORE conservative: elevated hits that are clearly not
+    # vegetation-coloured veto 'porous', and a non-vegetation-coloured dense low layer inside grass is kept as solid.
+    veg_colour=True,
+    veg_col_sat=0.25,           # HSV saturation at least
+    veg_col_hue=[40.0, 170.0],  # deg hue range (yellow-green .. green-cyan)
+    veg_col_min=0.3,            # share of vegetation-coloured hits below which a layer is 'not vegetation'
+    veg_col_hits=3.0,           # (decayed) coloured hits needed to judge
+    veg_col_dark=60.0,          # max channel (0-255) below this: no colour evidence
     # proprioception
     veg_wheel_radius=0.040,
     veg_mass_kg=15.6,
@@ -83,17 +95,20 @@ def _box_sum(a, k):
     return S[k:k + H, k:k + W] - S[:H, k:k + W] - S[k:k + H, :W] + S[:H, :W]
 
 
-def _win_pct(a, k, pct):
-    """NaN-aware percentile over k x k windows (same shape, NaN where the window is empty)."""
+def _win_pct(a, k, pct, at=None):
+    """NaN-aware percentile over k x k windows: same shape (NaN where the window is empty), or only at the flat
+    indices `at` (1-D result; much cheaper when few cells need it)."""
     p = k // 2
     ap = np.pad(a, p, mode='constant', constant_values=np.nan)
-    w = np.lib.stride_tricks.sliding_window_view(ap, (k, k)).reshape(a.shape[0], a.shape[1], k * k)
-    s = np.sort(w, axis=2)                     # NaN last
-    c = np.isfinite(w).sum(2)
-    i = np.clip(np.round((c - 1) * pct / 100.0).astype(np.int64), 0, k * k - 1)[..., None]
-    out = np.take_along_axis(s, i, 2)[..., 0]
+    w = np.lib.stride_tricks.sliding_window_view(ap, (k, k)).reshape(a.shape[0] * a.shape[1], k * k)
+    if at is not None:
+        w = w[at]
+    s = np.sort(w, axis=1)                     # NaN last
+    c = np.isfinite(w).sum(1)
+    i = np.clip(np.round((c - 1) * pct / 100.0).astype(np.int64), 0, k * k - 1)[:, None]
+    out = np.take_along_axis(s, i, 1)[:, 0]
     out[c == 0] = np.nan
-    return out
+    return out if at is not None else out.reshape(a.shape)
 
 
 class VegetationLayer:
@@ -110,6 +125,9 @@ class VegetationLayer:
         self.ntot = np.zeros((N, N))                   # decayed hit counts: all, on the top surface, on the low layer
         self.ntop = np.zeros((N, N))
         self.nlo = np.zeros((N, N))
+        self.nc_hi, self.nv_hi = np.zeros((N, N)), np.zeros((N, N))   # coloured / vegetation-coloured hits: elevated part
+        self.nc_lo, self.nv_lo = np.zeros((N, N)), np.zeros((N, N))   # ... on the lowest layer
+        self.zcol = np.full((N, N), np.nan)                            # zlo the low-layer colour counts belong to
         self.state = np.zeros((N, N), np.uint8)       # proprioceptive: 0 / STATE_OK / STATE_BLOCK
         self.crr_cell = f()                            # measured under the wheels
         self.porous = np.zeros((N, N), bool)           # last classification (full map)
@@ -132,9 +150,11 @@ class VegetationLayer:
         sx, sy = int(round((ox - self.ox) / self.res)), int(round((oy - self.oy) / self.res))
         if sx == 0 and sy == 0:
             return
-        for name in ('zlo', 'zfree', 'vhit', 'nlow', 'npass', 'ntot', 'ntop', 'nlo', 'state', 'crr_cell', 'porous', 'veg_h'):
+        for name in ('zlo', 'zfree', 'vhit', 'nlow', 'npass', 'ntot', 'ntop', 'nlo', 'state', 'crr_cell', 'porous', 'veg_h',
+                     'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol'):
             a = getattr(self, name)
-            fill = np.nan if a.dtype.kind == 'f' and name not in ('nlow', 'npass', 'ntot', 'ntop', 'nlo', 'veg_h') else 0
+            fill = np.nan if a.dtype.kind == 'f' and name not in ('nlow', 'npass', 'ntot', 'ntop', 'nlo', 'veg_h', 'nc_hi', 'nv_hi',
+                                                                  'nc_lo', 'nv_lo') else 0
             a[:] = np.roll(a, (-sy, -sx), axis=(0, 1))
             if sy > 0:
                 a[-sy:, :] = fill
@@ -159,10 +179,34 @@ class VegetationLayer:
         return thr if flat_or_all is None else thr.reshape(-1)[flat_or_all]
 
     # ------------------------------------------------------------------ observations
-    def observe(self, h, origin, pw, d, var, sigma_range, tnow):
+    def colour_flags(self, rgb, K, pc):
+        """per hit: 1 vegetation-coloured, 0 not, -1 outside the colour image. rgb (H, W, 3) uint8, K the colour
+        camera's 3x3 (row-major, 9), pc (n, 3) hits in the colour camera's optical frame."""
+        P = self.P
+        out = np.full(len(pc), -1, np.int8)
+        z = pc[:, 2]
+        ok = z > 0.05
+        zz = np.where(ok, z, 1.0)
+        u = np.round(K[0] * pc[:, 0] / zz + K[2]).astype(np.int64)
+        v = np.round(K[4] * pc[:, 1] / zz + K[5]).astype(np.int64)
+        H, W = rgb.shape[:2]
+        inside = ok & (u >= 0) & (u < W) & (v >= 0) & (v < H)
+        c = rgb[v[inside], u[inside], :3].astype(np.float32)
+        mx, mn = c.max(1), c.min(1)
+        ch = np.maximum(mx - mn, 1e-6)
+        r, g, b = c[:, 0], c[:, 1], c[:, 2]
+        hue = np.where(mx == r, ((g - b) / ch) % 6.0, np.where(mx == g, (b - r) / ch + 2.0, (r - g) / ch + 4.0)) * 60.0
+        sat = (mx - mn) / np.maximum(mx, 1.0)
+        lo, hi = P['veg_col_hue']
+        lab = ((sat >= P['veg_col_sat']) & (hue >= lo) & (hue <= hi)).astype(np.int8)
+        lab[mx < P['veg_col_dark']] = -1          # too dark (shadowed tuft bases, under-exposed): no colour evidence
+        out[inside] = lab
+        return out
+
+    def observe(self, h, origin, pw, d, var, sigma_range, tnow, col=None):
         """one fused frame. h: the mapper's height grid (after fusing this frame); origin: sensor position (odom);
         pw (n, 3) hits in odom (already band / self filtered), d (n,) ranges, var (n,) per-hit height variance,
-        sigma_range (n,) range sigma (m) for the pass margin."""
+        sigma_range (n,) range sigma (m) for the pass margin, col (n,) colour_flags() or None."""
         P = self.P
         if len(pw) == 0:
             return
@@ -201,6 +245,24 @@ class VegetationLayer:
         thr = self._thr(cells)
         low_hit = zm < hf[cells] - thr
         nl[cells] = nl[cells] * P['veg_evidence_decay'] + low_hit
+        if col is not None and self.P['veg_colour']:
+            cf = col[ok]
+            has = cf >= 0
+            zl_f = zl[flat]
+            thr_f = self._thr(flat)
+            hi = has & (z > zl_f + 0.5 * thr_f)                    # the elevated part (what 'porous' would remove)
+            lo = has & (np.abs(z - zl_f) <= tol)                    # the lowest layer
+            # the lowest layer moved (ground occluded as the robot came closer, zlo crept up): its colour counts
+            # belonged to another surface, start again
+            zc = self.zcol.reshape(-1)
+            moved = ~(np.abs(zl[cells] - zc[cells]) <= P['veg_surface_tol'])
+            mc = cells[moved]
+            self.nc_lo.reshape(-1)[mc] = 0.0
+            self.nv_lo.reshape(-1)[mc] = 0.0
+            zc[mc] = zl[mc]
+            for arr, w in ((self.nc_hi, hi), (self.nv_hi, hi & (cf == 1)), (self.nc_lo, lo), (self.nv_lo, lo & (cf == 1))):
+                a = arr.reshape(-1)
+                a[cells] = a[cells] * dk + np.bincount(flat, weights=w, minlength=NN)[cells]
         self.h_prev = hf.copy()
         if tnow - self.last_ray_t >= 1.0 / P['veg_ray_rate']:
             self.last_ray_t = tnow
@@ -260,31 +322,41 @@ class VegetationLayer:
             ntot = self.ntot[sl]
             enough = known & (ntot >= P['veg_min_hits'])
             f_top = self.ntop[sl] / np.maximum(ntot, 1e-9)
-            f_low = self.nlo[sl] / np.maximum(ntot, 1e-9)
             zf_ok = np.where(npass >= 0.5, zfree, np.nan)         # a ray passed through below the top (minus thr)
             spread = (hw - zlo) > thr                              # hits spread down the column
             # candidate: not a solid top surface, and porosity evidence (rays passed below the top, or the hits spread
             # down the column), seen often enough
-            cand = enough & (f_top < P['veg_top_frac']) & (np.isfinite(zf_ok) | spread) & \
+            # A cell with no ray through it of its own (a dense tuft core, but also a WALL FACE: its hits spread down
+            # the column too) needs a fully observed 3 x 3 neighbourhood (a solid face hides the cells behind it) with
+            # at least veg_nopass_nbr permeable neighbours (cells beside a wall face are ground or wall: never passed)
+            passed = np.isfinite(zf_ok)
+            nb_pass = _box_sum(passed, 3) - passed
+            nb_known = _box_sum(known, 3) - known
+            nbr_ok = (nb_known >= P['veg_nbr_known']) & (nb_pass >= P['veg_nopass_nbr'])
+            cand = enough & (f_top < P['veg_top_frac']) & (passed | (spread & nbr_ok)) & \
                 (self.nlow[sl] >= P['veg_min_evidence'])
             k = int(P['veg_extent_win'])
             por = cand & (_box_sum(cand, k) >= P['veg_extent_min'])   # vegetation is extended; a post is not
-            # local ground under the vegetation: low percentile of the non-vegetation cells' heights and the
-            # vegetation cells' lowest evidence in a 7 x 7 window
-            low = np.fmin(zlo, zf_ok)
-            G = self._ground(np.where(known, np.where(por, low, hw), np.nan))
-            G = np.where(np.isfinite(G), G, low)
             # grow: blade edges / crowns seen only from the side carry no porosity evidence of their own; an elevated
             # cell right next to vegetation joins it unless its top is a solid surface (hit again and again at the
-            # same height: a rock top, a log, a kerb top are; blade tips are not)
+            # same height and level with >= 4 neighbours: a rock top, a log, a kerb top are; blade tips are not)
             g = int(P['veg_grow'])
-            if g > 0:
-                tol_s = np.maximum(2 * P['veg_surface_tol'], thr * 0.5)
-                nsim = sum(np.abs(np.roll(np.roll(hw, dy, 0), dx, 1) - hw) <= tol_s
-                           for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
-                surf = (f_top >= P['veg_top_frac']) & (ntot >= P['veg_surface_hits']) & (nsim >= 4)
-                near = _box_sum(por, 2 * g + 1) > 0
-                por = por | (known & near & ~surf & (hw - G > thr))
+            tol_s = np.maximum(2 * P['veg_surface_tol'], thr * 0.5)
+            nsim = sum(np.abs(np.roll(np.roll(hw, dy, 0), dx, 1) - hw) <= tol_s
+                       for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
+            surf = (f_top >= P['veg_top_frac']) & (ntot >= P['veg_surface_hits']) & (nsim >= 4)
+            grow = known & ~surf & ~por & (_box_sum(por, 2 * g + 1) > 0) if g > 0 else np.zeros_like(por)
+            grow &= (nb_known >= P['veg_nbr_known']) & (nb_pass >= P['veg_grow_nbr'])     # same guard as above (wall next to grass)
+            # local ground under the vegetation (see _ground), only where it is needed
+            low = np.fmin(zlo, zf_ok)
+            G = self._ground(np.where(known, np.where(por, low, hw), np.nan), por | grow)
+            G = np.where(np.isfinite(G), G, low)
+            por = por | (grow & (hw - G > thr))
+            # semantic veto: the elevated hits are clearly not vegetation-coloured (grey rock, a box, a kerb top)
+            nch = self.nc_hi[sl]
+            not_veg = (nch >= P['veg_col_hits']) & (self.nv_hi[sl] < P['veg_col_min'] * nch)
+            vetoed = por & not_veg
+            por = por & ~not_veg
             # an impenetrable surface inside the grass (a rock / log hidden by blades): the cell's lowest layer was hit
             # again and again at the same height (nlo), no ray ever passed below it, it is coherent with >= 4 of its 8
             # neighbours (a surface, at most ~27 deg steep: a blade card is steep and ragged) and it sits clearly above
@@ -296,6 +368,11 @@ class VegetationLayer:
             passed_below = np.isfinite(zf_ok) & (zf_ok < zlo - 0.5 * thr)
             solid_in_veg = por & spread & (nsim_lo >= 4) & (self.nlo[sl] >= P['veg_low_hits']) & ~passed_below & \
                 (zlo > G + np.maximum(P['veg_solid_margin'], 0.5 * thr))
+            # ... or a dense lowest layer that is clearly not vegetation-coloured, well above the local ground
+            ncl = self.nc_lo[sl]
+            solid_col = por & spread & ~passed_below & (ncl >= P['veg_col_hits']) & \
+                (self.nv_lo[sl] < P['veg_col_min'] * ncl) & (zlo > G + np.maximum(P['veg_solid_margin'], 0.5 * thr))
+            solid_in_veg = solid_in_veg | solid_col
             solid_in_veg &= _box_sum(solid_in_veg, 3) >= 3                    # a patch, not one cell
             s = np.where(por, np.fmin(G, hw), hw)
             s = np.where(solid_in_veg, np.fmin(zlo, hw), s)
@@ -308,27 +385,34 @@ class VegetationLayer:
         veg = np.where(por, np.maximum(st, STATE_VEG), np.where(st == STATE_BLOCK, STATE_BLOCK, STATE_NONE)).astype(np.float32)
         crr = np.where(veg > 0, self.crr_for(veg_h), np.nan)
         crr = np.where(np.isfinite(self.crr_cell[sl]) & (veg > 0), self.crr_cell[sl], crr)
-        self.stats.update(porous=int(por.sum()), kept_solid=int(solid_in_veg.sum()))
+        self.stats.update(porous=int(por.sum()), kept_solid=int(solid_in_veg.sum()), solid_colour=int(solid_col.sum()),
+                          colour_veto=int(vetoed.sum()))
         return s, dict(top_z=hw, veg_h=veg_h, veg=veg, crr=crr)
 
-    def _ground(self, L):
-        """local ground under vegetation from L (support evidence, NaN unknown): the lower of a 7 x 7 low percentile
-        and a ~0.7 m wide low percentile + veg_ground_wide_allow (progressive morphological ground filter idea,
-        Zhang et al. 2003: a window larger than the plants removes them)."""
+    def _ground(self, L, need):
+        """local ground under vegetation at the cells `need` (bool) from L (support evidence, NaN unknown): the lower
+        of a 7 x 7 low percentile and a ~0.7 m wide low percentile + veg_ground_wide_allow (progressive morphological
+        ground filter idea, Zhang et al. 2003: a window larger than the plants removes them). NaN elsewhere."""
         P = self.P
-        G1 = _win_pct(L, int(P['veg_ground_win']), P['veg_ground_pct'])
         H, W = L.shape
+        G = np.full(H * W, np.nan)
+        at = np.flatnonzero(need)
+        if not len(at):
+            return G.reshape(H, W)
+        G1 = _win_pct(L, int(P['veg_ground_win']), P['veg_ground_pct'], at)
         H2, W2 = (H + 1) // 2, (W + 1) // 2
         Lp = np.full((2 * H2, 2 * W2), np.nan)
         Lp[:H, :W] = L
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', RuntimeWarning)
             Lc = np.nanmin(Lp.reshape(H2, 2, W2, 2), axis=(1, 3))
-        G2c = _win_pct(Lc, 7, P['veg_ground_wide_pct'])
-        gy, gx = np.gradient(G2c, 2 * self.res)
-        allow = P['veg_ground_wide_allow'] + 0.35 * np.nan_to_num(np.hypot(gx, gy), nan=0.0)
-        G2 = (G2c + allow).repeat(2, 0).repeat(2, 1)[:H, :W]
-        return np.fmin(G1, G2)
+        r, c = np.divmod(at, W)
+        atc = np.unique((r // 2) * W2 + c // 2)
+        G2c = np.full(H2 * W2, np.nan)
+        G2c[atc] = _win_pct(Lc, 7, P['veg_ground_wide_pct'], atc)
+        G2 = G2c[(r // 2) * W2 + c // 2] + P['veg_ground_wide_allow']
+        G[at] = np.fmin(G1, G2)
+        return G.reshape(H, W)
 
     def crr_for(self, veg_h):
         b = np.clip(np.searchsorted(self.P['veg_crr_bins'], veg_h, side='right') - 1, 0, len(self.crr_tab) - 1)
@@ -388,7 +472,7 @@ class VegetationLayer:
                 cc = self.crr_cell.reshape(-1)
                 cc[fp[por]] = crr
             stalled = abs(vx) < P['veg_stall_v'] and ((load is not None and load >= P['veg_stall_load']) or sat >= 3)
-            self.prop['stall_s'] = self.prop['stall_s'] + 0.1 if stalled else 0.0
+            self.prop['stall_s'] = self.prop['stall_s'] + min(dt, 0.5) if stalled else 0.0   # any wheel_states rate
             if self.prop['stall_s'] >= P['veg_stall_s']:
                 ahead = self.footprint(x, y, yaw, P['veg_block_ahead'])
                 pa = self.porous.reshape(-1)[ahead] | (self.state.reshape(-1)[ahead] > 0)

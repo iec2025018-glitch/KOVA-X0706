@@ -1,0 +1,6 @@
+# robot idle on the demo world, no stack (STACK=none), lean ROS side; splits the gz server cost
+a_1ms     reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60
+a_2ms     reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SDF=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/worlds/reconf_2ms.sdf
+a_nosens  reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SPAWN_EXTRA=sensors:=false
+a_gzimu   reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SPAWN_EXTRA=imu_accel_source:=gz
+a_nocasc  reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SPAWN_EXTRA=cascade:=false

@@ -27,9 +27,17 @@ Output
                          step_m rough_m grad_x grad_y (frame odom); consumed by masqiller_terrain_layer
   /elevation_map/height  nav_msgs/OccupancyGrid, height for RViz (0..100 = height_vis_min..max)
   /elevation_map/stats   std_msgs/String (JSON): timing, cells, base z
+  /elevation_map/vegetation  std_msgs/String (JSON, veg_enabled): vegetation layer state, learned rolling resistance,
+                         last proprioceptive event (setup_vegetation / vegetation_layer.py)
+Vegetation (veg_enabled, default on): z / slope / step / rough / grad are computed on the SUPPORT surface (the ground
+under porous vegetation such as tall grass; impenetrable surfaces, e.g. a rock hidden in grass, are kept), and the
+cells cloud gets 4 more fields: top_z veg_h veg (0 none, 1 vegetation, 2 confirmed by the wheels, 3 impassable for
+this motor) crr. Off: output identical to the max-height map.
 """
 import json
 import math
+import os
+import sys
 import time
 import warnings
 
@@ -43,6 +51,9 @@ from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, Image, Imu, PointCloud2, PointField
 from std_msgs.msg import String
 import tf2_ros
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import vegetation_layer as VL  # noqa: E402
 
 FIELDS = ('x', 'y', 'z', 'variance', 'slope_deg', 'step_m', 'rough_m', 'grad_x', 'grad_y')
 
@@ -165,6 +176,7 @@ class ElevationMapper(Node):
         self.pub_stats = self.create_publisher(String, '/elevation_map/stats', 2)
         self.create_timer(1.0 / self.pub_rate, self.publish)
         self.setup_clouds()                  # extra 3D inputs (lidar), see setup_clouds
+        self.setup_vegetation()              # vegetation-aware support surface, see setup_vegetation
         self.get_logger().info(f'elevation map {self.N}x{self.N} @ {self.res} m in {self.map_frame}, depth {depth_topic}')
 
     # ------------------------------------------------------------------ inputs
@@ -331,6 +343,8 @@ class ElevationMapper(Node):
         self.stats['cells_reset'] = int(reset.sum() - new.sum())
         self.stats['cells_kalman'] = int(kal.sum())
         self.stats['fuse_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
+        self.veg_observe(Rw @ tbc + tw, pw[inb], d, var, self.sigma0 + self.depth_k * d * d, tnow,
+                         cam=(m.header, Rw, tw, Rbc, tbc))
 
     # ------------------------------------------------------------------ extra 3D inputs (360 deg coverage)
     # Separate from on_depth on purpose (merge-friendly): every PointCloud2 in cloud_topics (default the Unitree L2
@@ -416,6 +430,9 @@ class ElevationMapper(Node):
         var = self.cloud_sigma ** 2 + (self.att_sigma * d) ** 2
         self.roll_to(tw[0], tw[1])
         n_cells = self.fuse_world(pw, var, stamp.nanoseconds * 1e-9)
+        if self.veg is not None and self.veg_clouds:
+            self.veg_observe(rpy_to_R(r, p, yaw) @ ts + tw, pw, d, var, np.full(len(d), self.cloud_sigma),
+                             stamp.nanoseconds * 1e-9)
         self.stats['clouds'][topic] = dict(n=self.stats['clouds'].get(topic, {}).get('n', 0) + 1, points=int(len(pw)),
                                            cells=n_cells, ms=round((time.perf_counter() - t0) * 1e3, 2))
 
@@ -446,6 +463,125 @@ class ElevationMapper(Node):
         hf[cells] = np.where(reset, zm, (vm * h0 + v0 * zm) / (v0 + vm))
         vf[cells] = np.where(reset, vm, v0 * vm / (v0 + vm))
         return int(len(cells))
+
+    # ------------------------------------------------------------------ vegetation (grass fix, vegetation_layer.py)
+    # Separate from the fusion / output code on purpose (merge-friendly). The camera (and lidar) see the TOP of tall
+    # grass; the max-height map read meadows as walls and steps. vegetation_layer keeps per-cell porosity evidence
+    # (lowest hit, rays passing through the column, hit dispersion) and gives the support surface the layers are
+    # computed on. /terrain/wheel_states (terrain_proprioception.py) confirms vegetation cells (veg 2) or marks them
+    # impassable for THIS motor (veg 3) when the wheels stall at the torque limit inside vegetation.
+    def setup_vegetation(self):
+        P = lambda n, v: self.declare_parameter(n, v).value  # noqa: E731
+        self.veg = None
+        self.veg_event = None
+        if not P('veg_enabled', True):
+            self.get_logger().info('vegetation layer off: max-height map')
+            return
+        params = {k: P(k, v) for k, v in VL.DEFAULTS.items() if k.startswith('veg_')}
+        params['half_length'] = P('veg_half_length', VL.DEFAULTS['half_length'])
+        params['half_width'] = P('veg_half_width', VL.DEFAULTS['half_width'])
+        self.veg_clouds = P('veg_use_clouds', True)          # lidar clouds add porosity evidence too
+        self.veg_wheel_period = 1.0 / max(P('veg_wheel_rate', 10.0), 0.1)
+        self.veg_last_wheel = -1e9
+        self.veg = VL.VegetationLayer(self.N, self.res, params)
+        self.veg_rgb = self.veg_rgb_K = None                  # colour cue: latest colour image + its intrinsics
+        self.veg_col_dt = P('veg_colour_max_dt', 0.15)        # s between the depth and the colour frame (at most)
+        if params['veg_colour']:
+            self.create_subscription(Image, P('veg_colour_topic', '/camera/image_raw'), self.on_veg_rgb,
+                                     qos_profile_sensor_data)
+            self.create_subscription(CameraInfo, P('veg_colour_info_topic', '/camera/camera_info'),
+                                     lambda m: setattr(self, 'veg_rgb_K', (m.header.frame_id, list(m.k))),
+                                     qos_profile_sensor_data)
+        self.pub_veg = self.create_publisher(String, '/elevation_map/vegetation', 2)
+        self.create_subscription(String, P('veg_wheel_topic', '/terrain/wheel_states'), self.on_wheel_states, 10)
+        self.get_logger().info('vegetation layer on: layers on the support surface, extra fields ' + ' '.join(VL.VEG_FIELDS))
+
+    def on_veg_rgb(self, m):
+        if m.encoding in ('rgb8', 'bgr8'):
+            self.veg_rgb = m
+
+    def veg_colour(self, cam, pw):
+        """per-hit colour flags (vegetation_layer.colour_flags) from the latest colour image, or None (no image, other
+        frame, too old). cam = (depth header, Rw, tw, Rbc, tbc) of the depth frame the hits pw (odom) came from."""
+        m, K = self.veg_rgb, self.veg_rgb_K
+        if cam is None or m is None or K is None or K[0] != cam[0].frame_id or m.header.frame_id != cam[0].frame_id:
+            return None
+        if abs((Time.from_msg(m.header.stamp) - Time.from_msg(cam[0].stamp)).nanoseconds * 1e-9) > self.veg_col_dt:
+            return None
+        rgb = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width * 3].reshape(m.height, m.width, 3)
+        if m.encoding == 'bgr8':
+            rgb = rgb[:, :, ::-1]
+        _, Rw, tw, Rbc, tbc = cam
+        pc = ((pw - tw) @ Rw - tbc) @ Rbc          # odom -> base -> optical (same optical frame as the depth image)
+        return self.veg.colour_flags(rgb, K[1], pc)
+
+    def veg_observe(self, origin, pw, d, var, sigma_range, tnow, cam=None):
+        """porosity evidence of one fused frame (pw odom hits, d ranges, var height variances, origin = sensor;
+        cam: depth-frame context for the colour cue)."""
+        if self.veg is None or not len(pw):
+            return
+        t0 = time.perf_counter()
+        self.veg.sync(self.ox, self.oy)
+        col = self.veg_colour(cam, pw)
+        self.stats['veg_colour'] = col is not None
+        self.veg.observe(self.h, origin, pw, d, var, sigma_range, tnow, col)
+        self.stats['veg_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
+
+    def veg_support(self, r0, r1, c0, c1):
+        """-> (height grid the layers are computed on, full-size extra layers or None)."""
+        if self.veg is None:
+            return self.h, None
+        t0 = time.perf_counter()
+        self.veg.sync(self.ox, self.oy)
+        s, ex = self.veg.support(self.h, r0, r1, c0, c1)
+        hs = self.h.copy()
+        hs[r0:r1, c0:c1] = s
+        full = {}
+        for k, a in ex.items():
+            f = np.full_like(self.h, np.nan)
+            f[r0:r1, c0:c1] = a
+            full[k] = f
+        self.stats['veg_support_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
+        return hs, full
+
+    def veg_extend(self, msg, arr, known, ex):
+        """append the vegetation fields to the cells cloud and publish /elevation_map/vegetation."""
+        if ex is None:
+            return
+        cols = np.stack([ex[k][known] for k in VL.VEG_FIELDS], 1).astype(np.float32)
+        a = np.ascontiguousarray(np.concatenate([arr, cols], 1))
+        names = [f.name for f in msg.fields] + list(VL.VEG_FIELDS)
+        msg.fields = [PointField(name=f, offset=4 * i, datatype=PointField.FLOAT32, count=1) for i, f in enumerate(names)]
+        msg.point_step = 4 * len(names)
+        msg.row_step = msg.point_step * msg.width
+        msg.data = a.tobytes()
+        v = cols[:, 2]
+        info = dict(self.veg.summary(), cells_veg=int((v == VL.STATE_VEG).sum()), cells_ok=int((v == VL.STATE_OK).sum()),
+                    cells_block=int((v == VL.STATE_BLOCK).sum()), last_event=self.veg_event)
+        self.stats['veg'] = {k: info[k] for k in ('porous', 'kept_solid', 'cells_ok', 'cells_block')}
+        self.pub_veg.publish(String(data=json.dumps(info)))
+
+    def on_wheel_states(self, m):
+        now = time.monotonic()
+        if self.veg is None or now - self.veg_last_wheel < self.veg_wheel_period:
+            return
+        self.veg_last_wheel = now
+        try:
+            ws = json.loads(m.data)
+            tb = self.tfb.lookup_transform(self.map_frame, self.base_frame, Time()).transform
+        except Exception:  # noqa: BLE001
+            return
+        q = tb.rotation
+        yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+        t = self.get_clock().now().nanoseconds * 1e-9
+        self.veg.sync(self.ox, self.oy)
+        ev = self.veg.on_wheels(t, (tb.translation.x, tb.translation.y, yaw), ws)
+        if ev:
+            self.veg_event = dict(ev, t=round(t, 2), x=round(tb.translation.x, 2), y=round(tb.translation.y, 2))
+            if ev['kind'] == 'impassable':
+                self.get_logger().warning(ev['reason'])
+            else:
+                self.get_logger().info(ev['reason'])
 
     # ------------------------------------------------------------------ layers + output
     def layers(self, h):
@@ -495,7 +631,8 @@ class ElevationMapper(Node):
         r0, r1 = max(rows[0] - pad, 0), min(rows[-1] + pad + 1, self.N)
         c0, c1 = max(cols[0] - pad, 0), min(cols[-1] + pad + 1, self.N)
         full = [np.full_like(self.h, np.nan) for _ in range(6)]
-        for f, a in zip(full, self.layers(self.h[r0:r1, c0:c1])):
+        hs, vex = self.veg_support(r0, r1, c0, c1)   # self.h unless veg_enabled
+        for f, a in zip(full, self.layers(hs[r0:r1, c0:c1])):
             f[r0:r1, c0:c1] = a
         gxm, gym, slope, step, rough, support = full
         self.grad = (gxm, gym, support, step, self.ox, self.oy)
@@ -505,7 +642,7 @@ class ElevationMapper(Node):
         arr = np.zeros((n, len(FIELDS)), dtype=np.float32)
         arr[:, 0] = self.ox + (ix + 0.5) * self.res
         arr[:, 1] = self.oy + (iy + 0.5) * self.res
-        arr[:, 2] = self.h[known]
+        arr[:, 2] = hs[known]
         arr[:, 3] = self.v[known]
         for c, a in ((4, slope), (5, step), (6, rough), (7, gxm), (8, gym)):
             arr[:, c] = a[known]
@@ -515,6 +652,7 @@ class ElevationMapper(Node):
         msg.fields = [PointField(name=f, offset=4 * i, datatype=PointField.FLOAT32, count=1) for i, f in enumerate(FIELDS)]
         msg.is_bigendian, msg.point_step, msg.row_step, msg.is_dense = False, 4 * len(FIELDS), 4 * len(FIELDS) * n, False
         msg.data = arr.tobytes()
+        self.veg_extend(msg, arr, known, vex)
         self.pub_cells.publish(msg)
         self.stats['layers_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
         self.stats['cells_known'] = int(n)

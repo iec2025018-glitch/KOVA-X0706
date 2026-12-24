@@ -100,7 +100,7 @@ elevation_mapper:
     # extra 3D inputs (24 Dec, rear / side coverage): PointCloud2 topics fused into the same map (setup_clouds). The
     # Unitree L2 (/lidar/points) exists only with lidar:=l2 (sensor_mount:=v1); no publisher = no cost. [''] = off.
     # NOTE the URDF mounts the L2 upright (-6..+90 deg): its lowest ray reaches the ground only ~4.5 m out and a 0.12 m
-    # obstacle only 3.4-4.5 m out, so near-ground coverage needs it mounted inverted / tilted (rear_lidar/REPORT).
+    # obstacle only 3.4-4.5 m out, so near-ground coverage needs it mounted inverted / tilted (test: ~/swerve_metrics/masqiller_tests/rear_lidar).
     cloud_topics: ['/lidar/points']
     cloud_rate: 5.0               # clouds fused per second per topic (the L2 runs at 10 Hz)
     cloud_stride: 1               # point decimation (11.5 k points per L2 cloud: ~2 ms numpy, no need)

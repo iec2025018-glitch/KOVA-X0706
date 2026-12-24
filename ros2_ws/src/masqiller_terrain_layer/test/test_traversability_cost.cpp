@@ -37,3 +37,14 @@ TEST(Cost, UnseenCells) {
   EXPECT_EQ(unseenCost(255, 255, 60.0), 255);   // unknown to every layer: left to allow_unknown
   EXPECT_EQ(unseenCost(255, 0, 400.0), 252);    // capped below inscribed (253): never lethal
 }
+TEST(Cost, Vegetation) {
+  TraversabilityModel m;
+  CellTerrain none{0.0f, 0.0f, 0.0f, NaN};
+  CellTerrain veg{0.0f, 0.0f, 0.0f, NaN, 1.0f}, ok{0.0f, 0.0f, 0.0f, NaN, 2.0f}, block{0.0f, 0.0f, 0.0f, NaN, 3.0f};
+  EXPECT_EQ(m.cost(none, 24.0), 0);                       // no 'veg' field: old behaviour
+  EXPECT_EQ(m.cost(veg, 24.0), 40);
+  EXPECT_EQ(m.cost(ok, 24.0), 20);
+  EXPECT_EQ(m.cost(block, 24.0), 254);                    // impassable for this motor
+  CellTerrain rock{0.0f, 0.09f, 0.0f, NaN, 1.0f};
+  EXPECT_EQ(m.cost(rock, 24.0), 254);                     // a step inside vegetation stays lethal (hidden rock)
+}

@@ -2401,3 +2401,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
   - Slope climb: 55.4% vs 43.3%. The 330 rpm motor gets ~4% on both, because it can only climb ~4°.
   - **Problems fixed:** the slip reward paid more for driving past the goal than for succeeding (capped at the goal line); grip randomisation was silently overridden (now a random low-grip patch per episode); the slope task gave no reward on the run-up (added forward-progress shaping; first run stopped).
   - **Limits:** fastsim has no collisions or sinkage, the policy uses velocity commands only, there is no ROS wrapper yet, and the 555 motor numbers are estimates.
+- **21:30:**
+  - **RL moved to the second laptop** (Windows, 12 cores; SSH; windows shown on its screen through scheduled tasks; status window and live progress graph). Slip recovery stopped: it plateaued at 94% (330 rpm motor 81%, a motor limit). Slope keeps training.
+  - **360° reversing agent done:** it works only with the L2 lidar mounted upside down (tested through a calibration override). Upright, the L2 cannot see low objects within 4 m. New stop/creep guard is on by default, so lidar-less demos creep at 0.08 m/s when reversing.
+  - **Added motor variant ga37_555_12v_200rpm_enc** (placeholder: 12 kg·cm / 5 A stall). It climbs 34° / 23° / 13° at 0.1 / 0.3 / 0.5 m/s, vs 3.2° / 2.6° / 2.1° for the 330 rpm. Not the default yet: the switch waits until the running fix agents finish.
+  - **MuJoCo agent started** on the second laptop: 3D replay of the policy, plus a stuck-wheel RL env.

@@ -7,6 +7,9 @@ from ament_index_python.packages import get_package_share_directory as share
 D = os.path.expanduser('~/swerve_metrics/masqiller_tests/planning/demo')
 SPY = {x for x in os.environ.get('PYSPY', '').split(',') if x}
 SPY_DIR = os.environ.get('PYSPY_DIR', '/tmp')
+# FROZEN=<dir>: run the snapshot copies <dir>/<pkg>/<script>.py (and <dir>/<pkg>/config/*.yaml) instead of the live
+# packages, which other agents are editing while these A/B runs go on
+FROZEN = os.environ.get('FROZEN', '')
 
 
 def generate_launch_description():
@@ -15,11 +18,18 @@ def generate_launch_description():
     def N(pkg, ex, par, rm=()):
         pre = (f'{os.path.expanduser("~/.venvs/rtf/bin/py-spy")} record -r 100 --format raw -o {SPY_DIR}/{ex}.txt --'
                if ex in SPY else None)
+        if FROZEN and os.path.exists(os.path.join(FROZEN, pkg, ex + '.py')):
+            return Node(executable=os.path.join(FROZEN, pkg, ex + '.py'), name=ex, output='screen',
+                        parameters=par + [sim], remappings=list(rm), prefix=pre)
         return Node(package=pkg, executable=ex + '.py', name=ex, output='screen', parameters=par + [sim],
                     remappings=list(rm), prefix=pre)
+
+    def cfgf(pkg, f):
+        fr = os.path.join(FROZEN, pkg, 'config', f)
+        return fr if FROZEN and os.path.exists(fr) else share(pkg) + '/config/' + f
     return LaunchDescription([
-        N('masqiller_navigation', 'elevation_mapper', [share('masqiller_navigation') + '/config/sensors.yaml', {'odom_topic': '/odom_gt'}]),
-        N('masqiller_recovery', 'terrain_proprioception', [share('masqiller_recovery') + '/config/terrain_proprioception.yaml'],
+        N('masqiller_navigation', 'elevation_mapper', [cfgf('masqiller_navigation', 'sensors.yaml'), {'odom_topic': '/odom_gt'}]),
+        N('masqiller_recovery', 'terrain_proprioception', [cfgf('masqiller_recovery', 'terrain_proprioception.yaml')],
           [('/odometry/filtered', '/odom')]),
         N('masqiller_reconfig', 'reconfig_policy', [cfg, {'mode': 'anticipatory', 'height_topic': '/reconfig/ride_height',
                                                           'motor_variant': os.environ.get('MOTOR', 'jgb37_520_12v_330rpm')}]),

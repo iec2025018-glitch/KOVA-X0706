@@ -28,6 +28,16 @@ import addon_vegetation as AV  # noqa: E402  (no side effects on import: functio
 
 ROCKS = [('rock_hidden', 6.5, 0.0, (0.16, 0.13, 0.09), 0.12), ('rock_small', 5.0, -0.9, (0.10, 0.08, 0.06), 0.08)]
 PATCH = (2.5, 8.5, -1.6, 1.6)
+# --solids (grassfix2.sdf): more never-drivable things that must stay obstacles (negative tests), all off the lane
+# (|y| >= 0.6; the record drive along y 0 passes them): (name, kind, x, y, size, rgb)
+#   box size (lx, ly, lz) bottom on the ground; cyl_v (radius, length) upright; cyl_y (radius, length) lying along y
+SOLIDS = [
+    ('wall_edge', 'box', 2.55, 1.05, (0.10, 0.80, 0.70), (0.45, 0.45, 0.45)),    # at the meadow edge, above the camera
+    ('slab_facing', 'box', 3.6, -0.95, (0.08, 0.60, 0.45), (0.45, 0.45, 0.45)),  # inside grass, face toward the camera
+    ('post', 'cyl_v', 4.2, 0.65, (0.03, 0.60), (0.40, 0.35, 0.30)),             # thin post in grass
+    ('log', 'cyl_y', 7.2, -0.75, (0.08, 0.70), (0.40, 0.30, 0.20)),             # lying log, top 0.16, in grass
+    ('green_box', 'box', 7.5, 0.85, (0.30, 0.30, 0.25), (0.45, 0.44, 0.25)),     # grass-coloured box (no colour help)
+]
 
 
 def grass_obj(path):
@@ -67,8 +77,33 @@ def zones():
     return dict(res=res, ox=ox, oy=oy, W=W, H=H, dir=str(d))
 
 
+def solids_xml():
+    import json
+    xml, meta = '', []
+    for name, kind, x, y, sz, c in SOLIDS:
+        col = f'{c[0]} {c[1]} {c[2]} 1'
+        if kind == 'box':
+            g = f'<geometry><box><size>{sz[0]} {sz[1]} {sz[2]}</size></box></geometry>'
+            pose, top, hx, hy = f'{x} {y} {sz[2] / 2} 0 0 0', sz[2], sz[0] / 2, sz[1] / 2
+        elif kind == 'cyl_v':
+            g = f'<geometry><cylinder><radius>{sz[0]}</radius><length>{sz[1]}</length></cylinder></geometry>'
+            pose, top, hx, hy = f'{x} {y} {sz[1] / 2} 0 0 0', sz[1], sz[0], sz[0]
+        else:
+            g = f'<geometry><cylinder><radius>{sz[0]}</radius><length>{sz[1]}</length></cylinder></geometry>'
+            pose, top, hx, hy = f'{x} {y} {sz[0]} 1.5708 0 0', 2 * sz[0], sz[0], sz[1] / 2
+        xml += (f'<model name="{name}"><static>true</static><pose>{pose}</pose><link name="l">'
+                f'<collision name="c">{g}</collision><visual name="v">{g}<material><ambient>{col}</ambient>'
+                f'<diffuse>{col}</diffuse></material></visual></link></model>\n')
+        meta.append(dict(name=name, kind='box', x=x, y=y, hx=hx, hy=hy, top=top))
+    for name, x, y, r, top in ROCKS:
+        meta.append(dict(name=name, kind='ell', x=x, y=y, hx=r[0], hy=r[1], top=top))
+    (HERE / 'solids.json').write_text(json.dumps(meta, indent=1))
+    return xml
+
+
 def main():
-    out = HERE / 'grassfix.sdf'
+    two = '--solids' in sys.argv
+    out = HERE / ('grassfix2.sdf' if two else 'grassfix.sdf')
     n, hm, h90 = grass_obj(HERE / 'models/grassfix_grass/meshes/grass.obj')
     z = zones()
     mat = AV.material_xml('ground')
@@ -114,7 +149,7 @@ def main():
         <material><ambient>0.50 0.46 0.40 1</ambient><diffuse>0.50 0.46 0.40 1</diffuse></material></visual></link></model>
     <model name="grass_visual_only"><static>true</static><link name="l">
       <visual name="grass"><cast_shadows>false</cast_shadows><geometry><mesh><uri>file://{HERE}/models/grassfix_grass/meshes/grass.obj</uri></mesh></geometry>{mat}</visual></link></model>
-{rocks}  </world>
+{rocks}{solids_xml() if two else ''}  </world>
 </sdf>
 '''
     out.write_text(sdf)

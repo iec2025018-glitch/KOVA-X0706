@@ -118,7 +118,8 @@ def main():
     pmap = procs()
     s0, r0 = stats(); c0 = snap(pmap); m0 = machine(); w0 = time.time(); load0 = open('/proc/loadavg').read().split()[0]
     t_mid = w0
-    while time.time() - w0 < win:
+    until = os.environ.get('UNTIL_FILE')        # validation runs: the window ends when val_wait.sh creates it
+    while time.time() - w0 < win and not (until and os.path.exists(until)):
         time.sleep(5)
         new = {p: n for p, n in procs().items() if p not in pmap}
         if new:

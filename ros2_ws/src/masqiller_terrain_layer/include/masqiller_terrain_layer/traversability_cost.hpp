@@ -38,6 +38,12 @@ struct CostParams
   double rough_cost{120.0};
   // highest non-lethal cost written (below INSCRIBED_INFLATED_OBSTACLE = 253)
   double max_cost{200.0};
+  // vegetation (optional 'veg' field of the cell cloud, elevation_mapper veg_enabled; grass fix 24 Dec): the map's
+  // z / step / slope are the support surface under the vegetation, 'veg' says 1 vegetation (seen), 2 confirmed by the
+  // wheels, 3 impassable for this motor (the wheels stalled at the torque limit in it)
+  double veg_cost{40.0};            // cost of vegetation cells (slower, more drag: prefer open ground if equal)
+  double veg_confirmed_cost{20.0};  // ... after the wheels drove it at low load
+  bool veg_block_lethal{true};      // veg 3 -> LETHAL
 };
 
 struct CellTerrain
@@ -46,6 +52,7 @@ struct CellTerrain
   float step_m;      // NaN = unknown
   float rough_m;     // NaN = unknown
   float uphill_deg;  // grade along the travel direction, + = rising (NaN = unknown / not used)
+  float veg{0.0f};   // 0 none / no field, 1 vegetation, 2 confirmed by the wheels, 3 impassable for this motor
 };
 
 class TraversabilityModel

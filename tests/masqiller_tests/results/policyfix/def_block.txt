@@ -1,0 +1,19 @@
+    # policyfix (24 Dec): map noise, wall halo, requirement memory, IMU grade anchor (+ P['climb_curve'], set by
+    # the node: [[v m/s, climb deg], ...] from climb_limit_from_motor; absent = the old fixed climb_max_deg rule)
+    noise_k=1.0,                      # step / protrude / rough discounted by noise_k x the cell's map sigma (variance
+                                      # layer: ~1.5 cm at 2-3 m) so depth / attitude noise far ahead is no step
+    wall_margin_step=0.10,            # m: floor cells this close (across) to an obstacle cell (wall, log) are left out
+    wall_margin_rough=0.225,          # of step / protrude (mixed depth pixels) and of rough (the mapper's rough is a
+                                      # 5 x 5 std about a 5 x 5 mean: a wall shows up to 4 cells = 0.2 m away; walls read
+                                      # as rough ground -> lift 40 mm in every passage)
+    confirm_n=3,                      # observations of a terrain requirement (same kind, same odom spot) before it acts
+    mem_hold_s=1.0,                   # s a confirmed requirement is kept after its last observation (no flip-flop)
+    mem_match=0.15,                   # m: observations closer than this (odom) are the same requirement
+    mem_n=5,                          # last observations per requirement; values = their median, flags = majority
+    grade_trust_u=0.45,               # m: map grade up to here (footprint front + 0.2: out of the camera view, stitched
+                                      # from older frames) replaced by the IMU grade under the robot; <= 0: off
+    v_level=0.14,                     # m/s: corner_leveler leans only at or below its drive_level_speed (0.15): side
+                                      # slope / roll / lean_settle caps never exceed this (<= 0: v_side_lean as before)
+    lean_settle_m=0.03,               # m corner-lift spread above which the lean is still in (lean_settle cap; leveling
+                                      # on uneven ground stays below it)
+    grade_reach=2.5,                  # m: map grade used up to here (robot-scale median of 3 bins); <= 0: old per bin

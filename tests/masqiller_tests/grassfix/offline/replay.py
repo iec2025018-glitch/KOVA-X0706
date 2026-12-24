@@ -10,7 +10,7 @@ import elevation_mapper as EM                      # noqa: E402
 import vegetation_layer as VL                      # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument('frames'); ap.add_argument('--veg', type=int, default=1); ap.add_argument('--noise', type=float, default=0.0)
+ap.add_argument('frames'); ap.add_argument('--colour', type=int, default=1); ap.add_argument('--veg', type=int, default=1); ap.add_argument('--noise', type=float, default=0.0)
 ap.add_argument('--upto', type=int, default=10**9); ap.add_argument('--out', default='')
 ap.add_argument('--set', nargs='*', default=[])
 a = ap.parse_args()
@@ -29,7 +29,9 @@ for kv in a.set:
 veg = VL.VegetationLayer(S.N, S.res, params) if a.veg else None
 files = sorted(glob.glob(a.frames + '/f*.npz'))[:a.upto]
 rng = np.random.default_rng(0)
+fc = 320 / np.tan(1.2043 / 2); KC = [fc, 0, 320, 0, fc, 240, 0, 0, 1]   # d435i_color 69 deg
 tv = []
+ts_ = []
 for f in files:
     D = np.load(f)
     depth, K = D['depth'], D['K']
@@ -40,7 +42,7 @@ for f in files:
     rays = np.stack([(uu - cx) / fx, (vv - cy) / fy, np.ones_like(uu, float)], -1).reshape(-1, 3)
     d = depth[np.ix_(vs, us)].reshape(-1).astype(np.float64)
     if a.noise > 0:
-        d = d + rng.normal(0, 1, d.shape) * (0.003 + a.noise * d * d)
+        d = np.where(np.isfinite(d), d + rng.normal(0, 1, d.shape) * (0.003 + a.noise * np.nan_to_num(d) ** 2), d)
     ok = np.isfinite(d) & (d > 0.25) & (d < 4.0)
     d = d[ok]; pc = rays[ok] * d[:, None]
     tb = D['T_bc']; Rbc = EM.quat_to_R(tb[3], tb[4], tb[5], tb[6]); tbc = tb[:3]
@@ -49,7 +51,7 @@ for f in files:
     q = D['quat']; Rw = quat_R(*q); x, y, z, yaw = D['pose']
     tw = np.array([x, y, z])
     pw = pb[keep] @ Rw.T + tw; d = d[keep]
-    zrel = pw[:, 2] - tw[2]; band = (zrel > -1.0) & (zrel < 0.6); pw, d = pw[band], d[band]
+    zrel = pw[:, 2] - tw[2]; band = (zrel > -1.0) & (zrel < 0.6); pw, d = pw[band], d[band]; pcs = pc[keep][band]
     EM.ElevationMapper.roll_to(S, x, y)
     var = (S.sigma0 + S.depth_k * d * d) ** 2 + (S.att_sigma * d) ** 2
     t = float(D['stamp'])
@@ -57,8 +59,11 @@ for f in files:
     if veg is not None:
         t0 = time.perf_counter()
         veg.sync(S.ox, S.oy)
-        veg.observe(S.h, Rw @ tbc + tw, pw, d, var, S.sigma0 + S.depth_k * d * d, t)
+        col = veg.colour_flags(D['color'], KC, pcs) if (a.colour and 'color' in D) else None
+        veg.observe(S.h, Rw @ tbc + tw, pw, d, var, S.sigma0 + S.depth_k * d * d, t, col)
         tv.append(time.perf_counter() - t0)
+        if len(tv) % 2 == 0:                      # publish cadence (4 Hz publish vs ~6 Hz fusion in the node)
+            t1 = time.perf_counter(); veg.support(S.h); ts_.append(time.perf_counter() - t1)
 # final layers (as publish())
 known = np.isfinite(S.h)
 hs, extra = S.h, None
@@ -75,5 +80,5 @@ if extra:
     out['zlo'], out['zfree'], out['nlow'], out['npass'] = veg.zlo, veg.zfree, veg.nlow, veg.npass
 if a.out:
     np.savez_compressed(a.out, **out)
-print(f'{len(files)} frames, veg observe {1e3 * np.mean(tv) if tv else 0:.1f} ms/frame (max {1e3 * max(tv) if tv else 0:.1f}), support {1e3 * tsup:.1f} ms,'
+print(f'support periodic {1e3*np.mean(ts_) if ts_ else 0:.1f} ms (p90 {1e3*np.percentile(ts_,90) if ts_ else 0:.1f})'); print(f'{len(files)} frames, veg observe {1e3 * np.mean(tv) if tv else 0:.1f} ms/frame (max {1e3 * max(tv) if tv else 0:.1f}), support {1e3 * tsup:.1f} ms,'
       f' stats {veg.stats if veg else None}')

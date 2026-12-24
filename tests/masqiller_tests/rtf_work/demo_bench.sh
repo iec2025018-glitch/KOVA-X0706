@@ -3,7 +3,7 @@
 # RTF / CPU measurement. ROS_DOMAIN_ID 45, GZ_PARTITION rtfwork; cleanup only of processes with that environment.
 # Env (all optional; defaults = the demo as start_demo.sh runs it):
 #   SDF=<world>          another world file (e.g. a 2 ms copy)        SPAWN_EXTRA="arg:=v ..." extra spawn args
-#   STACK=<launch.py>    another stack launch (default: the demo's)   WINDOWS=1 panel+explain (Qt offscreen) | 0 none
+#   STACK=<launch.py>|none  another stack launch (default: the demo's); none = robot only, idle   WINDOWS=1 panel+explain (Qt offscreen) | 0 none
 #   CLOCK=bridge|<hz>    /clock via ros_gz_bridge (default) or masqiller_sim_perf clock_throttle at <hz> sim
 #   FAST=0|1             1: Python nodes on the EventsExecutor (masqiller_sim_perf fastpy)
 #   MERGED=0|1           1: the light per-robot Python nodes in one process (rtf_work/merged)
@@ -30,6 +30,7 @@ XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof sensor_
 case $WORLD in
   reconf) SDF=${SDF:-$D/reconf_demo.sdf}; POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0";;
   yosemite_reconf) SDF=${SDF:-$D/yosemite_reconf.sdf}; POSE="x:=35.0 y:=-29.0 z:=4.92 yaw:=4.2324";;
+  custom) SDF=${SDF:?SDF needed}; POSE=${POSE:?POSE needed};;        # physics checks: any world, POSE="x:=.. y:=.. z:=.. yaw:=.."
   *) echo "world?"; exit 2;;
 esac
 WN=$(grep -o '<world name="[^"]*' $SDF | head -1 | cut -d'"' -f2)
@@ -52,9 +53,11 @@ bg spawn ros2 launch ${SPAWN_LAUNCH:-swerve_sim_env spawn_masqiller.launch.py} w
   sensors:=true cascade:=stages odom_tf:=false stability_guard:=true $ML $XA ${SPAWN_EXTRA:-}
 for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge 6 ] && break; sleep 2; done
 say "robot up: $(grep -c 'Configured and activated' $L/spawn.log)/6 controllers"
-bg stack ros2 launch ${STACK:-$D/reconf_demo.launch.py}
-bg laps python3 $W/demo/demo_reconf.py --ros-args -p use_sim_time:=true
-if [ "${WINDOWS:-1}" = 1 ]; then
+if [ "${STACK:-}" != none ]; then
+  bg stack ros2 launch ${STACK:-$D/reconf_demo.launch.py}
+  bg laps python3 $W/demo/demo_reconf.py --ros-args -p use_sim_time:=true
+fi
+if [ "${WINDOWS:-1}" = 1 ] && [ "${STACK:-}" != none ]; then
   QT_QPA_PLATFORM=offscreen bg panel python3 $W/demo/demo_panel.py --ros-args -p use_sim_time:=true
   REC_FPS=10 EXPLAIN_KIND=feature QT_QPA_PLATFORM=offscreen bg explain python3 $W/demo/explain_window.py --ros-args -p use_sim_time:=true
 fi

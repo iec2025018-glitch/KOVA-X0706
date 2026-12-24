@@ -5,6 +5,12 @@ import sys, json
 import numpy as np
 GRASS = (2.5, 8.5, -1.6, 1.6)
 ROCKS = {'rock_hidden': (6.5, 0.0, 0.16, 0.13, 0.12), 'rock_small': (5.0, -0.9, 0.10, 0.08, 0.08)}
+BOXES = {}                                  # --solids solids.json (grassfix2): boxes / cylinders (axis-aligned extents)
+if '--solids' in sys.argv:
+    i = sys.argv.index('--solids'); path = sys.argv[i + 1]; del sys.argv[i:i + 2]
+    for o in json.load(open(path)):
+        if o['kind'] == 'box':
+            BOXES[o['name']] = (o['x'], o['y'], o['hx'], o['hy'], o['top'])
 
 
 def score(x, y, z, step, slope, veg=None, xmax=None, corridor=None):
@@ -12,6 +18,8 @@ def score(x, y, z, step, slope, veg=None, xmax=None, corridor=None):
     inrock = np.zeros_like(x, bool)
     for rx, ry, a, b, _ in ROCKS.values():
         inrock |= ((x - rx) / (a + 0.10)) ** 2 + ((y - ry) / (b + 0.10)) ** 2 <= 1
+    for bx, by, a, b, _ in BOXES.values():
+        inrock |= (np.abs(x - bx) <= a + 0.10) & (np.abs(y - by) <= b + 0.10)
     g = (x >= GRASS[0]) & (x <= GRASS[1]) & (y >= GRASS[2]) & (y <= GRASS[3]) & ~inrock
     if xmax is not None:
         g &= x <= xmax
@@ -29,6 +37,13 @@ def score(x, y, z, step, slope, veg=None, xmax=None, corridor=None):
         m = ((x - rx) / a) ** 2 + ((y - ry) / b) ** 2 <= 1.0
         mm = ((x - rx) / (a + 0.05)) ** 2 + ((y - ry) / (b + 0.05)) ** 2 <= 1.0
         r[n] = dict(cells=int(m.sum()), lethal=int((leth & mm).sum()), max_step=round(float(np.nanmax(step[mm])), 3) if mm.any() else None,
+                    max_z=round(float(np.nanmax(z[m])), 3) if m.any() else None, true_top=top)
+    for n, (bx, by, a, b, top) in BOXES.items():
+        m = (np.abs(x - bx) <= a + 0.025) & (np.abs(y - by) <= b + 0.025)
+        mm = (np.abs(x - bx) <= a + 0.05) & (np.abs(y - by) <= b + 0.05)
+        hi = m & (z >= 0.5 * min(top, 0.3))
+        r[n] = dict(cells=int(m.sum()), lethal=int((leth & mm).sum()), high=int(hi.sum()),
+                    max_step=round(float(np.nanmax(step[mm])), 3) if mm.any() else None,
                     max_z=round(float(np.nanmax(z[m])), 3) if m.any() else None, true_top=top)
     return r
 

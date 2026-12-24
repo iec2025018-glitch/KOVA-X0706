@@ -23,6 +23,7 @@ from gz.msgs.stringmsg_pb2 import StringMsg
 from gz.transport import Node as GzNode, SubscribeOptions
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, Image, PointCloud2
@@ -44,7 +45,8 @@ def cloud_arr(m):
 
 class Drive(Node):
     def __init__(s):
-        super().__init__('grassfix_drive')
+        super().__init__('grassfix_drive', parameter_overrides=[Parameter('use_sim_time', Parameter.Type.BOOL, True)])
+        s.flags_seen = {}; s.veg = {}; s.veg_events = []
         os.makedirs(OUT + '/frames', exist_ok=True)
         s.lock = threading.Lock(); s.p = None; s.tp = None; s.t_sent = None; s.prev = None; s.tw = (0.0, 0.0, 0.0)
         s.st = {}; s.ws = None; s.branch = None; s.wheels = ''; s.depth = None; s.color = None; s.K = None
@@ -54,6 +56,7 @@ class Drive(Node):
         s.tfb = tf2_ros.Buffer(); s.tfl = tf2_ros.TransformListener(s.tfb, s)
         s.create_subscription(String, '/reconfig/status', lambda m: setattr(s, 'st', json.loads(m.data)), 5)
         s.create_subscription(String, '/bt/status', s.on_bt, 10)
+        s.create_subscription(String, '/elevation_map/vegetation', s.on_veg, 5)
         s.create_subscription(String, '/terrain/wheel_states', lambda m: setattr(s, 'ws', m.data), 5)
         s.create_subscription(Twist, '/bt/cmd_vel', s.on_cmd, 10)
         s.create_subscription(PointCloud2, '/elevation_map/cells', lambda m: setattr(s, 'cells', m), 2)
@@ -86,6 +89,12 @@ class Drive(Node):
         if b != s.branch:
             s.event('branch', dict(branch=b, x=s.p and round(s.p[0], 3)))
         s.branch = b
+
+    def on_veg(s, m):
+        s.veg = json.loads(m.data)
+        e = s.veg.get('last_event')
+        if e and (not s.veg_events or s.veg_events[-1] != e):
+            s.veg_events.append(e); s.event('veg_event', e)
 
     def on_cmd(s, m):
         if MODE == 'bt' and not s.done:
@@ -164,7 +173,8 @@ class Drive(Node):
         s.pc.publish(Twist())
         x = s.p[0] if s.p else None
         summ = dict(why=why, t=round(s.now() - (s.t0 or 0), 1), x_final=x and round(x, 3), x_max=round(s.maxx, 3),
-                    min_clear_to_rock=round(s.minclear, 3), flags=s.st.get('flags'), reasons=s.st.get('reasons'),
+                    min_clear_to_rock=round(s.minclear, 3), flags=s.st.get('flags'), flags_first_x=s.flags_seen, veg_events=s.veg_events,
+                    veg_final={k: s.veg.get(k) for k in ('porous', 'kept_solid', 'cells_ok', 'cells_block', 'crr_tab', 'crr_n', 'prop')}, reasons=s.st.get('reasons'),
                     branch=s.branch, frames=s.n_frame)
         json.dump(summ, open(OUT + '/summary.json', 'w'), indent=1)
         s.event('finish', summ)
@@ -213,9 +223,11 @@ class Drive(Node):
         ws = json.loads(s.ws) if s.ws else {}
         loads = [w.get('load') for w in ws.get('wheels', [])]
         st = s.st
+        for f_ in st.get('flags', []):
+            s.flags_seen.setdefault(f_, round(x, 2))
         s.w.writerow([round(t - s.t0, 2), round(x, 3), round(y, 3), round(math.degrees(yaw), 1), round(z, 3), round(s.tw[0], 3),
                       round(s.cmd_v, 3), st.get('speed_limit'), s.branch, '|'.join(st.get('flags', [])),
-                      '|'.join(st.get('reasons', [])), json.dumps(st.get('vegetation')) if st.get('vegetation') else '',
+                      '|'.join(st.get('reasons', [])), json.dumps(st.get('veg')) if st.get('veg') else '',
                       '|'.join('' if l is None else f'{l:.2f}' for l in loads), s.wheels[:200]])
         s.f.flush()
 

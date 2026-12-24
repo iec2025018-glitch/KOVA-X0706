@@ -26,6 +26,9 @@ Outputs
   /reconfig/status            std_msgs/String JSON: target, flags, reasons, active requirements, features summary
 Parameters: reconfig_core.DEFAULTS (mode anticipatory | reactive | fixed, ...), plus imu_topic, travel_topic,
   rate (Hz), tip_from_urdf (bool), mu_timeout_s.
+  Direction-aware (24 Dec): the terrain is read along the travel direction (BT heading hint, else /cmd_vel), and
+  status.clear = path_clearance() (clear_m to the first never-drivable cell in the swept corridor, seen share)
+  feeds the obstacle stop / blind creep (obstacle_stop, v_blind) and the BT's path_blocked check.
 """
 import json
 import math
@@ -50,6 +53,7 @@ import reconfig_core as rc  # noqa: E402
 LIFTS = ('front_left_lift_joint', 'front_right_lift_joint', 'rear_left_lift_joint', 'rear_right_lift_joint')
 STEERS = ('front_left_steer_joint', 'front_right_steer_joint', 'rear_left_steer_joint', 'rear_right_steer_joint')
 FIELDS = ('x', 'y', 'z', 'variance', 'slope_deg', 'step_m', 'rough_m', 'grad_x', 'grad_y')
+FIELDS += ('veg', 'veg_h', 'crr')   # optional (elevation_mapper veg_enabled): vegetation, see rc.vegetation_ahead
 
 
 def cloud_to_cells(m):
@@ -159,6 +163,8 @@ class ReconfigPolicy(Node):
                                                  self.P['climb_torque_margin'], self.P['climb_v_batt'], consts=consts)
             self.P['climb_max_deg'] = th
             self.climb_info = info
+            self.P['veg_thrust'], self.P['veg_mass'] = rc.thrust_table(   # vegetation drag check (grass fix)
+                self.motor_cfg, self.motor_variant, mass, consts=consts, v_batt=self.P['climb_v_batt'])
             self.get_logger().info(f'climb limit derived from {self.motor_cfg_path}: {th:.2f} deg at '
                                    f"{info['v']} m/s ({json.dumps(info)})")
         except Exception as e:  # noqa: BLE001
@@ -296,7 +302,8 @@ class ReconfigPolicy(Node):
         w_m, h_m = self.measured()
         if w_m is None or h_m is None:
             return
-        bins, summary = None, {}
+        bins, summary, clear = None, {}, None
+        veg = None
         pose = self.pose()
         fresh = self.cells is not None and (now - self.t_cells).nanoseconds * 1e-9 < self.map_timeout
         if self.P['mode'] != 'fixed' and fresh and pose is not None:
@@ -306,20 +313,26 @@ class ReconfigPolicy(Node):
                 heading = pose[2] + self.heading_body
             else:
                 heading = pose[2]
+            # travel direction in the body frame (0 forward, pi reversing, +-pi/2 sideways): the wheel bands, the
+            # stop distance and the swept-corridor check (path_clearance) follow it instead of the body +x
+            self.P['travel_body'] = math.atan2(math.sin(heading - pose[2]), math.cos(heading - pose[2]))
             P = dict(self.P)
             P['width_now'] = w_m
             bins, _ = rc.features(self.cells, pose, heading, P)
             summary = self.summarize(bins)
+            clear = rc.path_clearance(self.cells, pose, heading, P, w_m)
+            veg = rc.vegetation_ahead(self.cells, pose, heading, P, w_m)
         mu = self.mu if (self.t_mu is not None and (now - self.t_mu).nanoseconds * 1e-9 < self.mu_timeout) else None
         states = (self.ws or {}).get('states') or []
         st = dict(w=w_m, h=h_m, v=self.v, margin=self.margin, worst_edge=self.worst_edge(),
                   roll_deg=math.degrees(self.rp[0]) if self.rp else None,
                   pitch_deg=math.degrees(self.rp[1]) if self.rp else None, mu=mu,
                   slip_count=sum(1 for s in states if s == 'SLIPPING'),
-                  stuck=any(s in ('STUCK', 'HANGING', 'BLOCKED') for s in states), cmd=self.cmd,
+                  stuck=any(s in ('STUCK', 'HANGING', 'BLOCKED') for s in states), cmd=self.cmd, clear=clear,
                   w_hint=self.w_hint if (self.t_hint is not None and (now - self.t_hint).nanoseconds * 1e-9 < 1.0) else None)
         if self.target is not None:
             st['w_target'], st['h_target'] = self.target
+        st['veg'] = veg
         out = self.pol.decide(bins, st)
         flags = set(out['flags'])
         if not fresh and self.P['mode'] != 'fixed':
@@ -351,7 +364,9 @@ class ReconfigPolicy(Node):
                       measured=[round(w_m, 4), round(h_m, 4)], speed_limit=out['speed_limit'], ready=ready,
                       t_remaining=out['t_remaining'], flags=sorted(flags), reasons=out['reasons'], caps=out['caps'],
                       margin=None if self.margin is None else round(self.margin, 1), mu=mu, features=summary,
-                      active=out['active'][:6], climb_max_deg=round(float(self.P['climb_max_deg']), 2))
+                      active=out['active'][:6], climb_max_deg=round(float(self.P['climb_max_deg']), 2),
+                      clear=clear, heading=None if clear is None else round(heading, 3))
+        status['veg'] = veg
         self.pub_s.publish(String(data=json.dumps(status)))
 
     @staticmethod

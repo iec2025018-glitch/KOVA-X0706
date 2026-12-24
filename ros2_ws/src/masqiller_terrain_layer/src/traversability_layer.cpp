@@ -92,6 +92,9 @@ void TraversabilityLayer::onInitialize()
   p.rough_full = param<double>("rough_full_m", p.rough_full);
   p.rough_cost = param<double>("rough_cost", p.rough_cost);
   p.max_cost = param<double>("max_cost", p.max_cost);
+  p.veg_cost = param<double>("veg_cost", p.veg_cost);
+  p.veg_confirmed_cost = param<double>("veg_confirmed_cost", p.veg_confirmed_cost);
+  p.veg_block_lethal = param<bool>("veg_block_lethal", p.veg_block_lethal);
   model_.setParams(p);
 
   rolling_window_ = layered_costmap_->isRolling();
@@ -204,15 +207,20 @@ void TraversabilityLayer::updateBounds(
     const double limit = model_.slopeLimit(width, lift);
     sensor_msgs::PointCloud2ConstIterator<float> ix(*msg, "x"), iy(*msg, "y"), isl(*msg, "slope_deg"),
     ist(*msg, "step_m"), iro(*msg, "rough_m"), igx(*msg, "grad_x"), igy(*msg, "grad_y");
+    const bool has_veg = hasField(*msg, "veg");   // optional vegetation state (elevation_mapper veg_enabled)
+    sensor_msgs::PointCloud2ConstIterator<float> iveg(*msg, has_veg ? "veg" : "x");
     double bx0 = 1e30, by0 = 1e30, bx1 = -1e30, by1 = -1e30;
     size_t lethal = 0, n = 0;
-    for (; ix != ix.end(); ++ix, ++iy, ++isl, ++ist, ++iro, ++igx, ++igy) {
+    for (; ix != ix.end(); ++ix, ++iy, ++isl, ++ist, ++iro, ++igx, ++igy, ++iveg) {
       const tf2::Vector3 p = T * tf2::Vector3(*ix, *iy, 0.0);
       unsigned int mx, my;
       if (!worldToMap(p.x(), p.y(), mx, my)) {
         continue;
       }
       CellTerrain c{*isl, *ist, *iro, std::numeric_limits<float>::quiet_NaN()};
+      if (has_veg && std::isfinite(*iveg)) {
+        c.veg = *iveg;
+      }
       const double dx = p.x() - robot_x, dy = p.y() - robot_y, dist = std::hypot(dx, dy);
       if (dist > uphill_min_dist_ && std::isfinite(*igx) && std::isfinite(*igy)) {
         const double gx = cy * *igx - sy * *igy, gy = sy * *igx + cy * *igy;   // gradient in the global frame

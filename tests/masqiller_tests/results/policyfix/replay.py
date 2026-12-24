@@ -18,7 +18,7 @@ MOTOR = os.environ.get('MOTOR', 'jgb37_520_12v_330rpm')
 if hasattr(rc, 'climb_curve_from_motor') and cfg.get('climb_max_deg', -1) <= 0:
     mcfg = yaml.safe_load(open(os.path.expanduser('~/ros2_ws/src/swerve_sim_env/config/masqiller_models/motor_model.yaml')))
     pol.P['climb_curve'] = rc.climb_curve_from_motor(mcfg, MOTOR, 14.96, pol.P['climb_torque_margin'], pol.P['climb_v_batt'],
-                                                     v_max=max(0.3, pol.P['v_nominal']))
+                                                     v_max=max(0.3, pol.P['v_nominal'] + 0.02))
     pol.P['climb_max_deg'] = rc.climb_limit_from_motor(mcfg, MOTOR, 14.96, pol.P['v_climb'], pol.P['climb_torque_margin'])[0]
 pol.tip = rc.TipTable(tip_model.TipModel(urdf).table(widths, lifts), widths, lifts)
 frames = []
@@ -40,6 +40,7 @@ for fr in frames:
     w_m = 0.5 * (wl + wr); h_m = min(js[k] for k in LIFTS if k in js)
     pose = fr['pose']; cmd = fr['cmd'] or {}
     heading = cmd.get('heading') if cmd.get('heading') is not None else pose[2]
+    pol.P['travel_body'] = math.atan2(math.sin(heading - pose[2]), math.cos(heading - pose[2]))
     bins = None
     if fr['cells'] is not None and 'no_map' not in s.get('flags', []):
         PP = dict(pol.P); PP['width_now'] = w_m
@@ -51,6 +52,7 @@ for fr in frames:
               slip_count=0, stuck=False, cmd=cmd, w_hint=None, pose=pose, heading=heading, t=s['t'])
     hx = pol.P['half_wheelbase']; hy = pol.P['half_track_home'] + w_m
     st['lift_pitch_deg'] = math.degrees(math.atan((js[LIFTS[0]] + js[LIFTS[1]] - js[LIFTS[2]] - js[LIFTS[3]]) / 2 / (2 * hx)))
+    st['lift_spread'] = max(js[k] for k in LIFTS) - min(js[k] for k in LIFTS)
     st['lift_roll_deg'] = math.degrees(math.atan((js[LIFTS[0]] + js[LIFTS[2]] - js[LIFTS[1]] - js[LIFTS[3]]) / 2 / (2 * hy)))
     if target is not None:
         st['w_target'], st['h_target'] = target

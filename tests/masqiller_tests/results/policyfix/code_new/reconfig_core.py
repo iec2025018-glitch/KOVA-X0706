@@ -16,11 +16,16 @@
                   ride height low so the corner leveler has travel to lean (level) the body
      gap          narrow so the overall width clears the gap by gap_clearance per side
      step / rocks raise for belly / bumper clearance (66 mm at lift 0); slow down; flag steps above climb_max
-     ditch        raise (belly clearance at the rim while one wheel is down), slow down; flag ditches >= wheelbase
-     grade        lower (fore/aft tip and leveler pitch travel); flag grades above the drive motors' climb limit
+     ditch        raise (belly clearance at the rim while one wheel is down), slow down; flag ditches >= hole_max
+                  (0.20 m: a single wheel drops in; conservative against the 0.281 m wheelbase)
+     grade        lower (fore/aft tip and leveler pitch travel); speed capped where the drive motors still climb it
+                  (speed-dependent motor line, climb_curve); flag climb_limited ahead if not even v_creep climbs it
      default      lower and home width (lowest CoG, fastest)
      live margin  below margin_low: lower and widen toward the worst edge; below margin_crit: flag for the BT
      slip         slow; with a side slope flag grip-limited
+   Noise / stability (policyfix, 24 Dec): step / protrude / rough discounted by the map sigma; floor cells next to
+   walls / logs left out of step / protrude / rough (wall halo); requirements confirmed over confirm_n ticks and held
+   mem_hold_s at their odom spot (requirement memory); map grade under the robot checked against the IMU.
    Anticipation (E3): requirements ahead are applied when the robot is within lookahead of them (anticipatory:
    2.5 m, reactive: footprint + 0.2 m, i.e. what the ToFs / wheels feel), and a speed governor slows (or stops)
    the robot so the configuration is reached before the feature arrives.
@@ -170,9 +175,13 @@ DEFAULTS = dict(
     mem_hold_s=1.0,                   # s a confirmed requirement is kept after its last observation (no flip-flop)
     mem_match=0.15,                   # m: observations closer than this (odom) are the same requirement
     mem_n=5,                          # last observations per requirement; values = their median, flags = majority
-    grade_trust_u=1.2,                # m: nearer map grade is anchored to the IMU grade under the robot
+    grade_trust_u=0.45,               # m: map grade up to here (footprint front + 0.2: out of the camera view, stitched
+                                      # from older frames) replaced by the IMU grade under the robot; <= 0: off
+    v_level=0.14,                     # m/s: corner_leveler leans only at or below its drive_level_speed (0.15): side
+                                      # slope / roll / lean_settle caps never exceed this (<= 0: v_side_lean as before)
+    lean_settle_m=0.03,               # m corner-lift spread above which the lean is still in (lean_settle cap; leveling
+                                      # on uneven ground stays below it)
     grade_reach=2.5,                  # m: map grade used up to here (robot-scale median of 3 bins); <= 0: old per bin
-    grade_bias_deadband=1.0,          # deg: map-vs-IMU grade disagreement under the robot ignored below this
 )
 
 
@@ -310,6 +319,9 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
         gref = d.get('ground', g0 if g0 is not None else prev_ground)
         if gref is not None:
             obst = mg & (z - (gref + v * tilt) > P['obstacle_h'])
+            # policyfix: passage walls only beside the wheel tracks: a rock between the wheels (|v| < belly + wheel
+            # band) is no wall (course rocks 85-90 mm + map noise read as a 50 mm 'gap' -> gap_too_narrow)
+            obst &= np.abs(v) > P['belly_half_width'] + P['wheel_band']
             left = v[obst & (v > 0)]
             right = v[obst & (v < 0)]
         else:
@@ -423,6 +435,11 @@ class Policy:
             self.P.update(params)
         self.tip = tip or TipTable()
 
+    def v_lean(self):
+        """speed cap while leaning on a side slope: v_side_lean, but never above v_level (the corner leveler holds its
+        lean above its drive_level_speed, 0.15 m/s: a faster cap freezes the lean half-way)."""
+        return min(self.P['v_side_lean'], self.P['v_level']) if self.P['v_level'] > 0 else self.P['v_side_lean']
+
     def climb_speed(self, grade):
         """fastest speed (m/s) at which the drive motors climb `grade` deg (P['climb_curve'], speed-dependent A5 motor
         line); None if not even at v_creep."""
@@ -431,40 +448,32 @@ class Policy:
         if grade > float(np.interp(self.P['v_creep'], vs, th)):
             return None
         if grade <= th[-1]:
-            return vs[-1]
+            return float('inf')                 # climbs it at any speed of the curve (no cap)
         return float(np.interp(grade, th[::-1], vs[::-1]))
 
     def anchor_grade(self, bins, st):
-        """IMU anchor of the map grade near the robot (policyfix). The mapper stitches the cells under / just ahead
-        of the robot from frames of different times; its base z (integrated along the mapped grade) drifts, and the
-        lifts move the camera, so those cells read up to 5 deg too steep (Yosemite bank: map 5-7 deg, IMU 1-2 deg).
-        The robot's own attitude is the truth under it: the disagreement beyond grade_bias_deadband is removed from
-        bins ahead, fading out to 0 at grade_trust_u (farther bins: few recent frames, self-consistent); the bins under
-        the wheels take the IMU grade (body pitch minus the lift pitch the corner leveler adds)."""
+        """IMU anchor of the map grade under the robot (policyfix). The cells under / just ahead of the robot are no
+        longer in the camera view; they were stitched from frames of different times, and the mapper's base z
+        (integrated along the mapped grade, camera height not following the lifts) drifts between those frames, so
+        they read up to 5-8 deg too steep (Yosemite bank: map 5-7 deg, IMU / ground truth 1-2.6 deg; flat course after
+        lowering: 7.7 deg). The IMU grade along the travel direction (body pitch / roll minus the lift pitch / roll the
+        corner leveler adds) is the second estimate there, but it fails on a twist (20 deg twist-out: body pitch 4.5 deg
+        on a path that is level at the centre). Bins with u <= grade_trust_u take the LESS steep of the two: a grade
+        both see is real; one seen by only one of them is that sensor's error."""
         P = self.P
         self.grade_bias = None
-        if not bins or st.get('pitch_deg') is None or P.get('grade_trust_u', 0) <= P['half_length']:
+        if not bins or st.get('pitch_deg') is None or P.get('grade_trust_u', 0) <= 0:
             return bins
         tb = P.get('travel_body', 0.0)
         nose = -st['pitch_deg'] - st.get('lift_pitch_deg', 0.0)          # ground nose-up under the robot
         left = (st.get('roll_deg') or 0.0) - st.get('lift_roll_deg', 0.0)   # ground left-up
         g_imu = math.cos(tb) * nose + math.sin(tb) * left
         under = [b['grade_deg'] for b in bins if abs(b['u']) <= P['half_length'] and math.isfinite(b.get('grade_deg', float('nan')))]
-        if not under:
-            return bins
-        bias = float(np.median(under)) - g_imu
-        self.grade_bias = round(bias, 2)
-        be = math.copysign(abs(bias) - P['grade_bias_deadband'], bias) if abs(bias) > P['grade_bias_deadband'] else 0.0
-        out = []
-        for b in bins:
-            if not math.isfinite(b.get('grade_deg', float('nan'))):
-                pass
-            elif b['u'] <= P['half_length']:          # under the wheels: what the robot itself measures
-                b = dict(b, grade_deg=g_imu)
-            elif b['u'] < P['grade_trust_u'] and be != 0.0:
-                b = dict(b, grade_deg=b['grade_deg'] - be * (P['grade_trust_u'] - b['u']) / (P['grade_trust_u'] - P['half_length']))
-            out.append(b)
-        return out
+        if under:
+            self.grade_bias = round(float(np.median(under)) - g_imu, 2)   # diagnostics (status)
+        pick = lambda gm: min((gm, g_imu), key=abs)                          # noqa: E731
+        return [dict(b, grade_deg=pick(b['grade_deg'])) if b['u'] <= P['grade_trust_u']
+                and math.isfinite(b.get('grade_deg', float('nan'))) else b for b in bins]
 
     def remember(self, R, st, update):
         """requirement memory (policyfix): terrain requirements are stamped into an odom grid (bin-sized cells, one per
@@ -533,7 +542,7 @@ class Policy:
                 side = d.get('side_deg', float('nan'))
                 if math.isfinite(side) and abs(side) >= P['side_on_deg']:
                     phi = abs(side)
-                    r = dict(u=u, kind='side_slope', val=round(side, 1), v_cap=P['v_side_lean'] if P['lean'] else None)
+                    r = dict(u=u, kind='side_slope', val=round(side, 1), v_cap=self.v_lean() if P['lean'] else None)
                     w = self.tip.width_for_side(phi, h_plan, P['tip_reserve_deg'])
                     slide = math.degrees(math.atan(mu))
                     wx = self.tip.width_crossover(mu, h_plan)
@@ -642,10 +651,29 @@ class Policy:
         R = self.remember(self.requirements(bins, mu, h), st, True)
         # proprioceptive (both modes): the measured roll is a side slope under the robot
         roll = st.get('roll_deg')
-        if roll is not None and abs(roll) >= P['side_on_deg'] + 2.0:
-            w_need = self.tip.width_for_side(abs(roll), h, P['tip_reserve_deg'])
-            R.append(dict(u=0.0, kind='roll', val=round(roll, 1), w_min=W_MAX if w_need is None else w_need,
-                          v_cap=P['v_side_lean'] if P['lean'] else None))
+        if roll is not None:
+            # policyfix: the GROUND roll (body roll minus the lean the corner leveler adds with the lifts; a lean
+            # frozen after a slope read as a 7.7 deg side slope on flat ground -> width / speed flip every tick),
+            # on at side_on + 2 deg, off below side_on + 1 deg, width from the peak over mem_hold_s
+            roll = roll - st.get('lift_roll_deg', 0.0)
+            t = st.get('t')
+            if t is not None:
+                hist = [(a, b) for a, b in getattr(self, 'roll_hist', []) if t - P['mem_hold_s'] <= a <= t] + [(t, abs(roll))]
+                self.roll_hist = hist
+                on = getattr(self, 'roll_on', False)
+                self.roll_on = abs(roll) >= P['side_on_deg'] + (1.0 if on else 2.0)
+                peak = max(b for a, b in hist)
+            else:
+                self.roll_on, peak = abs(roll) >= P['side_on_deg'] + 2.0, abs(roll)
+            if self.roll_on:
+                w_need = self.tip.width_for_side(peak, h, P['tip_reserve_deg'])
+                R.append(dict(u=0.0, kind='roll', val=round(roll, 1), w_min=W_MAX if w_need is None else w_need,
+                              v_cap=self.v_lean() if P['lean'] else None))
+        # policyfix: after a slope the corner lifts still hold the lean; the leveler only moves them at or below its
+        # drive_level_speed, so stay at v_level until the lean has come back (else it stays frozen at speed)
+        if P['lean'] and P['v_level'] > 0 and st.get('lift_spread', 0.0) > P['lean_settle_m'] and \
+                not any(r['kind'] in ('side_slope', 'roll') for r in R):
+            R.append(dict(u=0.0, kind='lean_settle', val=round(st['lift_spread'], 3), v_cap=P['v_level'], no_wait=True))
         # corner_leveler width hint (load-balancing profile: narrowest track that covers the ground roll with
         # leaning). The leveler never writes the width itself under this stack: its hint is one more requirement.
         if st.get('w_hint') is not None:
@@ -683,15 +711,25 @@ class Policy:
         for r in sorted(R, key=lambda r: r['u']):
             wlo, whi = max(Wlo, r.get('w_min', W_MIN)), min(Whi, r.get('w_max', W_MAX))
             hlo, hhi = max(Hlo, r.get('h_min', H_MIN)), min(Hhi, r.get('h_max', H_MAX))
-            if wlo > whi + 1e-9:
-                flags.add('width_conflict'); r['pending'] = True
+            w_ok, h_ok = wlo <= whi + 1e-9, hlo <= hhi + 1e-9
+            if not w_ok:
+                flags.add('width_conflict')
+            if not h_ok:
+                flags.add('height_conflict')
+            if not (w_ok or h_ok):
+                r['pending'] = True
                 continue
-            if hlo > hhi + 1e-9:
-                flags.add('height_conflict'); r['pending'] = True
-                continue
-            Wlo, Whi, Hlo, Hhi = wlo, whi, hlo, hhi
+            if not (w_ok and h_ok):
+                # policyfix: only the conflicting axis waits; the other still applies (a step just before a 20 deg
+                # slope dropped the slope's whole requirement -> the width target fell to home while on the slope)
+                r = {k: x for k, x in r.items() if k not in (('w_min', 'w_max') if not w_ok else ('h_min', 'h_max'))}
+                r['pending'] = 'width' if not w_ok else 'height'
+            if w_ok:
+                Wlo, Whi = wlo, whi
+            if h_ok:
+                Hlo, Hhi = hlo, hhi
             active.append(r)
-            if r.get('flag'):
+            if r.get('flag') and w_ok and h_ok:
                 flags.add(r['flag'])
         w = min(max(P['default_width'], Wlo), Whi)
         h = min(max(P['default_height'], Hlo), Hhi)

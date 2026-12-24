@@ -65,7 +65,7 @@ def test_core_sequence_succeeds():
     core = plant(se.EscapeCore(0, (1.0, 0.0), 0.16), js_of([0.04] * 4), [0.42, 0.0], 0.0)
     names = [p for _, p in core.stats['phases']]
     assert core.ok, core.reason
-    assert names[:5] == ['STOP', 'LEAN', 'TRIPOD', 'CHECK', 'PULL'] and names[-1] == 'DONE'
+    assert names[:6] == ['STOP', 'ORIENT', 'LEAN', 'TRIPOD', 'CHECK', 'PULL'] and names[-1] == 'DONE'
     assert core.stats['exit_used'] == 'retrace_outward'
 
 

@@ -15,7 +15,7 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
 from tf2_ros import TransformBroadcaster
 # odom = lane frame: origin and heading of the course in the world
-FLAWS = os.environ.get('DEMO_WORLD') == 'flaws'
+FLAWS = os.environ.get('DEMO_WORLD') == 'flaws' and not os.environ.get('PF_PLAIN')
 WN, LANE, ENDS, ZONES = {'flaws': ('flaws_demo', (0.0, 0.0, 0.0), (13.0, 0.0), (
     (1.6, 3.4, 'FLAW: body lifts in the passage (walls read as rough ground), width target jumps (5 cm map)'),
     (4.8, 6.6, 'FLAW: visual-only grass seen as a wall by the depth camera: stops for nothing'),

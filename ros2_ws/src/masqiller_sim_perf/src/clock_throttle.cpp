@@ -20,7 +20,10 @@
 class ClockThrottle : public rclcpp::Node {
 public:
   ClockThrottle() : Node("clock_throttle") {
-    rate_ = declare_parameter("rate", 200.0);
+    rcl_interfaces::msg::ParameterDescriptor any;
+    any.dynamic_typing = true;                           // rate:=200 (int) and rate:=200.0 both accepted
+    const auto r = declare_parameter("rate", rclcpp::ParameterValue(200.0), any);
+    rate_ = r.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER ? double(r.get<int64_t>()) : r.get<double>();
     const auto topic = declare_parameter<std::string>("topic", "/clock");
     pub_ = create_publisher<rosgraph_msgs::msg::Clock>("/clock", rclcpp::QoS(10));
     if (!gz_.Subscribe(topic, &ClockThrottle::OnClock, this))

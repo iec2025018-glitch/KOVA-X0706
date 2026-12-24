@@ -15,8 +15,8 @@ export FASTDDS_DEFAULT_PROFILES_FILE=$SH/config/dds/fastdds_large_data.xml
 export MOTOR=$MV GRASSFIX_MAPPER_YAML=${MAPPER_YAML:-} GRASSFIX_POLICY_YAML=${POLICY_YAML:-}
 bg() { n=$1; shift; setsid nice -n 10 "$@" > $L/$n.log 2>&1 < /dev/null & echo $! >> $L/pids; }
 say() { echo "$(date +%T) $*" | tee -a $L/run.log; }
-say "tag $TAG motor $MV mode $MODE args $* mapper ${MAPPER_YAML:-default} policy ${POLICY_YAML:-default}"
-__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $T/grassfix.sdf
+say "world ${WORLD:-grassfix} tag $TAG motor $MV mode $MODE args $* mapper ${MAPPER_YAML:-default} policy ${POLICY_YAML:-default}"
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $T/${WORLD:-grassfix}.sdf
 bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock
 for i in $(seq 100); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/grassfix/create$" && break; sleep 3; done
 say "world up"

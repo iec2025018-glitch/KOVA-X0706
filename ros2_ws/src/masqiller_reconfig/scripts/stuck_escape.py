@@ -8,12 +8,16 @@ W tan(acos(1 - h/r)) = 3.9 W at h = 30 mm, r = 40 mm, i.e. ~150 N for one corner
 (RQ2 pilot: 0/19 rolling escapes with the motor model.) The lift lead screws (400 N, 12 mm/s) are the strong
 actuators, so the escape lets the LIFTS do all vertical work and the wheels only roll on flat ground:
 
+  0 ORIENT  all four modules steer to the exit vector at a creep speed while every wheel still carries its share
+            of the load (steering in place later, with half the robot on one wheel, stalls the NEMA17 steering: sim
+            24 Dec, P60 v1). The driver then holds the angles while the twist is zero.
   1 LEAN    stuck corner extends (pushes its wheel onto the trap floor), the diagonally opposite corner and the two
             adjacent corners retract: the body tips away from the trap about the adjacent diagonal and its centre of
             mass moves over the triangle of the three good wheels.
   2 TRIPOD  the adjacent corners extend to the top, the stuck corner retracts fully (the opposite corner stays low).
-            Because the body already rests on the opposite wheel, gravity keeps it there (the 3-wheel stance is
-            stable with the CoM on that side) and the stuck wheel comes out of the trap in the air.
+            The opposite corner stays at 60 mm, just short of level: in the sim the body balances on the adjacent
+            diagonal (the 30 mm tread widths give a few degrees of roll stiffness) and the opposite wheel is a
+            backstop a few degrees away, so the body cannot fall toward the trap side without first being caught.
             (The RQ2 S2b/S3 posture - stuck corner 0, all others 80 mm - is the same leg twist but starts from the body
             tilted INTO the trap: the rocking body then stays on the stuck wheel. Order matters, not just the end pose.)
   3 CHECK   proprioceptive clearance: h_rel = height of the stuck wheel bottom above the plane through the three
@@ -126,7 +130,8 @@ class StuckDetector:
 DEFAULTS = dict(
     lift_nom=0.04,
     lean=dict(stuck=0.08, adj=0.0, diag=0.0),       # m targets per role
-    tripod=dict(stuck=0.0, adj=0.08, diag=0.0),
+    tripod=dict(stuck=0.0, adj=0.08, diag=0.06),
+    v_orient=0.01, orient_tol=0.12, orient_timeout=3.0,
     lift_tol=0.005, lift_timeout=9.0,
     clear_min=0.015, clear_hold=0.5,
     v_pull=0.06, exit_outward_deg=30.0, k_yaw=1.0,
@@ -224,7 +229,17 @@ class EscapeCore:
         elif ph == 'STOP':
             lifts = None                                    # keep whatever the corners have
             if dt_ph > 0.8:
-                self.goto(t, 'LEAN')
+                self.goto(t, 'ORIENT')
+        elif ph == 'ORIENT':
+            lifts = None
+            name, e = self.exits[0]
+            twist = (P['v_orient'] * e[0], P['v_orient'] * e[1], 0.0)
+            a = math.atan2(e[1], e[0])
+            a = a - math.pi if a > math.pi / 2 else a + math.pi if a < -math.pi / 2 else a
+            err = max(abs(js.get(f'{c}_steer_joint', 0.0) - a) for c in CORNERS)
+            if err < P['orient_tol'] or dt_ph > P['orient_timeout']:
+                self.goto(t, 'LEAN', f'(steer error {err:.2f} rad)')
+                twist = (0.0, 0.0, 0.0)
         elif ph == 'LEAN':
             lifts = self.roles('lean')
             if self.at(js, lifts) or dt_ph > P['lift_timeout']:
@@ -311,8 +326,8 @@ class EscapeCore:
                 if self.exit_i + 1 < len(self.exits):
                     self.exit_i += 1
                     self.log(f'stall on exit {pl["name"]} (gain {gain:.3f} m): next exit {self.exits[self.exit_i][0]}')
-                    self.start_pull(t, xy, yaw, 'stall')
                     self.d_req = self.req_distance(self.exits[self.exit_i][0])
+                    self.start_pull(t, xy, yaw, 'stall')
                 else:
                     self.finish(t, False, 'stalled on every exit direction')
                 return (0.0, 0.0, 0.0)

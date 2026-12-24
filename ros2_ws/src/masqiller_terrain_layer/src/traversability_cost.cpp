@@ -45,6 +45,12 @@ unsigned char TraversabilityModel::cost(const CellTerrain & c, double slope_limi
 {
   constexpr unsigned char kLethal = 254;
   double cost = 0.0;
+  if (p_.veg_block_lethal && c.veg >= 2.5f) {
+    return kLethal;
+  }
+  if (c.veg >= 0.5f) {
+    cost = c.veg >= 1.5f ? p_.veg_confirmed_cost : p_.veg_cost;
+  }
   if (std::isfinite(c.step_m)) {
     if (c.step_m >= p_.step_lethal) {
       return kLethal;

@@ -162,6 +162,12 @@ class ReconfigPolicy(Node):
                                                  self.P['climb_torque_margin'], self.P['climb_v_batt'], consts=consts)
             self.P['climb_max_deg'] = th
             self.climb_info = info
+            # policyfix: the speed-dependent climb limit (the governor caps the speed where the motors still climb
+            # the grade; climb_limited only where not even v_creep does)
+            self.P['climb_curve'] = rc.climb_curve_from_motor(
+                self.motor_cfg, self.motor_variant, mass, self.P['climb_torque_margin'], self.P['climb_v_batt'],
+                consts=consts, v_max=max(0.3, float(self.P['v_nominal']) + 0.02))
+            info['curve'] = {f'{v:.2f}': d for v, d in self.P['climb_curve'][::5]}
             self.get_logger().info(f'climb limit derived from {self.motor_cfg_path}: {th:.2f} deg at '
                                    f"{info['v']} m/s ({json.dumps(info)})")
         except Exception as e:  # noqa: BLE001
@@ -301,6 +307,7 @@ class ReconfigPolicy(Node):
             return
         bins, summary, clear = None, {}, None
         pose = self.pose()
+        heading = None
         fresh = self.cells is not None and (now - self.t_cells).nanoseconds * 1e-9 < self.map_timeout
         if self.P['mode'] != 'fixed' and fresh and pose is not None:
             if self.heading_hint is not None and self.cmd.get('heading') is not None:
@@ -325,6 +332,15 @@ class ReconfigPolicy(Node):
                   slip_count=sum(1 for s in states if s == 'SLIPPING'),
                   stuck=any(s in ('STUCK', 'HANGING', 'BLOCKED') for s in states), cmd=self.cmd, clear=clear,
                   w_hint=self.w_hint if (self.t_hint is not None and (now - self.t_hint).nanoseconds * 1e-9 < 1.0) else None)
+        # policyfix: requirement memory (odom pose, travel heading, time) and the lift lean / pitch the IMU grade and
+        # the ground roll are corrected by
+        st.update(pose=pose if bins is not None else None, heading=heading, t=now.nanoseconds * 1e-9)
+        ls = [self.js.get(k) for k in LIFTS]
+        if all(x is not None for x in ls):
+            hx, hy = self.P['half_wheelbase'], self.P['half_track_home'] + w_m
+            st['lift_pitch_deg'] = math.degrees(math.atan((ls[0] + ls[1] - ls[2] - ls[3]) / 2 / (2 * hx)))
+            st['lift_roll_deg'] = math.degrees(math.atan((ls[0] + ls[2] - ls[1] - ls[3]) / 2 / (2 * hy)))
+            st['lift_spread'] = max(ls) - min(ls)
         if self.target is not None:
             st['w_target'], st['h_target'] = self.target
         out = self.pol.decide(bins, st)
@@ -359,6 +375,7 @@ class ReconfigPolicy(Node):
                       t_remaining=out['t_remaining'], flags=sorted(flags), reasons=out['reasons'], caps=out['caps'],
                       margin=None if self.margin is None else round(self.margin, 1), mu=mu, features=summary,
                       active=out['active'][:6], climb_max_deg=round(float(self.P['climb_max_deg']), 2),
+                      grade_bias=getattr(self.pol, 'grade_bias', None),
                       clear=clear, heading=None if clear is None else round(heading, 3))
         self.pub_s.publish(String(data=json.dumps(status)))
 

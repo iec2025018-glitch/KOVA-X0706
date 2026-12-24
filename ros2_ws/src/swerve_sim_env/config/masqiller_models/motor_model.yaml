@@ -192,6 +192,11 @@ variants:
   jgb37_520_12v_200rpm_eta06: {v_nom: 12.0, ratio: 30.0, no_load_rpm: 200, no_load_current_a: 0.08, stall_torque_kgcm: 1.8, stall_current_a: 1.2, efficiency_override: 0.6, uncalibrated: datasheet, source: "200 rpm with a physical gear efficiency 0.6 -> stall ~0.39 N m (what-if)"}
   jgb37_520_12v_107rpm: {v_nom: 12.0, ratio: 56.0, no_load_rpm: 107, no_load_current_a: 0.06, stall_torque_kgcm: 3.0, stall_current_a: 1.2, rated_torque_kgcm: 0.84, rated_current_a: 0.15, uncalibrated: datasheet, source: "SE (OI agrees)"}
   jgb37_520_12v_107rpm_enc: {v_nom: 12.0, ratio: 56.0, no_load_rpm: 107, no_load_current_a: 0.10, stall_torque_kgcm: 4.8, stall_current_a: 1.2, rated_torque_kgcm: 1.2, rated_current_a: 0.20, uncalibrated: datasheet, source: "RE (Hall-encoder version, 3.6 W)"}
+  # 555-size 37 mm gearmotor (GB37/GA37-555 12 V 200 rpm + Hall encoder), user-requested upgrade candidate 24 Dec 2026.
+  # uncalibrated: placeholder from listings that disagree (Kitsguru GA37-555 220 rpm: 3 kg.cm at 180 rpm loaded -> ~16 kg.cm
+  # linear stall; Robu GM37-555PM sheet 8 kg.cm rated max; Pololu 37D 200 rpm (better motor) 21 kg.cm / 5.5 A). Chosen:
+  # stall 12 kg.cm / 5.0 A, I0 0.25 A -> derived gear efficiency ~0.45. BENCH-TEST before trusting (fit_motor.py).
+  ga37_555_12v_200rpm_enc: {v_nom: 12.0, ratio: 40.0, no_load_rpm: 200, no_load_current_a: 0.25, stall_torque_kgcm: 12.0, stall_current_a: 5.0, rated_torque_kgcm: 3.0, uncalibrated: placeholder, source: "Kitsguru GA37-555 / Robu GM37-555PM / Pololu 37D bracket; see comment"}
   jgb37_520_12v_66rpm:  {v_nom: 12.0, ratio: 90.0, no_load_rpm: 66, no_load_current_a: 0.08, stall_torque_kgcm: 5.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
   jgb37_520_12v_45rpm:  {v_nom: 12.0, ratio: 131.0, no_load_rpm: 45, no_load_current_a: 0.08, stall_torque_kgcm: 7.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
   jgb37_520_12v_35rpm:  {v_nom: 12.0, ratio: 168.0, no_load_rpm: 35, no_load_current_a: 0.08, stall_torque_kgcm: 10.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}

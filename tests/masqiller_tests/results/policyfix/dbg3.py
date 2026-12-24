@@ -17,7 +17,9 @@ for xq in xs:
     hx = P['half_wheelbase']
     st = dict(pitch_deg=math.degrees(fr['rp'][1]), roll_deg=math.degrees(fr['rp'][0]),
               lift_pitch_deg=math.degrees(math.atan((js[LIFTS[0]] + js[LIFTS[1]] - js[LIFTS[2]] - js[LIFTS[3]]) / 2 / (2 * hx))))
+    pol.P['travel_body'] = math.atan2(math.sin(hd - fr['pose'][2]), math.cos(hd - fr['pose'][2]))
     b2 = pol.anchor_grade(bins, st)
+    print('tb', round(math.degrees(pol.P['travel_body']), 1), 'roll', round(st['roll_deg'], 1))
     print(f"x {fr['pose'][0]:.2f} pitch {st['pitch_deg']:+.2f} liftpitch {st['lift_pitch_deg']:+.2f} bias {pol.grade_bias}")
     print('  raw ', ' '.join(f"{b.get('grade_deg', float('nan')):4.1f}" for b in bins))
     print('  corr', ' '.join(f"{b.get('grade_deg', float('nan')):4.1f}" for b in b2))
