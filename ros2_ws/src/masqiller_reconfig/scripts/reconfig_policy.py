@@ -389,8 +389,11 @@ class ReconfigPolicy(Node):
                 w = w0
                 flags.add('width_hold_swing')
             # stationary width gate (no width-target limit cycle while parked / blocked)
+            # a narrowing a passage asks for is never held (R6: the gate's reversal hold kept 476 mm while the gap
+            # requirement came back with the wheels already against the wall)
+            narrow_gap = w < w0 and any(k in out['reasons'] for k in ('gap', 'gap_memory'))
             w, held = rc.width_gate(self.wgate, w, w0, now.nanoseconds * 1e-9, pose, self.v, self.P,
-                                    critical='margin_critical' in flags)
+                                    critical='margin_critical' in flags or narrow_gap)
             if held:
                 flags.add(held)
         self.target = (w, h)

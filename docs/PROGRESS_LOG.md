@@ -2541,3 +2541,13 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Laptop 2 Windows: the climb ladder died at 02:24 (WSL-interop child of the ssh session). Relaunched via WMI Win32_Process.Create at 02:33 and it runs detached: GM37 160 rpm 29.4-29.8 deg, 250 rpm 22.2 deg at 0.1 m/s.
 - Main laptop: L2_liftcomp_g2 running; Y2b v6 done (leg 1 PASS). GPU RL upd1530 0.927 (stuck 1.00, ditch 0.855). MuJoCo CPU eval upd600 0.42 (best; scripted 0.47): stuck 0.25, slope 0.50, side 0.50, steps 0.88.
 - Stuck-wheel matrix gm37_main: 36 rows.
+- 02:44 Laptop 2: rtf_yfast5 y1_full OOM-killed again at 7000M (oom_kill 1): Yosemite + full stack does not fit beside the matrix job in WSL's 10.4 GB budget. Stopped the Yosemite batch; the job continues with the p_1ms/p_2ms physics checks. The Yosemite RTF A/B moves to the main laptop after the test lead's queue. Dropped the pf_yos_rev runner (Yosemite, would OOM; reverse leg already covered by Y4 ALL PASS).
+- 02:44 MuJoCo climb ladder DONE (Windows, 3 min): GM37-555 250 rpm 22-28 deg, 160 rpm 24-30 deg, JGB 107 rpm 7-14 deg, JGB 330 rpm 3-4 deg. Model prediction close for JGB, optimistic for GM37 at low speed (pack-voltage model 34-64 deg). Summary in C:\Users\asus\masq_rl\fastsim\rl\paper_climb\. Pothole cells (18 jobs) started 02:47 on Windows. Escape/rolling baselines are valid; the ppo_* columns use the older Windows copies of the policies (interim, rerun after 04:45).
+
+## 02:45 25 Dec — status
+- L2_liftcomp_g2 (low-battery side-slope case with lift comp): ALL PASS (the g2 slope block is fixed).
+- h demo starts h2_reconf and h3_yos_turn ran (report pending from the test lead).
+- ROOT CAUSE #2, the lap-start phantom step (L1, L2, R4-R7): cloud_zalign aligns each L2 cloud to the map it overlaps (mostly its own earlier writes) -> cloud_dz walked to -0.12, while the camera writes at base z -> a permanent 0.115 m false step. Fix cloud_zalign_max 0.04 (test_cloud_zalign 3 PASS), auto-install after R7; then R8_zanchor + a Y2b run.
+- R7_passage_lean: gap_memory works (width <= 248 mm through passage 2 in reverse), but stuck at the lap-2 start from the phantom.
+- GPU RL upd1710: 0.925 (stuck 0.985, ditch 0.865). MuJoCo CPU eval upd660: 0.50 > scripted 0.47 (first time above baseline): side 0.75, steps 0.88, slope 0.50, stuck 0.25, ditch 0.12.
+- Laptop 2: stuck-wheel matrix 44 rows, physics check p_1ms running, pothole paper test on Windows.

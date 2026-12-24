@@ -214,6 +214,9 @@ DEFAULTS = dict(
     lift_mem_res=0.20,                # m cell; while the travel direction is blind (reversing without a rear map, no
     lift_mem_keep_s=900.0,            # map) the stored lift along the corridor applies and the lift is never lowered;
     lift_mem_reach=1.5,               # m beyond the footprint edge. A wheel STUCK with the body low stores H_MAX there
+    gap_mem=True,                     # passage memory (gap_memory, 25 Dec R6): the confirmed gap w_max on an odom grid;
+    gap_mem_res=0.10,                 # m cell; it applies while any of it lies under the footprint (both travel
+    gap_mem_keep_s=900.0,             # directions), so the width stays narrow until the TRAILING end left the passage
     width_dwell_s=3.0,                # stationary width gate (width_gate): while not driving, the width target changes at
     width_reverse_m=0.10,             # most once per width_dwell_s, and reverses direction only after the robot moved
     v_still=0.02,                     # width_reverse_m (no 250 <-> 500 mm limit cycle when parked; tip-critical exempt)
@@ -928,6 +931,11 @@ class Policy:
         R += veg_requirements(P, st.get('veg'))   # vegetation speed governor / motor limit (grass fix, see below)
         blind = (cl.get('seen') is not None and cl['seen'] < P['blind_min_seen']) or not bins
         R += self.lift_memory(R, st, blind)
+        R += self.gap_memory(R, st)
+        if not bins and st.get('w_target') is not None:
+            # no map at all (stale cells): never widen on no information (R6 reverse leg, x 21.2: no_map -> the target
+            # went home 250 -> 476 mm with the trailing end still between the passage walls -> wedged 182 s)
+            R.append(dict(u=0.0, kind='blind_width', val=round(st['w_target'], 3), w_max=st['w_target'], no_wait=True))
         # intersect, nearest first; a farther requirement that conflicts waits until the nearer one is passed
         Wlo, Whi, Hlo, Hhi = W_MIN, W_MAX, H_MIN, H_MAX
         active = []
@@ -961,6 +969,39 @@ class Policy:
             reasons.append('hold')
         reasons += sorted({r['kind'] for r in active})
         return self._out(w, h, active, st, flags, reasons, R)
+
+    def gap_memory(self, R, st):
+        """odom-grid memory of the passages (25 Dec, R6_live_lean_rep3: reversing out of passage 2 the gap requirement
+        ended with the trailing end still between the walls (the walls beside / behind the body are in the lidar's
+        self-filter zone and the map timed out: no_map), the width went home and the wheels wedged on the wall for
+        182 s). Records each confirmed 'gap' w_max at its odom spot; while a stored spot lies under the footprint
+        (+- along, +- across, at the current travel direction) its w_max is a requirement again, map or not."""
+        P = self.P
+        pose = st.get('pose_odom', st.get('pose'))
+        hd, t = st.get('heading_odom', st.get('heading')), st.get('t')
+        if not P.get('gap_mem') or pose is None or hd is None or t is None:
+            return []
+        mem = self.__dict__.setdefault('gprof', {})
+        c, s, res = math.cos(hd), math.sin(hd), P['gap_mem_res']
+        for r in R:
+            if r['kind'] == 'gap' and r.get('w_max') is not None:
+                k = (int(round((pose[0] + r['u'] * c) / res)), int(round((pose[1] + r['u'] * s) / res)))
+                old = mem.get(k)
+                fresh = old is not None and t - old[1] < 5.0
+                mem[k] = (min(old[0], r['w_max']) if fresh else r['w_max'], t)
+        if len(mem) > 4000:
+            for k in [k for k, e in mem.items() if t - e[1] > P['gap_mem_keep_s']]:
+                del mem[k]
+        along, across = footprint_extent(P, P.get('travel_body', 0.0), st.get('w', 0.0))
+        wmax = None
+        for (i, j), (w, tt) in mem.items():
+            if t - tt > P['gap_mem_keep_s']:
+                continue
+            dx, dy = i * res - pose[0], j * res - pose[1]
+            u, v = dx * c + dy * s, -dx * s + dy * c
+            if abs(u) <= along + res and abs(v) <= across + res:
+                wmax = w if wmax is None else min(wmax, w)
+        return [] if wmax is None else [dict(u=0.0, kind='gap_memory', val=round(wmax, 3), w_max=wmax, no_wait=True)]
 
     def lift_memory(self, R, st, blind):
         """odom-grid memory of the lift the terrain asked for (24 Dec, Yosemite Y3: reversing over the rocks mapped on
