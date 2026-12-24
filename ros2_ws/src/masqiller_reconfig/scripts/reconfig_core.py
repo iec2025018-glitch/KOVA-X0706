@@ -132,6 +132,20 @@ DEFAULTS = dict(
     margin_low=15.0, margin_crit=8.0,
     lean=True,                        # leave lift travel for the corner leveler to lean (level) on slopes
     hysteresis_w=0.008, hysteresis_h=0.004,
+    # direction-aware path check (24 Dec, blind reversing): looked along the actual travel direction (body frame
+    # travel_body, rad: 0 forward, pi reversing, +-pi/2 sideways), footprint extent along / across it from the
+    # rectangle half_length x (half_body_home + width)
+    travel_body=0.0,                  # set per tick by reconfig_policy (direction of /cmd_vel or the BT heading)
+    obstacle_stop=True,               # stop before an obstacle in the swept corridor (False: old behaviour)
+    obstacle_stop_h=0.11,             # m above the ground plane / step: never drivable (belly 66 + lift 80 - 35)
+    obstacle_stop_m=0.20,             # m between the footprint edge and the obstacle where the robot stops
+    obstacle_check_m=1.2,             # m beyond the footprint edge searched
+    obstacle_side_margin=0.0,         # m added either side of the swept corridor (passage clearance: gap logic)
+    obstacle_min_cells=2,
+    obstacle_gain=0.8,                # 1/s: speed cap = gain x (clear - stop) (stops smoothly)
+    blind_check_m=0.6,                # m beyond the footprint edge where the map must have cells
+    blind_min_seen=0.3,               # share of the swept corridor cells that must be known
+    v_blind=0.08,                     # m/s cap while driving into unmapped ground (<= 0: no cap)
 )
 
 
@@ -205,7 +219,11 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
     edges = np.arange(-P['behind'], u_max + 1e-9, b)
     out = []
     hy = P['half_track_home'] + P.get('width_now', 0.0)
-    wheels = np.abs(np.abs(v) - hy) <= P['wheel_band']          # where the wheels roll at the current width
+    # where the wheels roll at the current width, across the actual travel direction (sideways: the tracks are at
+    # +-half_wheelbase; forward / reverse: +-hy, identical to the pre-24-Dec band)
+    tb = P.get('travel_body', 0.0)
+    wv = [-sx * P['half_wheelbase'] * math.sin(tb) + sy * hy * math.cos(tb) for sx in (1, -1) for sy in (1, -1)]
+    wheels = np.min([np.abs(v - w) for w in wv], axis=0) <= P['wheel_band'] if len(v) else np.zeros(0, bool)
     belly = np.abs(v) < P['belly_half_width']                   # the fixed chassis / battery tray
     prev_ground = None
     for e0 in edges:
@@ -300,6 +318,55 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
         else:
             i += 1
     return out, z_ref
+
+
+def footprint_extent(P, travel_body, width=0.0):
+    """(along, across) half extent of the body rectangle for a body-frame travel direction (rad)."""
+    a, b = P['half_length'], P['half_body_home'] + width
+    c, s = abs(math.cos(travel_body)), abs(math.sin(travel_body))
+    return a * c + b * s, a * s + b * c
+
+
+def path_clearance(cells, pose, heading, P, width=0.0):
+    """direction-aware check of the swept corridor along the travel direction (odom heading, rad).
+    -> dict(clear_m: free distance from the footprint edge to the first never-drivable cell (inf if none within
+    obstacle_check_m), seen: known share of the corridor cells in the first blind_check_m, along / across extents).
+    Obstacle cell: step layer >= obstacle_stop_h, or >= obstacle_stop_h above the ground plane under the robot AND
+    steep or isolated (unknown / > edge_grad gradient: a smooth slope never counts)."""
+    tb = math.atan2(math.sin(heading - pose[2]), math.cos(heading - pose[2]))
+    along, across = footprint_extent(P, tb, width)
+    out = dict(clear_m=float('inf'), seen=None, along=round(along, 3), across=round(across, 3), travel_body=round(tb, 3))
+    if cells is None or not len(cells['x']):
+        out['seen'] = 0.0
+        return out
+    dx, dy = cells['x'] - pose[0], cells['y'] - pose[1]
+    c, s = math.cos(heading), math.sin(heading)
+    u, v = dx * c + dy * s, -dx * s + dy * c
+    lat = across + P['obstacle_side_margin']
+    win = (u > along - 0.05) & (u < along + P['obstacle_check_m']) & (np.abs(v) < lat)
+    # ground plane under / around the robot: smooth, step-free cells within 1 m, detrended by the median gradient
+    gx, gy, z = cells['grad_x'], cells['grad_y'], cells['z']
+    near = (dx * dx + dy * dy < 1.0) & np.isfinite(gx) & np.isfinite(gy) & (np.nan_to_num(cells['step_m']) < P['step_on']) \
+        & (np.hypot(np.nan_to_num(gx), np.nan_to_num(gy)) < P['edge_grad'])
+    st = np.nan_to_num(cells['step_m'][win])
+    obst = st >= P['obstacle_stop_h']
+    if near.sum() >= 10:
+        g0, g1 = float(np.median(gx[near])), float(np.median(gy[near]))
+        z0 = float(np.median(z[near] - g0 * dx[near] - g1 * dy[near]))
+        above = z[win] - (z0 + g0 * dx[win] + g1 * dy[win])
+        gw = np.hypot(gx[win], gy[win])
+        steep = ~np.isfinite(gw) | (gw > P['edge_grad'])
+        obst |= (above >= P['obstacle_stop_h']) & steep
+        out['ground_z'] = round(z0, 3)
+    if obst.sum() >= P['obstacle_min_cells']:
+        uo = np.sort(u[win][obst])
+        out['clear_m'] = round(float(max(0.0, uo[P['obstacle_min_cells'] - 1] - along)), 3)
+    # known share of the corridor right ahead (cells on a res grid inside the window)
+    r = P['map_res']
+    nb = (win & (u < along + P['blind_check_m'])).sum()
+    full = max(1.0, (P['blind_check_m'] / r) * (2 * lat / r))
+    out['seen'] = round(float(min(1.0, nb / full)), 3)
+    return out
 
 
 # ------------------------------------------------------------------ policy
@@ -431,6 +498,18 @@ class Policy:
                 flags.add('grip_limited')
         if st.get('mu') is not None and st['mu'] < P['low_mu']:
             R.append(dict(u=0.5, kind='low_mu', val=round(st['mu'], 2), v_cap=P['v_low_mu'], no_wait=True))
+        # direction-aware path check (path_clearance along the travel direction): stop before a never-drivable
+        # obstacle, creep into unmapped ground (reversing / sideways without a sensor that direction)
+        cl = st.get('clear') or {}
+        if P['obstacle_stop'] and math.isfinite(cl.get('clear_m', float('inf'))):
+            vo = max(0.0, cl['clear_m'] - P['obstacle_stop_m']) * P['obstacle_gain']
+            vo = 0.0 if vo < P['v_creep'] else vo
+            r = dict(u=0.0, kind='obstacle', val=cl['clear_m'], v_cap=vo, no_wait=True)
+            if vo == 0.0:
+                r['flag'] = 'path_blocked'
+            R.append(r)
+        if P['v_blind'] > 0 and cl.get('seen') is not None and cl['seen'] < P['blind_min_seen']:
+            R.append(dict(u=0.0, kind='blind', val=cl['seen'], v_cap=P['v_blind'], no_wait=True, flag='blind_ahead'))
         # intersect, nearest first; a farther requirement that conflicts waits until the nearer one is passed
         Wlo, Whi, Hlo, Hhi = W_MIN, W_MAX, H_MIN, H_MAX
         active = []
@@ -476,7 +555,7 @@ class Policy:
             needs_h = ('h_min' in r and r['h_min'] > st.get('h', 0.0) + P['hysteresis_h']) or \
                       ('h_max' in r and r['h_max'] < st.get('h', 0.0) - P['hysteresis_h'])
             if (needs_w or needs_h) and not r.get('no_wait'):
-                d = r['u'] - P['half_length'] - P['stop_buffer']
+                d = r['u'] - footprint_extent(P, P.get('travel_body', 0.0), st.get('w', 0.0))[0] - P['stop_buffer']
                 tr = (t_rem + P['settle_s'])
                 va = d / tr if d > 0 else 0.0
                 if va < P['v_creep']:

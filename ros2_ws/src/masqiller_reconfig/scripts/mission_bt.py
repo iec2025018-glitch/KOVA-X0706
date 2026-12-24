@@ -12,6 +12,8 @@ pre-empts lower):
   4 recovery        a wheel STUCK / HANGING (terrain_proprioception), two BLOCKED, or no progress while driven
                     -> Sequence(memory): Stop -> Classify -> Extract (Fallback over the RQ2 strategies that apply:
                        reverse, push_pull, unload_reverse, traction_vector) -> Resume (cautious: raised, slow)
+                    stuck_escape:=true (default false) puts EscapeStuckWheel first in that Fallback for one-corner
+                    classes (stuck_escape.py: lean -> tripod -> lift the stuck wheel out -> 3-wheel pull -> place)
   5 wheel_fault     new entry on /fault/failed_wheels (fault_detector.py) -> EnterThreeWheel: stop, freeze width,
                     speed cap (driver fault_mode aware does the 3-wheel allocation; warned if it is not)
   6 goal_reached    -> Idle (SUCCESS)
@@ -21,6 +23,9 @@ pre-empts lower):
          step_ahead  -> WaitForConfig('raise_for_step')    then cross (FollowPath at the step speed cap)
          side_slope  -> WaitForConfig('widen_and_lean')    then cross at <= 0.14 m/s so corner_leveler keeps leaning
          gap_ahead   -> WaitForConfig('narrow_for_gap')
+         path_blocked -> BlockedStop: the policy's swept-corridor check (along the ACTUAL travel direction: reversing
+                        and sideways too) sees a never-drivable obstacle obstacle_stop_m ahead: stop, no attempt;
+                        mission failed 'path_blocked' after blocked_wait_s (obstacle_guard:=false: old behaviour)
          impassable  -> Impassable: stop, re-check, then one cautious attempt (stuck detection is the backstop)
          clear       -> SUCCESS
       Navigate      backend 'follow' (pure pursuit on waypoints in odom; used in the sim evaluation) or 'nav2'
@@ -188,6 +193,11 @@ class Extract(Leaf):
             return bt.FAILURE
         back = n.last_dir + math.pi                    # odom-frame direction out of the trap
         V = n.v_extract
+        if self.s in ('reverse', 'push_pull', 'unload_reverse') and n.blocked_toward(back):
+            n.event('extract_blocked', dict(strategy=self.s, clear=(n.rstatus or {}).get('clear')))
+            n.override(None)
+            n.stop()
+            return bt.FAILURE                          # never back out into an obstacle the map shows
         tr = self.bb.get('stuck_corners', [0])
         lifts = None
         if self.s == 'reverse':
@@ -219,6 +229,53 @@ class Extract(Leaf):
                 return bt.SUCCESS
         else:
             self.clear_since = None
+        return bt.RUNNING
+
+    def on_stop(self, s):
+        self.n.override(None)
+        if s is None:
+            self.n.stop()
+
+
+class EscapeStuckWheel(Leaf):
+    """coordinated one-wheel escape (stuck_escape.EscapeCore); only with the parameter stuck_escape (default false).
+    Applies to one-corner classes; the corner is the classifier's, else the lowest corner from IMU attitude + legs.
+    SUCCESS when the core placed the wheel back on the plane of the other three, FAILURE (-> the RQ2 strategies)
+    otherwise. Lifts through /reconfig/corner_override (lift_arbiter), motion through /cmd_vel like Extract."""
+    def on_start(self):
+        import stuck_escape as se
+        n, bb = self.n, self.bb
+        tr = bb.get('stuck_corners') or []
+        self.core = None
+        if bb.get('stuck_class') not in n.escape_classes:
+            return
+        c, depth = se.low_corner(n.js, *n.rp)
+        if len(tr) == 1:
+            c = tr[0]
+        elif len(tr) > 1 or depth < n.escape_depth_min:
+            return
+        a = n.last_dir - n.yaw()
+        self.core = se.EscapeCore(c, (math.cos(a), math.sin(a)), None, n.escape_params,
+                                  log=lambda s: n.event('escape', s))
+        n.event('escape_start', dict(corner=CORNERS[c], depth=round(depth, 3)))
+
+    def update(self):
+        n = self.n
+        if self.core is None:
+            return bt.FAILURE
+        p = n.xy()
+        if p is None:
+            n.stop(); return bt.RUNNING
+        out = self.core.step(self.now(), p, n.yaw(), n.rp[0], n.rp[1], n.js, n.motor_state)
+        if self.core.done:
+            n.event('escape_ok' if self.core.ok else 'escape_fail', self.core.reason)
+            n.override(None); n.stop()
+            if self.core.ok:
+                self.bb['last_extract'] = 'stuck_escape'
+                return bt.SUCCESS
+            return bt.FAILURE
+        n.send(*out['twist'])
+        n.override(out['lifts'])
         return bt.RUNNING
 
     def on_stop(self, s):
@@ -330,6 +387,23 @@ class Impassable(Leaf):
         return bt.RUNNING
 
 
+class BlockedStop(Leaf):
+    """never-drivable obstacle in the swept corridor along the travel direction (reconfig_policy path_clearance):
+    stop and wait (a person / object may move away); after blocked_wait_s the mission fails ('path_blocked') so a
+    planner can choose another route. Unlike Impassable there is no cautious attempt: it would drive into it."""
+    def on_start(self):
+        self.t0 = self.now()
+        self.n.nav_pause()
+        self.n.event('path_blocked', (self.n.rstatus or {}).get('clear'))
+
+    def update(self):
+        self.n.stop()
+        if self.n.blocked_wait > 0 and self.now() - self.t0 > self.n.blocked_wait:
+            self.bb['failed'] = 'path_blocked'
+            self.n.event('mission_failed', 'path_blocked')
+        return bt.RUNNING
+
+
 class Navigate(Leaf):
     def on_start(self):
         self.n.nav_resume()
@@ -376,6 +450,11 @@ class MissionBT(Node):
         self.v_attempt = P('v_attempt', 0.10)
         self.use_policy_speed = P('use_policy_speed', True)
         self.react_wait = P('react_to_policy_wait', True)        # explicit wait branches (else only the speed cap)
+        # direction-aware obstacle guard (24 Dec): stop for reconfig_policy's 'path_blocked' when its check was made
+        # along our travel direction (status heading within blocked_heading_tol)
+        self.obstacle_guard = P('obstacle_guard', True)
+        self.blocked_wait = P('blocked_wait_s', 20.0)
+        self.blocked_tol = P('blocked_heading_tol', 0.6)
         self.strategy_table = json.loads(P('strategy_table', json.dumps({
             'corner_in_hole': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector'],
             'stuck_corner': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector'],
@@ -383,6 +462,7 @@ class MissionBT(Node):
             'blocked_front': ['reverse'],
             'no_progress': ['reverse', 'push_pull'],
             'default': ['reverse', 'push_pull', 'unload_reverse']})))
+        self.stuck_escape_setup(P)
         self.waypoints = [tuple(map(float, p.split(','))) for p in P('waypoints', ['']) if p]
         # state
         self.margin = None; self.margin_latched = False; self.t_margin_ok = None
@@ -426,7 +506,7 @@ class MissionBT(Node):
         C = bt.Condition
         recovery = bt.Sequence('recover', [
             StopRobot('stop', self), Classify('classify', self),
-            bt.Fallback('extract', [Extract(f'extract_{s}', self, s)
+            bt.Fallback('extract', self.stuck_escape_leaves() + [Extract(f'extract_{s}', self, s)
                                     for s in ('reverse', 'push_pull', 'unload_reverse', 'traction_vector')]
                         + [RecoveryFailed('extraction_exhausted', self)]),
             Resume('resume', self)])
@@ -442,6 +522,9 @@ class MissionBT(Node):
                                                WaitForConfig('widen_and_lean', self, 'widen_and_lean')]),
             bt.ReactiveSequence('gap_ahead', [C('gap_wait', wait(('gap',))),
                                               WaitForConfig('narrow_for_gap', self, 'narrow_for_gap')]),
+            bt.ReactiveSequence('path_blocked', [
+                C('blocked_ahead', lambda bb: self.blocked_toward(self.path_heading())),
+                BlockedStop('blocked_stop', self)]),
             bt.ReactiveSequence('impassable', [
                 C('impassable_flag', lambda bb: bool(flags(bb) & impass) and self.t() > bb.get('attempt_until', -1)),
                 Impassable('impassable_stop', self)]),
@@ -458,6 +541,28 @@ class MissionBT(Node):
             bt.ReactiveSequence('goal', [C('goal_reached', lambda bb: self.goal_reached()), Idle('idle', self)]),
             bt.ReactiveSequence('navigate', [PolicyAuto('policy_auto', self), terrain, Navigate('navigate', self)]),
         ])
+
+    # ------------------------------------------------------------------ stuck-wheel escape (opt-in, 24 Dec)
+    def stuck_escape_setup(self, P):
+        """parameters of the coordinated one-wheel escape; stuck_escape false (default) = nothing changes."""
+        self.stuck_escape = P('stuck_escape', False)
+        self.motor_state = None
+        if not self.stuck_escape:
+            return
+        self.escape_classes = list(P('escape_classes', ['corner_in_hole', 'stuck_corner', 'no_progress']))
+        self.escape_depth_min = P('escape_depth_min', 0.015)
+        self.escape_params = json.loads(P('escape_params', '{}'))   # overrides of stuck_escape.DEFAULTS
+        self.create_subscription(String, P('motor_state_topic', '/motor_model/state'), self.on_motor_state, 10)
+        self.get_logger().info('stuck_escape on: EscapeStuckWheel first in the extraction fallback')
+
+    def on_motor_state(self, m):
+        try:
+            self.motor_state = json.loads(m.data)
+        except ValueError:
+            pass
+
+    def stuck_escape_leaves(self):
+        return [EscapeStuckWheel('escape_stuck_wheel', self)] if self.stuck_escape else []
 
     # ------------------------------------------------------------------ conditions
     def margin_check(self):
@@ -677,6 +782,14 @@ class MissionBT(Node):
                 return math.atan2(tgt[1] - p[1], tgt[0] - p[0])
         return None
 
+    def blocked_toward(self, theta):
+        """policy reports 'path_blocked' for a check made along odom direction theta (None: unknown -> False)."""
+        st = self.rstatus or {}
+        if not self.obstacle_guard or theta is None or 'path_blocked' not in (st.get('flags') or []):
+            return False
+        h = st.get('heading')
+        return h is not None and abs(math.atan2(math.sin(h - theta), math.cos(h - theta))) < self.blocked_tol
+
     def speed_cap(self):
         v = self.v_nominal
         st = self.rstatus or {}
@@ -724,6 +837,9 @@ class MissionBT(Node):
             return bt.SUCCESS
         th = math.atan2(ty - y, tx - x)
         self.last_dir = th
+        if self.blocked_toward(th):                # the attempt / ignore-wait floor in speed_cap must not override it
+            self.stop()
+            return bt.RUNNING
         v = self.speed_cap()
         if self.wp_i == len(self.waypoints) - 1:
             v = min(v, max(0.05, 0.8 * d))
@@ -795,7 +911,7 @@ class MissionBT(Node):
         s = self.tree.tick()
         trace = self.tree.trace()
         branch = next((n for n in ('safety', 'margin_critical', 'failed', 'recovery', 'wheel_fault', 'goal',
-                                   'step_ahead', 'side_slope', 'gap_ahead', 'impassable', 'navigate') if n in trace), None)
+                                   'step_ahead', 'side_slope', 'gap_ahead', 'path_blocked', 'impassable', 'navigate') if n in trace), None)
         if branch != self.last_branch:
             self.pub_st.publish(String(data=json.dumps(dict(branch=branch, status=s, trace=trace[-6:],
                                                             t=round(self.t(), 2)))))

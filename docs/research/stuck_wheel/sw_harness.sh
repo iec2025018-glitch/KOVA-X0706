@@ -1,0 +1,41 @@
+#!/bin/bash
+# sw_harness.sh <test.py> : one headless stuck_wheel world + masqiller, ROS_DOMAIN_ID 43 / GZ_PARTITION stuckwheel.
+# Copy of research/rq2_pilot/rq2_harness.sh. Cleanup: no pkill / pgrep -f; PIDs found by scanning /proc and killed only if
+# their environ holds exactly ROS_DOMAIN_ID=43 AND GZ_PARTITION=stuckwheel. One run at a time (same partition).
+# Env: TAG (log suffix), LAUNCH_EXTRA ("arg:=v ..."), plus the test's env (TRIALS, MOTOR, OUT ...)
+D=$HOME/swerve_metrics/research/stuck_wheel; S=$D/logs; mkdir -p $S
+SDF=$D/worlds/stuck_wheel.sdf; WN=stuck_wheel; TAG=${TAG:-run}
+source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
+DOM=43; PART=stuckwheel
+export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+$HOME/swerve_metrics/masqiller_tests/sim_gate.sh 5000 || exit 1
+SECONDS=0; echo "$(date +%T) start $TAG"
+SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
+export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
+export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
+ours() {
+  for d in /proc/[0-9]*; do p=${d#/proc/}
+    [ "$p" = "$$" ] && continue; [ "$p" = "$BASHPID" ] && continue
+    e=$(tr '\0' '\n' 2>/dev/null < $d/environ) || continue
+    grep -qx "ROS_DOMAIN_ID=$DOM" <<< "$e" && grep -qx "GZ_PARTITION=$PART" <<< "$e" && echo $p
+  done; }
+cleanup() {
+  L=$(ours); [ -z "$L" ] && return
+  kill -INT $L 2>/dev/null; sleep 8
+  L=$(ours); [ -n "$L" ] && { echo "cleanup (KILL):" $L; kill -9 $L 2>/dev/null; sleep 1; }
+}
+trap 'cleanup; exit 130' INT TERM
+setsid gz sim -r -s $SDF > $S/world_$TAG.log 2>&1 & W=$!
+setsid ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock > $S/clock_$TAG.log 2>&1 &
+end=$((SECONDS+400)); until timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" || [ $SECONDS -gt $end ]; do
+  sleep 3; kill -0 $W 2>/dev/null || { echo WORLD DIED; cleanup; exit 1; }; done
+echo "world up after ${SECONDS}s"
+setsid ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN x:=-0.05 y:=0.0 z:=0.17 yaw:=0 \
+  sensors:=false ${LAUNCH_EXTRA:-} > $S/spawn_$TAG.log 2>&1 &
+NC=6; case " ${LAUNCH_EXTRA:-} " in *" cascade:=false "*) NC=5;; esac
+end=$((SECONDS+500)); until [ $(grep -c "Configured and activated" $S/spawn_$TAG.log) -ge $NC ] || [ $SECONDS -gt $end ]; do sleep 2; done
+echo "controllers active: $(grep -c 'Configured and activated' $S/spawn_$TAG.log)/$NC after ${SECONDS}s"
+WORLD=$WN timeout ${TEST_TIMEOUT:-4000} python3 "$@"; rc=$?
+cleanup
+echo "$(date +%T) done $TAG rc=$rc after ${SECONDS}s"
+exit $rc

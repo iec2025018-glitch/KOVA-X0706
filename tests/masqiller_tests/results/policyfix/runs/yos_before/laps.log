@@ -1,0 +1,30 @@
+[INFO] [1798125017.510448430] [demo_reconf]: x 0.00: Lap 1: fallen logs, 620 mm gap ahead
+[INFO] [1798125018.743865062] [demo_reconf]: x -0.00: Lap 1: clear ground
+[INFO] [1798125020.627311834] [demo_reconf]: x 0.00: Lap 1: fallen logs, 620 mm gap ahead
+[INFO] [1798125041.354301120] [demo_reconf]: x 2.52: Lap 1: fallen logs, 620 mm gap under the robot
+[INFO] [1798125056.342822641] [demo_reconf]: x 4.31: Lap 1: clear ground
+[INFO] [1798125066.086707503] [demo_reconf]: x 5.81: Lap 1: granite rocks, 90 mm high ahead
+[INFO] [1798125074.657985392] [demo_reconf]: x 8.32: Lap 1: granite rocks, 90 mm high under the robot
+[INFO] [1798125083.651338705] [demo_reconf]: x 10.32: Lap 1: earth bank, tilts 15 deg ahead
+[INFO] [1798125094.751338685] [demo_reconf]: x 12.30: Lap 1: earth bank, tilts 15 deg under the robot
+[INFO] [1798125228.904446530] [demo_reconf]: PF: leg 0 done
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/results/policyfix/pf_laps.py", line 189, in <module>
+    rclpy.spin(n)
+    ~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+    executor.spin_once()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 889, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException

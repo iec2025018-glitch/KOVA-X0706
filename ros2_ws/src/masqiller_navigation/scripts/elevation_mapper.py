@@ -4,6 +4,8 @@
 Input
   /camera/depth/image_raw (+ camera_info)   depth image (32FC1 m or 16UC1 mm), frame camera_optical_frame
   /imu/data (attitude_topic)                roll / pitch only (the EKF runs in 2D mode, so TF has no tilt)
+  cloud_topics (/lidar/points)              optional PointCloud2 inputs (Unitree L2, lidar:=l2): 360 deg coverage, fused
+                                            at <= cloud_rate Hz with sigma cloud_sigma (setup_clouds / on_cloud)
   /odometry/filtered                        body twist, integrated for the base height z along the mapped ground
                                             grade under the robot (>= 25 of 49 gradient cells, no step within
                                             0.3 m), else along the IMU body pitch
@@ -162,6 +164,7 @@ class ElevationMapper(Node):
         self.pub_grid = self.create_publisher(OccupancyGrid, '/elevation_map/height', 2)
         self.pub_stats = self.create_publisher(String, '/elevation_map/stats', 2)
         self.create_timer(1.0 / self.pub_rate, self.publish)
+        self.setup_clouds()                  # extra 3D inputs (lidar), see setup_clouds
         self.get_logger().info(f'elevation map {self.N}x{self.N} @ {self.res} m in {self.map_frame}, depth {depth_topic}')
 
     # ------------------------------------------------------------------ inputs
@@ -328,6 +331,121 @@ class ElevationMapper(Node):
         self.stats['cells_reset'] = int(reset.sum() - new.sum())
         self.stats['cells_kalman'] = int(kal.sum())
         self.stats['fuse_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
+
+    # ------------------------------------------------------------------ extra 3D inputs (360 deg coverage)
+    # Separate from on_depth on purpose (merge-friendly): every PointCloud2 in cloud_topics (default the Unitree L2
+    # /lidar/points, which only exists with lidar:=l2 / sensor_mount:=v1) is throttled, cropped to the map, self- and
+    # band-filtered in numpy and fused into the same height / variance grid with the same Kalman / gate rule.
+    def setup_clouds(self):
+        P = lambda n, v: self.declare_parameter(n, v).value  # noqa: E731
+        topics = [t for t in P('cloud_topics', ['/lidar/points']) if t]
+        self.cloud_rate = P('cloud_rate', 5.0)               # clouds fused per second per topic (max)
+        self.cloud_stride = max(1, int(P('cloud_stride', 1)))
+        self.cloud_min_range = P('cloud_min_range', 0.30)    # m from the sensor (own body hits, ring noise)
+        self.cloud_max_range = P('cloud_max_range', 0.0)     # m; <= 0: the map half diagonal
+        self.cloud_sigma = P('cloud_sigma', 0.02)            # m range sigma (Unitree L2: +-2 cm)
+        self.cloud_T = {}                                     # frame_id -> (R, t) sensor -> base (static)
+        self.cloud_last = {}
+        self.stats['clouds'] = {}
+        for t in topics:
+            self.create_subscription(PointCloud2, t, lambda m, t=t: self.on_cloud(t, m), qos_profile_sensor_data)
+        if topics:
+            self.get_logger().info(f'extra clouds fused at <= {self.cloud_rate} Hz: {topics}')
+
+    @staticmethod
+    def cloud_xyz(m):
+        """PointCloud2 -> (N, 3) float64 of the finite x y z (any point_step / field order, FLOAT32 fields)."""
+        off = {f.name: f.offset for f in m.fields if f.datatype == PointField.FLOAT32}
+        n = m.width * m.height
+        if n == 0 or not all(k in off for k in 'xyz') or m.is_bigendian:
+            return None
+        dt = np.dtype({'names': ['x', 'y', 'z'], 'formats': ['<f4'] * 3,
+                       'offsets': [off['x'], off['y'], off['z']], 'itemsize': m.point_step})
+        if m.row_step == m.width * m.point_step:
+            a = np.frombuffer(m.data, dtype=dt, count=n)
+        else:   # padded rows
+            raw = np.frombuffer(m.data, dtype=np.uint8).reshape(m.height, m.row_step)[:, :m.width * m.point_step]
+            a = np.ascontiguousarray(raw).view(dt).reshape(-1)
+        p = np.stack([a['x'], a['y'], a['z']], -1).astype(np.float64)
+        return p[np.isfinite(p).all(1)]
+
+    def on_cloud(self, topic, m):
+        now = time.monotonic()
+        if now - self.cloud_last.get(topic, -1e9) < 1.0 / self.cloud_rate:
+            return
+        self.cloud_last[topic] = now
+        t0 = time.perf_counter()
+        ps = self.cloud_xyz(m)
+        if ps is None or not len(ps):
+            return
+        if self.cloud_stride > 1:
+            ps = ps[::self.cloud_stride]
+        rng = np.sqrt((ps * ps).sum(1))
+        rmax = self.cloud_max_range if self.cloud_max_range > 0 else self.size / math.sqrt(2)
+        ok = (rng > self.cloud_min_range) & (rng < rmax)
+        ps, rng = ps[ok], rng[ok]
+        stamp = Time.from_msg(m.header.stamp)
+        try:
+            if m.header.frame_id not in self.cloud_T:
+                tr = self.tfb.lookup_transform(self.base_frame, m.header.frame_id, Time()).transform
+                self.cloud_T[m.header.frame_id] = (
+                    quat_to_R(tr.rotation.x, tr.rotation.y, tr.rotation.z, tr.rotation.w),
+                    np.array([tr.translation.x, tr.translation.y, tr.translation.z]))
+            try:
+                tb = self.tfb.lookup_transform(self.map_frame, self.base_frame, stamp,
+                                               timeout=Duration(seconds=0.05)).transform
+            except tf2_ros.ExtrapolationException:
+                tb = self.tfb.lookup_transform(self.map_frame, self.base_frame, Time()).transform
+        except Exception as e:  # noqa: BLE001
+            self.stats['tf_fail'] += 1
+            self.get_logger().warning(f'tf ({topic}): {e}', throttle_duration_sec=5.0)
+            return
+        Rs, ts = self.cloud_T[m.header.frame_id]
+        pb = ps @ Rs.T + ts                  # base frame (body)
+        x0, x1, y0, y1 = self.self_box
+        keep = ~((pb[:, 0] > x0) & (pb[:, 0] < x1) & (pb[:, 1] > y0) & (pb[:, 1] < y1))
+        q = tb.rotation
+        yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+        r, p = self.rp if self.use_att else (0.0, 0.0)
+        tw = np.array([tb.translation.x, tb.translation.y, self.z + tb.translation.z])
+        pw = pb[keep] @ rpy_to_R(r, p, yaw).T + tw
+        d = rng[keep]
+        zrel = pw[:, 2] - tw[2]
+        band = (zrel > self.min_z) & (zrel < self.max_z)
+        pw, d = pw[band], d[band]
+        var = self.cloud_sigma ** 2 + (self.att_sigma * d) ** 2
+        self.roll_to(tw[0], tw[1])
+        n_cells = self.fuse_world(pw, var, stamp.nanoseconds * 1e-9)
+        self.stats['clouds'][topic] = dict(n=self.stats['clouds'].get(topic, {}).get('n', 0) + 1, points=int(len(pw)),
+                                           cells=n_cells, ms=round((time.perf_counter() - t0) * 1e3, 2))
+
+    def fuse_world(self, pw, var, tnow):
+        """fuse odom-frame points (N, 3) with per-point variance into h / v: highest point and lowest variance per
+        cell and frame, then the same 1D Kalman + gate rule as on_depth. -> number of cells updated."""
+        ix = np.floor((pw[:, 0] - self.ox) / self.res).astype(np.int64)
+        iy = np.floor((pw[:, 1] - self.oy) / self.res).astype(np.int64)
+        inb = (ix >= 0) & (ix < self.N) & (iy >= 0) & (iy < self.N)
+        if not inb.any():
+            return 0
+        flat = iy[inb] * self.N + ix[inb]
+        z, var = pw[inb, 2], var[inb]
+        # per-cell max / min without N*N scratch arrays (sort by cell, reduce at the run starts)
+        o = np.lexsort((-z, flat))           # cell ascending, z descending: the first of each run is the max
+        fs = flat[o]
+        start = np.r_[0, np.nonzero(np.diff(fs))[0] + 1]
+        cells, zm = fs[start], z[o][start]
+        vm = np.minimum.reduceat(var[o], start)
+        if self.last_t is not None:
+            self.v += self.q_time * max(0.0, tnow - self.last_t)
+        self.last_t = tnow if self.last_t is None else max(self.last_t, tnow)
+        hf, vf = self.h.reshape(-1), self.v.reshape(-1)
+        h0, v0 = hf[cells], vf[cells]
+        new = ~np.isfinite(h0)
+        gate = np.maximum(self.gate_sigma * np.sqrt(np.where(new, 0, v0) + vm), self.gate_min)
+        reset = new | (np.abs(zm - h0) > gate)
+        hf[cells] = np.where(reset, zm, (vm * h0 + v0 * zm) / (v0 + vm))
+        vf[cells] = np.where(reset, vm, v0 * vm / (v0 + vm))
+        return int(len(cells))
 
     # ------------------------------------------------------------------ layers + output
     def layers(self, h):

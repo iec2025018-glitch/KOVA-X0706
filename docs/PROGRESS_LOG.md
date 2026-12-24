@@ -2396,3 +2396,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - **Started in parallel:** (1) RL in fastsim (PPO, slip recovery + slope climb, motor-randomised so it transfers to any motor the user buys); (2) grass-not-a-wall perception fix; (3) 360° lidar/rear camera into the elevation map, so reversing needs no turn-around; (4) coordinated stuck-wheel escape on 30–60 mm ditches; (5) docs/CHASSIS_SHAPE.md (when the shape changes and when not).
 - **Not changed:** motor default (still 330 rpm, waiting for the user's pick); RTF/physics (not approved).
 - **20:34:** the user approved sim-speed (RTF) work. Started: (6) RTF agent (profiling, a lean profile, merging Python nodes, opt-in physics/collision tuning; target 2–4×); (7) passage lift-jitter + bank-crawl policy fix. Not doable in 12 h: camera terrain labels (~1 day), camera position drift (~½ day), near-real-time sim (needs C++ ports).
+- **21:01: RL running** (PPO, ~/swerve_metrics/fastsim/rl; ends ~05:15, 25 Dec). After ~20 min the learned policy beats the scripted controller:
+  - Slip recovery: 93.8% vs 75.8% (330 / 107 / 555 motor: 81 / 100 / 100%).
+  - Slope climb: 55.4% vs 43.3%. The 330 rpm motor gets ~4% on both, because it can only climb ~4°.
+  - **Problems fixed:** the slip reward paid more for driving past the goal than for succeeding (capped at the goal line); grip randomisation was silently overridden (now a random low-grip patch per episode); the slope task gave no reward on the run-up (added forward-progress shaping; first run stopped).
+  - **Limits:** fastsim has no collisions or sinkage, the policy uses velocity commands only, there is no ROS wrapper yet, and the 555 motor numbers are estimates.

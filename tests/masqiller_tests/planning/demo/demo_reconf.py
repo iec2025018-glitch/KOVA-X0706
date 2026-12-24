@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Laps for the width/height live view: drives the course out and back through masqiller_reconfig's mission_bt, turns the
-robot at each end, publishes /demo/status and logs the body shape along the course (logs/reconf_trace.csv).
+"""Laps for the width/height live view: drives the course out and back through masqiller_reconfig's mission_bt (return
+leg in reverse, swerve: no turning; parameter turn_at_ends:=true / env DEMO_TURN=1 turns the robot at each end as before), publishes /demo/status and logs the body shape along the course (logs/reconf_trace.csv).
 Position (TF odom -> base_footprint, /odom_gt) comes from the simulator, as in research/reconfig_bt."""
 import csv, json, math, os, threading, time
 import rclpy
@@ -44,12 +44,19 @@ FE = [('Narrows for a passage', ['The depth camera sees the gap ahead; the wheel
       ('Widens and leans on a side slope', ['Spreads the wheels for a wider stance and levels the body with the corner lifts.'], 'width grows, corner lifts differ left/right', ['shape', 'policy']),
       ('Full speed on clear ground', ['Back to home width, body low, up to 0.75 m/s with the real 330 rpm motor model.'], 'speed and motor current', ['motor', 'shape']),
       ('Turns on the spot', ['Swerve modules: the robot turns round in place at each end of the lane.'], 'all four wheels steer', ['motor'])]
+# 24 Dec: the robot no longer turns round at the lane ends (a swerve drive reverses); the turn is the comparison option
+TURN0 = os.environ.get('DEMO_TURN', '0') == '1'
+if not TURN0:
+    FE[4] = ('Drives back without turning', ['Swerve modules: the return leg is driven in reverse. The path check looks along the',
+             'actual travel direction (the map behind needs the 3D lidar; without it the robot creeps).'], 'heading stays the same', ['motor', 'policy'])
 LIFTS = [f'{a}_{b}_lift_joint' for a in ('front', 'rear') for b in ('left', 'right')]
 
 
 class Laps(Node):
     def __init__(s):
         super().__init__('demo_reconf')
+        s.turn = s.declare_parameter('turn_at_ends', TURN0).value          # False: reverse legs (swerve), True: turn round
+        s.rev_bt = s.declare_parameter('reverse_via_bt', os.environ.get('DEMO_REVERSE_BT', '1') == '1').value  # flaws reverse
         s.lock = threading.Lock(); s.p = None; s.prev = None; s.v = 0.0; s.st = {}; s.js = {}; s.mar = None; s.branch = None
         s.lab = None
         try:
@@ -93,7 +100,7 @@ class Laps(Node):
         s.branch = json.loads(m.data).get('branch', s.branch)
 
     def on_cmd(s, m):
-        if s.phase == 'run':
+        if s.phase == 'run' or (s.phase == 'reverse' and s.rev_bt):
             s.pc.publish(m)
 
     def odom(s):
@@ -138,6 +145,16 @@ class Laps(Node):
             if 'no_map' not in s.st.get('flags', []):
                 s.phase = 'reverse' if FLAWS else 'turn'; s.t_ph = t
             return
+        if s.phase == 'reverse' and s.rev_bt:                 # flaws, 24 Dec: the reverse goes through mission_bt, so the
+            if t - s.t_ph < 8.0 and s.branch not in ('path_blocked', 'failed'):   # direction-aware guard can stop it
+                if not getattr(s, 'rev_sent', False):
+                    s.rev_sent = True; s.pg.publish(String(data=json.dumps(dict(waypoints=[[x - 1.6, y]]))))
+                s.explain(1); s.say('reversing through the BT: path check along the travel direction; box 0.5 m behind'); return
+            if t - s.t_ph < 11.0:
+                if s.branch in ('path_blocked', 'failed') and not getattr(s, 'rev_told', False):
+                    s.rev_told = True; s.say(f'stopped before the box ({s.branch})')
+                m = Twist(); m.linear.x = 0.3; s.pc.publish(m); return
+            s.pc.publish(Twist()); s.phase = 'run'; s.t_goal = -1e9; s.t_prog = (t, x)
         if s.phase == 'reverse':                               # flaws: back into the box behind (no rear depth camera)
             if t - s.t_ph < 4.0:
                 m = Twist(); m.linear.x = -0.25; s.pc.publish(m)
@@ -152,6 +169,10 @@ class Laps(Node):
                 s.t_prog = (t, x)
             elif t - s.t_prog[0] > 90:
                 s.leg = 1; return
+        if s.phase == 'turn' and not s.turn:                  # swerve: no turn; the next leg is driven in reverse
+            s.pc.publish(Twist()); s.phase = 'run'; s.t_goal = -1e9
+            if d < 0:
+                s.explain(None if FLAWS else 5)
         if s.phase == 'turn':
             e = (0.0 if d > 0 else math.pi) - yaw; e = math.atan2(math.sin(e), math.cos(e))
             if abs(e) > math.radians(2.0):

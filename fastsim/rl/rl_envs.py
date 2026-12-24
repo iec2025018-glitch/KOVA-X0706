@@ -105,12 +105,27 @@ class DRPatch(Terrain):
 
 class SlopeClimbDR(MotorDR, E.SlopeClimbEnv):
     def __init__(self, n_envs=1, motor_class='mix', dr_motor=True, **kw):
-        super().__init__(n_envs, **kw); self._init_dr(motor_class, dr_motor)
+        super().__init__(n_envs, **kw); self._init_dr(motor_class, dr_motor); self.prev_u = np.zeros(n_envs)
+
+    def _up(self):
+        # shaping potential: x progress from the start to the success line (2.5 m up the board), clipped
+        return np.clip(self.sim.pos[:, 0], 0.0, 1.0 + 2.5 * np.cos(self.angle))
+
+    def _task_reset(self, m):
+        super()._task_reset(m); self.prev_u[m] = self._up()[m]
+
+    def _task_reward(self):
+        # + 2 per m of x progress (potential-based): the base reward is 0 on the 1 m flat approach (only energy /
+        # slip penalties), so a random policy never reached the board in the first 3M steps (return below zero action)
+        rew, succ, fail = super()._task_reward()
+        u = self._up(); rew = rew + 2.0 * (u - self.prev_u); self.prev_u = u
+        return rew, succ, fail
 
 
 class SlipRecoveryDR(MotorDR, E.SlipRecoveryEnv):
     PATCH = ('wet_grass', 'wet_grass', 'sand', 'grass')
     BASE = ('asphalt', 'packed_dirt', 'grass', 'gravel', 'wet_concrete', 'granite')
+    hard = True
 
     def __init__(self, n_envs=1, motor_class='mix', dr_motor=True, **kw):
         super().__init__(n_envs, **kw); self._init_dr(motor_class, dr_motor)
@@ -127,6 +142,23 @@ class SlipRecoveryDR(MotorDR, E.SlipRecoveryEnv):
                 t.mu_out[i] = b['mu'] * self.rng.uniform(0.8, 1.2); t.cl_out[i] = b['c_long']; t.ct_out[i] = b['c_lat']
                 t.x1[i] = self.rng.uniform(1.5, 3.0)
         super()._task_reset(m)
+        if self.randomize and self.hard:
+            # wider disturbance than the base env (its heuristic already reaches ~94 %): start speed 0.15-0.5 m/s,
+            # lateral +-0.4 m/s, yaw rate +-2.5 rad/s, heading +-1.0 rad, lateral offset +-0.4 m
+            n = int(m.sum()); s = self.sim
+            s.V[m, 0] = self.rng.uniform(0.15, 0.5, n); s.V[m, 1] = self.rng.uniform(-0.4, 0.4, n)
+            s.V[m, 2] = self.rng.uniform(-2.5, 2.5, n); s.yaw[m] = self.rng.uniform(-1.0, 1.0, n)
+            s.pos[m, 1] = self.rng.uniform(-0.4, 0.4, n)
+            s.v_ramp[m, 0] = s.V[m, 0]; s.w[m] = (s.V[m, 0] / s.r)[:, None]
+            s._geometry(); s._attitude(iterations=2, mask=m)
+
+
+
+    def _task_reward(self):
+        # -5 on leaving the corridor (|y| > 2 m): the base env ends the episode there without a penalty, which once the
+        # progress reward is used up (x >= 4 m) is cheaper than the remaining lateral / heading penalties
+        rew, succ, fail = super()._task_reward()
+        return rew - 5.0 * fail, succ, fail
 
 
 TASKS = {'slope': SlopeClimbDR, 'slip': SlipRecoveryDR}

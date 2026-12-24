@@ -97,6 +97,16 @@ elevation_mapper:
     zgrad_min_support: 25         # base z from the mapped grade (needs >= 25 of 49 cells, no step >= 2 cm
     zgrad_max_step: 0.02          # within 0.3 m), else from the IMU body pitch
     zgrad_step_radius: 0.30
+    # extra 3D inputs (24 Dec, rear / side coverage): PointCloud2 topics fused into the same map (setup_clouds). The
+    # Unitree L2 (/lidar/points) exists only with lidar:=l2 (sensor_mount:=v1); no publisher = no cost. [''] = off.
+    # NOTE the URDF mounts the L2 upright (-6..+90 deg): its lowest ray reaches the ground only ~4.5 m out and a 0.12 m
+    # obstacle only 3.4-4.5 m out, so near-ground coverage needs it mounted inverted / tilted (rear_lidar/REPORT).
+    cloud_topics: ['/lidar/points']
+    cloud_rate: 5.0               # clouds fused per second per topic (the L2 runs at 10 Hz)
+    cloud_stride: 1               # point decimation (11.5 k points per L2 cloud: ~2 ms numpy, no need)
+    cloud_min_range: 0.30
+    cloud_max_range: 0.0          # <= 0: the map half diagonal
+    cloud_sigma: 0.02             # Unitree L2 range accuracy +-2 cm
 
 # Dynamic footprint from the width joints (footprint_publisher.py, roadmap C3)
 footprint_publisher:
