@@ -2494,3 +2494,11 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 01:05 GPU RL 29.7M upd600 held-out: overall 0.68, stuck 0.955 (scripted 0.67; m555 0.96, m330 0.91, m107 1.0), ditch 0.41 (scripted 0). Ditch by width: 80-120 0.62, 120-160 0.46, 160-200 0.24, 200-250 0.33; widest 555 crossing 248 mm. Curriculum full; no ditch-mix needed. best_policy.npz = upd600.
 - 01:06 GPU RL agent finished its setup. Training continues under supervisor 49754 / trainer 80311 until ~07:45 (8 h trainer-time budget). The 04:45 export (PID 52753) copies best_policy -> deploy_0445.npz and checks it loads (no new eval). CPU/GPU port validated 16/16. Stop: touch ~/rl_runs/gpu/STOP.
 - 01:11 Y2b_meadow_lean_v4 FAIL (regression): path_blocked on leg 1 at x 13.13 (v3 reached x 14.76); leg-1 flicker not fixed. along/across in the payload = footprint_extent (half_length / half_width), not the cell position; told the test lead. Sent back to the grass agent (revert to .pre_v4 or fix forward, add the v4 failure as a replay case). R4/R5/R6 proceed (no vegetation in reconf).
+
+## 01:15 25 Dec — status
+- GPU RL upd690 (34M): held-out 0.805, stuck 0.985, ditch 0.625 (scripted 0.67 / 0). Still rising.
+- Fastsim slope seed 3 (smoothing): held-out 0.646 vs heuristic 0.50 (best yet for slope_gm).
+- MuJoCo CPU: last eval upd360 0.28 (best 0.398, scripted 0.47).
+- Main laptop: R4_live_base running (01:12), then R5, R6 (~02:10), then the shutdown-traceback fix + 4 start_demo reliability starts (~02:40). Test lead's g2 faults + e1 soak moved from the laptop-2 queue to the main laptop's 2nd sim slot.
+- Laptop 2: slot 0 = stuck-wheel matrix gm37_main (~5 h). Slot 1 = dl_slope_R1b (ends <=01:32), then rtf_yfast2 (Yosemite RTF) by priority (the other waiting runners paused via SIGSTOP until it starts, then resumed).
+- Grass agent is analysing the v4 leg-1 regression.
