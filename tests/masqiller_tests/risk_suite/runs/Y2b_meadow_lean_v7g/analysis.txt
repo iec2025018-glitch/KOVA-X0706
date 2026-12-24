@@ -1,0 +1,264 @@
+{
+ "run": "Y2b_meadow_lean_v7g",
+ "world": "yosemite_meadow",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PARTIAL",
+  "no_stall": "FAIL",
+  "no_false_stop": "FAIL",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "8b56974",
+  "commit_time": "2026-12-25 03:44",
+  "src_sha": "116c9921f46e",
+  "src_eq_commit": false,
+  "demo_sha": "4c3dab87f28b",
+  "changed_since_commit": "masqiller_reconfig/test/test_passage_exit.py masqiller_reconfig/scripts/reconfig_core.py",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 03:47:05"
+ },
+ "end": {
+  "reason": "t_sim",
+  "leg": 1,
+  "kind": "end",
+  "t_sim": 320.0,
+  "t_wall": 603.0
+ },
+ "injections": [],
+ "sim_s": 304.7,
+ "wall_s": 600.3,
+ "rtf": 0.508,
+ "legs": 1,
+ "laps": 0.5,
+ "dist_m": 24.3,
+ "x_max": 14.79,
+ "first_move_sim_s": 3.5,
+ "stalls": [
+  {
+   "x": 6.42,
+   "t0": 198.0,
+   "dur_s": 77.4,
+   "ended": true,
+   "branch": "path_blocked",
+   "reasons": "gap|obstacle|rough|step_down|step_up|vegetation",
+   "flags": "path_blocked|step_too_high"
+  }
+ ],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 0.04,
+   "t0": 16.8,
+   "dur_s": 0.0,
+   "reasons": "step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 1.09,
+   "t0": 23.4,
+   "dur_s": 0.0,
+   "reasons": "rough|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 3.78,
+   "t0": 45.0,
+   "dur_s": 0.0,
+   "reasons": "gap|obstacle|rough|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 5.78,
+   "t0": 58.2,
+   "dur_s": 0.0,
+   "reasons": "rough|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 11.56,
+   "t0": 94.8,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|side_slope|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 13.66,
+   "t0": 124.8,
+   "dur_s": 30.6,
+   "reasons": "obstacle|rough|side_slope|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 10.91,
+   "t0": 175.2,
+   "dur_s": 0.0,
+   "reasons": "rough|side_slope|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 9.13,
+   "t0": 182.4,
+   "dur_s": 0.0,
+   "reasons": "obstacle|rough|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 8.34,
+   "t0": 187.8,
+   "dur_s": 0.0,
+   "reasons": "rough|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 6.42,
+   "t0": 198.0,
+   "dur_s": 74.4,
+   "reasons": "gap|obstacle|rough|step_down|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 6.42,
+   "t0": 273.0,
+   "dur_s": 0.0,
+   "reasons": "gap|obstacle|rough|step_down|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 5.31,
+   "t0": 282.0,
+   "dur_s": 7.8,
+   "reasons": "gap|obstacle|rough|step_down|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 5.31,
+   "t0": 290.4,
+   "dur_s": 0.0,
+   "reasons": "gap|obstacle|rough|step_down|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 5.31,
+   "t0": 291.0,
+   "dur_s": 19.2,
+   "reasons": "gap|obstacle|rough|step_down|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 5.32,
+   "t0": 311.4,
+   "dur_s": 8.4,
+   "reasons": "gap|obstacle|rough|step_down|step_up|vegetation"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate",
+  "path_blocked"
+ ],
+ "trace_rows": 3039,
+ "zones": {},
+ "wild": {
+  "lat_max_m": 0.019,
+  "yaw_rate_max": 0.1,
+  "v_max": 0.467,
+  "margin_min_deg": 28.97,
+  "yaw_dev_max_deg": 1.9,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 8.23,
+  "i_p99_a": 1.05,
+  "i_mean_a": 0.19,
+  "limited_frac": 0.002,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.8983,
+  "soc_end": 0.84577,
+  "drain_pct_per_sim_min": 1.034,
+  "bms_cut": false,
+  "v_min": 10.692
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 176.7,
+   "growth_mb": 10.8,
+   "mb_per_sim_min": 4.25
+  },
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 323.8,
+   "growth_mb": 6.3,
+   "mb_per_sim_min": 2.46
+  },
+  {
+   "name": "explain_window.py",
+   "rss_mb_end": 289.2,
+   "growth_mb": 4.8,
+   "mb_per_sim_min": 1.88
+  },
+  {
+   "name": "demo_reconf.py",
+   "rss_mb_end": 143.3,
+   "growth_mb": 3.9,
+   "mb_per_sim_min": 1.52
+  },
+  {
+   "name": "parameter_bridge",
+   "rss_mb_end": 109.5,
+   "growth_mb": 0.9,
+   "mb_per_sim_min": 0.33
+  },
+  {
+   "name": "imu_cov_fill.py",
+   "rss_mb_end": 127.6,
+   "growth_mb": 0.5,
+   "mb_per_sim_min": 0.21
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 151.6,
+   "growth_mb": 0.4,
+   "mb_per_sim_min": 0.18
+  },
+  {
+   "name": "robot_state_publisher",
+   "rss_mb_end": 81.3,
+   "growth_mb": 0.4,
+   "mb_per_sim_min": 0.14
+  }
+ ],
+ "rss_total_mb_end": 7500.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 129,
+   "warn": 8
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 10,
+ "segv_or_abort_logs": []
+}
+VERDICT Y2b_meadow_lean_v7g started=PASS progress=PARTIAL no_stall=FAIL no_false_stop=FAIL no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=PASS

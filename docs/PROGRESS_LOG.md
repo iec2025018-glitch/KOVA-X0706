@@ -2584,3 +2584,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - GPU RL upd2370: 0.97 (stuck 1.00, ditch 0.94). MuJoCo CPU eval upd840: 0.42 (best 0.50 saved).
 - Laptop 2: lane A now gm37_abl; physics check; status feed naming fixed.
 - 03:48 R10_zbase_rep (alone, RTF 0.60) ALL PASS -> zbase KEPT. Known-good stack for the 05:00 RL trial + exhibition = lift comp + zanchor + zbase + passage fix + v7 vegetation + shutdown fix + gapveg (installed 03:46:57, reconfig_core 97d961a9). Y2b v7g running (ends ~04:05); the test lead's final report ~04:20.
+
+## 04:04 25 Dec — status
+- Done: answered "is anything idle / are fixes done" (open list: grass return leg, rocks margin, repeatability, untested fault/soak/BMS tests, unbenched 555).
+- Running: Yosemite RTF comparison (y1_full sim up 04:02, y1_crop next, ends by 04:40); GPU RL update 2620, held-out 0.95 (best 0.983); CPU RL ends 04:45 then final eval; laptop 2 physics check + stuck-wheel lane A + pothole (9 cells).
+- Started: code-fix helper (mass, grip 40 N, paths, fault detector opt-in, atomic world gen, 555 board tests) and grass v8 helper — both stage only, report ~05:30 / ~05:45.
+- Note: main laptop RAM tight (2 GB free, swap 2.7 GB) while the Yosemite sim runs; watching.

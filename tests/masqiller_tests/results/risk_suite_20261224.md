@@ -59,6 +59,7 @@ Status legend: PASS, FAIL (needs a code fix), EXPECTED (a deliberate change need
 | R9 | **zbase regression, reconf** (src 477232520674; lean; beside v7z, RTF 0.345; 03:16-03:33) | **PASS except one 3.6 s pause** | runs/R9_zbase_lean.peval.txt + analyze: 4 legs, no stall, no crash; lap-2 start < 2 m: 0 step_up / 0 step_too_high (R8 10 rows); passage-2 reverse x2: gap_memory 11 rows, width home x 20.13 / 20.12; reverse rocks 0 path_blocked; NEW: lap-1 passage-1 entry x 2.33 ~15 s width_hold_still/swing incl. 3.6 s path_blocked (gap|gap_memory|obstacle), lap 1 93 s (R8 75 s) -> no_false_stop FAIL; motor peak 6.7 A | load vs zbase undecided -> R10 alone |
 | Y2b_v7z | Yosemite dry-meadow lane, v7 + zbase (T_SIM 320, DOM 53, beside R9; 03:16-03:33) | **FAIL** (leg 1 PASS) | runs/Y2b_meadow_lean_v7z: leg 1 to x 14.65 at 110.6 s; leg 2 path_blocked at x 9.11 from t 155 s to the end (164 s), gap_too_narrow|height_conflict|width_conflict, gap/gap_memory reasons on a gap-free meadow, lift 65-69 mm + step_too_high at the block; payload across 0.25 (narrowed), ground_z -0.04; RTF 0.335; recordings grassfix/yos/Y2b_meadow_lean_v7z_rec (307 frames, 618 clouds) | worse than v7 (which passed x 9.1); suspected gap_memory/width interplay on vegetation (grass + rear-lidar agents) |
 | R10 | **zbase repeat, ALONE** (src 477232520674; reconf, lean, RTF 0.60; 03:36-03:46) | **PASS** -> zbase KEPT | runs/R10_zbase_rep.analyze.txt + peval: ALL PASS (3 legs in T_SIM 360); passage 1: 0 path_blocked, no pause (R9's 3.6 s pause = load: R9 ran beside v7z at RTF 0.345); lap-2 start < 2 m: 0 step_up / 0 step_too_high; passage-2 reverse x2 width home at x 20.24 / 20.17, gap_memory 8 / 11 rows; reverse rocks 0 path_blocked | load sensitivity remains (wall-time gates) |
+| Y2b_v7g | Yosemite dry-meadow lane, v7 + gap-in-vegetation guard (reconfig_core 97d961a966fa), zbase OFF for this run only (harness launch copy, param confirmed 0.0), T_SIM 320 (03:47-03:58) | **FAIL** (leg 1 PASS, leg 2 to x 5.31) | runs/Y2b_meadow_lean_v7g: leg 1 x 14.66 at 115.9 s; leg 2 blocks: x 13.66 30.6 s (cleared), x 9.13 < 2 s (cleared; v7z never cleared there), x 6.42 74.4 s (cleared), x 5.31 repeated to the end (gap_too_narrow, passage_cells 3); clear dicts clear_m 0.086-0.241, ground_z +0.023..+0.103 (zbase off), travel_body -3.1; RTF 0.51; recordings grassfix/yos/Y2b_meadow_lean_v7g_rec (302 frames, 607 clouds) | x 9.2 block = zbase-related (cleared with zbase off); remaining blocks at 6.4 / 5.3 with gap logic still firing in vegetation (passage_cells 3): grass + rear-lidar agents |
 | ops1 | Machine OOM 22:59 (desktop froze, power cycle) | INCIDENT | 4 sims + agents; my Y1 + Y2 (2 Yosemite) were running; available memory read 3-7 GB minutes before. sim_gate now caps 2 sims + a 2.5 GB reserve | Never run 2 Yosemite sims on this laptop; gz now in memory-capped scopes |
 
 ## Notes
@@ -75,3 +76,19 @@ Status legend: PASS, FAIL (needs a code fix), EXPECTED (a deliberate change need
   - D pack sag 10 mV.
 - Verdict: a 555 version of the suite is needed before the exhibition, at least for A (E-stop stop distances),
   B (I2t), H (current feasibility) and K (roll-back on slopes), because the exhibition runs the 555.
+
+## Final status (25 Dec 04:00, test lead)
+Known-good stack at 04:00 (src after the v7g run): lift comp + zanchor (cloud_zalign_max 0.04) + zbase (cloud_zalign_base_gain 1.0)
++ passage-exit fix + v7 vegetation + gap-in-vegetation guard + shutdown-traceback fix. Evidence: R10 ALL PASS, Y6 = Y4 ALL PASS,
+L2 ALL PASS, Y5 (DEMO_TURN) ALL PASS, h 3/3.
+Skipped / not run: f1 camera absent, f2 camera freeze, f3 sensor noise x2 (x3 not available), f5 cmd delay, g1 30 % SoC (no time:
+laptop-2 slots never freed in 50 min, then the main-laptop lanes went to fix verification); lidar-off (the L2 is part of the
+stack now); a4 rosdep (not installed); 20-30 sim-min soak (e1 ended at 7.6 sim-min by main: parked by the rocks bug);
+BMS cutoff (both 12 % runs ended above 5 %); RViz in h (aborts under Qt offscreen in the harness).
+Open items: Y2b meadow reverse leg (v7g: blocks at x 6.4 / 5.3, gap logic in vegetation; x 9.2 block tied to zbase); reconfig profile
+repeat loose (R5 vs R6 width RMS 27 mm / lift 14.5 mm vs tol 25 / 10); load sensitivity (R9 pause at RTF 0.35, wall-time gates);
+rocks 90 mm vs obstacle_stop_h 0.11 = 20 mm margin; m2 555 board-mode suite; a5 absolute paths; m3/m4 mass constants; f4 no
+fault_detector in the demo; f0c width_left_joint out-of-limits spam (0 in Y4/Y6 now).
+Harness: risk_suite/ (rs_run.sh, rs_mon.py, rs_analyze.py, rs_compare.py, rs_startdemo.sh, l_eval.py, p_eval.py,
+stack_mapperparam.launch.py, queue_*.sh). Storage: risk_suite 42 MB; my ~/.ros/masqiller_sim/test5x_* dirs deleted (34, 3.2 MB);
+Y2b recordings 2.5 GB in grassfix/yos/*_rec (grass agent's data, kept). Disk free 67 GB.

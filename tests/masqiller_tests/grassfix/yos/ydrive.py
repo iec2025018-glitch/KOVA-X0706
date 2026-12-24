@@ -11,6 +11,8 @@ ap.add_argument('--set', nargs='*', default=[]); ap.add_argument('--zcam', defau
 ap.add_argument('--veg', type=int, default=1); ap.add_argument('--xmax', type=float, default=1e9); ap.add_argument('--rset', nargs='*', default=[]); ap.add_argument('--dump', type=int, default=0)
 ap.add_argument('--probe', nargs='*', default=[], help='x,y odom cells to trace per camera frame')
 ap.add_argument('--zmax', type=float, default=0.0, help='cloud_zalign_max: |dz| above it is not applied (0: off)')
+ap.add_argument('--zbase', type=float, default=0.0, help='cloud_zalign_base_gain: each applied cloud dz is added to the base z (camera + L2 pose z)')
+ap.add_argument('--zbase_veg_max', type=float, default=1.0, help='guard: no base-z feed when the share of vegetation cells among the matched flat cells exceeds it')
 ap.add_argument('--liftcomp', default='', help='reconf_trace.csv: add the mean lift (h1..h4 mm) at the frame stamp to the sensor height (elevation_mapper lift_compensation)')
 a = ap.parse_args()
 sys.path.insert(0, a.mods); sys.path.insert(1, os.path.expanduser('~/ros2_ws/src/masqiller_reconfig/scripts'))
@@ -44,14 +46,15 @@ for f in sorted(glob.glob(a.rec + '/lidar/clouds/c*.npz')):
     t = float(np.load(f)['stamp'])
     if t - last >= 0.2 - 1e-3: ev.append((t, 'cloud', f)); last = t
 ev.sort()
-DZS = []
+DZS = []; VS = [0.0]; ZB = [0.0]; ZLOG = []
 def zalign(pw, flat_tol=0.02, gate=0.15, min_cells=30):
     ix = np.floor((pw[:, 0] - S.ox) / S.res).astype(np.int64); iy = np.floor((pw[:, 1] - S.oy) / S.res).astype(np.int64)
     ok = (ix >= 0) & (ix < S.N) & (iy >= 0) & (iy < S.N); f = iy[ok] * S.N + ix[ok]; z = pw[ok, 2]
     NN = S.N * S.N; zmx = np.full(NN, -np.inf); zmn = np.full(NN, np.inf)
     np.maximum.at(zmx, f, z); np.minimum.at(zmn, f, z); cnt = np.bincount(f, minlength=NN)
     h = S.h.reshape(-1); c = np.nonzero((cnt >= 2) & (zmx - zmn < flat_tol) & np.isfinite(h))[0]
-    d = h[c] - zmx[c]; d = d[np.abs(d) < gate]
+    d = h[c] - zmx[c]; g_ = np.abs(d) < gate; d = d[g_]; c = c[g_]
+    VS[0] = float(veg.porous.reshape(-1)[c].mean()) if veg is not None and len(c) else 0.0
     if len(d) < min_cells: return None
     dz = float(np.median(d)); DZS.append(dz)
     return None if a.zmax > 0 and abs(dz) > a.zmax else dz
@@ -86,7 +89,7 @@ for t, kind, f in ev:
         tb = D['T_bc']; Rbc = EM.quat_to_R(tb[3], tb[4], tb[5], tb[6]); tbc = tb[:3] + np.array([0.0, 0.0, lift(t)])
         pb = pc @ Rbc.T + tbc
         keep = ~((pb[:, 0] > -0.30) & (pb[:, 0] < 0.30) & (pb[:, 1] > -0.50) & (pb[:, 1] < 0.50))
-        q = D['quat']; Rw = EM.quat_to_R(q[1], q[2], q[3], q[0]); tw = np.array([x, y, zlive(x)])
+        q = D['quat']; Rw = EM.quat_to_R(q[1], q[2], q[3], q[0]); tw = np.array([x, y, zlive(x) + ZB[0]])
         pw = pb[keep] @ Rw.T + tw; d = d[keep]
         zrel = pw[:, 2] - tw[2]; band = (zrel > -1.0) & (zrel < 0.6); pw, d = pw[band], d[band]; pcs = pc[keep][band]
         EM.ElevationMapper.roll_to(S, x, y)
@@ -148,21 +151,27 @@ for t, kind, f in ev:
         keep = ~((pb[:, 0] > -0.32) & (pb[:, 0] < 0.32) & (pb[:, 1] > -0.40) & (pb[:, 1] < 0.40))
         x, y, z, yaw = D['pose']
         if x > a.xmax: break
-        r, p = D['rp']; Rw = EM.rpy_to_R(r, p, yaw); tw = np.array([x, y, zlive(x)])
+        r, p = D['rp']; Rw = EM.rpy_to_R(r, p, yaw); tw = np.array([x, y, zlive(x) + ZB[0]])
         pw = pb[keep] @ Rw.T + tw; d = rng[keep]
         zrel = pw[:, 2] - tw[2]; band = (zrel > -1.0) & (zrel < 0.6); pw, d = pw[band], d[band]
         var = 0.02 ** 2 + (S.att_sigma * d) ** 2
         if S.ox is None: continue
         EM.ElevationMapper.roll_to(S, x, y)
+        if veg is not None: veg.sync(S.ox, S.oy)
         dz = zalign(pw)
-        if dz is not None: pw[:, 2] += dz
+        if dz is not None:
+            pw[:, 2] += dz
+            if VS[0] <= a.zbase_veg_max: ZB[0] += a.zbase * dz
+        ZLOG.append((round(t, 1), round(x, 2), None if dz is None else round(dz, 4), round(VS[0], 2), round(ZB[0], 4)))
         EM.ElevationMapper.fuse_world(S, pw, var, t)
         if veg is not None:
             veg.sync(S.ox, S.oy); veg.observe(S.h, Rw @ ts + tw, pw, d, var, np.full(len(d), 0.02), t, **CLK)
 xs = [r_['x'] for r_ in rows]
 print(f'mods {a.mods} set {params} rset {rparams}: frames {len(rows)} x {min(xs):.2f}..{max(xs):.2f}  first path_blocked {first_block}  blocked frames {nblk}')
 print('  flags', dict(fl.most_common(8)))
+if a.zbase: print('  base z: min %.3f max %.3f end %.3f; veg share of matched cells median %.2f' % (min(q[4] for q in ZLOG), max(q[4] for q in ZLOG), ZB[0], float(np.median([q[3] for q in ZLOG]))))
 if DZS: print('  cloud_dz raw min %.3f median %.3f max %.3f, |dz|>zmax %d of %d' % (min(DZS), float(np.median(DZS)), max(DZS), sum(abs(q) > a.zmax for q in DZS) if a.zmax > 0 else 0, len(DZS)))
 if a.out:
+    np.save(a.out + '.zlog.npy', np.array([[q[0], q[1], np.nan if q[2] is None else q[2], q[3], q[4]] for q in ZLOG]))
     with open(a.out, 'w', newline='') as fo:
         w = csv.DictWriter(fo, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
