@@ -55,6 +55,20 @@ MM_PATH = os.environ.get('MM_PATH', f'{SRC}/swerve_sim_env/scripts/roboterrain/m
 MM_REF_PATH = os.environ.get('MM_REF_PATH', f'{HOME}/swerve_metrics/masqiller_tests/results/motor_model.py.pre_brake')
 TS_PATH = os.environ.get('TS_PATH', f'{SRC}/masqiller_safety/scripts/teensy_sim.py')
 CFG = os.environ.get('MM_CFG', f'{SRC}/swerve_sim_env/config/masqiller_models/motor_model.yaml')
+# 24 Dec 2026: motor_model.yaml default became the 555 (gm37_555pm_12v_250rpm_enc). These board-mode / stall / roll-back
+# scenarios are dimensioned on the JGB37-520 330 rpm (e.g. 4.9 deg = its hold + 0.5, 20/25 deg roll-back, back-driven
+# wheel speeds to 300 rad/s, URDF 14.957 / 15.587 kg), so the fixture pins that motor: a copy of the yaml with
+# motor_model.variant = MM_VARIANT (default jgb37_520_12v_330rpm; MM_VARIANT='' = the yaml default as is) and the URDF
+# with drive_motor:=MM_DRIVE_MOTOR (default 520). They test the model logic, not the motor choice.
+FIXTURE_VARIANT = os.environ.get('MM_VARIANT', 'jgb37_520_12v_330rpm')
+FIXTURE_DRIVE_MOTOR = os.environ.get('MM_DRIVE_MOTOR', '520')
+if FIXTURE_VARIANT:
+    import tempfile
+    _fc = yaml.safe_load(open(CFG)); _fc['motor_model']['variant'] = FIXTURE_VARIANT
+    _fd, _fp = tempfile.mkstemp(prefix='test_board_mode_cfg_', suffix='.yaml')
+    with os.fdopen(_fd, 'w') as _f:
+        yaml.safe_dump(_fc, _f)
+    CFG = _fp
 MM_PREROLL_PATH = os.environ.get('MM_PREROLL_PATH', f'{HOME}/swerve_metrics/bundle/staging_rollback/base/motor_model.py')
 sys.path.insert(0, f'{SRC}/masqiller_safety/scripts')     # safety_core for teensy_sim
 
@@ -717,7 +731,7 @@ def real_urdf():
     if 'x' not in _URDF:
         import xacro
         _URDF['x'] = xacro.process_file(f'{SRC}/masqiller_description/urdf/masqiller.urdf.xacro',
-                                        mappings={'sim': 'true'}).toxml()
+                                        mappings={'sim': 'true', 'drive_motor': FIXTURE_DRIVE_MOTOR}).toxml()
     return _URDF['x']
 
 

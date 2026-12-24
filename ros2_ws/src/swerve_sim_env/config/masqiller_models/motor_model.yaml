@@ -11,7 +11,9 @@
 
 motor_model:
   enabled: true                 # false = pass-through (still integrates the battery for the other loads)
-  variant: jgb37_520_12v_330rpm # see `variants:`. Real robot (user, 10 Dec 2026): JGB37-520 DC12V 330 rpm.
+  variant: gm37_555pm_12v_250rpm_enc # see `variants:`. User decision 24 Dec 2026: the sim uses the 555-size motor ONLY
+                                # (TT Motor GM37-555PM 1:19, datasheet numbers, UNBENCHED). Was jgb37_520_12v_330rpm
+                                # (JGB37-520 DC12V 330 rpm, the motor on the robot 10-24 Dec); kept below for comparisons.
   rate_hz: 100.0                # model / output rate (wheel controller runs at 100 Hz)
   wheel_joints: [front_left_wheel_joint, front_right_wheel_joint, rear_left_wheel_joint, rear_right_wheel_joint]
   steer_joints: [front_left_steer_joint, front_right_steer_joint, rear_left_steer_joint, rear_right_steer_joint]
@@ -177,7 +179,7 @@ battery:
 # stall torque is likely ~2x the listed one (or the stall current is higher than 1.2 A). Set `efficiency_override`
 # (e.g. 0.6) to derive tau_stall from Kt N eta (I_stall - I0) instead. Bench data decides (fit_motor.py).
 #
-# DEFAULT = 330 rpm (the real motor, since 10 Dec 2026). Earlier default 200 rpm (1:30): its 20.9 rad/s no-load speed covers the driver cap of 15 rad/s (143 rpm) and matches the
+# DEFAULT = gm37_555pm_12v_250rpm_enc since 24 Dec 2026 (555 section below). 330 rpm was the default 10-24 Dec 2026. Earlier default 200 rpm (1:30): its 20.9 rad/s no-load speed covers the driver cap of 15 rad/s (143 rpm) and matches the
 # URDF wheel velocity limit 20 rad/s; 107 rpm (11.2 rad/s) could not reach the cap, 319 rpm wastes torque.
 # --------------------------------------------------------------------------------------------------------------
 variants:
@@ -192,11 +194,44 @@ variants:
   jgb37_520_12v_200rpm_eta06: {v_nom: 12.0, ratio: 30.0, no_load_rpm: 200, no_load_current_a: 0.08, stall_torque_kgcm: 1.8, stall_current_a: 1.2, efficiency_override: 0.6, uncalibrated: datasheet, source: "200 rpm with a physical gear efficiency 0.6 -> stall ~0.39 N m (what-if)"}
   jgb37_520_12v_107rpm: {v_nom: 12.0, ratio: 56.0, no_load_rpm: 107, no_load_current_a: 0.06, stall_torque_kgcm: 3.0, stall_current_a: 1.2, rated_torque_kgcm: 0.84, rated_current_a: 0.15, uncalibrated: datasheet, source: "SE (OI agrees)"}
   jgb37_520_12v_107rpm_enc: {v_nom: 12.0, ratio: 56.0, no_load_rpm: 107, no_load_current_a: 0.10, stall_torque_kgcm: 4.8, stall_current_a: 1.2, rated_torque_kgcm: 1.2, rated_current_a: 0.20, uncalibrated: datasheet, source: "RE (Hall-encoder version, 3.6 W)"}
+  # SUPERSEDED 24 Dec 2026 by the gm37_555pm_* datasheet variants below (kept for comparison only).
   # 555-size 37 mm gearmotor (GB37/GA37-555 12 V 200 rpm + Hall encoder), user-requested upgrade candidate 24 Dec 2026.
   # uncalibrated: placeholder from listings that disagree (Kitsguru GA37-555 220 rpm: 3 kg.cm at 180 rpm loaded -> ~16 kg.cm
   # linear stall; Robu GM37-555PM sheet 8 kg.cm rated max; Pololu 37D 200 rpm (better motor) 21 kg.cm / 5.5 A). Chosen:
   # stall 12 kg.cm / 5.0 A, I0 0.25 A -> derived gear efficiency ~0.45. BENCH-TEST before trusting (fit_motor.py).
   ga37_555_12v_200rpm_enc: {v_nom: 12.0, ratio: 40.0, no_load_rpm: 200, no_load_current_a: 0.25, stall_torque_kgcm: 12.0, stall_current_a: 5.0, rated_torque_kgcm: 3.0, uncalibrated: placeholder, source: "Kitsguru GA37-555 / Robu GM37-555PM / Pololu 37D bracket; see comment"}
+  # ---- 555-size: TT Motor GM37-555PM (37 mm spur gearbox + 555 PM DC motor), 12 V. DEFAULT since 24 Dec 2026. ----
+  # uncalibrated: datasheet (UNBENCHED: the user cannot bench-test; replace with a5/fit_motor.py bench_fit when possible).
+  # Source [TT]: TT Motor datasheet "MODEL: GM37-555PM" (catalogue p. 26) https://www.ttmotor.com/uploads/GM37-555PM.pdf
+  #   (the same page Robu.in links as https://robu.in/wp-content/uploads/2023/08/26-GM37-555PM.pdf). Chosen over retail
+  #   GA37/JGB37-555 listings because it is the only manufacturer sheet found with a full, self-consistent motor table:
+  #   motor TRS-555PM-1250, 12 V: no-load 5000 rpm / 250 mA; rated 4300 rpm, 200 g.cm, 1400 mA, 8.8 W; stall 1430 g.cm / 8.5 A.
+  #   Gearmotor 12 V: 1:19 (3 stages, gearbox L 21.5 mm) no-load 250 rpm, rated 225 rpm at 2.7 kg.cm; 1:30 (3 stages)
+  #   160 rpm, rated 145 rpm at 4.2 kg.cm. Gearbox limits: rated torque 8.0 kg.cm max, max momentary 15.0 kg.cm.
+  #   Motor body 57 mm + gearbox 21.5 mm (+ shaft 21 mm; a Hall encoder adds length), 37 mm dia, weight ~330 g (no encoder).
+  # Consistency (24 Dec): the rated point lies exactly on the linear motor line (5000 (1 - 200/1430) = 4300 rpm;
+  #   0.25 + 8.25 * 200/1430 = 1.40 A); P = tau w = 0.0196 N m * 450 rad/s = 8.8 W (sheet 8.8 W); motor efficiency at rated
+  #   8.8 / 16.8 W = 0.52; R = 12 / 8.5 = 1.41 ohm; Ke = (12 - 0.25 R) / 523.6 = 0.0222 V s/rad vs stall Kt = 0.1402 /
+  #   8.25 = 0.0170 N m/A (Kt/Ke 0.76: the usual catalogue torque deficit, lumped into eta below). Implied gearbox efficiency
+  #   (rated table / (motor rated torque x ratio)): 2.7 / (0.2 x 19) = 0.71, 4.2 / (0.2 x 30) = 0.70 (3 spur stages ~0.89 each).
+  # Mapping to the model (datasheet form): no_load_rpm = the GEARMOTOR no-load speed from the table (conservative: 250 is 5 %
+  #   under 5000 / 19 = 263 rpm); I0 = the motor's 0.25 A (gearmotor I0 not published); stall_current = the motor's 8.5 A;
+  #   stall_torque = motor stall x ratio x 0.71 = 1.430 x 19 x 0.71 = 19.3 kg.cm (the linear extrapolation the model's line
+  #   needs). Model eta = 0.516; at the sheet's rated 225 rpm / 12 V the model gives 1.9 kg.cm at 1.1 A vs the sheet's 2.7 kg.cm
+  #   (conservative near top speed). Stall 19.3 kg.cm = 1.89 N m exceeds the gearbox's 15 kg.cm momentary limit: the URDF wheel
+  #   joint effort limit 1.5 N m (= 15.3 kg.cm) caps it in the sim; on the robot, a firmware current limit of ~6.5 A (model: 15 kg.cm at 6.66 A)
+  #   (VNH5019 current sense) keeps the gearbox under 15 kg.cm. 8.5 A < the VNH5019 12 A limit, so the driver limit is inactive.
+  # Why 1:19 / 250 rpm (not 1:30 / 160 rpm): r = 0.040 m; the demo drives 0.75 m/s = 18.75 rad/s (max_wheel_speed 19 in the
+  #   reconf demos), the swerve driver default cap is 15 rad/s. 1:19 at 11.1 V (3S nominal): no-load 24.1 rad/s (0.97 m/s), climb
+  #   limit (climb_limit_from_motor, 16.3 kg, margin 0.9) 12.2 deg still at 0.75 m/s, 27 deg at 0.5. 1:30: no-load only 15.4 rad/s
+  #   (0.62 m/s) at 11.1 V, so it cannot reach 0.75 m/s nor hold the 15 rad/s cap under load, and climbs LESS above 0.4 m/s
+  #   (16 deg at 0.5 m/s); below 0.3 m/s both exceed wheel grip, so 1:30's extra torque buys nothing in the sim. Cost of 1:19:
+  #   continuous (rated-current) torque 2.7 kg.cm vs 4.2; a sustained 15 deg climb needs ~4.2 kg.cm per wheel = ~2.1 A (16.3 kg).
+  # rotor_inertia: 555 armature (~24 mm x 30 mm, ~50 g) ~4e-6 kg m^2, uncalibrated: placeholder (520: 1.5e-6).
+  # Thermal model (thermal_resistance / capacitance above) is still the 520-can placeholder: pessimistic for a 555 can.
+  gm37_555pm_12v_250rpm_enc: {v_nom: 12.0, ratio: 19.0, no_load_rpm: 250, no_load_current_a: 0.25, stall_torque_kgcm: 19.3, stall_current_a: 8.5, rated_torque_kgcm: 2.7, rated_current_a: 1.4, rotor_inertia: 4.0e-6, uncalibrated: datasheet, source: "TT GM37-555PM sheet (motor TRS-555PM-1250, 1:19); stall torque = 1430 g.cm x 19 x 0.71 (sheet's implied gear eff.); unbenched"}
+  # same motor, 1:30 (torque option; cannot reach 0.75 m/s, see above). Stall 1.430 x 30 x 0.70 = 30.0 kg.cm (gearbox-limited 15).
+  gm37_555pm_12v_160rpm_enc: {v_nom: 12.0, ratio: 30.0, no_load_rpm: 160, no_load_current_a: 0.25, stall_torque_kgcm: 30.0, stall_current_a: 8.5, rated_torque_kgcm: 4.2, rated_current_a: 1.4, rotor_inertia: 4.0e-6, uncalibrated: datasheet, source: "TT GM37-555PM sheet (motor TRS-555PM-1250, 1:30); stall torque = 1430 g.cm x 30 x 0.70; unbenched"}
   jgb37_520_12v_66rpm:  {v_nom: 12.0, ratio: 90.0, no_load_rpm: 66, no_load_current_a: 0.08, stall_torque_kgcm: 5.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
   jgb37_520_12v_45rpm:  {v_nom: 12.0, ratio: 131.0, no_load_rpm: 45, no_load_current_a: 0.08, stall_torque_kgcm: 7.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}
   jgb37_520_12v_35rpm:  {v_nom: 12.0, ratio: 168.0, no_load_rpm: 35, no_load_current_a: 0.08, stall_torque_kgcm: 10.0, stall_current_a: 1.2, uncalibrated: datasheet, source: "OI; I0 from SE/RE"}

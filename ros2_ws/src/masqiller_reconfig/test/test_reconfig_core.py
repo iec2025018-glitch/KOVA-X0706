@@ -127,11 +127,24 @@ assert 'climb_limited' not in o['flags'] and o['speed_limit'] > 0.6, o          
 print('map grade under the robot 6 deg, IMU 1.5 deg: IMU wins', o['speed_limit'])
 o, _ = run_t(flat, st=dict(roll_deg=-7.7, lift_roll_deg=-8.7))
 assert 'roll' not in o['reasons'], o                                              # lean frozen on flat ground
-o, _ = run_t(flat, st=dict(lift_spread=0.07), P=dict(v_nominal=0.75))
-assert 'lean_settle' in o['reasons'] and o['speed_limit'] <= 0.14 + 1e-9, o
+o, _ = run_t(flat, st=dict(lift_spread=0.025, roll_deg=-6.0, lift_roll_deg=-6.0), P=dict(v_nominal=0.75))
+assert 'lean_settle' in o['reasons'] and o['speed_limit'] <= 0.14 + 1e-9, o      # residual lean, body 6 deg on flat
+o, _ = run_t(flat, st=dict(lift_spread=0.03, roll_deg=0.3, lift_roll_deg=3.0, pitch_deg=0.2, lift_pitch_deg=-2.0),
+             P=dict(v_nominal=0.75))
+assert 'lean_settle' not in o['reasons'] and o['speed_limit'] > 0.6, o            # a lean that levels the body: no cap
 print('frozen lean is no side slope; lean_settle caps at v_level until it is out')
 o, _ = run_t(rock_slope, P=dict(lookahead=3.5))
 assert o['height'] >= 0.025 and 'height_conflict' in o['flags'] and \
     any(r['kind'] == 'side_slope' and r.get('pending') == 'height' for r in o['active']), o   # its width still applies
 print('rock then 25 deg slope: rock lift %.3f, slope width part active (was: slope dropped whole)' % o['height'])
+# speed-dependent limit with a strong motor (555-class shape: 34 / 23 / 13 deg at 0.1 / 0.3 / 0.5 m/s): the governor
+# caps the speed where the motors still climb the grade, climb_limited only where not even v_creep does (5 deg
+# with the 330 rpm curve above)
+c555 = [[v, th] for v, th in zip(np.arange(0, 0.78, 0.02).round(2),
+                                 np.interp(np.arange(0, 0.78, 0.02), [0, 0.1, 0.3, 0.5, 0.7, 0.76], [40.6, 34.5, 23.4, 13.2, 3.4, 0.5]))]
+for deg, lo, hi in ((13.0, 0.47, 0.53), (20.0, 0.33, 0.40)):
+    o, _ = run_t(ramp(deg), P=dict(climb_curve=c555, v_nominal=0.75))
+    assert 'climb_limited' not in o['flags'] and lo < o['speed_limit'] < hi, (deg, o)
+print('555-shaped curve: 13 deg -> %.2f m/s, 20 deg -> %.2f m/s'
+      % tuple(run_t(ramp(d), P=dict(climb_curve=c555, v_nominal=0.75))[0]['speed_limit'] for d in (13.0, 20.0)))
 print('ALL OK')

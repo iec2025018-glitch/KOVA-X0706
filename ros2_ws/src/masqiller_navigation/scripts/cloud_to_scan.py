@@ -17,6 +17,9 @@ node by changing only the executable in the launch file:
   queue_size
 Extra (not in pointcloud_to_laserscan, default off): self_filter_box [xmin, xmax, ymin, ymax] in target_frame,
 points inside are the robot itself and are dropped. With the official package use range_min (or a body filter).
+  self_filter_width_joints [left, right] (24 Dec, default off): the box is the one at width offset 0 and its y edges
+  follow the measured width joints (/joint_states; the widest, self_filter_width_max, until they arrive), so the
+  arms / wheels of an inverted L2's own robot never reach /scan at any width (lift: a 2D box, all heights).
 
 Vectorised with numpy (one pass over the cloud): ~1 ms for the 11.5k-point L2 cloud.
 """
@@ -59,6 +62,12 @@ class CloudToScan(Node):
         self.inf_eps = p('inf_epsilon', 1.0)
         qs = p('queue_size', 5)
         self.box = list(p('self_filter_box', [0.0, 0.0, 0.0, 0.0]))
+        self.box_joints = [j for j in p('self_filter_width_joints', ['']) if j]
+        self.box_wmax = p('self_filter_width_max', 0.108)
+        self.box_w = None
+        if self.box_joints:
+            from sensor_msgs.msg import JointState
+            self.create_subscription(JointState, '/joint_states', self.on_js, 10)
         self.n = int(math.ceil((self.a_max - self.a_min) / self.a_inc))
         self.tf_buf = Buffer()
         self.tf_listener = TransformListener(self.tf_buf, self)
@@ -114,6 +123,12 @@ class CloudToScan(Node):
         t = tf.transform.translation
         return quat_to_mat(tf.transform.rotation), np.array([t.x, t.y, t.z]), self.target_frame
 
+    def on_js(self, m):
+        try:
+            self.box_w = tuple(m.position[m.name.index(j)] for j in self.box_joints[:2])
+        except (ValueError, IndexError):
+            pass
+
     def on_cloud(self, m):
         tr = self.transform(m)
         if tr is None:
@@ -125,8 +140,12 @@ class CloudToScan(Node):
         z = pts[:, 2]
         keep = (z >= self.min_h) & (z <= self.max_h)
         if self.box[1] > self.box[0]:
+            y0, y1 = self.box[2], self.box[3]
+            if self.box_joints:
+                wl, wr = self.box_w if self.box_w is not None else (self.box_wmax, self.box_wmax)
+                y0, y1 = y0 - wr, y1 + wl
             keep &= ~((pts[:, 0] >= self.box[0]) & (pts[:, 0] <= self.box[1]) &
-                      (pts[:, 1] >= self.box[2]) & (pts[:, 1] <= self.box[3]))
+                      (pts[:, 1] >= y0) & (pts[:, 1] <= y1))
         pts = pts[keep]
         r = np.hypot(pts[:, 0], pts[:, 1])
         a = np.arctan2(pts[:, 1], pts[:, 0])

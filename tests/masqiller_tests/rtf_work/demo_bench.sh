@@ -43,6 +43,9 @@ bg() { n=$1; shift; setsid "$@" > $L/$n.log 2>&1 < /dev/null & }
 say() { echo "$(date +%T) $*"; }
 MV=${MOTOR:-jgb37_520_12v_330rpm}; ML="motor_model:=true motor_variant:=$MV"
 say "[$TAG] world $WN ($SDF), load $(cut -d' ' -f1 /proc/loadavg)"
+{ echo "motor_variant $MV"; md5sum $SH/config/masqiller_models/motor_model.yaml \
+    $HOME/ros2_ws/src/masqiller_description/urdf/masqiller.urdf.xacro $HOME/ros2_ws/src/masqiller_description/urdf/masqiller_gazebo.xacro \
+    $HOME/ros2_ws/src/swerve_sim_env/launch/spawn_masqiller.launch.py; } > $L/provenance.txt 2>&1
 T0=$SECONDS
 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
 if [ "${CLOCK:-bridge}" = bridge ]; then bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock
@@ -53,6 +56,7 @@ bg spawn ros2 launch ${SPAWN_LAUNCH:-swerve_sim_env spawn_masqiller.launch.py} w
   sensors:=true cascade:=stages odom_tf:=false stability_guard:=true $ML $XA ${SPAWN_EXTRA:-}
 for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge 6 ] && break; sleep 2; done
 say "robot up: $(grep -c 'Configured and activated' $L/spawn.log)/6 controllers"
+timeout 20 gz topic -l 2>/dev/null | grep -E "camera|depth|lidar|scan|imu|tof|l2|points" | sort > $L/gz_sensor_topics.txt
 if [ "${STACK:-}" != none ]; then
   bg stack ros2 launch ${STACK:-$D/reconf_demo.launch.py}
   bg laps python3 $W/demo/demo_reconf.py --ros-args -p use_sim_time:=true

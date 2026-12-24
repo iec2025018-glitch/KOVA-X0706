@@ -15,14 +15,17 @@ actuators, so the escape lets the LIFTS do all vertical work and the wheels only
             adjacent corners retract: the body tips away from the trap about the adjacent diagonal and its centre of
             mass moves over the triangle of the three good wheels.
   2 TRIPOD  the adjacent corners extend to the top, the stuck corner retracts fully (the opposite corner stays low).
-            The opposite corner stays at 60 mm, just short of level: in the sim the body balances on the adjacent
-            diagonal (the 30 mm tread widths give a few degrees of roll stiffness) and the opposite wheel is a
-            backstop a few degrees away, so the body cannot fall toward the trap side without first being caught.
+            The opposite corner stays fully retracted. Sim 24 Dec: the body then stands level on the adjacent
+            diagonal (the 30 mm tread widths give it a few degrees of roll stiffness) with BOTH the stuck and the
+            opposite wheel in the air. Extending the opposite corner instead (v2, 60 mm) pushes the body over that
+            diagonal INTO the trap (m107 P45: pitch 25 deg, stuck wheel back on the trap floor).
             (The RQ2 S2b/S3 posture - stuck corner 0, all others 80 mm - is the same leg twist but starts from the body
             tilted INTO the trap: the rocking body then stays on the stuck wheel. Order matters, not just the end pose.)
   3 CHECK   proprioceptive clearance: h_rel = height of the stuck wheel bottom above the plane through the three
             other contacts, from lift + suspension joint positions only (4 contacts form a parallelogram, so the plane
-            value at the 4th corner is z_a + z_b - z_opposite). Pull only when h_rel > clear_min (wheel above the rim).
+            value at the 4th corner is z_a + z_b - z_opposite). Pull only when h_rel > clear_min (wheel above the rim)
+            AND the IMU says the body does not lean toward the stuck corner (lean_ok: h_rel alone is fooled when the
+            opposite wheel, not the stuck one, is the one off the ground).
   4 PULL    the three ground wheels steer to one translation vector (rigid twist: no wheel fights another) toward the
             exit: back along the stuck wheel's own track (known solid ground, the Opportunity/Purgatory doctrine)
             turned exit_outward_deg toward the stuck wheel's outer side, so the same-side rear wheel's track no longer
@@ -44,6 +47,8 @@ targets and the phase.
 """
 import collections
 import math
+
+VERSION = 'v3'
 
 CORNERS = ('front_left', 'front_right', 'rear_left', 'rear_right')
 SIGNS = ((1, 1), (1, -1), (-1, 1), (-1, -1))
@@ -130,7 +135,8 @@ class StuckDetector:
 DEFAULTS = dict(
     lift_nom=0.04,
     lean=dict(stuck=0.08, adj=0.0, diag=0.0),       # m targets per role
-    tripod=dict(stuck=0.0, adj=0.08, diag=0.06),
+    tripod=dict(stuck=0.0, adj=0.08, diag=0.0),
+    lean_tol=0.012,
     v_orient=0.01, orient_tol=0.12, orient_timeout=3.0,
     lift_tol=0.005, lift_timeout=9.0,
     clear_min=0.015, clear_hold=0.5,
@@ -196,6 +202,11 @@ class EscapeCore:
         self.stats['phases'].append((round(t - self.t0, 2), ph))
         self.phase = ph; self.t_phase = t
 
+    def lean_ok(self, roll, pitch):
+        """body attitude: the stuck corner is not lower than its diagonal opposite (body not tipped into the trap)."""
+        z = [-sx * HX * math.sin(pitch) + sy * HY0 * math.sin(roll) for sx, sy in SIGNS]
+        return z[self.c] - z[diag_of(self.c)] > -self.P['lean_tol']
+
     def at(self, js, L, idx=None):
         idx = range(4) if idx is None else idx
         return all(abs(js.get(f'{CORNERS[k]}_lift_joint', 0.0) - L[k]) < self.P['lift_tol'] for k in idx)
@@ -250,7 +261,7 @@ class EscapeCore:
                 self.goto(t, 'CHECK'); self.clear_since = None
         elif ph == 'CHECK':
             lifts = self.roles('tripod')
-            if h > P['clear_min']:
+            if h > P['clear_min'] and self.lean_ok(roll, pitch):
                 self.clear_since = self.clear_since or t
                 if t - self.clear_since >= P['clear_hold']:
                     self.start_pull(t, xy, yaw, 'clear')
@@ -259,12 +270,12 @@ class EscapeCore:
                 if dt_ph > 2.0:                              # not clear: re-posture once, then pull dragging
                     if self.reposture < P['max_reposture']:
                         self.reposture += 1
-                        self.goto(t, 'LEAN', f'(not clear, h_rel {h:.3f})')
+                        self.goto(t, 'LEAN', f'(not clear, h_rel {h:.3f}, lean ok {self.lean_ok(roll, pitch)})')
                     else:
                         self.start_pull(t, xy, yaw, f'drag (h_rel {h:.3f})')
         elif ph == 'PULL':
             lifts = self.roles('tripod')
-            twist = self.pull_step(t, xy, yaw, h, motor)
+            twist = self.pull_step(t, xy, yaw, h if self.lean_ok(roll, pitch) else -1.0, motor)
         elif ph == 'PLACE':
             lifts = self.roles('tripod'); lifts[self.c] = P['lift_nom']
             if self.at(js, lifts, [self.c]) or dt_ph > 5.0:

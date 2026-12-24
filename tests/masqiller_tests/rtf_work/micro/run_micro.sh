@@ -1,5 +1,5 @@
 #!/bin/bash
-export ROS_DOMAIN_ID=46 GZ_PARTITION=rtfmicro ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+export ROS_DOMAIN_ID=45 GZ_PARTITION=rtfmicro ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 source /opt/ros/lyrical/setup.bash; cd $(dirname $0)
 for case in "425 0.001 default" "425 0.001 events" "85 0.005 default" "85 0.005 events"; do
   set -- $case

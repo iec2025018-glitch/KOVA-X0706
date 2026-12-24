@@ -3,12 +3,17 @@
 #   Live view: Gazebo window + RViz (lidar, map, costmaps, paths, depth) + vision/sensor window,
 # with the robot driving a goal tour through Nav2. Stop everything with ./stop_demo.sh
 # Env: TOUR=0 (no automatic goals; use RViz "2D Goal Pose"), PERCEPTION=0 (no terrain classifier), MOTOR=ideal
+# PROFILE=lean (opt-in sim speed-up, rtf_work 24 Dec): /clock decimated to 200 Hz sim (masqiller_sim_perf clock_throttle)
+#   and every Python node on the C++ EventsExecutor (fastpy); same behaviour, ~2.6x less CPU per sim second.
+# GUI=0: no Gazebo window (RViz + panels only; saves the GUI's ~0.6-0.9 core).
 D=$HOME/swerve_metrics/masqiller_tests/planning/demo; L=$D/logs; mkdir -p $L; cd $D
 export ROS_DOMAIN_ID=39 GZ_PARTITION=plandemo GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST TAG=demo
 export DEMO_WORLD=${1:-maze}; echo $DEMO_WORLD > $L/world
 $D/stop_demo.sh
 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh ${MEM_MIN:-7500} || exit 1
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
+LEAN=0; [ "${PROFILE:-}" = lean ] && LEAN=1
+[ $LEAN = 1 ] && source $(ros2 pkg prefix masqiller_sim_perf)/share/masqiller_sim_perf/fastpy/fast_env.sh
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 case $DEMO_WORLD in
   maze) SDF=$SH/worlds/roboterrain/rt_maze.sdf; POSE="x:=-2.0 y:=0.0 z:=0.25 yaw:=1.5708"; RV=demo.rviz;;
@@ -29,11 +34,12 @@ export FASTDDS_DEFAULT_PROFILES_FILE=$SH/config/dds/fastdds_large_data.xml
 [ -f "$FASTDDS_DEFAULT_PROFILES_FILE" ] || unset FASTDDS_DEFAULT_PROFILES_FILE
 bg() { n=$1; shift; setsid "$@" > $L/$n.log 2>&1 < /dev/null & }
 say() { echo "$(date +%T) $*"; }
-MV=${MOTOR:-jgb37_520_12v_330rpm}
+MV=${MOTOR:-gm37_555pm_12v_250rpm_enc}   # 24 Dec 2026: the sim uses the 555 motor only (was jgb37_520_12v_330rpm)
 if [ "$MV" = ideal ]; then ML=""; NV=""; else ML="motor_model:=true motor_variant:=$MV"; NV="motor_variant:=$MV"; fi
-say "world $WN, motor $MV"
+say "world $WN, motor $MV, profile ${PROFILE:-default}"
 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
-bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock
+if [ $LEAN = 1 ]; then bg clock ros2 run masqiller_sim_perf clock_throttle --ros-args -p rate:=200.0
+else bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock; fi
 for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && break; sleep 3; done
 say "world up"
 bg spawn ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN $POSE \
@@ -41,7 +47,7 @@ bg spawn ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN $P
 for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge 6 ] && break; sleep 2; done
 say "robot up: $(grep -c 'Configured and activated' $L/spawn.log)/6 controllers"
 # Gazebo window in its own memory cap: if it grows too big only the window closes, not the laptop
-QT_QPA_PLATFORM=xcb bg gui systemd-run --user --scope --quiet -p MemoryMax=5500M -p MemorySwapMax=3G gz sim -g ${GC:-}
+[ "${GUI:-1}" = 1 ] && QT_QPA_PLATFORM=xcb bg gui systemd-run --user --scope --quiet -p MemoryMax=5500M -p MemorySwapMax=3G gz sim -g ${GC:-}
 if [[ $DEMO_WORLD = *reconf || $DEMO_WORLD = flaws ]]; then
   [ $DEMO_WORLD = flaws ] && bg perception ros2 launch masqiller_perception terrain_perception.launch.py use_sim_time:=true   # the label only (no dashboard)
   bg stack ros2 launch $D/reconf_demo.launch.py

@@ -1837,6 +1837,54 @@
     <child link="camera_rear_optical_frame"/>
     <origin rpy="-1.5708 0 -1.5708" xyz="0 0 0"/>
   </joint>
+  <link name="front_left_drive_motor_mass">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <mass value="0.18"/>
+      <inertia ixx="0.000107835" ixy="0" ixz="0" iyy="3.08025e-05" iyz="0" izz="0.000107835"/>
+    </inertial>
+  </link>
+  <joint name="front_left_drive_motor_mass_joint" type="fixed">
+    <parent link="front_left_wheel_carrier"/>
+    <child link="front_left_drive_motor_mass"/>
+    <origin rpy="0 0 0" xyz="0.082 0.006 0"/>
+  </joint>
+  <link name="front_right_drive_motor_mass">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <mass value="0.18"/>
+      <inertia ixx="0.000107835" ixy="0" ixz="0" iyy="3.08025e-05" iyz="0" izz="0.000107835"/>
+    </inertial>
+  </link>
+  <joint name="front_right_drive_motor_mass_joint" type="fixed">
+    <parent link="front_right_wheel_carrier"/>
+    <child link="front_right_drive_motor_mass"/>
+    <origin rpy="0 0 0" xyz="0.082 0.006 0"/>
+  </joint>
+  <link name="rear_left_drive_motor_mass">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <mass value="0.18"/>
+      <inertia ixx="0.000107835" ixy="0" ixz="0" iyy="3.08025e-05" iyz="0" izz="0.000107835"/>
+    </inertial>
+  </link>
+  <joint name="rear_left_drive_motor_mass_joint" type="fixed">
+    <parent link="rear_left_wheel_carrier"/>
+    <child link="rear_left_drive_motor_mass"/>
+    <origin rpy="0 0 0" xyz="-0.082 -0.006 0"/>
+  </joint>
+  <link name="rear_right_drive_motor_mass">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <mass value="0.18"/>
+      <inertia ixx="0.000107835" ixy="0" ixz="0" iyy="3.08025e-05" iyz="0" izz="0.000107835"/>
+    </inertial>
+  </link>
+  <joint name="rear_right_drive_motor_mass_joint" type="fixed">
+    <parent link="rear_right_wheel_carrier"/>
+    <child link="rear_right_drive_motor_mass"/>
+    <origin rpy="0 0 0" xyz="-0.082 -0.006 0"/>
+  </joint>
   <ros2_control name="MasqillerGazebo" type="system">
     <hardware>
       <plugin>gz_ros2_control/GazeboSimSystem</plugin>

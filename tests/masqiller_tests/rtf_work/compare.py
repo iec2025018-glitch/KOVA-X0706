@@ -29,4 +29,9 @@ for d in sys.argv[1:]:
                    lift_rocks=lift(zone('rocks')) if zone('rocks') else None, w_slope=mx(s, 'width_mm'),
                    roll_slope=max((abs(f(r['roll'])) for r in s), default=None), margin_min=mx(R, 'margin', min),
                    done=t1 is not None)
+        if leg == 0 and t0 is not None:
+            out['t_at_2_5_10_15_20'] = [next((round(ti - t0, 1) for ti, xi in zip(t, x) if xi >= m), None) for m in (2, 5, 10, 15, 20)]
+            out['x_end'] = round(x[-1], 2)
+            br = [r['branch'] for r in R]; seq = [b for i, b in enumerate(br) if i == 0 or b != br[i - 1]]
+            out['branches'] = '>'.join(seq[:12])
         print(f"{os.path.basename(d.rstrip('/')):16s} " + '  '.join(f'{k} {v}' for k, v in out.items()))

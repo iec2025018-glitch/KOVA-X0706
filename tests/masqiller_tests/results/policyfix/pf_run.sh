@@ -1,16 +1,19 @@
 #!/bin/bash
 # pf_run.sh WORLD TAG CODE_DIR CFG [MOTOR] : one headless leg (out) of the reconf demo course with a snapshot of the
 # masqiller_reconfig code, for the policyfix A/B. WORLD = reconf | yosemite_reconf. Output: runs/TAG/
-W=$1; TAG=$2; CODE=$3; CFG=$4; MV=${5:-jgb37_520_12v_330rpm}
+MY=$HOME/ros2_ws/src/swerve_sim_env/config/masqiller_models/motor_model.yaml
+YV=$(grep -m1 -E '^\s+variant:' $MY | awk '{print $2}')     # the motor_model.yaml default, read right before the run
+W=$1; TAG=$2; CODE=$3; CFG=$4; MV=${5:-$YV}
 PF=$HOME/swerve_metrics/masqiller_tests/results/policyfix; D=$HOME/swerve_metrics/masqiller_tests/planning/demo
 O=$PF/runs/$TAG; rm -rf $O; mkdir -p $O; cd $O
 export ROS_DOMAIN_ID=44 GZ_PARTITION=policyfix GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 say() { echo "$(date +%T) $*" | tee -a $O/run.log; }
-SIM_GATE_HOLD=120 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh $([ $W = reconf ] && echo 3000 || echo 6500) 3 2>>$O/run.log || exit 1
+SIM_GATE_HOLD=120 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh $([ $W != yosemite_reconf ] && echo 3000 || echo 6500) 3 2>>$O/run.log || exit 1
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 case $W in
   reconf) SDF=$D/reconf_demo.sdf; POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0"; DW=reconf;;
+  flaws) SDF=$D/flaws_demo.sdf; POSE="x:=0.0 y:=0.0 z:=0.12 yaw:=0.0"; DW=flaws; export PF_PLAIN=1;;
   yosemite_reconf) SDF=$D/yosemite_reconf.sdf; POSE="x:=35.0 y:=-29.0 z:=4.92 yaw:=4.2324"; DW=yosemite_reconf;;
   *) echo world?; exit 2;;
 esac
@@ -36,7 +39,7 @@ cleanup() {
 }
 export PF_TAG=$TAG
 trap cleanup EXIT
-say "world $WN, motor $MV, code $CODE, cfg $CFG"
+say "world $WN, motor $MV (motor_model.yaml variant: $YV), code $CODE, cfg $CFG"
 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
 bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock
 for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && break; sleep 3; done

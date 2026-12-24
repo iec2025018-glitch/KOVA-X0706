@@ -197,6 +197,17 @@ ELEC = {'lipo_2200': ((0.0, 0.0, -0.025), (0.034, 0.105, 0.024), 0.19, 'rubber',
         'vnh5019_right': ((0.160, -0.170, 0.338), (0.066, 0.051, 0.020), 0.025, 'printed', None)}
 def _box_I(s):      # inertia per kg of a solid box
     return ((s[1] ** 2 + s[2] ** 2) / 12, (s[0] ** 2 + s[2] ** 2) / 12, (s[0] ** 2 + s[1] ** 2) / 12)
+# drive motor mass (24 Dec 2026, user decision: the sim uses the 555-size gearmotor only; motor_model.yaml default
+# gm37_555pm_12v_250rpm_enc). The CAD wheel carrier (Fusion, one uniform material, 0.298 kg) contains the 37 mm motor tube
+# (axis along the carrier link y, output pinion legXX_drive at y +0.045..0.0605, tube to y -0.037) and is taken to carry a
+# JGB37-520-class gearmotor. drive_motor:=555 (default) adds the difference as a fixed mass on each carrier:
+# TT Motor GM37-555PM ~330 g (datasheet https://www.ttmotor.com/uploads/GM37-555PM.pdf, no encoder) - JGB37-520 150 g
+# (Seeed 108990017 sheet, no encoder; the Hall encoder is the same small board on both) = 0.180 kg per corner, 0.72 kg total.
+# Placed at the 555 gearmotor centroid on the CAD motor axis (gearbox face y +0.045, 21.5 + 57 mm long -> y +0.006), as a
+# solid cylinder r 18.5 mm x 78.5 mm. Mass only: collision geometry unchanged (the 555 is ~15-20 mm longer than the 520).
+# drive_motor:=520: no extra mass (the pre-24-Dec URDF).
+DRIVE_MOTOR_DELTA = {'555': (0.180, 0.0185, 0.0785)}      # kg, cylinder radius, length
+DRIVE_MOTOR_XYZ = {'front': (0.082, 0.006, 0.0), 'rear': (-0.082, -0.006, 0.0)}   # carrier link frame (CAD axis)
 
 # ---------------- emit xacro ----------------
 COL = {'base_link': 'printed', 'wheel': 'rubber', 'carriage': 'printed', 'steer': 'metal', 'carrier': 'metal', 'arm': 'metal', 'stage': 'alu'}
@@ -239,7 +250,9 @@ w('                   /imu/{a,b,c}/data, plus the single /imu/data) | triple_onl
 w('       camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw')
 w('       electronics: false | true: 3S LiPo (battery, env MASQILLER_BATTERY: large (default: best case per user 11 Dec, pack')
 w('                    capacity not known yet) = 5000 mAh 0.40 kg side pocket | small = 2200 mAh 0.19 kg centre),')
-w('                    Jetson Orin Nano devkit, Teensy 4.1, 2 x Pololu Dual VNH5019 as fixed boxes with mass (MOUNT_STUDY.md 8) -->')
+w('                    Jetson Orin Nano devkit, Teensy 4.1, 2 x Pololu Dual VNH5019 as fixed boxes with mass (MOUNT_STUDY.md 8)')
+w('       drive_motor: 555 (default since 24 Dec 2026, env MASQILLER_DRIVE_MOTOR) = +0.18 kg per wheel carrier for the GM37-555')
+w('                    gearmotor vs the JGB37-520 the CAD carrier assumes | 520: the CAD masses only (pre-24-Dec URDF) -->')
 w('  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>')
 w('  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>')
 w('  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>')
@@ -247,6 +260,7 @@ w('  <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)
 w('  <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>')
 w('  <xacro:arg name="battery" default="$(optenv MASQILLER_BATTERY large)"/>')
 w('  <xacro:arg name="calibration" default="$(optenv MASQILLER_CALIBRATION)"/>')
+w('  <xacro:arg name="drive_motor" default="$(optenv MASQILLER_DRIVE_MOTOR 555)"/>')
 w('  <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with')
 w('       HFOV 112 deg gives the lens VFOV of 96 deg (ground coverage behind the robot); the image corners reach less far sideways. -->')
 for an, av in (('camera_rear_width', '640'), ('camera_rear_height', '480'), ('camera_rear_hfov', '1.9548'), ('camera_rear_rate', '15')):
@@ -444,6 +458,18 @@ for en, (exyz, esz, em, emat, econd) in ELEC.items():
     if econd:
         w('  </xacro:if>')
 w('  </xacro:if>')
+for dmk, (dm, dr, dl) in DRIVE_MOTOR_DELTA.items():
+    w('  <xacro:if value="${\'$(arg drive_motor)\' == \'%s\'}">' % dmk)
+    for corner in ('front_left', 'front_right', 'rear_left', 'rear_right'):
+        dxyz = DRIVE_MOTOR_XYZ[corner.split('_')[0]]
+        w('  <link name="%s_drive_motor_mass">' % corner)
+        w('    <inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="%s"/>' % f(dm))
+        w('      <inertia ixx="%s" ixy="0" ixz="0" iyy="%s" iyz="0" izz="%s"/></inertial>'
+          % (f(dm * (3 * dr ** 2 + dl ** 2) / 12), f(dm * dr ** 2 / 2), f(dm * (3 * dr ** 2 + dl ** 2) / 12)))
+        w('  </link>')
+        w('  <joint name="%s_drive_motor_mass_joint" type="fixed"><parent link="%s_wheel_carrier"/><child link="%s_drive_motor_mass"/><origin xyz="%s" rpy="0 0 0"/></joint>'
+          % (corner, corner, corner, vec(dxyz)))
+    w('  </xacro:if>')
 ROD_Y, ROD_X, ROD_Z0, ROD_Z1 = 0.30, -0.06, 0.16, 0.50    # base_link at width 0: rod axis (x, y), bottom / top z
 w('  <xacro:if value="${\'width_rods\' in cal.get(\'fixtures\', [])}">')
 for side, sg in (('left', 1), ('right', -1)):

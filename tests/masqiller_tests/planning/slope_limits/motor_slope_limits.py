@@ -30,6 +30,28 @@ import yaml
 # downhill free only up to the re-climbable grade (climb at 0.1 m/s) so MPPI's survivors don't sink the robot into
 # bowls it can't leave. Applied to the 330rpm (eta0.297) critic overlay; eta06 kept as-is for the b4 comparison.
 CRIT_STEP, CRIT_MIN_SPEED, DOWN_FREE_RECLIMB = 5, 0.005, True
+# 24 Dec 2026 (555 motor default, gm37_555pm_12v_250rpm_enc): a strong motor gives motor-limited grades far above what
+# the wheels / body allow (555 1:19: hold 71 deg, climb@0.1 58 deg). Overlays must never RAISE a limit above wheel grip
+# or the base stability table, so every motor grade that goes into an overlay is capped at GRIP_MAX_DEG (= lat_max, the
+# loose-ground grip figure of nav2_params / limits_v2) and foreaft_limit_deg at the base nav2_params table per lift.
+# The JGB37-520 variants (all grades < 20 deg) produce byte-identical overlays.
+GRIP_MAX_DEG = 20.0
+CAP_NOTE = ''         # header line written when grip_cap changed a value (main())
+BASE_FOREAFT = None    # base nav2_params local terrain_layer foreaft_limit_deg (main() loads it from --base-dir)
+
+
+def grip_cap(L):
+    """copy of limits() with the grade entries capped at GRIP_MAX_DEG (raw values stay in L for the printout)."""
+    c = dict(L)
+    for k in ('hold', 'climb', 'cruise', 'cont', 'iso', 'down_drive', 'down_brake', 'down_cont', 'down_stop'):
+        c[k] = min(c[k], GRIP_MAX_DEG)
+    return c
+
+
+def foreaft(deg):
+    """overlay foreaft_limit_deg for the three lifts: the motor value, never above the base stability table."""
+    base = BASE_FOREAFT or [deg] * 3
+    return [round(min(deg, b), 1) for b in base]
 
 MM = os.path.expanduser('~/ros2_ws/src/swerve_sim_env/config/masqiller_models/motor_model.yaml')
 OUT = os.path.expanduser('~/ros2_ws/src/masqiller_navigation/config')
@@ -87,7 +109,7 @@ def overlay(variant, L, margin=2.0):
           # fore/aft value caps every heading at `iso`; the side-slope stability table still applies if lower
           'slope_margin_deg': margin,
           'foreaft_lift_m': [0.0, 0.04, 0.08],
-          'foreaft_limit_deg': [round(L['iso'] + margin, 1)] * 3,
+          'foreaft_limit_deg': foreaft(L['iso'] + margin),
           'uphill_free_deg': round(L['cruise'], 1),
           'uphill_full_deg': round(L['climb'], 1),
           'uphill_cost': 180.0,
@@ -132,7 +154,7 @@ def failfast():
 
 def overlay_dir(L, V, margin=2.0):
     tl = lambda: {'slope_free_deg': round(L['cruise'], 1), 'slope_margin_deg': margin,  # noqa: E731
-                  'foreaft_lift_m': [0.0, 0.04, 0.08], 'foreaft_limit_deg': [round(V['iso_dir'] + margin, 1)] * 3,
+                  'foreaft_lift_m': [0.0, 0.04, 0.08], 'foreaft_limit_deg': foreaft(V['iso_dir'] + margin),
                   'uphill_free_deg': round(L['cruise'], 1), 'uphill_full_deg': round(L['climb'], 1),
                   'uphill_cost': 180.0, 'uphill_lethal': True}
     o = {cm: {cm: {'ros__parameters': {'terrain_layer': tl()}}} for cm in ('local_costmap', 'global_costmap')}
@@ -413,7 +435,8 @@ def write_v2(name, L, V, a):
               f"(2 recoveries, no spin/wait).\n"
               f"# bundle (h): global terrain_layer unseen_cost {UNSEEN_COST_GLOBAL:g} = cells the D435i has not seen cost "
               f"{UNSEEN_COST_GLOBAL:g} instead of free (Smac 2D\n# travel x{1 + 2 * UNSEEN_COST_GLOBAL / 252:.2f} at "
-              f"cost_travel_multiplier 2), so plans prefer seen terrain but can still explore; default 0 = off.\n")
+              f"cost_travel_multiplier 2), so plans prefer seen terrain but can still explore; default 0 = off.\n"
+              + CAP_NOTE)
     sufs = [x for x in a.v2_suffixes.split(',') if x]
     for suf, ov, what in (
             ('dir', overlay_dir(L, V), f"param-only (no build). Isotropic slope lethal {V['iso_dir']} deg = climb "
@@ -472,6 +495,10 @@ def main():
     ap.add_argument('--base-dir', default=OUT, help='config dir holding the nav2_params.yaml the _critic critics come from')
     a = ap.parse_args()
     var = yaml.safe_load(open(MM))['variants']
+    global BASE_FOREAFT
+    _b = yaml.safe_load(open(os.path.join(a.base_dir, 'nav2_params.yaml')))
+    BASE_FOREAFT = [float(x) for x in
+                    _b['local_costmap']['local_costmap']['ros__parameters']['terrain_layer']['foreaft_limit_deg']]
     if a.write_ideal_planner:
         write_ideal_planner(a)
     for name in a.variants.split(','):
@@ -482,6 +509,15 @@ def main():
               f"hold {L['hold']:.1f}, climb@{a.v_crawl} {L['climb']:.1f}, cruise@{a.v_cruise} {L['cruise']:.1f}, "
               f"thermal-continuous {L['cont']:.1f} (I {L['i_cont']:.2f} A), iso cap {L['iso']:.1f}; downhill hold: "
               f"drive-brake {L['down_drive']:.1f}, BRAKE/DISABLE {L['down_brake']:.1f} deg")
+        Lraw, L = L, grip_cap(L)
+        global CAP_NOTE
+        CAP_NOTE = ''
+        if L != Lraw:
+            print(f"  grip cap {GRIP_MAX_DEG} deg applied to the overlays (raw motor grades above)")
+            CAP_NOTE = (f"# GRIP CAP (24 Dec 2026): raw motor grades hold {Lraw['hold']:.1f} / climb@{a.v_crawl} {Lraw['climb']:.1f} / "
+                        f"cruise@{a.v_cruise} {Lraw['cruise']:.1f} deg exceed wheel grip: every grade here is capped at "
+                        f"{GRIP_MAX_DEG} deg\n# and foreaft_limit_deg at the base table, so this overlay RAISES the base "
+                        f"uphill / slope_free values (520-motor proxies) up to grip.\n")
         V = limits_v2(L)
         print(f"  v2: uphill {V['up_deg']} @ {V['up_speed']} m/s; downhill free {V['down_free']} (thermal brake "
               f"{L['down_cont']:.1f}) max {V['down_max']} (stop at 0.6 m/s^2); lateral {V['lat_free']}/{V['lat_max']}; "
@@ -496,7 +532,7 @@ def main():
                    f"R_drv {a.r_drv}, Crr {a.crr}, eta {L['eta']:.3f}. Along-track climb {L['climb']:.1f} deg at "
                    f"{a.v_crawl} m/s, {L['cruise']:.1f} at {a.v_cruise} m/s, hold {L['hold']:.1f};\n# any-heading cap "
                    f"{L['iso']:.1f} deg (= climb when crossed >= {a.cross:.0f} deg off the fall line). Only lowers "
-                   f"limits vs nav2_params.yaml.\n")
+                   f"limits vs nav2_params.yaml.\n" + CAP_NOTE)
             with open(p, 'w') as f:
                 f.write(hdr)
                 yaml.safe_dump(overlay(name, L), f, sort_keys=False, default_flow_style=None)

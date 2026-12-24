@@ -361,10 +361,40 @@ class ElevationMapper(Node):
         self.cloud_T = {}                                     # frame_id -> (R, t) sensor -> base (static)
         self.cloud_last = {}
         self.stats['clouds'] = {}
+        # self-filter for the clouds (24 Dec, inverted L2): the robot's own body / wheels / arms, a footprint box that
+        # follows the measured width (width joints from /joint_states; until they arrive: the widest setting). It is a
+        # 2D box in base_footprint over all heights, so it holds at every lift (the lift only moves the body in z).
+        self.cs_dynamic = P('cloud_self_dynamic', True)       # False: the static self_filter_box (as on_depth)
+        self.cs_x = P('cloud_self_x', [-0.29, 0.29])          # m, rear / front body extent incl. ToFs, camera, bumpers
+        self.cs_hw = P('cloud_self_half_width', 0.38)         # m at width offset 0 (body 0.353, wheel / arm outside)
+        self.cs_margin = P('cloud_self_margin', 0.03)
+        self.cs_joints = P('cloud_self_width_joints', ['width_left_joint', 'width_right_joint'])
+        self.cs_wmax = P('cloud_self_width_max', 0.108)       # m, used until the joints are known
+        self.cs_w = None
+        if self.cs_dynamic:
+            from sensor_msgs.msg import JointState
+            self.create_subscription(JointState, '/joint_states', self.on_cloud_js, 10)
         for t in topics:
             self.create_subscription(PointCloud2, t, lambda m, t=t: self.on_cloud(t, m), qos_profile_sensor_data)
         if topics:
             self.get_logger().info(f'extra clouds fused at <= {self.cloud_rate} Hz: {topics}')
+
+    def on_cloud_js(self, m):
+        try:
+            self.cs_w = tuple(m.position[m.name.index(j)] for j in self.cs_joints)
+        except (ValueError, IndexError):
+            pass
+
+    def cloud_self_keep(self, pb):
+        """mask of the base-frame cloud points that are NOT the robot itself (width-aware footprint box)."""
+        if not self.cs_dynamic:
+            x0, x1, y0, y1 = self.self_box
+        else:
+            wl, wr = self.cs_w if self.cs_w is not None else (self.cs_wmax, self.cs_wmax)
+            mg = self.cs_margin
+            x0, x1 = self.cs_x[0] - mg, self.cs_x[1] + mg
+            y0, y1 = -(self.cs_hw + wr + mg), self.cs_hw + wl + mg
+        return ~((pb[:, 0] > x0) & (pb[:, 0] < x1) & (pb[:, 1] > y0) & (pb[:, 1] < y1))
 
     @staticmethod
     def cloud_xyz(m):
@@ -416,8 +446,8 @@ class ElevationMapper(Node):
             return
         Rs, ts = self.cloud_T[m.header.frame_id]
         pb = ps @ Rs.T + ts                  # base frame (body)
-        x0, x1, y0, y1 = self.self_box
-        keep = ~((pb[:, 0] > x0) & (pb[:, 0] < x1) & (pb[:, 1] > y0) & (pb[:, 1] < y1))
+        keep = self.cloud_self_keep(pb)
+        self.stats['cloud_self_removed'] = int((~keep).sum())
         q = tb.rotation
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
         r, p = self.rp if self.use_att else (0.0, 0.0)
@@ -477,7 +507,12 @@ class ElevationMapper(Node):
         if not P('veg_enabled', True):
             self.get_logger().info('vegetation layer off: max-height map')
             return
-        params = {k: P(k, v) for k, v in VL.DEFAULTS.items() if k.startswith('veg_')}
+        model_keys = {'veg_wheel_radius': 'wheel_radius', 'veg_mass_kg': 'vehicle_mass_kg'}   # 0: motor_model.yaml
+        params = {k: P(k, 0.0 if k in model_keys else v) for k, v in VL.DEFAULTS.items() if k.startswith('veg_')}
+        mm = self.veg_motor_model(P('veg_motor_model_config', ''))
+        for k, yk in model_keys.items():
+            if params[k] <= 0:
+                params[k] = float(mm[yk]) if yk in mm else VL.DEFAULTS[k]
         params['half_length'] = P('veg_half_length', VL.DEFAULTS['half_length'])
         params['half_width'] = P('veg_half_width', VL.DEFAULTS['half_width'])
         self.veg_clouds = P('veg_use_clouds', True)          # lidar clouds add porosity evidence too
@@ -495,6 +530,24 @@ class ElevationMapper(Node):
         self.pub_veg = self.create_publisher(String, '/elevation_map/vegetation', 2)
         self.create_subscription(String, P('veg_wheel_topic', '/terrain/wheel_states'), self.on_wheel_states, 10)
         self.get_logger().info('vegetation layer on: layers on the support surface, extra fields ' + ' '.join(VL.VEG_FIELDS))
+
+    def veg_motor_model(self, path):
+        """motor_model 'motor_model:' block (wheel radius, vehicle mass) of swerve_sim_env motor_model.yaml, or {}.
+        The stall test itself needs no motor constants: /terrain/wheel_states load = tau_load / tau_avail and
+        torque_saturated come from the motor model at the current speed (terrain_proprioception)."""
+        try:
+            import yaml
+            if not path or not os.path.exists(path):
+                from ament_index_python.packages import get_package_share_directory
+                path = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models',
+                                    'motor_model.yaml')
+            mm = dict(yaml.safe_load(open(path))['motor_model'])
+            self.get_logger().info(f"vegetation: wheel radius {mm.get('wheel_radius')} m, mass "
+                                   f"{mm.get('vehicle_mass_kg')} kg, motor {mm.get('variant')} ({path})")
+            return mm
+        except Exception as e:  # noqa: BLE001
+            self.get_logger().warning(f'vegetation: motor_model.yaml not read ({e}): built-in wheel radius / mass')
+            return {}
 
     def on_veg_rgb(self, m):
         if m.encoding in ('rgb8', 'bgr8'):

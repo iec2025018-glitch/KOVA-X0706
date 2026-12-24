@@ -53,8 +53,8 @@ DEFAULTS = dict(
     veg_hit_decay=0.9,          # per observation, hit counters
     veg_min_hits=3.0,           # fewer (decayed) hits: not enough to judge, the cell stays as measured (h)
     veg_grow=2,                 # cells: elevated cells without a solid top surface this close to vegetation join it
-    veg_nopass_nbr=4,           # permeable 3 x 3 neighbours a cell without its own pass-through needs (of 8, all known)
-    veg_grow_nbr=2,             # ... for a cell to join vegetation by growth
+    veg_nopass_nbr=2,           # permeable 3 x 3 neighbours a cell without its own pass-through needs (of 8)
+    veg_grow_nbr=1,             # ... for a cell to join vegetation by growth
     veg_nbr_known=6,            # known 3 x 3 neighbours (of 8) both need (the 3 cells behind a wall face are hidden)
     veg_surface_hits=5.0,       # a solid top surface needs this many consistent (decayed) hits
     veg_ray_stride=2,           # every n-th depth ray (of the mapper's pixel_stride grid) is ray-marched
@@ -72,8 +72,8 @@ DEFAULTS = dict(
     veg_col_hits=3.0,           # (decayed) coloured hits needed to judge
     veg_col_dark=60.0,          # max channel (0-255) below this: no colour evidence
     # proprioception
-    veg_wheel_radius=0.040,
-    veg_mass_kg=15.6,
+    veg_wheel_radius=0.040,     # fallback; the mapper takes wheel_radius from motor_model.yaml
+    veg_mass_kg=15.6,           # fallback; the mapper takes vehicle_mass_kg from motor_model.yaml
     veg_in_frac=0.5,            # share of the footprint cells in vegetation for 'driving in vegetation'
     veg_confirm_load=0.8,       # mean wheel load ratio below this while moving >= half the commanded speed: confirmed
     veg_stall_load=0.9,         # wheel load ratio at / above this = at the motor's torque limit

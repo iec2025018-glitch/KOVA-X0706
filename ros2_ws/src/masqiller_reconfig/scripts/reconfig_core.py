@@ -180,8 +180,9 @@ DEFAULTS = dict(
                                       # from older frames) replaced by the IMU grade under the robot; <= 0: off
     v_level=0.14,                     # m/s: corner_leveler leans only at or below its drive_level_speed (0.15): side
                                       # slope / roll / lean_settle caps never exceed this (<= 0: v_side_lean as before)
-    lean_settle_m=0.03,               # m corner-lift spread above which the lean is still in (lean_settle cap; leveling
-                                      # on uneven ground stays below it)
+    lean_settle_m=0.01,               # m corner-lift spread (lean_settle cap: a lean left in after a slope, frozen at
+    lean_settle_deg=1.5,              # speed) and deg of body tilt the lean ADDS (|body| - |ground| roll / pitch): on
+                                      # above it, off below half of it; a lean that levels the body never caps
     grade_reach=2.5,                  # m: map grade used up to here (robot-scale median of 3 bins); <= 0: old per bin
 )
 
@@ -408,8 +409,12 @@ def path_clearance(cells, pose, heading, P, width=0.0):
     win = (u > along - 0.05) & (u < along + P['obstacle_check_m']) & (np.abs(v) < lat)
     # ground plane under / around the robot: smooth, step-free cells within 1 m, detrended by the median gradient
     gx, gy, z = cells['grad_x'], cells['grad_y'], cells['z']
-    near = (dx * dx + dy * dy < 1.0) & np.isfinite(gx) & np.isfinite(gy) & (np.nan_to_num(cells['step_m']) < P['step_on']) \
+    smooth = np.isfinite(gx) & np.isfinite(gy) & (np.nan_to_num(cells['step_m']) < P['step_on']) \
         & (np.hypot(np.nan_to_num(gx), np.nan_to_num(gy)) < P['edge_grad'])
+    d2 = dx * dx + dy * dy
+    near = (d2 < 1.0) & smooth
+    if near.sum() < 10:                  # 3D lidar only (its ground ring starts 0.2-1 m out): look up to 2 m
+        near = (d2 < 4.0) & smooth
     st = np.nan_to_num(cells['step_m'][win])
     obst = st >= P['obstacle_stop_h']
     if near.sum() >= 10:
@@ -698,9 +703,16 @@ class Policy:
                               v_cap=self.v_lean() if P['lean'] else None))
         # policyfix: after a slope the corner lifts still hold the lean; the leveler only moves them at or below its
         # drive_level_speed, so stay at v_level until the lean has come back (else it stays frozen at speed)
-        if P['lean'] and P['v_level'] > 0 and st.get('lift_spread', 0.0) > P['lean_settle_m'] and \
+        # (only while the lean makes the body MORE tilted than the ground: leveling on uneven ground never caps)
+        # (ground roll = roll - lift_roll, ground pitch = pitch + lift_pitch: the signs anchor_grade uses)
+        added = max((abs(st[a]) - abs(st[a] + k * st.get(b, 0.0)) for a, b, k in (('roll_deg', 'lift_roll_deg', -1.0),
+                     ('pitch_deg', 'lift_pitch_deg', 1.0)) if st.get(a) is not None), default=0.0)
+        on = getattr(self, 'settle_on', False)
+        self.settle_on = st.get('lift_spread', 0.0) > P['lean_settle_m'] and \
+            added > P['lean_settle_deg'] * (0.5 if on else 1.0)
+        if P['lean'] and P['v_level'] > 0 and self.settle_on and \
                 not any(r['kind'] in ('side_slope', 'roll') for r in R):
-            R.append(dict(u=0.0, kind='lean_settle', val=round(st['lift_spread'], 3), v_cap=P['v_level'], no_wait=True))
+            R.append(dict(u=0.0, kind='lean_settle', val=round(added, 1), v_cap=P['v_level'], no_wait=True))
         # corner_leveler width hint (load-balancing profile: narrowest track that covers the ground roll with
         # leaning). The leveler never writes the width itself under this stack: its hint is one more requirement.
         if st.get('w_hint') is not None:

@@ -14,7 +14,7 @@ def generate_launch_description():
         N('masqiller_recovery', 'terrain_proprioception', [share('masqiller_recovery') + '/config/terrain_proprioception.yaml'],
           [('/odometry/filtered', '/odom')]),
         N('masqiller_reconfig', 'reconfig_policy', [cfg, {'mode': 'anticipatory', 'height_topic': '/reconfig/ride_height',
-                                                          'motor_variant': os.environ.get('MOTOR', 'jgb37_520_12v_330rpm')}]),
+                                                          'motor_variant': os.environ.get('MOTOR', 'gm37_555pm_12v_250rpm_enc')}]),
         N('masqiller_description', 'corner_leveler', [{'level_body': True, 'width_command': False}],
           [('/lift_controller/commands', '/corner_leveler/lift_commands'), ('/ride_height', '/reconfig/ride_height')]),
         N('masqiller_reconfig', 'lift_arbiter', [cfg, {'base_topic': '/reconfig/ride_height'}]),

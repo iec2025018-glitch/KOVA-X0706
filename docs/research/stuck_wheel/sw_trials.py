@@ -216,7 +216,7 @@ def trial(rig, course, strat):
     log = []; det = se.StuckDetector(); found = None
     yaw0 = rig.pose['rpy'][2]
     t0 = rig.now(); tl = t0; peak = dict(roll=0.0, pitch=0.0, i=0.0)
-    row = dict(motor=MOTOR, course=course, strategy=strat, trapped=0, t_detect=None, corner=None, depth_est=None,
+    row = dict(ver=se.VERSION, variant=os.environ.get('MOTOR_VARIANT_USED'), yaml_default=os.environ.get('MOTOR_YAML_DEFAULT'), motor=MOTOR, course=course, strategy=strat, trapped=0, t_detect=None, corner=None, depth_est=None,
                success=0, t_escape=None, sub=None, peak_roll=None, peak_pitch=None, peak_i_motor=None, energy_j=None,
                h_rel_max=None, exit=None, phases=None, reason=None, bms_cut=None, wall_s=None)
     stage = 'approach'; ts = None; core = None; t_ok = None; cmd = (V_APP, 0.0, 0.0); sub = None
@@ -302,8 +302,11 @@ def trial(rig, course, strat):
     if soc0 is not None and rig.bat is not None:
         row['soc_start'] = round(soc0, 3)
     print('ROW ' + json.dumps(row), flush=True)
-    new = not os.path.exists(OUT)
-    with open(OUT, 'a', newline='') as f:
+    out = OUT
+    if os.path.exists(out) and open(out).readline().strip().split(',') != list(row.keys()):
+        out = OUT.replace('.csv', f'_{se.VERSION}.csv')        # new columns: own file, never misaligned rows
+    new = not os.path.exists(out)
+    with open(out, 'a', newline='') as f:
         w = csv.DictWriter(f, fieldnames=list(row.keys()), extrasaction='ignore')
         if new:
             w.writeheader()

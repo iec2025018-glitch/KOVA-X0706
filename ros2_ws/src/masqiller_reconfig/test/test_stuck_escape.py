@@ -128,3 +128,16 @@ def test_leaf_success_and_disabled():
     class Off:
         stuck_escape = False
     assert M.MissionBT.stuck_escape_leaves(Off()) == []
+
+
+def test_lean_guard_blocks_pull_when_body_tips_into_trap():
+    # v2 failure: tripod lifts reached, h_rel reads 'clear' but the body leans 25 deg toward the stuck FL corner
+    core = se.EscapeCore(0, (1.0, 0.0), 0.16)
+    assert not core.lean_ok(math.radians(-14), math.radians(25))
+    assert core.lean_ok(0.0, 0.0)
+    js = js_of([0.0, 0.08, 0.08, 0.0])
+    t = 0.0
+    for _ in range(200):                                  # held in the tipped attitude: never reaches PULL
+        core.step(t, (0.4, 0.0), 0.0, math.radians(-14), math.radians(25), js, None)
+        t += 0.1
+    assert 'PULL' not in [p for _, p in core.stats['phases']]

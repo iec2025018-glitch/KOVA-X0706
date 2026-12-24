@@ -9,6 +9,15 @@ source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 DOM=43; PART=stuckwheel
 export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh 5000 || exit 1
+# motor variant (24 Dec): comparison labels are pinned explicitly so a change of the yaml default cannot relabel them;
+# MOTOR=default uses the yaml default. The variant actually used is read right before launch and exported to the test.
+YDEF=$(grep -m1 -E '^  variant:' $HOME/ros2_ws/src/swerve_sim_env/config/masqiller_models/motor_model.yaml | awk '{print $2}')
+case "$MOTOR" in
+  m330) LAUNCH_EXTRA="$LAUNCH_EXTRA motor_variant:=jgb37_520_12v_330rpm";;
+  m107enc) case "$LAUNCH_EXTRA" in *motor_variant:=*) ;; *) LAUNCH_EXTRA="$LAUNCH_EXTRA motor_variant:=jgb37_520_12v_107rpm_enc";; esac;;
+esac
+MV=$(echo "$LAUNCH_EXTRA" | grep -oE 'motor_variant:=[^ ]+' | tail -1 | cut -d= -f2); export MOTOR_VARIANT_USED=${MV:-$YDEF} MOTOR_YAML_DEFAULT=$YDEF
+echo "motor variant used: $MOTOR_VARIANT_USED (yaml default $YDEF) launch: $LAUNCH_EXTRA"
 SECONDS=0; echo "$(date +%T) start $TAG"
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share

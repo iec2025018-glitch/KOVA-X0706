@@ -40,7 +40,9 @@ import masq_dds    # noqa: E402  Fast DDS large-data profile (sim default)
 
 PKG = 'masqiller_description'
 ATT_TOPICS = {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}
-OUT = pathlib.Path.home() / '.ros' / 'masqiller_sim'
+# 24 Dec 2026: generated controllers/bridge/URDF go to a per-GZ_PARTITION subfolder, so parallel sims on this
+# machine (different partitions/domains, different sensor sets) no longer overwrite each other's files mid-launch.
+OUT = pathlib.Path.home() / '.ros' / 'masqiller_sim' / (os.environ.get('GZ_PARTITION') or 'default')
 # Ride-height lifts in sim (see fix_urdf): travel margin past 0 .. 0.080 m, DART joint velocity limit (kept out of
 # reach, the real 0.012 m/s is applied by lift_actuator.py), self-locking lead-screw friction (N, > 1/4 body weight).
 LIFT_MARGIN, LIFT_SIM_VLIM, LIFT_SELF_LOCK = 0.010, 0.5, 150.0
@@ -410,6 +412,7 @@ def setup(context):
         ctrl.write_text(yaml.safe_dump(cy, sort_keys=False))
     urdf = soil_urdf(urdf, arg, notes)   # opt-in soil_model: makes sure WheelSlip exists (default off: unchanged)
     (OUT / 'masqiller_sim.urdf').write_text(urdf)
+    (OUT.parent / 'masqiller_sim.urdf').write_text(urdf)   # legacy path (yos_rock_test.py default); last writer wins
     msg = f'[masqiller] {used} CAD meshes, {missing} missing (drawn as collision shapes); ' + '; '.join(n for n in notes if n)
 
     sim = {'use_sim_time': True}

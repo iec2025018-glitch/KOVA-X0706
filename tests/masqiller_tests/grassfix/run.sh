@@ -2,6 +2,7 @@
 # run.sh <tag> <motor variant> <record|bt> [driver args...]   env: MAPPER_YAML, POLICY_YAML (extra param files)
 # One headless grassfix sim (ROS_DOMAIN_ID 41, GZ_PARTITION grassfix), niced; stops itself (stop.sh) at the end.
 T=$HOME/swerve_metrics/masqiller_tests/grassfix; TAG=$1; MV=$2; MODE=$3; shift 3
+if [ "$MV" = default ]; then MV=$(sed -n "s/^  variant: *\([A-Za-z0-9_]*\).*/\1/p" $HOME/ros2_ws/src/swerve_sim_env/config/masqiller_models/motor_model.yaml | head -1); fi   # motor_model.yaml default, resolved at start
 L=$T/logs/$TAG; rm -rf $L; mkdir -p $L
 export ROS_DOMAIN_ID=41 GZ_PARTITION=grassfix GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh 5000 || exit 1

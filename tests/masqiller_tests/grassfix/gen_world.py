@@ -38,6 +38,12 @@ SOLIDS = [
     ('log', 'cyl_y', 7.2, -0.75, (0.08, 0.70), (0.40, 0.30, 0.20)),             # lying log, top 0.16, in grass
     ('green_box', 'box', 7.5, 0.85, (0.30, 0.30, 0.25), (0.45, 0.44, 0.25)),     # grass-coloured box (no colour help)
 ]
+# --tall (grassfix3.sdf): + walls taller than the camera inside the grass (only their lower part is in view, no top
+# surface is ever seen: the hardest case for a porosity test), grass-coloured
+TALL = [
+    ('tall_wall_lane', 'box', 8.1, 0.0, (0.10, 1.00, 1.00), (0.45, 0.44, 0.25)),   # across the lane end, face to camera
+    ('tall_wall_side', 'box', 4.7, 1.15, (0.10, 0.70, 1.00), (0.45, 0.44, 0.25)),  # beside the lane, face to camera
+]
 
 
 def grass_obj(path):
@@ -80,7 +86,7 @@ def zones():
 def solids_xml():
     import json
     xml, meta = '', []
-    for name, kind, x, y, sz, c in SOLIDS:
+    for name, kind, x, y, sz, c in SOLIDS + (TALL if '--tall' in sys.argv else []):
         col = f'{c[0]} {c[1]} {c[2]} 1'
         if kind == 'box':
             g = f'<geometry><box><size>{sz[0]} {sz[1]} {sz[2]}</size></box></geometry>'
@@ -97,13 +103,13 @@ def solids_xml():
         meta.append(dict(name=name, kind='box', x=x, y=y, hx=hx, hy=hy, top=top))
     for name, x, y, r, top in ROCKS:
         meta.append(dict(name=name, kind='ell', x=x, y=y, hx=r[0], hy=r[1], top=top))
-    (HERE / 'solids.json').write_text(json.dumps(meta, indent=1))
+    (HERE / ('solids3.json' if '--tall' in sys.argv else 'solids.json')).write_text(json.dumps(meta, indent=1))
     return xml
 
 
 def main():
-    two = '--solids' in sys.argv
-    out = HERE / ('grassfix2.sdf' if two else 'grassfix.sdf')
+    two = '--solids' in sys.argv or '--tall' in sys.argv
+    out = HERE / ('grassfix3.sdf' if '--tall' in sys.argv else 'grassfix2.sdf' if two else 'grassfix.sdf')
     n, hm, h90 = grass_obj(HERE / 'models/grassfix_grass/meshes/grass.obj')
     z = zones()
     mat = AV.material_xml('ground')
