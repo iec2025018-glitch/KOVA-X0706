@@ -11,7 +11,6 @@ Need: ~15° slope + grass at ~0.5 m/s means about **5 kg·cm continuous torque p
 | 1 | **GA37 / GB37-555 12 V gearmotor, 150–220 rpm, with Hall encoder** (recommended) | 4 (+1 spare) | ₹1,200–1,800 | Same 37 mm gearbox size, likely fits the current mounts (check the motor length: the 555 is longer). Check: rated torque ≥ 3 kg·cm, stall ≥ 15 kg·cm |
 | 1-alt | Pololu 37D 50:1 12 V with 64 CPR encoder (premium) | 4 | ~₹5,000–6,000 | 200 rpm, 21 kg·cm stall, 5.5 A stall; best documented, over most budgets |
 | 1-cheap | JGB37-520 12 V **107 rpm with encoder** (same motor family) | 4 | ~₹700–900 | Bolt-in swap, ~11° climb at 0.1 m/s but top speed 0.45 m/s. Use only if the budget is very tight |
-| 2 | Motor driver for 555 motors (dual, ≥ 10 A peak), e.g. Cytron MDD10A | 2 | ~₹1,800–2,500 | The current driver may not take 5 A stall currents. Check what is fitted now |
 | 3 | 3S LiPo 5000 mAh (or larger), XT60 | 1 | ~₹3,500–5,000 | Bigger motors draw ~4× the current |
 | 4 | 15–20 A blade fuse + holder, XT60 leads | 1 set | ~₹300 | Protection for the higher current |
 | 5 | Teensy 4.1 (already in DEFERRED.md as a user action) | 1 | ~₹3,500–4,500 | Motor/encoder real-time loop |
@@ -23,5 +22,5 @@ Need: ~15° slope + grass at ~0.5 m/s means about **5 kg·cm continuous torque p
 
 ## Before buying
 1. Measure the motor-mount length available (555 motors are ~10–15 mm longer than 520).
-2. Check the current motor driver's continuous / peak current.
+2. Drivers: the 2 × VNH5019 already fitted (12 A continuous, 30 A peak) handle 555 motors, so no new driver is needed.
 3. Bench-test one motor first (stall current, rpm under load), then order the rest.
