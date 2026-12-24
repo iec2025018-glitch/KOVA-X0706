@@ -17,3 +17,53 @@
 [INFO] [1798138433.800790843] [demo_reconf]: x 17.80: Lap 1: side slope, 20 deg under the robot
 [INFO] [1798138501.644741541] [demo_reconf]: x 12.18: Lap 1: clear ground
 [INFO] [1798138513.053074047] [demo_reconf]: x 11.79: Lap 1: tall rocks, 90 mm ahead
+[INFO] [1798138573.796072268] [demo_reconf]: x 9.29: Lap 1: tall rocks, 90 mm under the robot
+[INFO] [1798138606.352927014] [demo_reconf]: x 7.16: Lap 1: clear ground
+[INFO] [1798138610.536025267] [demo_reconf]: x 6.46: Lap 1: narrow passage, 620 mm ahead
+[INFO] [1798138635.886181437] [demo_reconf]: x 3.97: Lap 1: narrow passage, 620 mm under the robot
+[INFO] [1798138654.726292190] [demo_reconf]: x 2.16: Lap 1: clear ground
+[INFO] [1798138673.673295432] [demo_reconf]: x 0.30: Lap 2: narrow passage, 620 mm ahead
+[INFO] [1798138690.386894409] [demo_reconf]: x 2.20: Lap 2: narrow passage, 620 mm under the robot
+[INFO] [1798138709.019350465] [demo_reconf]: x 4.01: Lap 2: clear ground
+[INFO] [1798138716.271262922] [demo_reconf]: x 4.73: Lap 2: tall rocks, 90 mm ahead
+[INFO] [1798138734.742467345] [demo_reconf]: x 7.20: Lap 2: tall rocks, 90 mm under the robot
+[INFO] [1798138747.007527797] [demo_reconf]: x 9.31: Lap 2: clear ground
+[INFO] [1798138749.565551705] [demo_reconf]: x 9.72: Lap 2: side slope, 20 deg ahead
+[INFO] [1798138770.480584398] [demo_reconf]: x 12.20: Lap 2: side slope, 20 deg under the robot
+[INFO] [1798138848.793793054] [demo_reconf]: x 17.80: Lap 2: clear ground
+[INFO] [1798138857.896743749] [demo_reconf]: x 18.20: Lap 2: narrow passage, 560 mm ahead
+[INFO] [1798138888.766113498] [demo_reconf]: x 20.75: Lap 2: narrow passage, 560 mm under the robot
+[INFO] [1798138895.971723988] [demo_reconf]: x 22.56: Lap 2: clear ground
+[INFO] [1798138903.153505963] [demo_reconf]: x 24.20: Lap 2: narrow passage, 560 mm ahead
+[INFO] [1798138920.757722593] [demo_reconf]: x 22.50: Lap 2: narrow passage, 560 mm under the robot
+[INFO] [1798138934.793757557] [demo_reconf]: x 20.69: Lap 2: clear ground
+[INFO] [1798138938.700474840] [demo_reconf]: x 20.30: Lap 2: side slope, 20 deg ahead
+[INFO] [1798138964.187303007] [demo_reconf]: x 17.79: Lap 2: side slope, 20 deg under the robot
+[INFO] [1798139029.690228682] [demo_reconf]: x 12.19: Lap 2: clear ground
+[INFO] [1798139035.376160548] [demo_reconf]: x 11.79: Lap 2: tall rocks, 90 mm ahead
+[INFO] [1798139073.568058155] [demo_reconf]: x 9.28: Lap 2: tall rocks, 90 mm under the robot
+[INFO] [1798139093.372298750] [demo_reconf]: x 7.17: Lap 2: clear ground
+[INFO] [1798139100.716898611] [demo_reconf]: x 6.48: Lap 2: narrow passage, 620 mm ahead
+[INFO] [1798139122.815459311] [demo_reconf]: x 3.99: Lap 2: narrow passage, 620 mm under the robot
+[INFO] [1798139140.982892271] [demo_reconf]: x 2.20: Lap 2: clear ground
+[INFO] [1798139160.698709459] [demo_reconf]: x 0.31: Lap 3: narrow passage, 620 mm ahead
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/R2_live_base/drv/demo_reconf.py", line 206, in <module>
+    rclpy.spin(n)
+    ~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+    executor.spin_once()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 889, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException
