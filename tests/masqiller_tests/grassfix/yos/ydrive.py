@@ -67,6 +67,14 @@ if a.liftcomp:
 TX = None
 if a.liftcomp:     # travel direction from the trace: x decreasing (yaw ~0, leg 2 reverses) -> heading yaw + pi
     TX = (np.array([float(q['t']) for q in _r]), np.array([float(q['x']) for q in _r]), np.array([float(q['yaw']) for q in _r]))
+TS = None
+if a.liftcomp:     # live width / lift state for the policy (st w, h, lift lean) from the trace
+    TS = (np.array([float(q['t']) for q in _r]), [q for q in _r])
+def tstate(t):
+    if TS is None: return 0.0, 0.0, [0.0] * 4
+    i = min(int(np.searchsorted(TS[0], t)), len(TS[1]) - 1); q = TS[1][i]
+    ls = [float(q[k]) / 1e3 for k in ('h1', 'h2', 'h3', 'h4')]
+    return (float(q['width_mm']) - 476.0) / 2e3, min(ls), ls
 T_REV = None
 if TX is not None:   # leg 2 (reverse) starts at the far end: the trace's max x; from then on the commanded travel is reverse
     T_REV = float(TX[0][int(np.argmax(TX[1]))])
@@ -121,11 +129,17 @@ for t, kind, f in ev:
             else:
                 print(f'PROBE {pr} t {t:.1f} rx {x:.2f} out of map')
         pose = (x, y, yaw); tbd = travel(t, yaw); P['travel_body'] = tbd; pol.P['travel_body'] = tbd
+        w_m, h_m, ls_ = tstate(t); P['width_now'] = w_m
         hd = math.atan2(math.sin(yaw + tbd), math.cos(yaw + tbd))
-        bins, _ = rc.features(cells, pose, hd, P); cl = rc.path_clearance(cells, pose, hd, P, 0.0)
-        vg = rc.vegetation_ahead(cells, pose, hd, P, 0.0)
-        st = dict(w=0.0, h=0.0, v=0.15, margin=None, worst_edge=None, roll_deg=0.0, pitch_deg=0.0, mu=None, slip_count=0,
+        bins, _ = rc.features(cells, pose, hd, P); cl = rc.path_clearance(cells, pose, hd, P, w_m)
+        vg = rc.vegetation_ahead(cells, pose, hd, P, w_m)
+        st = dict(w=w_m, h=h_m, v=0.15, margin=None, worst_edge=None, roll_deg=0.0, pitch_deg=0.0, mu=None, slip_count=0,
                   stuck=False, cmd={}, clear=cl, w_hint=None, pose=pose, heading=hd, t=t, pose_odom=pose, heading_odom=yaw, veg=vg)
+        if TS is not None:
+            hx_, hy_ = P['half_wheelbase'], P['half_track_home'] + w_m
+            st['lift_pitch_deg'] = math.degrees(math.atan((ls_[0] + ls_[1] - ls_[2] - ls_[3]) / 2 / (2 * hx_)))
+            st['lift_roll_deg'] = math.degrees(math.atan((ls_[0] + ls_[2] - ls_[1] - ls_[3]) / 2 / (2 * hy_)))
+            st['lift_spread'] = max(ls_) - min(ls_)
         out = pol.decide(bins, st)
         blk = 'path_blocked' in out['flags']
         for q_ in out['flags']: fl[q_] += 1
@@ -135,14 +149,14 @@ for t, kind, f in ev:
             al, ac = rc.footprint_extent(P, tbd, 0.0); c_, s_ = math.cos(hd), math.sin(hd)
             U = (cells['x'] - x) * c_ + (cells['y'] - y) * s_; V = -(cells['x'] - x) * s_ + (cells['y'] - y) * c_
             ob = (U > al - 0.05) & (U < al + P['obstacle_check_m']) & (np.abs(V) < ac) & (np.nan_to_num(cells['step_m']) >= P['obstacle_stop_h'])
-            print(f'BLOCK t {t:.1f} x {x:.2f} tb {tbd:.2f} clear {cl.get("clear_m")} ground {cl.get("ground_z")} obst cells {int(ob.sum())}')
+            print(f'BLOCK t {t:.1f} x {x:.2f} tb {tbd:.2f} clear {cl.get("clear_m")} ground {cl.get("ground_z")} passage {cl.get("passage_cells")} reasons {"|".join(out["reasons"])} obst cells {int(ob.sum())}')
             for i in np.where(ob)[0][:6]:
                 cx_ = int((cells['x'][i] - S.ox) / S.res); cy_ = int((cells['y'][i] - S.oy) / S.res)
                 dd = {kk: int(mm[cy_, cx_]) for kk, mm in getattr(veg, 'dbg', {}).items()} if veg is not None else {}
                 print(f'   u {U[i]:.2f} v {V[i]:+.2f} z {cells["z"][i]:.3f} step {cells["step_m"][i]:.3f} veg {cells.get("veg", np.zeros(1))[i] if "veg" in cells else -1:.0f}'
                       f' nc {veg.nc_hi[cy_, cx_]:.1f} nv {veg.nv_hi[cy_, cx_]:.1f} nt {veg.nt_hi[cy_, cx_]:.1f} nr {veg.nr_hi[cy_, cx_]:.1f} ntot {veg.ntot[cy_, cx_]:.1f} zlo {veg.zlo[cy_, cx_]:.3f} npass {veg.npass[cy_, cx_]:.1f} ms {veg.mem_s[cy_, cx_]:.3f} mt {veg.mem_top[cy_, cx_]:.3f} wx {cells['x'][i]:.2f} wy {cells['y'][i]:.2f} {dd}')
         rows.append(dict(t=round(t, 2), x=round(x, 3), tb=round(tbd, 2), clear=cl.get('clear_m'), ground=cl.get('ground_z'), blocked=int(blk),
-                         flags='|'.join(out['flags']), reasons='|'.join(out['reasons']), h=out['height'], w=out['width'], veg_n=vg.get('n')))
+                         passage=cl.get('passage_cells'), flags='|'.join(out['flags']), reasons='|'.join(out['reasons']), h=out['height'], w=out['width'], veg_n=vg.get('n')))
     else:
         ps = D['xyz'].astype(np.float64); ps = ps[np.isfinite(ps).all(1)]
         rng = np.sqrt((ps * ps).sum(1)); ok = (rng > 0.30) & (rng < S.size / math.sqrt(2)); ps, rng = ps[ok], rng[ok]
