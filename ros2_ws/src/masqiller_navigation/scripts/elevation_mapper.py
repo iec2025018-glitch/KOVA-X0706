@@ -485,7 +485,7 @@ class ElevationMapper(Node):
         n_cells = self.fuse_world(pw, var, stamp.nanoseconds * 1e-9)
         if self.veg is not None and self.veg_clouds:
             self.veg_observe(rpy_to_R(r, p, yaw) @ ts + tw, pw, d, var, np.full(len(d), self.cloud_sigma),
-                             stamp.nanoseconds * 1e-9)
+                             stamp.nanoseconds * 1e-9, cloud=True)
         self.stats['clouds'][topic] = dict(n=self.stats['clouds'].get(topic, {}).get('n', 0) + 1, points=int(len(pw)),
                                            cells=n_cells, ms=round((time.perf_counter() - t0) * 1e3, 2))
 
@@ -618,7 +618,7 @@ class ElevationMapper(Node):
         pc = ((pw - tw) @ Rw - tbc) @ Rbc          # odom -> base -> optical (same optical frame as the depth image)
         return self.veg.colour_flags(rgb, K[1], pc)
 
-    def veg_observe(self, origin, pw, d, var, sigma_range, tnow, cam=None):
+    def veg_observe(self, origin, pw, d, var, sigma_range, tnow, cam=None, cloud=False):
         """porosity evidence of one fused frame (pw odom hits, d ranges, var height variances, origin = sensor;
         cam: depth-frame context for the colour cue)."""
         if self.veg is None or not len(pw):
@@ -631,7 +631,7 @@ class ElevationMapper(Node):
         if cam is not None and len(cam) > 5 and getattr(self, 'depth_K', None) is not None and self.veg.P['veg_texture']:
             _, Rw, tw, Rbc, tbc, img = cam
             tex = self.veg.texture_resid(img, self.depth_K, ((pw - tw) @ Rw - tbc) @ Rbc)   # scale-free (mm or m)
-        self.veg.observe(self.h, origin, pw, d, var, sigma_range, tnow, col, tex)
+        self.veg.observe(self.h, origin, pw, d, var, sigma_range, tnow, col, tex, cloud=cloud)
         self.stats['veg_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
 
     def veg_support(self, r0, r1, c0, c1):

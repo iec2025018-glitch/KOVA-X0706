@@ -36,6 +36,8 @@ if a.back:      # then drive back: the cloud frames in reverse order, lidar only
     cl = [e for e in cl if float(np.load(e[2])['pose'][0]) >= a.back_xmin]
     ev += [(t_end + 0.2 * (i + 1), 'cloud', f) for i, (_, _, f) in enumerate(cl)]
 def quat_R(w, x, y, z): return EM.quat_to_R(x, y, z, w)
+import inspect
+CLK = {'cloud': True} if veg is not None and 'cloud' in inspect.signature(veg.observe).parameters else {}
 ncam = ncl = 0; tobs = []; DZ = []; DUMP = []
 def zalign(S, pw, flat_tol=0.02, gate=0.15, min_cells=30):
     ix = np.floor((pw[:, 0] - S.ox) / S.res).astype(np.int64); iy = np.floor((pw[:, 1] - S.oy) / S.res).astype(np.int64)
@@ -88,7 +90,7 @@ for t, kind, f in ev:
         if a.dump: DUMP.append(pw.astype(np.float32))
         if veg is not None and a.veg_clouds:
             t0 = time.perf_counter(); veg.sync(S.ox, S.oy)
-            veg.observe(S.h, Rw @ ts + tw, pw, d, var, np.full(len(d), 0.02), t); tobs.append(time.perf_counter() - t0)
+            veg.observe(S.h, Rw @ ts + tw, pw, d, var, np.full(len(d), 0.02), t, **CLK); tobs.append(time.perf_counter() - t0)
     if veg is not None and (ncam + ncl) % 3 == 0:
         veg.support(S.h)
 hs, extra = S.h, None

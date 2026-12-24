@@ -2502,3 +2502,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Main laptop: R4_live_base running (01:12), then R5, R6 (~02:10), then the shutdown-traceback fix + 4 start_demo reliability starts (~02:40). Test lead's g2 faults + e1 soak moved from the laptop-2 queue to the main laptop's 2nd sim slot.
 - Laptop 2: slot 0 = stuck-wheel matrix gm37_main (~5 h). Slot 1 = dl_slope_R1b (ends <=01:32), then rtf_yfast2 (Yosemite RTF) by priority (the other waiting runners paused via SIGSTOP until it starts, then resumed).
 - Grass agent is analysing the v4 leg-1 regression.
+- 01:21 Grass v5 installed 01:20:07 (backups .pre_v5): L2 clouds can no longer creep zlo upward (veg_up_rate_cloud 0); veg_hold_s back to 0. Offline: lane lethal 36 -> 10, leg-2 replay 21 -> 12; solids still lethal. The v4 block = L2-only tufts outside the camera view; v3 code gives the same block on that tap. v5 runs with recorders, inserted after R4. R4 and g2 are pre-v5.

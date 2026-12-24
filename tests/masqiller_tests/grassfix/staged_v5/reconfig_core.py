@@ -1064,8 +1064,9 @@ VEG_DEFAULTS = dict(
     veg_shadow_m=0.30,        # an unseen band with >= veg_shadow_cells vegetation cells this close before it: shadow
     veg_shadow_cells=3,
     veg_dip_share=0.3,        # a 'dip' bin with at least this share of vegetation cells is no ditch (1.0: off)
-    veg_confirm_s=1.5,
-    veg_hold_s=3.0,           # s a confirmed damped requirement is kept after its last sighting in vegetation        # s a terrain requirement must persist before it acts while vegetation is ahead (0: off)
+    veg_confirm_s=1.5,        # s a terrain requirement must persist before it acts while vegetation is ahead (0: off)
+    veg_hold_s=0.0,           # s a confirmed damped requirement is kept after its last sighting in vegetation
+                              # (0: mem_hold_s; v4 ran 3.0 and the lift latched at 62-80 mm)
     veg_damp_kinds=['gap', 'step_up', 'step_down', 'ditch', 'rough', 'protrude'],
 )
 DEFAULTS.update(VEG_DEFAULTS)

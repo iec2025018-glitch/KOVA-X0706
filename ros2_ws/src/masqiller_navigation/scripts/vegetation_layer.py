@@ -39,6 +39,8 @@ DEFAULTS = dict(
     veg_min_evidence=2.0,       # decayed count of frames with a low hit / a low pass-through needed
     veg_evidence_decay=0.97,    # per observation of the cell
     veg_up_rate=0.05,           # zlo / zfree relax upward by this share per observation (forgetting)
+    veg_up_rate_cloud=0.0,      # the same for lidar clouds: a standing robot's 360 deg lidar sees only tuft crowns and
+                                # crept zlo up to them in seconds (Y2b v3/v4: tufts read as solid tops); 0: lidar only lowers
     veg_extent_win=7,           # cells: porous neighbourhood window ...
     veg_extent_min=6,           # ... with at least this many porous cells (a post / thin pole is 1-2 cells: stays solid)
     veg_ground_win=7,           # cells: window of the local ground under vegetation ...
@@ -313,7 +315,7 @@ class VegetationLayer:
         out[inside] = lab
         return out
 
-    def observe(self, h, origin, pw, d, var, sigma_range, tnow, col=None, tex=None):
+    def observe(self, h, origin, pw, d, var, sigma_range, tnow, col=None, tex=None, cloud=False):
         """one fused frame. h: the mapper's height grid (after fusing this frame); origin: sensor position (odom);
         pw (n, 3) hits in odom (already band / self filtered), d (n,) ranges, var (n,) per-hit height variance,
         sigma_range (n,) range sigma (m) for the pass margin, col (n,) colour_flags() or None."""
@@ -350,7 +352,8 @@ class VegetationLayer:
         z0 = zl[cells]
         new = ~np.isfinite(z0)
         down = zm < z0
-        zl[cells] = np.where(new, zm, np.where(down, z0 + 0.5 * (zm - z0), z0 + P['veg_up_rate'] * (zm - z0)))
+        upr = P['veg_up_rate_cloud'] if cloud else P['veg_up_rate']
+        zl[cells] = np.where(new, zm, np.where(down, z0 + 0.5 * (zm - z0), z0 + upr * (zm - z0)))
         vh[cells] = np.where(np.isfinite(vh[cells]), np.minimum(vh[cells], vmin[cells]), vmin[cells])
         thr = self._thr(cells)
         low_hit = zm < hf[cells] - thr
