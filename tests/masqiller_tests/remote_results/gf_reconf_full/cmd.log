@@ -2,3 +2,8 @@
 00:02:07 world /home/asus_kash/swerve_metrics/masqiller_tests/planning/demo/reconf_demo.sdf (reconf_demo) pose x:=0.0 y:=0.0 z:=0.37 yaw:=0.0 tag reconf_full motor gm37_555pm_12v_250rpm_enc mode bt args 25.5 600 mapper /home/asus_kash/swerve_metrics/masqiller_tests/grassfix/cfg/zfix.yaml policy default
 00:02:16 world up
 00:02:51 driver start
+./run.sh: line 41:   502 Aborted                    (core dumped) nice -n 10 python3 $T/drive.py $L $MODE "$@" > $L/drive.log 2>&1
+00:25:27 driver done: {"why":"no_progress_90s","t":90.0,"x_final":0.0,"x_max":0.0,"min_clear_to_rock":6.1,"flags":null,"flags_first_x":{},"veg_events":[],"veg_final":{"porous":0,"kept_solid":0,"cells_ok":0,"cells_block":0,"crr_tab":[0.06,0.06,0.06,0.06],"crr_n":[0,0,0,0],"prop":{"in_veg":0.0,"crr_meas":null,"state":"idle","reason":"","stall_s":0.0}},"reasons":null,"branch":"navigate","frames":154}
+/home/asus_kash/swerve_metrics/masqiller_tests/grassfix/stop.sh: line 7: /proc/443/environ: No such file or directory
+00:25:38 stopped
+./run.sh: line 44:   111 Killed                     setsid nice -n 10 "$@" > $L/$n.log 2>&1 < /dev/null

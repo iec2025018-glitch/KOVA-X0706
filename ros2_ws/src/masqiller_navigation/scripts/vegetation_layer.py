@@ -79,6 +79,12 @@ DEFAULTS = dict(
     veg_col_body_grow=1,
     veg_col_body_min=6,         # coherent elevated surface cells in 5 x 5 that make a body (a box / rock top; a lone
                                 # level spot on a tuft crown is not one)
+    veg_mem=True,               # long-term vegetation memory (odom cells): vegetation classified with the full evidence
+                                # (camera colour / texture) is remembered when its cells leave the rolling map; when they
+                                # come back (e.g. reversing on the lane with only the rear lidar) a cell whose top is not
+                                # higher than remembered is vegetation again, on its remembered ground
+    veg_mem_tol=0.05,           # m a re-observed top may exceed the remembered one (higher: something new -> geometry)
+    veg_mem_max=400000,         # remembered cells (oldest dropped; 400k = 1000 m^2 at 5 cm)
     veg_col_win=3,              # colour / texture shares of the colour path pooled over this window (1: per cell)
     veg_texture=True,           # range-texture cue: inverse-depth planarity residual at each hit (blades are ragged;
                                 # walls, box faces, rock and log surfaces are locally planar, whatever their colour)
@@ -152,7 +158,11 @@ class VegetationLayer:
         self.nc_hi, self.nv_hi = np.zeros((N, N)), np.zeros((N, N))   # coloured / vegetation-coloured hits: elevated part
         self.nc_lo, self.nv_lo = np.zeros((N, N)), np.zeros((N, N))   # ... on the lowest layer
         self.nt_hi, self.nr_hi = np.zeros((N, N)), np.zeros((N, N))   # texture-judged / ragged hits: elevated part
-        self.zcol = np.full((N, N), np.nan)                            # zlo the low-layer colour counts belong to
+        self.zcol = np.full((N, N), np.nan)
+        self.s_last, self.top_last = f(), f()                         # last support / top (for the memory)
+        self.mem_s, self.mem_top = f(), f()                           # remembered vegetation ground / top in the window
+        self.por_last = np.zeros((N, N), bool)
+        self.mem = {}                            # zlo the low-layer colour counts belong to
         self.state = np.zeros((N, N), np.uint8)       # proprioceptive: 0 / STATE_OK / STATE_BLOCK
         self.crr_cell = f()                            # measured under the wheels
         self.porous = np.zeros((N, N), bool)           # last classification (full map)
@@ -175,8 +185,10 @@ class VegetationLayer:
         sx, sy = int(round((ox - self.ox) / self.res)), int(round((oy - self.oy) / self.res))
         if sx == 0 and sy == 0:
             return
+        if self.P['veg_mem']:
+            self._mem_store(sx, sy)
         for name in ('zlo', 'zfree', 'vhit', 'nlow', 'npass', 'ntot', 'ntop', 'nlo', 'state', 'crr_cell', 'porous', 'veg_h',
-                     'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol', 'nt_hi', 'nr_hi'):
+                     'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol', 'nt_hi', 'nr_hi', 's_last', 'top_last', 'mem_s', 'mem_top', 'por_last'):
             a = getattr(self, name)
             fill = np.nan if a.dtype.kind == 'f' and name not in ('nlow', 'npass', 'ntot', 'ntop', 'nlo', 'veg_h', 'nc_hi', 'nv_hi',
                                                                   'nc_lo', 'nv_lo', 'nt_hi', 'nr_hi') else 0
@@ -191,6 +203,49 @@ class VegetationLayer:
                 a[:, :-sx] = fill
         self.ox, self.oy = ox, oy
         self.h_prev = None                             # re-taken at the next observation
+        if self.P['veg_mem'] and self.mem:
+            self._mem_load(sx, sy)
+
+    def _band(self, sx, sy, leaving):
+        """mask of the cells that leave (before the shift) / enter (after it) the window for a shift (sx, sy)."""
+        m = np.zeros((self.N, self.N), bool)
+        if leaving:
+            if sx > 0: m[:, :sx] = True
+            elif sx < 0: m[:, sx:] = True
+            if sy > 0: m[:sy, :] = True
+            elif sy < 0: m[sy:, :] = True
+        else:
+            if sx > 0: m[:, -sx:] = True
+            elif sx < 0: m[:, :-sx] = True
+            if sy > 0: m[-sy:, :] = True
+            elif sy < 0: m[:-sy, :] = True
+        return m
+
+    def _mem_store(self, sx, sy):
+        L = self._band(sx, sy, True)
+        gx0, gy0 = int(round(self.ox / self.res)), int(round(self.oy / self.res))
+        iy, ix = np.nonzero(L & self.por_last & np.isfinite(self.s_last) & np.isfinite(self.top_last))
+        for a, b, s_, t_ in zip(iy.tolist(), ix.tolist(), self.s_last[iy, ix].tolist(), self.top_last[iy, ix].tolist()):
+            k = (gx0 + b, gy0 + a)
+            self.mem.pop(k, None)
+            self.mem[k] = (s_, t_)
+        # a cell that leaves while it is geometry again (classified otherwise since) is forgotten
+        iy, ix = np.nonzero(L & ~self.por_last & np.isfinite(self.top_last))
+        for a, b in zip(iy.tolist(), ix.tolist()):
+            self.mem.pop((gx0 + b, gy0 + a), None)
+        over = len(self.mem) - int(self.P['veg_mem_max'])
+        if over > 0:
+            for k in list(self.mem)[:over]:
+                del self.mem[k]
+
+    def _mem_load(self, sx, sy):
+        E = self._band(sx, sy, False)
+        gx0, gy0 = int(round(self.ox / self.res)), int(round(self.oy / self.res))
+        iy, ix = np.nonzero(E)
+        for a, b in zip(iy.tolist(), ix.tolist()):
+            v = self.mem.get((gx0 + b, gy0 + a))
+            if v is not None:
+                self.mem_s[a, b], self.mem_top[a, b] = v
 
     def _flat(self, x, y):
         ix = np.floor((x - self.ox) / self.res).astype(np.int64)
@@ -457,6 +512,16 @@ class VegetationLayer:
             G = self._ground(np.where(known, np.where(por, low, hw), np.nan), por | grow)
             G = np.where(np.isfinite(G), G, low)
             por = por | (grow & (hw - G > thr))
+            # remembered vegetation (see veg_mem): only cells whose top is not higher than remembered, not next to a
+            # coherent elevated surface; the colour veto and the hidden-solid tests below still apply
+            memv = np.zeros_like(por)
+            if P['veg_mem']:
+                ms, mt = self.mem_s[sl], self.mem_top[sl]
+                memv = known & ~por & np.isfinite(ms) & (hw <= mt + P['veg_mem_tol']) & (hw - ms > thr)
+                if 'near_body' in locals():
+                    memv &= ~near_body
+                por = por | memv
+                G = np.where(memv, ms, G)
             # semantic veto: the elevated hits are clearly not vegetation-coloured (grey rock, a box, a kerb top)
             nch = self.nc_hi[sl]
             not_veg = (nch >= P['veg_col_hits']) & (self.nv_hi[sl] < P['veg_col_min'] * nch)
@@ -484,6 +549,9 @@ class VegetationLayer:
         veg_h = np.where(por, np.maximum(hw - s, 0.0), 0.0)
         self.porous[:] = False
         self.porous[sl] = por
+        self.por_last[sl] = por
+        self.s_last[sl] = np.where(known, s, np.nan)
+        self.top_last[sl] = np.where(known, hw, np.nan)
         self.veg_h[:] = 0.0
         self.veg_h[sl] = veg_h
         st = self.state[sl]
@@ -491,7 +559,8 @@ class VegetationLayer:
         crr = np.where(veg > 0, self.crr_for(veg_h), np.nan)
         crr = np.where(np.isfinite(self.crr_cell[sl]) & (veg > 0), self.crr_cell[sl], crr)
         self.stats.update(porous=int(por.sum()), kept_solid=int(solid_in_veg.sum()), solid_colour=int(solid_col.sum()),
-                          colour_veto=int(vetoed.sum()), colour_conf=int(por_c.sum()))
+                          colour_veto=int(vetoed.sum()), colour_conf=int(por_c.sum()), memory=int(memv.sum()),
+                          mem_cells=len(self.mem))
         return s, dict(top_z=hw, veg_h=veg_h, veg=veg, crr=crr)
 
     def _ground(self, L, need):

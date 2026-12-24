@@ -676,6 +676,15 @@ class Policy:
             seen_now.add(key)
         for k in [k for k, o in mem.items() if t - o[-1][0] > P['mem_hold_s'] or t < o[-1][0] - 1.0]:
             del mem[k]
+        # grass fix (Y2b v2): in vegetation a gap / step / ditch / rough requirement changes the shape only after it was
+        # seen continuously for veg_confirm_s around that spot (tuft remnants flicker in the map; the lift / width
+        # flicked 0 <-> 74 mm, 476 <-> 250 mm). Obstacles (path_clearance) and proprioceptive requirements are not delayed.
+        first = {k: v for k, v in getattr(self, 'mem_first', {}).items() if k in mem}
+        for k in mem:
+            first.setdefault(k, t)
+        vg = st.get('veg') or {}
+        veg_on = P.get('veg_confirm_s', 0.0) > 0 and (vg.get('n') or 0) >= P.get('veg_min_cells', 15)
+        damp = set(P.get('veg_damp_kinds', ()))
         out = []
         for key, obs in mem.items():
             kind, ix, iy = key
@@ -687,6 +696,11 @@ class Policy:
                             ticks.add(o[0])
             if len(ticks) < P['confirm_n']:
                 continue
+            if veg_on and kind in damp:
+                t_first = min((first[(kind, ix + dx, iy + dy)] for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                               if (kind, ix + dx, iy + dy) in first), default=t)
+                if t - t_first < P['veg_confirm_s'] - 1e-6:
+                    continue
             px = float(np.mean([o[1] for o in obs])); py = float(np.mean([o[2] for o in obs]))
             u = (px - pose[0]) * c + (py - pose[1]) * s
             if u < -P['behind'] - g:
@@ -705,6 +719,7 @@ class Policy:
             out.append(m)
         if update:
             self.mem = mem
+            self.mem_first = first
         return out
 
     def requirements(self, bins, mu, h_plan):
@@ -1046,6 +1061,8 @@ VEG_DEFAULTS = dict(
     veg_shadow_m=0.30,        # an unseen band with >= veg_shadow_cells vegetation cells this close before it: shadow
     veg_shadow_cells=3,
     veg_dip_share=0.3,        # a 'dip' bin with at least this share of vegetation cells is no ditch (1.0: off)
+    veg_confirm_s=1.5,        # s a terrain requirement must persist before it acts while vegetation is ahead (0: off)
+    veg_damp_kinds=['gap', 'step_up', 'step_down', 'ditch', 'rough', 'protrude'],
 )
 DEFAULTS.update(VEG_DEFAULTS)
 

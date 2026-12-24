@@ -139,6 +139,13 @@ def main(d):
     tend = max((fnum(r['t_wall']) for r in mem), default=0)
     died = [dict(pid=p, name=n, last_seen_wall_s=v[-1][0]) for (p, n), v in seen.items() if v[-1][0] < tend - 40 and v[0][0] < tend - 60
             and not n.startswith(('ros2_', 'timeout', 'gz_service', 'gz_topic', 'sleep', 'bash', 'ps', 'grep', 'cat', 'tr'))]
+    # processes that first appear > 30 wall s after monitoring started were not launched by rs_run (they come from an
+    # external GUI attach with this run's env: gz-sim-main -g, gz-sim-gui-client, a second demo_panel, sh). Their exit
+    # when the GUI closes is not a crash: list them apart.
+    t0m = min((v[0][0] for v in seen.values()), default=0)
+    late = {(d_['pid'], d_['name']) for d_ in died if seen[(d_['pid'], d_['name'])][0][0] > t0m + 30}
+    S['attached_exited'] = [d_ for d_ in died if (d_['pid'], d_['name']) in late]
+    died = [d_ for d_ in died if (d_['pid'], d_['name']) not in late]
     S['died'] = died
     growth = []
     rtf = S['rtf'] or 1e-6
@@ -155,7 +162,7 @@ def main(d):
     for f in glob.glob(os.path.join(d, '*.log')):
         txt = open(f, errors='replace').read(); nl = txt.count('\n')
         tb = txt.split('Traceback')[1:]
-        sd = sum(1 for b in tb if re.search(r'ExternalShutdownException|KeyboardInterrupt', b[:3000]))
+        sd = sum(1 for b in tb if re.search(r"ExternalShutdownException|KeyboardInterrupt|context is invalid", b[:3000]))
         e = dict(traceback=len(tb) - sd, shutdown_tb=sd, died=len(re.findall(r'process has died', txt)), died_signal=len(re.findall(r'exit code -(?:6|11)\b', txt)),
                  segv=txt.count('Segmentation fault'), error=len(re.findall(r'\[ERROR\]', txt)), warn=len(re.findall(r'\[WARN\]', txt)))
         if any(e[k] for k in ('traceback', 'died', 'segv', 'shutdown_tb')) or e['error'] > 0:

@@ -362,6 +362,15 @@ class ElevationMapper(Node):
         self.cloud_min_range = P('cloud_min_range', 0.30)    # m from the sensor (own body hits, ring noise)
         self.cloud_max_range = P('cloud_max_range', 0.0)     # m; <= 0: the map half diagonal
         self.cloud_sigma = P('cloud_sigma', 0.02)            # m range sigma (Unitree L2: +-2 cm)
+        # vertical scan-to-map alignment (Y2b v2, 25 Dec): the base z (integrate_z / IMU fallback, lift moves) drifts a few
+        # cm between frames; the camera refreshes the map ahead, but the 360 deg L2 also writes the map behind / beside
+        # from older z, so cells fused at different times disagree -> false steps / rough / side slope (rear map on open
+        # ground: 18.5 % lethal cells vs 6.7 % ahead). Each cloud is shifted in z by the median offset between its locally
+        # flat cells and the map (median over >= cloud_zalign_min cells, |offset| < cloud_zalign_gate), else unchanged.
+        self.cloud_zalign = P('cloud_zalign', True)
+        self.cloud_zalign_flat = P('cloud_zalign_flat', 0.02)  # m z spread of a cell's points in this frame: 'flat'
+        self.cloud_zalign_gate = P('cloud_zalign_gate', 0.15)  # m offsets beyond this are other surfaces (not used)
+        self.cloud_zalign_min = int(P('cloud_zalign_min', 30))
         self.cloud_T = {}                                     # frame_id -> (R, t) sensor -> base (static)
         self.cloud_last = {}
         self.stats['clouds'] = {}
@@ -419,8 +428,12 @@ class ElevationMapper(Node):
         return p[np.isfinite(p).all(1)]
 
     def on_cloud(self, topic, m):
-        now = time.monotonic()
-        if now - self.cloud_last.get(topic, -1e9) < 1.0 / self.cloud_rate:
+        # throttle on the cloud stamp (sim time in simulation), as on_depth: at RTF < 1 a wall-clock throttle fused
+        # every frame of a 10 Hz lidar, so the map (and the cost) depended on the real-time factor
+        now = Time.from_msg(m.header.stamp).nanoseconds * 1e-9
+        if now < self.cloud_last.get(topic, -1e9) - 1.0:
+            self.cloud_last[topic] = -1e9          # clock jumped back (sim reset)
+        if now - self.cloud_last.get(topic, -1e9) < 1.0 / self.cloud_rate - 1e-3:
             return
         self.cloud_last[topic] = now
         t0 = time.perf_counter()
@@ -464,12 +477,39 @@ class ElevationMapper(Node):
         pw, d = pw[band], d[band]
         var = self.cloud_sigma ** 2 + (self.att_sigma * d) ** 2
         self.roll_to(tw[0], tw[1])
+        if self.cloud_zalign and len(pw):
+            dz = self.zalign(pw)
+            self.stats['cloud_dz'] = None if dz is None else round(dz, 4)
+            if dz is not None:
+                pw[:, 2] += dz
         n_cells = self.fuse_world(pw, var, stamp.nanoseconds * 1e-9)
         if self.veg is not None and self.veg_clouds:
             self.veg_observe(rpy_to_R(r, p, yaw) @ ts + tw, pw, d, var, np.full(len(d), self.cloud_sigma),
                              stamp.nanoseconds * 1e-9)
         self.stats['clouds'][topic] = dict(n=self.stats['clouds'].get(topic, {}).get('n', 0) + 1, points=int(len(pw)),
                                            cells=n_cells, ms=round((time.perf_counter() - t0) * 1e3, 2))
+
+    def zalign(self, pw):
+        """median z offset map - frame over the frame's locally flat cells that the map knows, or None."""
+        ix = np.floor((pw[:, 0] - self.ox) / self.res).astype(np.int64)
+        iy = np.floor((pw[:, 1] - self.oy) / self.res).astype(np.int64)
+        ok = (ix >= 0) & (ix < self.N) & (iy >= 0) & (iy < self.N)
+        if ok.sum() < self.cloud_zalign_min:
+            return None
+        f, z = iy[ok] * self.N + ix[ok], pw[ok, 2]
+        o = np.lexsort((z, f))
+        fs, zs = f[o], z[o]
+        start = np.r_[True, fs[1:] != fs[:-1]]
+        idx = np.nonzero(start)[0]
+        cnt = np.diff(np.r_[idx, len(fs)])
+        zmin = zs[idx]
+        zmax = zs[np.r_[idx[1:], len(fs)] - 1]
+        cell = fs[idx]
+        h = self.h.reshape(-1)[cell]
+        m = (cnt >= 2) & (zmax - zmin < self.cloud_zalign_flat) & np.isfinite(h)
+        d = h[m] - zmax[m]
+        d = d[np.abs(d) < self.cloud_zalign_gate]
+        return float(np.median(d)) if len(d) >= self.cloud_zalign_min else None
 
     def fuse_world(self, pw, var, tnow):
         """fuse odom-frame points (N, 3) with per-point variance into h / v: highest point and lowest variance per
