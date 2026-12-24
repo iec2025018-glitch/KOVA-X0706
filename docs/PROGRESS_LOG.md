@@ -2522,3 +2522,11 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Fastsim slope seed 3 (smoothing 0.7) finished at 25M: best held-out 0.654 vs heuristic 0.50.
 - MuJoCo CPU: training stuck 0.29, slope 0.60, side 0.63, steps 0.62 (curriculum steps 1.0); last eval 0.35 (scripted 0.47).
 - Laptop 2: rtf_yfast4 Yosemite RTF A/B running (viewer on it); stuck-wheel matrix lane A ongoing.
+- 02:06 Grass v6 installed 02:04:51 (backup vegetation_layer.py.pre_v6). Offline replay of the v5 recording with lift comp + v6 = 0 path_blocked over x 1.1-10.4 (v3+liftcomp 1, v6 without liftcomp 1). Ground under the robot -0.049 -> ~0 with lift comp. Solids unchanged vs v4. Y2b v6 queued on DOM 52 after R6.
+
+## 02:14 25 Dec — status
+- L1_liftcomp (first live run with lift compensation, reconf, lean) in progress: lap-1 reverse leg crossed the 90 mm rocks (x 11.8 -> 9.3) with no block; now on lap 2 (x ~18-22, side slope). One path_blocked branch at x 3.03 (t 172 s), it recovered. Verdict pending.
+- R6_live_lean_rep3 (old code) running. Y2b v6 next on DOM 52.
+- GPU RL upd1350: held-out 0.915, stuck 1.00, ditch 0.83.
+- MuJoCo CPU eval upd540: 0.40 (scripted 0.47): slope 0.62 (= scripted), side 0.50, steps 0.75, stuck 0.12.
+- Laptop 2: Yosemite RTF A/B y1_full in progress (viewer on it); CPU 80 %, Windows free RAM 6.1 GB, C: free 80 GB.
