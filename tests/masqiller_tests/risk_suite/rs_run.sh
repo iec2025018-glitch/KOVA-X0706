@@ -10,9 +10,11 @@
 #      WINDOWS=1|0  MAXSIMS=4 (sim_gate)  SDF=<world copy>
 RS=$HOME/swerve_metrics/masqiller_tests/risk_suite; D=$HOME/swerve_metrics/masqiller_tests/planning/demo
 TAG=$1; WORLD=${2:-reconf}; DOM=${DOM:-50}; PART=test${DOM}_$TAG; L=$RS/runs/$TAG
-case $DOM in 5[0-5]) ;; *) echo "DOM must be 50-55"; exit 2;; esac
+if [ -n "${REMOTE_SLOT:-}" ]; then DOM=$ROS_DOMAIN_ID; PART=${GZ_PARTITION}_$TAG   # laptop 2 (run_remote.sh): its slot's domain
+else case $DOM in 5[0-5]) ;; *) echo "DOM must be 50-55"; exit 2;; esac; fi
 rm -rf $L; mkdir -p $L/drv/logs
 export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST DEMO_WORLD=$WORLD
+[ $WORLD = yosemite_meadow ] && export DEMO_WORLD=yosemite_reconf   # meadow lane: same world + lap driver, other lane
 anc=" "; p=$$; while [ "$p" -gt 1 ] 2>/dev/null; do anc="$anc$p "; p=$(ps -o ppid= -p $p | tr -d ' '); done
 ours() { for p in $(ps -u $USER -o pid=); do case "$anc" in *" $p "*) continue;; esac
   e=$( (tr '\0' '\n' < /proc/$p/environ) 2>/dev/null) || continue
@@ -22,8 +24,8 @@ cleanup() { local K; K=$(ours); [ -n "$K" ] && kill -CONT $K 2>/dev/null; [ -n "
 trap 'cleanup; exit 130' INT TERM
 cleanup
 say() { echo "$(date +%T) [$TAG] $*" | tee -a $L/run.txt; }
-[ $WORLD = yosemite_reconf ] && export SIM_GATE_HEAVY=1
-$HOME/swerve_metrics/masqiller_tests/sim_gate.sh ${MEM_MIN:-5000} ${MAXSIMS:-4} 2>&1 | tail -1 >> $L/run.txt || exit 1
+[[ $WORLD = yosemite* ]] && export SIM_GATE_HEAVY=1
+$HOME/swerve_metrics/masqiller_tests/sim_gate.sh ${MEM_MIN:-5000} ${MAXSIMS:-4} 2> $L/gate.txt || exit 1; tail -1 $L/gate.txt >> $L/run.txt
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 LEAN=0; [ "${PROFILE:-}" = lean ] && LEAN=1
 [ $LEAN = 1 ] && source $(ros2 pkg prefix masqiller_sim_perf)/share/masqiller_sim_perf/fastpy/fast_env.sh
@@ -36,6 +38,11 @@ case $WORLD in
     YZ=$(python3 $L/yw/make_yosemite_reconf.py | awk '{print $3}'); SDF=${SDF:-$L/yw/yosemite_reconf.sdf}
     cmp -s $L/yw/yosemite_reconf.sdf $D/yosemite_reconf.sdf || echo "NOTE: generated yosemite_reconf.sdf differs from planning/demo copy" >> $L/run.txt
     POSE="x:=35.0 y:=-29.0 z:=$YZ yaw:=4.2324"; ENDS=0,24.6;;
+  yosemite_meadow)   # 15 m straight lane over dry meadow grass (veg_density 6-70 within +-0.6 m, grade < 1.5 deg), found by
+    # meadow_lane search (risk_suite): start (28, -28) heading 60 deg, DEM z 4.474; no demo obstacles on it
+    mkdir -p $L/yw; cp -p $D/make_yosemite_reconf.py $L/yw/; ln -sf $D/yosemite_demo.sdf $L/yw/yosemite_demo.sdf
+    python3 $L/yw/make_yosemite_reconf.py > /dev/null; SDF=${SDF:-$L/yw/yosemite_reconf.sdf}
+    POSE="x:=28.0 y:=-28.0 z:=4.67 yaw:=1.0472"; ENDS=0,15.0; MEADOW=1;;
   *) echo "world?"; exit 2;;
 esac
 WN=$(grep -o '<world name="[^"]*' $SDF | head -1 | cut -d'"' -f2)
@@ -47,6 +54,10 @@ export FASTDDS_DEFAULT_PROFILES_FILE=$SH/config/dds/fastdds_large_data.xml
 bg() { n=$1; shift; setsid "$@" > $L/$n.log 2>&1 < /dev/null & }
 MV=${MOTOR:-gm37_555pm_12v_250rpm_enc}; export MOTOR=$MV
 cp -p $D/demo_reconf.py $D/demo_panel.py $D/explain_window.py $L/drv/ 2>/dev/null
+if [ "${MEADOW:-0}" = 1 ]; then   # lap driver copy: the yosemite_reconf lane tuple -> the meadow lane (zone texts stay the road's)
+  sed -i "s|(35.0, -29.0, math.radians(242.5)), (24.6, 0.0)|(28.0, -28.0, math.radians(60.0)), (15.0, 0.0)|" $L/drv/demo_reconf.py
+  grep -q 'math.radians(60.0)), (15.0, 0.0)' $L/drv/demo_reconf.py || { echo "meadow lane patch failed" >> $L/run.txt; exit 3; }
+fi
 { echo "date $(date '+%F %T') world $WORLD sdf $SDF motor $MV profile ${PROFILE:-default} frozen ${FROZEN:-live}"
   echo "spawn_extra ${SPAWN_EXTRA:-} inject ${INJECT:-} load $(cut -d' ' -f1-3 /proc/loadavg) mem_avail_mb $(free -m | awk '/^Mem:/{print $7}')"
   cd $HOME/ros2_ws/src && md5sum masqiller_navigation/scripts/elevation_mapper.py masqiller_navigation/scripts/vegetation_layer.py \
@@ -54,9 +65,11 @@ cp -p $D/demo_reconf.py $D/demo_panel.py $D/explain_window.py $L/drv/ 2>/dev/nul
     masqiller_recovery/scripts/terrain_proprioception.py masqiller_description/scripts/corner_leveler.py \
     swerve_sim_env/config/masqiller_models/motor_model.yaml swerve_sim_env/launch/spawn_masqiller.launch.py \
     masqiller_description/urdf/masqiller.urdf.xacro $D/reconf_demo.yaml $D/demo_reconf.py 2>&1; } > $L/provenance.txt
+MOTOR=$MV CLOCK_RATE=$([ $LEAN = 1 ] && echo 200) $HOME/swerve_metrics/masqiller_tests/version_stamp.sh > $L/version.json
 say "world $WN, motor $MV, profile ${PROFILE:-default}, frozen ${FROZEN:-live}, extra '${SPAWN_EXTRA:-}', inject '${INJECT:-}'"
 T0=$SECONDS
-__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
+GZ_MEM=${GZ_MEM:-$([[ $WORLD = yosemite* ]] && echo 6500M || echo 4500M)}
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world systemd-run --user --scope --quiet -p MemoryMax=$GZ_MEM gz sim -r -s --headless-rendering $SDF
 if [ $LEAN = 1 ]; then bg clock ros2 run masqiller_sim_perf clock_throttle --ros-args -p rate:=200.0
 else bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock; fi
 UP=0; for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && { UP=1; break; }; sleep 3; done

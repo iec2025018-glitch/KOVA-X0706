@@ -75,7 +75,7 @@ FW_ILIM_555 = 6.5        # A: the robot firmware's per-motor current limit for t
 
 def mj_urdf_text():
     src = os.path.join(MP.DESC, 'urdf/masqiller.urdf.xacro')
-    if os.path.exists(MJ_URDF) and (not os.path.exists(src) or os.path.getmtime(MJ_URDF) >= os.path.getmtime(src)):
+    if os.path.exists(MJ_URDF) and (os.name == 'nt' or not os.path.exists(src) or os.path.getmtime(MJ_URDF) >= os.path.getmtime(src)):
         return open(MJ_URDF).read()
     if os.name != 'nt':
         import subprocess

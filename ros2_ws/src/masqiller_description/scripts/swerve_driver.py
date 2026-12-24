@@ -157,6 +157,12 @@ class SwerveDriver(Node):
                                    f'flip_persist {self.flip_persist} s, {self.flip_mode}, gate_soft {self.gate_soft} rad')
         self.ff = self.declare_parameter('width_feedforward', True).value
         self.w_rate = self.declare_parameter('width_rate', 0.05).value        # m/s, the width actuator's speed
+        # width joint command ramp (24 Dec): a step target made gz_ros_control log 'Command of at least one joint is out
+        # of limits: width_left_joint' every second (URDF velocity limit 0.05 m/s); the command now moves at this rate
+        # (10 % under the limit, as max_steer_rate). <= 0: the old step command
+        self.w_ramp = self.declare_parameter('width_cmd_rate', 0.045).value
+        self.w_cmd = None                         # ramped width command (both sides)
+        self.w_js = False                         # width measured at least once
         self.a_lin = self.declare_parameter('max_accel', 0.6).value              # m/s^2
         self.a_ang = self.declare_parameter('max_alpha', 2.0).value              # rad/s^2
         self.steer_rate = self.declare_parameter('max_steer_rate', 2.7).value    # rad/s: 10 % under the 3 rad/s limit (position loop overshoots)
@@ -430,6 +436,7 @@ class SwerveDriver(Node):
     def on_js(self, m):
         if 'width_left_joint' in m.name:
             self.width = m.position[m.name.index('width_left_joint')]
+            self.w_js = True
             self.widths = [self.width, m.position[m.name.index('width_right_joint')]
                            if 'width_right_joint' in m.name else self.width]
         names = [n + '_steer_joint' for n in NAMES]
@@ -443,7 +450,12 @@ class SwerveDriver(Node):
     def on_width(self, m):
         w = min(max(m.data, -0.120), 0.108)
         self.w_target = w
-        self.pub_t.publish(Float64MultiArray(data=[w, w]))
+        if self.w_ramp <= 0:
+            self.pub_t.publish(Float64MultiArray(data=[w, w]))
+        elif self.w_cmd is None:
+            self.w_cmd = self.width if self.w_js else w     # ramp from where the arms are (step() publishes)
+            if not self.w_js:
+                self.pub_t.publish(Float64MultiArray(data=[w, w]))
 
     def step(self):
         stale = (self.get_clock().now() - self.last).nanoseconds * 1e-9 > self.timeout
@@ -451,6 +463,10 @@ class SwerveDriver(Node):
         now = self.get_clock().now().nanoseconds * 1e-9
         dt = min(max(now - self.t_prev, 0.0), 0.1) if self.t_prev is not None else 0.02
         self.t_prev = now
+        if self.w_ramp > 0 and self.w_target is not None and self.w_cmd is not None and self.w_cmd != self.w_target:
+            d, lim = self.w_target - self.w_cmd, self.w_ramp * dt
+            self.w_cmd = self.w_target if abs(d) <= lim else self.w_cmd + math.copysign(lim, d)
+            self.pub_t.publish(Float64MultiArray(data=[self.w_cmd, self.w_cmd]))
         ss_stop = False
         if self.ss_on:                            # opt-in safety speed limit / dead man
             ss_stop = self.ss_last is None or (self.get_clock().now() - self.ss_last).nanoseconds * 1e-9 > self.ss_timeout
@@ -480,7 +496,8 @@ class SwerveDriver(Node):
         # expected arm speed per side (outward +): the actuator runs at w_rate until close to the target
         wdot = [0.0, 0.0]
         if self.ff and self.w_target is not None:
-            wdot = [max(-self.w_rate, min(self.w_rate, (self.w_target - w) / 0.1)) for w in self.widths]
+            wr = min(self.w_rate, self.w_ramp) if self.w_ramp > 0 else self.w_rate     # the arms follow the ramp
+            wdot = [max(-wr, min(wr, (self.w_target - w) / 0.1)) for w in self.widths]
             wdot = [d if abs(d) > 0.005 else 0.0 for d in wdot]
         speeds = []
         errs = {}                                 # module -> steering error, working modules that drive (common gate)

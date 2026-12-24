@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Unit test (24 Dec 2026): rl_skill_core.LiteObs built from robot-side signals matches the fastsim env's obs.
+
+For a fastsim SlopeClimbDR / SlipRecoveryDR rollout (random-ish actions, DR on, obs noise off) every control step's
+true state is turned into what the ROS callbacks would deliver:
+  odom twist   = body-frame velocity ALONG the tilted base (the inverse of the horizontal projection)
+  IMU          = roll / pitch; odom yaw = yaw; joint_states = steer / wheel speed / lift / width; battery = vbat
+then the runner's obs code (the same functions the node calls) is compared element by element with env._obs().
+Two checks:
+  A  mapping, IMU acceleration given (units / frames / ordering / normalisation): the skill-frame position is set from the env, so every
+     element except the two estimated ones must match to 1e-5; tip margin p95 within 0.06, mean |slip| p95 within 0.05
+     (estimated: spring compression from the quasi-static load model; masq_lite computes margin_tip BEFORE its acc
+     update in the same substep, so hard braking steps differ by up to ~0.15: a one-physics-step lag in the env)
+  B  dead reckoning: LiteObs.integrate over the episode vs the env position (drift reported, < 5 cm over 5 s)
+Run: ~/.venvs/masq_rl/bin/python test_rl_obs.py   (exit 0 = pass)
+"""
+import math
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'scripts'))
+sys.path.insert(0, os.path.expanduser('~/swerve_metrics/fastsim/rl'))
+import rl_skill_core as C          # noqa: E402
+import rl_envs as R                # noqa: E402
+
+NAMES = ['vx', 'vy', 'wz', 'roll', 'pitch', 'steer_fl', 'steer_fr', 'steer_rl', 'steer_rr', 'w_fl', 'w_fr', 'w_rl',
+         'w_rr', 'vbat', 'tip_margin', 'mean_slip', 'lift', 'width', 't0', 't1', 't2', 't3']
+TOL = {14: 0.06, 15: 0.05}
+
+
+def robot_state(s, i, imu_acc=True):
+    st = C.RobotState()
+    st.acc_h = s.acc[i].copy() if imu_acc else None     # IMU: specific force - gravity, horizontal body-yaw axes
+    st.roll = float(s.roll[i]); st.pitch = float(s.pitch[i]); st.yaw = float(s.yaw[i])
+    Vh = s.V[i]
+    cr, sr = math.cos(st.roll), math.sin(st.roll); cp, sp = math.cos(st.pitch), math.sin(st.pitch)
+    vyb = Vh[1] / cr; vxb = (Vh[0] - sp * sr * vyb) / cp          # invert RobotState.horizontal_velocity
+    st.vb = np.array([vxb, vyb, Vh[2]])
+    st.steer = s.delta[i].copy(); st.w = s.w[i].copy(); st.lift = s.lift[i].copy(); st.width = s.width[i].copy()
+    st.vbat = float(s.vbat[i, 0])
+    return st
+
+
+def run(task, steps=100, seed=7, imu_acc=True):
+    env = R.TASKS[task](n_envs=4, randomize=True, seed=seed, motor_class='m555', auto_reset=False)
+    obs = env.reset(seed=seed); env.obs_noise = 0.0; obs = env._obs()
+    spec = dict(C.SKILLS['slope_climb' if task == 'slope' else 'slip_recovery'])
+    rng = np.random.default_rng(seed)
+    worst = np.zeros(22); fails = []; est = {14: [], 15: []}
+    builders = []
+    for i in range(env.N):
+        b = C.LiteObs(spec, {'angle_deg': math.degrees(env.angle[i])} if task == 'slope' else {})
+        st = robot_state(env.sim, i)
+        # skill frame = env world frame: axis yaw 0, origin such that pos matches
+        b.start(st, axis_yaw=0.0, pos0=tuple(env.sim.pos[i]))
+        if task == 'slope':
+            b.p['angle_range_deg'] = (0.0, 90.0)
+        builders.append(b)
+    drift = np.zeros(env.N)
+    for k in range(steps):
+        a = np.clip(rng.normal(0, 0.4, (env.N, 3)) + [0.6, 0, 0], -1, 1)
+        obs, r, d, info = env.step(a); env.obs_noise = 0.0; obs = env._obs()
+        for i, b in enumerate(builders):
+            st = robot_state(env.sim, i, imu_acc)
+            b.integrate(st, env.control_dt)
+            drift[i] = max(drift[i], float(np.hypot(*(b.pos - env.sim.pos[i]))) if k < 100 else 0)
+            pos_dr = b.pos.copy(); b.pos = env.sim.pos[i].copy()           # check A with the true position
+            o = b.obs(st); b.pos = pos_dr
+            err = np.abs(o - obs[i]); worst = np.maximum(worst, err)
+            for j in est:
+                est[j].append(err[j])
+            for j, e in enumerate(err):
+                if j not in TOL and e > 1e-5:
+                    fails.append((k, i, NAMES[j], float(o[j]), float(obs[i, j])))
+    for j, tol in TOL.items():                    # estimated elements: 95th percentile within tolerance
+        p95 = float(np.percentile(est[j], 95))
+        print(f'   {NAMES[j]}: error p50 {np.percentile(est[j], 50):.4f} p95 {p95:.4f} max {max(est[j]):.3f} (tol p95 {tol})')
+        if p95 > tol:
+            fails.append(('p95', NAMES[j], p95))
+    return worst, fails, drift
+
+
+def main():
+    ok = True
+    for task in ('slope', 'slip'):
+        w2, f2, _ = run(task, imu_acc=False)
+        print(f'== {task} (info) tip margin from the DIFFERENTIATED 20 Hz velocity instead of the IMU: worst error '
+              f'{w2[14]:.3f} ({len(f2)} element-steps over tolerance) -> the node uses the IMU accelerometer')
+        worst, fails, drift = run(task)
+        print(f'== {task}: worst |obs_runner - obs_env| per element')
+        print('   ' + ', '.join(f'{n} {w:.2g}' for n, w in zip(NAMES, worst)))
+        print(f'   dead-reckoning drift over {100 * 0.05:.0f} s (max per env, m): {np.round(drift, 4).tolist()}')
+        if fails:
+            ok = False
+            print(f'   FAIL {len(fails)} element-steps, first: {fails[:5]}')
+        if drift.max() > 0.05:
+            ok = False; print('   FAIL dead-reckoning drift > 5 cm')
+    # policy forward: npz actor == the trainer's formula on a random input
+    for p in ('slope', 'slip'):
+        path = os.path.expanduser(f'~/rl_runs/{p}/best_policy.npz')
+        if os.path.exists(path):
+            pol = C.Policy(path); x = np.random.default_rng(0).normal(0, 1, pol.in_dim)
+            d = np.load(path); h = np.clip((x - d['obs_mean']) / np.sqrt(d['obs_var'] + 1e-8), -10, 10)
+            h = np.tanh(d['pi_0_weight'] @ h + d['pi_0_bias']); h = np.tanh(d['pi_2_weight'] @ h + d['pi_2_bias'])
+            ref = np.clip(d['pi_4_weight'] @ h + d['pi_4_bias'], -1, 1)
+            e = float(np.abs(pol(x) - ref).max()); print(f'== policy {p}: in {pol.in_dim} out {pol.out_dim}, forward err {e:.1e}')
+            ok &= e < 1e-5
+    print('PASS' if ok else 'FAIL')
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -5,9 +5,12 @@ a_nosens  reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SPAWN_EXTRA=sensors:
 a_gzimu   reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SPAWN_EXTRA=imu_accel_source:=gz
 a_nocasc  reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SPAWN_EXTRA=cascade:=false
 a_1ms_b   reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60
+y_base   yosemite_reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py WARM=60 WIN=120
+y_lean   yosemite_reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py WARM=60 WIN=120 CLOCK=200 FAST=1
+y_idle_lean    yosemite_reconf CLOCK=200 FAST=1 STACK=none WARM=40 WIN=60
+y_idle_nosens  yosemite_reconf CLOCK=200 FAST=1 STACK=none WARM=40 WIN=60 SPAWN_EXTRA=sensors:=false
 a_2ms_b   reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SDF=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/worlds/reconf_2ms.sdf
-i_base    reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py
-i_lean    reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py CLOCK=200 FAST=1
-i_lean2ms reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py CLOCK=200 FAST=1 SDF=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/worlds/reconf_2ms.sdf
-a_2ms_nosh reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SDF=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/worlds/reconf_2ms_noshadow.sdf
-a_2ms_l2  reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SDF=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/worlds/reconf_2ms.sdf SPAWN_EXTRA=drop_sensors:=camera_rear,imu_a,imu_b,imu_c,tof
+y_idle_nocolor yosemite_reconf CLOCK=200 FAST=1 STACK=none WARM=40 WIN=60 SPAWN_EXTRA=drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof,d435i_color
+yg_lean      yosemite_reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py WARM=60 WIN=120 CLOCK=200 FAST=1 GUI=1 GUICFG=/home/asus_kash/swerve_metrics/masqiller_tests/planning/demo/gui_yosemite.config
+yg_lean_clip yosemite_reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py WARM=60 WIN=120 CLOCK=200 FAST=1 GUI=1 GUICFG=/home/asus_kash/swerve_metrics/masqiller_tests/planning/demo/gui_yosemite_fast.config
+y_idle_crop    yosemite_reconf CLOCK=200 FAST=1 STACK=none WARM=40 WIN=60 SDF=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/worlds/yosemite_reconf_fast.sdf

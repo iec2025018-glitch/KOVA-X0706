@@ -1,0 +1,15 @@
+import sys, time; sys.path.insert(0, 'fastsim/mujoco')
+import numpy as np, mujoco, tasks_env as T
+env = T.MultiTaskEnv(16, seed=1); o = env.reset(); bl = T.Baseline(env)
+for _ in range(10): o, *_ = env.step(bl(o))
+t0 = time.perf_counter()
+for _ in range(40): o, *_ = env.step(bl(o))
+el = time.perf_counter() - t0; print('env (baseline acts): %.0f env-steps/s per process' % (640 / el))
+m, d = env.sim.models[0], env.sim.datas[0]
+t0 = time.perf_counter()
+for _ in range(2000): mujoco.mj_step(m, d)
+print('mj_step %.1f us (task %s, ncon %d)' % ((time.perf_counter() - t0) / 2000 * 1e6, T.TASKS[env.task[0]], d.ncon))
+m.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_EQUALITY)
+t0 = time.perf_counter()
+for _ in range(2000): mujoco.mj_step(m, d)
+print('  without equalities %.1f us' % ((time.perf_counter() - t0) / 2000 * 1e6))

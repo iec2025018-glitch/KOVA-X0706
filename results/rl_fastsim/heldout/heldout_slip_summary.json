@@ -1,0 +1,650 @@
+{
+ "task": "slip",
+ "n": 1000,
+ "seed": 20261225,
+ "checkpoints": {
+  "ppo_best": "/home/asus_kash/rl_runs/slip/best_policy.npz (= best.pt, update 120, 3.9M steps)",
+  "ppo_latest": "/home/asus_kash/rl_runs/slip/latest.pt (update 520, 17.0M steps)",
+  "heuristic": "envs.heuristic",
+  "heur_motor": "heuristic_motoraware.MotorAwareSlope(factor 0.8, v 0.3)",
+  "heur_motor_v": "heuristic_motoraware.MotorAwareSlope(factor 0.8, speed_opt)",
+  "zero": "zero twist"
+ },
+ "wall_s": 593.0,
+ "metric": "final |y| (m)",
+ "training_motor_range": "m330 / m107enc / m555 150-220 rpm, 3.3-8.0 kg.cm, 3.0-4.5 A (rl_envs.motor_spec)",
+ "rows": [
+  {
+   "variant": "gm37_555pm_12v_250rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_best",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.989,
+   "metric": 0.0283,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0
+  },
+  {
+   "variant": "gm37_555pm_12v_250rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_latest",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.945,
+   "metric": 0.0308,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 0,
+    "p": 1.0
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_250rpm_enc",
+   "driver": "vnh5019",
+   "policy": "heuristic",
+   "success": 0.997,
+   "wilson95": [
+    0.9912,
+    0.999
+   ],
+   "ret": 27.51,
+   "metric": 0.0014,
+   "tipped": 0.0,
+   "timeout": 0.003,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 3,
+    "this_only": 0,
+    "p": 0.25
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_250rpm_enc",
+   "driver": "vnh5019",
+   "policy": "zero",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -6.611,
+   "metric": 0.215,
+   "tipped": 0.0,
+   "timeout": 1.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 1000,
+    "this_only": 0,
+    "p": 1.87e-301
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_160rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_best",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.988,
+   "metric": 0.0285,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0
+  },
+  {
+   "variant": "gm37_555pm_12v_160rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_latest",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.939,
+   "metric": 0.0319,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 0,
+    "p": 1.0
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_160rpm_enc",
+   "driver": "vnh5019",
+   "policy": "heuristic",
+   "success": 0.997,
+   "wilson95": [
+    0.9912,
+    0.999
+   ],
+   "ret": 27.373,
+   "metric": 0.0014,
+   "tipped": 0.0,
+   "timeout": 0.003,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 3,
+    "this_only": 0,
+    "p": 0.25
+   }
+  },
+  {
+   "variant": "gm37_555pm_12v_160rpm_enc",
+   "driver": "vnh5019",
+   "policy": "zero",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -6.611,
+   "metric": 0.2149,
+   "tipped": 0.0,
+   "timeout": 1.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 1000,
+    "this_only": 0,
+    "p": 1.87e-301
+   }
+  },
+  {
+   "variant": "ga37_555_12v_200rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_best",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.991,
+   "metric": 0.0276,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0
+  },
+  {
+   "variant": "ga37_555_12v_200rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_latest",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.958,
+   "metric": 0.0301,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 0,
+    "p": 1.0
+   }
+  },
+  {
+   "variant": "ga37_555_12v_200rpm_enc",
+   "driver": "vnh5019",
+   "policy": "heuristic",
+   "success": 0.993,
+   "wilson95": [
+    0.9856,
+    0.9966
+   ],
+   "ret": 27.596,
+   "metric": 0.0015,
+   "tipped": 0.0,
+   "timeout": 0.007,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 7,
+    "this_only": 0,
+    "p": 0.0156
+   }
+  },
+  {
+   "variant": "ga37_555_12v_200rpm_enc",
+   "driver": "vnh5019",
+   "policy": "zero",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -6.61,
+   "metric": 0.215,
+   "tipped": 0.0,
+   "timeout": 1.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 1000,
+    "this_only": 0,
+    "p": 1.87e-301
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_200rpm",
+   "driver": "vnh5019",
+   "policy": "ppo_best",
+   "success": 0.97,
+   "wilson95": [
+    0.9575,
+    0.9789
+   ],
+   "ret": 28.285,
+   "metric": 0.0227,
+   "tipped": 0.0,
+   "timeout": 0.03,
+   "paired_ok": true,
+   "nonfinite": 0
+  },
+  {
+   "variant": "jgb37_520_12v_200rpm",
+   "driver": "vnh5019",
+   "policy": "ppo_latest",
+   "success": 0.969,
+   "wilson95": [
+    0.9563,
+    0.9781
+   ],
+   "ret": 28.253,
+   "metric": 0.0254,
+   "tipped": 0.0,
+   "timeout": 0.031,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 1,
+    "this_only": 0,
+    "p": 1.0
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_200rpm",
+   "driver": "vnh5019",
+   "policy": "heuristic",
+   "success": 0.644,
+   "wilson95": [
+    0.6138,
+    0.6731
+   ],
+   "ret": 23.669,
+   "metric": 0.0016,
+   "tipped": 0.0,
+   "timeout": 0.356,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 326,
+    "this_only": 0,
+    "p": 1.46e-98
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_200rpm",
+   "driver": "vnh5019",
+   "policy": "zero",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -6.611,
+   "metric": 0.2142,
+   "tipped": 0.0,
+   "timeout": 1.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 970,
+    "this_only": 0,
+    "p": 2e-292
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "vnh5019",
+   "policy": "ppo_best",
+   "success": 0.819,
+   "wilson95": [
+    0.7939,
+    0.8416
+   ],
+   "ret": 24.059,
+   "metric": 0.0347,
+   "tipped": 0.0,
+   "timeout": 0.181,
+   "paired_ok": true,
+   "nonfinite": 0
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "vnh5019",
+   "policy": "ppo_latest",
+   "success": 0.821,
+   "wilson95": [
+    0.796,
+    0.8435
+   ],
+   "ret": 23.961,
+   "metric": 0.0563,
+   "tipped": 0.0,
+   "timeout": 0.179,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 2,
+    "p": 0.5
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "vnh5019",
+   "policy": "heuristic",
+   "success": 0.475,
+   "wilson95": [
+    0.4442,
+    0.506
+   ],
+   "ret": 19.063,
+   "metric": 0.0135,
+   "tipped": 0.0,
+   "timeout": 0.525,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 344,
+    "this_only": 0,
+    "p": 5.58e-104
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "vnh5019",
+   "policy": "zero",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -6.605,
+   "metric": 0.2139,
+   "tipped": 0.0,
+   "timeout": 1.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 819,
+    "this_only": 0,
+    "p": 5.72e-247
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm_eta06",
+   "driver": "vnh5019",
+   "policy": "ppo_best",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.986,
+   "metric": 0.0243,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm_eta06",
+   "driver": "vnh5019",
+   "policy": "ppo_latest",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.948,
+   "metric": 0.0253,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 0,
+    "p": 1.0
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm_eta06",
+   "driver": "vnh5019",
+   "policy": "heuristic",
+   "success": 0.893,
+   "wilson95": [
+    0.8723,
+    0.9107
+   ],
+   "ret": 27.308,
+   "metric": 0.0015,
+   "tipped": 0.0,
+   "timeout": 0.107,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 107,
+    "this_only": 0,
+    "p": 1.23e-32
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm_eta06",
+   "driver": "vnh5019",
+   "policy": "zero",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -6.597,
+   "metric": 0.2143,
+   "tipped": 0.0,
+   "timeout": 1.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 1000,
+    "this_only": 0,
+    "p": 1.87e-301
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_107rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_best",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.665,
+   "metric": 0.0167,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0
+  },
+  {
+   "variant": "jgb37_520_12v_107rpm_enc",
+   "driver": "vnh5019",
+   "policy": "ppo_latest",
+   "success": 1.0,
+   "wilson95": [
+    0.9962,
+    1.0
+   ],
+   "ret": 28.69,
+   "metric": 0.0165,
+   "tipped": 0.0,
+   "timeout": 0.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 0,
+    "p": 1.0
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_107rpm_enc",
+   "driver": "vnh5019",
+   "policy": "heuristic",
+   "success": 0.853,
+   "wilson95": [
+    0.8297,
+    0.8736
+   ],
+   "ret": 26.561,
+   "metric": 0.0014,
+   "tipped": 0.0,
+   "timeout": 0.147,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 147,
+    "this_only": 0,
+    "p": 1.12e-44
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_107rpm_enc",
+   "driver": "vnh5019",
+   "policy": "zero",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -6.61,
+   "metric": 0.2146,
+   "tipped": 0.0,
+   "timeout": 1.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 1000,
+    "this_only": 0,
+    "p": 1.87e-301
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "l298n",
+   "policy": "ppo_best",
+   "success": 0.729,
+   "wilson95": [
+    0.7006,
+    0.7556
+   ],
+   "ret": 20.97,
+   "metric": 0.0462,
+   "tipped": 0.0,
+   "timeout": 0.271,
+   "paired_ok": true,
+   "nonfinite": 0
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "l298n",
+   "policy": "ppo_latest",
+   "success": 0.73,
+   "wilson95": [
+    0.7016,
+    0.7566
+   ],
+   "ret": 20.818,
+   "metric": 0.0756,
+   "tipped": 0.0,
+   "timeout": 0.27,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 0,
+    "this_only": 1,
+    "p": 1.0
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "l298n",
+   "policy": "heuristic",
+   "success": 0.392,
+   "wilson95": [
+    0.3622,
+    0.4226
+   ],
+   "ret": 15.987,
+   "metric": 0.0269,
+   "tipped": 0.0,
+   "timeout": 0.608,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 338,
+    "this_only": 1,
+    "p": 6.07e-100
+   }
+  },
+  {
+   "variant": "jgb37_520_12v_330rpm",
+   "driver": "l298n",
+   "policy": "zero",
+   "success": 0.0,
+   "wilson95": [
+    0.0,
+    0.0038
+   ],
+   "ret": -6.601,
+   "metric": 0.2138,
+   "tipped": 0.0,
+   "timeout": 1.0,
+   "paired_ok": true,
+   "nonfinite": 0,
+   "mcnemar_vs_ppo_best": {
+    "ppo_only": 729,
+    "this_only": 0,
+    "p": 7.08e-220
+   }
+  }
+ ]
+}

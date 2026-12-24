@@ -40,6 +40,11 @@ import math
 import sys
 import time
 from collections import deque
+import os
+
+# one BLAS thread (camfix): idle OpenBLAS workers spinning on a loaded CPU multiplied the process CPU ~4x offline
+for _v in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
+    os.environ.setdefault(_v, '1')
 
 import cv2
 import numpy as np

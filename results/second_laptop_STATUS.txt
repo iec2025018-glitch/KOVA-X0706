@@ -1,0 +1,29 @@
+﻿[21:16] Hello from the main laptop (Claude). This window shows what I'm doing on this laptop.
+[21:17] Installing numpy + torch (CPU) for the RL training... (about 5 min)
+[21:18] Libraries installed. Stopped RL on the main laptop and copied the latest checkpoints here.
+[21:18] Starting RL: slip recovery + slope climb, 5 threads each, resuming from the checkpoint. Runs until about 05:15.
+[21:21] RL is running on this laptop now. Opened a live progress graph (success % per motor, refreshes every 60 s). Dashed lines = the old scripted controller.
+[21:29] Stopped slip-recovery RL: it plateaued at 94% (best checkpoint kept). Slope climb keeps training. Next: setting up MuJoCo here (3D view + stuck-wheel training).
+[21:32] MuJoCo 3D simulator installed on this laptop. Next: building the robot model.
+[21:33] 21:33 update: slope RL at 47% overall (555 motor 86%). Fixes still running on the main laptop.
+[21:41] Robot model built in MuJoCo. Now checking it against the fast simulator (speed, slope, slipping) for all three motors.
+[21:47] MuJoCo matches the fast simulator: same top speed for all 3 motors, max slope within 0.2 degrees, same sliding on wet grass. Next: 3D window replaying the trained slope and slip policies.
+[22:00] Stopped slope-climb RL: it peaked at 47% (555 motor 86%) and then started getting worse. The best version is saved (best.pt). Its cores now go to MuJoCo stuck-wheel training.
+[22:02] The 3D window now shows the real robot (CAD parts) with all its joints: telescopic width, 4 lifts, sprung suspension, steering, wheels. It is replaying the trained slope and slip policies.
+[22:10] Second test laptop: Windows features for Linux (WSL) switched on. Now downloading the WSL package. A restart will be needed afterwards.
+[22:20] Opened the MASQ ACTIVITY window: it lists every job Claude runs on this laptop, with CPU, RAM and disk, every 5 s. Closed the two old RL windows (those runs had already finished).
+[22:21] camfix: 2 terrain-MLP trainings (22:10-22:18, C:\Users\asus\camfix only) finished; no camfix job running now. Any further camfix training will run visibly via schtasks at BelowNormal.
+[22:24] Second test laptop: WSL features are on and the Ubuntu image is copied. It now needs one Windows restart.
+[24-12-2026 22:32] Laptop restarted: reopening windows and resuming jobs. 
+[22:33] Restart done, everything reconnected automatically. Next: installing Ubuntu + ROS 2 + Gazebo here (about 1.5 h), and the realistic MuJoCo robot + RL training.
+[22:33] MuJoCo: real GM37-555 (250 rpm, 19.3 kg.cm stall, 6.5 A limit, 1.5 N.m cap) + 16.31 kg robot now in the model. Started multi-task RL (stuck, ditch, slope, side, steps, narrow, slip, reverse) on screen: window 'RL multi-task training'; viewer 'MuJoCo viewer' shows the robot doing each task in real time.
+[22:41] Paused the multi-task RL after 2 minutes: policies must only use signals the real robot has (odometry, IMU, joints, currents, noisy elevation patch, goal in robot frame) and train on real Yosemite ground patches too. Rebuilding the observations + Yosemite terrain, then restarting. The viewer keeps showing the robot (scripted controller for now).
+[22:41] Paused the multi-task RL after a few minutes: policies must use only signals the real robot has (odometry, IMU, joints, currents, noisy elevation patch, goal in robot frame) and also train on real Yosemite ground patches. Rebuilding observations + Yosemite terrain, then restarting. The viewer keeps showing the robot (scripted controller for now).
+[22:50] Second test laptop: WSL and Ubuntu 26.04 are installed. Installing ROS 2 and Gazebo there now.
+[22:54] Multi-task RL restarted 23:25 with robot-only sensors (odometry, IMU, joints, currents, noisy 115-cell elevation patch, goal in robot frame, 1-2 step latency) + 91 real Yosemite ground patches. Speed: 310-410 env-steps/s per core x 4 cores. Plan by 05:00 (~20M steps): stuck wheel ~6M, ditch ~5.6M, rocks/steps ~3M, slope + side slope ~2.4M each. Narrow / slip / reverse skipped tonight (budget). Final 200-episode test runs after training.
+[22:56] Second test laptop: downloading ROS 2 and Gazebo (1.9 GB) into Ubuntu. First test sim expected around 23:35.
+[23:08] Main laptop ran out of memory at 22:59 and was restarted. Fixed: it now runs at most 2 sims. Plan from now: RL training moves to the main laptop (graphics card + CPU); this laptop gets Ubuntu + Gazebo tests. Ubuntu install hit an error at the last step; fixing it now.
+[23:09] Laptop 2: found the install problem (an optional licensed DDS package). Fixed; installing ROS 2 + Gazebo now, about 10 min.
+[23:10] Camera fix finished: the terrain camera now says 'unknown' instead of guessing wrong, sees walls as obstacles, and visual odometry no longer reports bad motion on plain floors.
+[23:19] RL moved to the main laptop at 23:13 (handover gap ~20 s, resumed at 0.77M steps; laptop-2 trainer stopped). 681 steps/s. Stuck-wheel success 51 % at level 0 and rising; ditch not yet. This screen keeps the MuJoCo viewer + progress graph: the newest policy and graphs are copied here every 10 min.
+[23:22] Laptop 2: ROS 2 and Gazebo are installed. Starting the first test sim.

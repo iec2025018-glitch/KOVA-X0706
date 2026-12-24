@@ -7,6 +7,7 @@
 #   CLOCK=bridge|<hz>    /clock via ros_gz_bridge (default) or masqiller_sim_perf clock_throttle at <hz> sim
 #   FAST=0|1             1: Python nodes on the EventsExecutor (masqiller_sim_perf fastpy)
 #   MERGED=0|1           1: the light per-robot Python nodes in one process (rtf_work/merged)
+#   GUI=0|1 GUICFG=<file>  1: Gazebo window on the desktop (as start_demo.sh)
 #   WARM=40 WIN=90       wall seconds before / of the measurement      GATE=1 (sim_gate) | 0
 #   RUN_AFTER=<cmd>      instead of bench.py (e.g. a behaviour test)  PYSPY="<node> ..." py-spy record those
 W=$HOME/swerve_metrics/masqiller_tests/rtf_work; D=$HOME/swerve_metrics/masqiller_tests/planning/demo
@@ -21,7 +22,7 @@ cleanup() { local K; K=$(ours); [ -n "$K" ] && kill -INT $K 2>/dev/null
 cleanup
 if [ "${GATE:-1}" = 1 ]; then
   [ $WORLD = yosemite_reconf ] && export SIM_GATE_HEAVY=1
-  $HOME/swerve_metrics/masqiller_tests/sim_gate.sh 7500 3 || exit 1
+  $HOME/swerve_metrics/masqiller_tests/sim_gate.sh 7500 2 || exit 1
 fi
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 if [ "${FAST:-0}" = 1 ]; then export MASQ_FAST_EXECUTOR=1 PYTHONPATH=$HOME/ros2_ws/install/masqiller_sim_perf/share/masqiller_sim_perf/fastpy:$PYTHONPATH; fi
@@ -45,9 +46,11 @@ MV=${MOTOR:-jgb37_520_12v_330rpm}; ML="motor_model:=true motor_variant:=$MV"
 say "[$TAG] world $WN ($SDF), load $(cut -d' ' -f1 /proc/loadavg)"
 { echo "motor_variant $MV"; md5sum $SH/config/masqiller_models/motor_model.yaml \
     $HOME/ros2_ws/src/masqiller_description/urdf/masqiller.urdf.xacro $HOME/ros2_ws/src/masqiller_description/urdf/masqiller_gazebo.xacro \
-    $HOME/ros2_ws/src/swerve_sim_env/launch/spawn_masqiller.launch.py; } > $L/provenance.txt 2>&1
+    $HOME/ros2_ws/src/swerve_sim_env/launch/spawn_masqiller.launch.py
+  echo "robot_scripts $(cat $HOME/ros2_ws/src/masqiller_description/scripts/*.py $HOME/ros2_ws/src/swerve_sim_env/scripts/roboterrain/*.py | md5sum | cut -c1-12)"
+  echo "MASQILLER_DRIVE_MOTOR=${MASQILLER_DRIVE_MOTOR:-unset} FROZEN=${FROZEN:-none} CLOCK=${CLOCK:-bridge} FAST=${FAST:-0} SDF=$(basename $SDF)"; } > $L/provenance.txt 2>&1
 T0=$SECONDS
-__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world systemd-run --user --scope --quiet -p MemoryMax=${GZ_MEM:-$([ $WORLD = yosemite_reconf ] && echo 6G || echo 3G)} -p MemorySwapMax=2G gz sim -r -s --headless-rendering $SDF
 if [ "${CLOCK:-bridge}" = bridge ]; then bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock
 else bg clock ros2 run masqiller_sim_perf clock_throttle --ros-args -p rate:=${CLOCK}; fi
 for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && break; sleep 3; done
@@ -64,6 +67,10 @@ fi
 if [ "${WINDOWS:-1}" = 1 ] && [ "${STACK:-}" != none ]; then
   QT_QPA_PLATFORM=offscreen bg panel python3 $W/demo/demo_panel.py --ros-args -p use_sim_time:=true
   REC_FPS=10 EXPLAIN_KIND=feature QT_QPA_PLATFORM=offscreen bg explain python3 $W/demo/explain_window.py --ros-args -p use_sim_time:=true
+fi
+if [ "${GUI:-0}" = 1 ]; then    # the real Gazebo window on the desktop, as start_demo.sh (GUICFG: gui config file)
+  QT_QPA_PLATFORM=xcb bg gui systemd-run --user --scope --quiet -p MemoryMax=5500M -p MemorySwapMax=3G gz sim -g --gui-config ${GUICFG:-$D/gui_clean.config}
+  sleep 15; gz topic -t /gui/track -m gz.msgs.CameraTrack -p "track_mode: FOLLOW, follow_target: {name: \"masqiller\"}, follow_offset: {x: -1.5, y: -0.55, z: 0.75}, follow_pgain: 0.05, track_pgain: 0.05"
 fi
 say "stack started"
 if [ -n "$RUN_AFTER" ]; then WN=$WN L=$L bash -c "$RUN_AFTER"; rc=$?

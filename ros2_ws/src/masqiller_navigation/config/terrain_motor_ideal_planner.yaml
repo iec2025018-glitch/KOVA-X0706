@@ -3,7 +3,7 @@
 # Base nav2_params + the direction-aware global planner SlopeLatticePlanner (package masqiller_slope_planner MUST be built and sourced, else
 # planner_server fails to configure) as GridBased. Uphill 20.0 (soft from 7.5; 12 Dec follow-up: grip, was the base terrain_layer 7.5 motor proxy; global costmap keeps the base robot->cell uphill term, lethal 7.5), downhill max 22.0
 # (fore/aft stability lethal), lateral 15/20 (grip). BT = the base BT with IsGoalNearby 0.5 m
-# (/home/asus_kash/ros2_ws/src/masqiller_navigation/config/bt_nav_to_pose_replan.xml: replans legs < 4 m at 1 Hz). Base controller (MPPI without PathAngleCritic, as b4; FOLLOWUP_12DEC.md).
+# ($(find-pkg-share masqiller_navigation)/config/bt_nav_to_pose_replan.xml: replans legs < 4 m at 1 Hz). Base controller (MPPI without PathAngleCritic, as b4; FOLLOWUP_12DEC.md).
 global_costmap:
   global_costmap:
     ros__parameters:
@@ -23,4 +23,4 @@ planner_server:
       uphill_soft_fraction: 0.375, downhill_free_deg: 7.5, downhill_max_deg: 22.0,
       lateral_free_deg: 15.0, lateral_max_deg: 20.0}
 bt_navigator:
-  ros__parameters: {default_nav_to_pose_bt_xml: /home/asus_kash/ros2_ws/src/masqiller_navigation/config/bt_nav_to_pose_replan.xml}
+  ros__parameters: {default_nav_to_pose_bt_xml: $(find-pkg-share masqiller_navigation)/config/bt_nav_to_pose_replan.xml}

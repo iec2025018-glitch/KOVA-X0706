@@ -7,7 +7,8 @@ throughput and the tasks share the skills: posture by the lifts, width, swerve d
 
   stuck    one corner wheel in a 30-60 mm pothole (vertical walls) or a soft pocket; get all wheels back on the deck
            (aligned with ~/swerve_metrics/research/stuck_wheel and stuck_escape.py)
-  ditch    cross a transverse trench 80-250 mm wide (curriculum), 30-80 mm deep, vertical walls, without getting
+  ditch    cross a transverse trench (eval: 80-250 mm wide, 30-80 mm deep; training curriculum from 40 mm / 15 mm
+           up to 250 mm / 80 mm), vertical walls, without getting
            stuck: lift a corner over it, walk with lifts / width, shift load (goal 0.45 m past the far edge)
   slope    climb 2.5 m up a uniform 3-25 deg grade (the 555 makes steep grades possible), lifts free for posture
   side     traverse 2.5 m along a 5-30 deg side slope (lift lean + width), tip-margin reward
@@ -225,7 +226,11 @@ class MultiTaskEnv:
         return px - (cy_ * bx - sy_ * by), py - (sy_ * bx + cy_ * by), yaw, wd
 
     def _setup_ditch(self, i, hard, mu):
-        rng = self.rng; w = 0.08 + 0.17 * hard; depth = rng.uniform(0.03, 0.03 + 0.05 * max(hard, 0.3))
+        rng = self.rng
+        if self.fixed is not None:      # evaluation: the user's spec, 80-250 mm wide, 30-80 mm deep
+            w = 0.08 + 0.17 * hard; depth = rng.uniform(0.03, 0.08)
+        else:                           # training curriculum: starts narrower than the wheel (81 mm) and shallow
+            w = 0.04 + 0.21 * hard; depth = rng.uniform(0.015, 0.025 + 0.055 * hard)
         x0 = rng.uniform(0.4, 0.6)
         self._floor(i, x1=x0); self._box(i, 1, x0, x0 + w, -4.0, 4.0, -depth, col='hole'); self._box(i, 2, x0 + w, 6.0, -4.0, 4.0, 0.0, col='floor')
         self.ditch_w[i] = w; self.depth[i] = depth; self.goal[i] = (x0 + w + 0.45, 0.0, 0.0)

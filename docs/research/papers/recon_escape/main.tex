@@ -1,0 +1,319 @@
+% Paper A draft: motor-aware reconfiguration + lift-driven wheel extraction (masqiller)
+% Target: IROS 2027 (deadline 1 Mar 2027), or RA-L with IROS option if real-robot data exist.
+% STATUS (24 Dec 2026): DRAFT. Every result is SIMULATION. Motor constants are datasheet values (UNBENCHED).
+% Pending results are marked \todo{...}. Never replace a \todo with a number that was not measured.
+% Build: pdflatex main && bibtex main && pdflatex main && pdflatex main   (pdflatex was not installed when drafted)
+\documentclass[letterpaper, 10pt, conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{xcolor}
+\graphicspath{{../figs/}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\pilot}{\textsuperscript{\textdagger}}
+
+\title{\LARGE \bf Lift, Don't Push: Motor-Aware Reconfiguration and Lift-Driven\\
+Wheel Extraction for a Variable-Track Swerve Rover}
+
+\author{Anonymous Authors% <-- fill after review
+\thanks{Draft of 24 Dec 2026. All results are from simulation (Gazebo Sim 10 / DART and MuJoCo).}}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\pagestyle{empty}
+
+%-------------------------------------------------------------------------------------------------
+\begin{abstract}
+Small field rovers are often limited by their drive motors rather than by tipping or by their geometry: a 15\,kg
+rover with low-cost gearmotors may climb only a few degrees or fail to roll a wheel out of a 30\,mm pothole. We study
+masqiller, a four-wheel independent-steering (swerve) rover with telescopic track width (236--692\,mm), four
+corner lifts (0--80\,mm) and sprung four-bar suspension, and ask how a shape-changing rover should act when its
+wheels are weak. We make three contributions. (i) A reconfiguration policy that reads the terrain up to 2.5\,m ahead
+and derives its feasibility limits (climbable grade versus speed, steps, impassable flags) from a DC-motor,
+driver and battery model, so that the same code adapts when the motor is changed. (ii) A lift-driven extraction
+controller for a single wheel trapped in a rigid pothole: the lifts lean the body onto a tripod of the three free
+wheels, a proprioceptive clearance estimate gates the pull, and the three free wheels are steered to one rigid-body
+translation out of the trap. (iii) A motor-aware selector that tries rolling only when the motor model predicts it
+can succeed. In a Gazebo pilot with the weakest motor, rolling and posture strategies escaped in none of 19
+trials, while the lift-driven controller escaped from 30, 45 and 60\,mm potholes (one trial each).
+\todo{Replace with the E2/E4 headline numbers (n = 20 per cell, three motors) and the MuJoCo comparison with the
+learned policy.} All results are in simulation with datasheet motor constants; we state what real-robot validation
+is still required.
+\end{abstract}
+
+%-------------------------------------------------------------------------------------------------
+\section{Introduction}
+Reconfigurable rovers change their shape to stay stable and to pass obstacles: they widen or lower on side slopes
+\cite{iagnemma2003articulated,grand2004stability,freitas2010amazon,inotsume2013slope}, plan footprint and height
+together with the route \cite{reid2020mammoth}, regulate track width online \cite{wang2026trackwidth,zhao2025odd},
+and use their articulation to escape entrapment by inching, push-pull or wheel walking
+\cite{moreland2011inching,creager2015pushpull,patel2010exomars,shrivastava2020rp15,bouton2023marcel}. Most of
+these platforms have drive motors that are strong relative to their mass, so the binding constraints are tip-over,
+geometry and soil.
+
+Small, low-cost rovers are different. On masqiller with its original 12\,V, 330\,rpm 520-can gearmotors, the
+motor model predicts a climb limit of about 3\,$^\circ$ at 0.1\,m/s (Fig.~\ref{fig:climb}), and rolling one wheel
+over a step of height $h$ with a wheel of radius $r$ needs a horizontal push of roughly
+$W_c\tan(\arccos(1-h/r))$, about four times the corner load $W_c$ for $h=30$\,mm and $r=40$\,mm, which is far more
+than the drive can give. Reshaping cannot add torque. The question is therefore what a shape-changing rover should
+do when its wheels are the weak link, and how its behaviour should change when the motor is replaced (masqiller's
+was: the simulation default is now a 555-can GM37 gearmotor whose datasheet stall torque is about 17 times higher).
+
+Our answer is to make the actuator model a first-class input. The reconfiguration policy derives its climb limit
+and impassable flags from the motor, driver and battery model; the extraction controller assigns all vertical work
+to the strong lead-screw lifts (400\,N each) and uses the wheels only for rolling on flat ground; and a selector
+uses the motor model to decide whether rolling is worth trying at all.
+
+\textbf{Contributions.}
+\begin{enumerate}
+\item A motor-aware, anticipatory reconfiguration policy for a variable-track, active-lift swerve rover, with
+feasibility limits derived from a DC gearmotor/driver/battery model and a speed governor that has the new shape in
+place before the feature arrives (Sec.~\ref{sec:policy}).
+\item A lift-driven single-wheel extraction controller (lean, tripod, proprioceptive clearance gate, rigid
+three-wheel pull, place, verify) for rigid potholes (Sec.~\ref{sec:escape}).
+\item A motor-aware strategy selector and a factorial simulation study over three drive-motor classes, trap depths
+and strategies, with ablations, paired statistics and a sim-to-sim check between Gazebo and MuJoCo
+(Sec.~\ref{sec:exp}). \todo{add: comparison with a multi-task PPO policy trained in MuJoCo, if E5 completes.}
+\end{enumerate}
+We do not claim that lifting a stuck corner is new: RP15 \cite{shrivastava2020rp15}, MARCEL
+\cite{bouton2023marcel}, ERNEST \cite{bouton2026ernest} and VIPER's alternate modes \cite{fong2025viper} lift
+wheels. Our contribution is the actuator-capability view that decides when and how to use the lifts on a swerve
+base, and its systematic evaluation.
+
+%-------------------------------------------------------------------------------------------------
+\section{Related Work}
+\textbf{Reconfiguration for stability and passage.} Posture optimisation for tip-over margin on articulated
+rovers goes back two decades \cite{iagnemma2003articulated,grand2004stability,freitas2010amazon}, with side-slope
+specific designs \cite{inotsume2013slope} and the force-angle margin \cite{papadopoulos1996tipover}. MAMMOTH plans
+footprint and height with an energy cost \cite{reid2020mammoth}; SherpaTT demonstrated an actively articulated
+suspension in the field \cite{cordes2018sherpatt}; Wang et al.\ regulate the track width of a wheel-legged robot
+online \cite{wang2026trackwidth}; ODD reconfigures wheel spacing while driving omnidirectionally
+\cite{zhao2025odd}; Kleinow et al.\ presented a variable-width platform that widens for stability and narrows for
+gaps \cite{kleinow2022variable}. None of these derives feasibility from the drive-motor model.
+
+\textbf{Extrication and alternate gaits.} Scarab's inching and push-pull locomotion
+\cite{wettergreen2010scarab,moreland2011inching,creager2015pushpull,cao2023pushpull}, ExoMars wheel walking
+\cite{patel2010exomars,esa2021sandtrap} and ATHLETE's wheel-on-leg stepping \cite{wilcox2007athlete} address soft
+soil or large obstacles with fore-aft gaits or strong legs. Per-appendage lifting combined with wheel spin escapes
+granular slopes \cite{shrivastava2020rp15}; MARCEL compares crawling, inchworming, wheel walking and squirming on an
+actuated chassis \cite{bouton2023marcel}. ERNEST learns end-to-end control of an active gimbal suspension and lifts a
+rear wheel onto a trap \cite{bouton2026ernest}. Our setting differs in three ways: the trap is a rigid pothole
+under a single corner, the free wheels are independently steered, and the drive is weak.
+
+\textbf{Detection and learned recovery.} Immobilisation is usually detected proprioceptively
+\cite{gonzalez2018slip}. Learned recovery from granular entrapment outperforms scripted manoeuvres in MPM simulation
+\cite{promit2026escape}; mapless anti-stuck flipper control and fair-comparison protocols exist for tracked robots
+\cite{cihala2026mapless,cihala2025flipper,azayev2022flipper}; wheeled-legged robots learn terrain-adaptive posture
+\cite{lee2024wheeledlegged}. \todo{One sentence on how our MuJoCo PPO comparison relates, once E5 exists.}
+
+%-------------------------------------------------------------------------------------------------
+\section{System}
+\label{sec:system}
+\textbf{Platform.} masqiller (about 15\,kg) has four swerve modules (steer servo, drive gearmotor, wheel radius
+$r=0.04$\,m), a sprung four-bar suspension per corner (spring 1910\,N/m, wheel travel $-25$ to $+9.5$\,mm), one
+lead-screw lift per corner (0--80\,mm, 12\,mm/s, rated 400\,N) and two telescopic arms that set the half-track from
+118 to 346\,mm (track 236--692\,mm, home 476\,mm, 0.05\,m/s). A full lift stroke takes about 6.7\,s, so shape
+changes must start early. Sensing used here: IMU, joint encoders (steer, wheel, lift, suspension, width), motor
+currents, and an elevation map from a forward depth camera.
+
+\textbf{Motor, driver and battery model.} Each wheel is driven by a brushed DC gearmotor through an H-bridge
+(VNH5019 or L298N) from a 3S LiPo. From datasheet values (no-load speed $\omega_{nl}$, no-load current $I_0$, stall
+torque $\tau_s$ and current $I_s$ at $V_n$, ratio $N$) the model uses $R=V_n/I_s$,
+$k_t=(V_n-I_0R)/(\omega_{nl}N)$ and a gearbox efficiency $\eta=\tau_s/(k_tN(I_s-I_0))$. At wheel speed $\omega$ the
+available wheel torque is
+\begin{equation}
+\tau(\omega)=K_o\,\eta\left(\min\!\left(\frac{V_b-V_d-K_o\omega}{R+R_d},\,I_{\lim}\right)-I_0\right),\quad K_o=k_tN,
+\label{eq:motor}
+\end{equation}
+with battery voltage $V_b$, driver drop $V_d$, on-resistance $R_d$ and current limit $I_{\lim}$. The same equations
+drive the Gazebo motor plugin, our numpy simulator and the MuJoCo model. Table~\ref{tab:motors} lists the three motor
+classes used in this paper. \emph{All constants are datasheet or placeholder values; none has been bench-fitted.}
+
+\begin{table}[t]
+\centering
+\caption{Drive-motor classes (datasheet values, unbenched) and the motor-limited climb predicted by
+\eqref{eq:climb} at 14.96\,kg, 11.1\,V, VNH5019, margin 0.9. Values above the grip cap
+($\arctan 0.8-2^\circ=36.7^\circ$) are grip-limited in practice.}
+\label{tab:motors}
+\begin{tabular}{lccccc}
+\toprule
+Motor & rpm & $\tau_{stall}$ (N\,m) & hold & 0.1\,m/s & 0.3\,m/s\\
+\midrule
+JGB37-520 330 rpm & 330 & 0.099 & 3.5$^\circ$ & 3.2$^\circ$ & 2.6$^\circ$\\
+JGB37-520 107 rpm enc. & 107 & 0.430 & 15.3$^\circ$ & 11.5$^\circ$ & 4.1$^\circ$\\
+GM37-555PM 250 rpm & 250 & 1.685 & grip & grip & grip (45.4$^\circ$)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%-------------------------------------------------------------------------------------------------
+\section{Motor-Aware Anticipatory Reconfiguration}
+\label{sec:policy}
+\textbf{Feasibility from the motor.} With all four wheels at $\omega=v/r$ and a torque margin $m_s=0.9$, the steepest
+grade the drive can climb at speed $v$ is
+\begin{equation}
+\theta_{\max}(v)=\arcsin\!\left(\frac{4\,m_s\,\tau(v/r)}{m\,g\,r}\right),
+\label{eq:climb}
+\end{equation}
+evaluated at start-up from the active motor variant (Fig.~\ref{fig:climb}). Grades above $\theta_{\max}$ at the
+lowest useful speed raise the flag \texttt{climb\_limited}, which the behaviour tree treats as impassable after one
+slow attempt. Because \eqref{eq:climb} is read from the motor file, a bench-fitted motor or a replacement motor
+changes the policy without code changes.
+
+\textbf{Terrain features.} Along the planned path the policy samples the elevation map in 0.10\,m bins over a
+0.40\,m corridor up to 2.5\,m ahead (0.45\,m in the reactive ablation) and extracts side slope and grade (median
+gradients, edges excluded), steps in the wheel bands at the \emph{current} track, rocks under the belly, gaps
+between obstacles, and ditches (unseen bands with ground on both sides).
+
+\textbf{Requirements.} Each feature produces a requirement: side slope $\phi$ gives the narrowest width $w$ with
+static tip angle $\theta_{tip}(w,h)-\theta_{res}\ge\phi$ (tip table from the URDF; $\theta_{res}=10^\circ$), capped at
+the grip crossover; grade caps the ride height and the speed; steps and rocks raise the body for 35\,mm belly
+clearance; gaps narrow the track to $w\le(g-2c-0.706)/2$; low live tip margin lowers and widens. Requirements are
+intersected nearest-first; a conflicting farther requirement waits.
+
+\textbf{Speed governor.} If a shape change of $\Delta$ is still needed before a feature at distance $d$, the speed is
+limited to $v\le(d-\ell/2-b)/(t_{act}(\Delta)+t_{settle})$, with half-length $\ell/2=0.24$\,m, buffer $b=0.15$\,m and
+actuation time from the actuator rates; below 0.04\,m/s the robot waits. A per-corner leveller adds the lean on side
+slopes. One node writes the width and one arbiter writes the lifts (priority: recovery $>$ leveller $>$ policy).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_climb_limit_vs_speed.pdf}
+\caption{Motor-limited climb \eqref{eq:climb} versus speed for the motor variants in the model file (model only,
+datasheet constants, unbenched; 14.96\,kg, 11.1\,V, VNH5019, margin 0.9). The grip cap is shown for $\mu=0.8$.}
+\label{fig:climb}
+\end{figure}
+
+%-------------------------------------------------------------------------------------------------
+\section{Lift-Driven Single-Wheel Extraction}
+\label{sec:escape}
+\textbf{Detection.} A corner $i$ is declared trapped when the robot has been commanded for 2\,s but its body moved
+less than 25\,\% of the commanded distance (body motion from the IMU observer or visual odometry, never from wheel
+odometry; ground truth in simulation), \emph{and} one corner sits more than 10\,mm below the plane of the others,
+computed from body attitude and leg joints.
+
+\textbf{Proprioceptive clearance.} Let $z_k=s_k-l_k$ be the height of wheel $k$'s contact relative to the body from
+its suspension ($s_k$) and lift ($l_k$) joints. The four contacts form a parallelogram in the body frame, so the
+plane through the three other contacts predicts $z_a+z_b-z_d$ at corner $i$ ($a,b$ adjacent, $d$ diagonal), and
+\begin{equation}
+h_{rel}=z_i-(z_a+z_b-z_d)
+\end{equation}
+is the height of the trapped wheel above that plane, from joint positions only.
+
+\textbf{State machine.} (0) \emph{Orient}: all four modules steer to the exit direction at creep speed while every
+wheel still carries load (steering in place later, with half the robot on one wheel, stalls the steering servos).
+(1) \emph{Lean}: the trapped corner extends to the trap floor while the others retract, tipping the body about the
+adjacent diagonal so that the centre of mass moves over the three good wheels. (2) \emph{Tripod}: the two adjacent
+corners extend fully and the trapped corner retracts, lifting the trapped wheel. (3) \emph{Check}: pull only when
+$h_{rel}>15$\,mm for 0.5\,s \emph{and} the IMU shows no lean towards the trapped corner (the second test rejects the
+case where the diagonal wheel, not the trapped one, has lifted). (4) \emph{Pull}: the three ground wheels are
+steered to one rigid-body translation at 0.06\,m/s along the trapped wheel's own entry track, turned 30$^\circ$
+towards its outer side so that the following wheel does not run into the trap; progress, motor current and
+$h_{rel}$ are monitored, and a stall (current above 85\,\% of the limit with less than 25\,\% progress for 2.5\,s)
+moves to the next exit direction. (5) \emph{Place} the corner beside the trap, (6) \emph{Restore} all corners and
+\emph{Verify} $h_{rel}\approx0$ (solid ground), otherwise lift and pull again (at most two retries; budget 75\,s).
+Order matters: the same end posture reached from a body already tilted into the trap leaves the body resting on
+the trapped wheel.
+
+\textbf{Motor-aware selector.} \todo{Implement and validate (E2, strategy h).} Rolling out needs a horizontal force
+of about $W_c\tan(\arccos(1-h/r))$ for $h<r$ and is impossible for $h\ge r$ with the wheel on the trap floor, where
+$W_c$ is the trapped corner's load, estimated from its suspension deflection (small when the wheel hangs). The
+available push is $\sum_k\min(\mu W_k,\tau_k(0)/r)$ from \eqref{eq:motor}. The selector tries the short rolling chain
+only when the available push exceeds the requirement with margin, and otherwise starts the lift-driven extraction
+immediately.
+
+%-------------------------------------------------------------------------------------------------
+\section{Experiments}
+\label{sec:exp}
+\textbf{Simulators.} Gazebo Sim 10 (DART) with the full ROS~2 stack and the motor plugin \cite{koenig2004gazebo,
+lee2018dart,macenski2022ros2}; a MuJoCo model \cite{todorov2012mujoco} with every joint actuated and the same
+controller and motor code for large batches. \todo{One sentence on the MuJoCo--Gazebo agreement (E6).}
+
+\textbf{Protocol.} Every trial has a recorded seed that sets the approach heading ($\pm10^\circ$), lateral offset
+($\pm30$\,mm), approach speed (0.08--0.15\,m/s), ground friction ($\times$0.8--1.2) and start state of charge;
+all strategies run on the same seeds. Success requires all four wheel centres outside the trap and on the deck for
+1\,s with $|$roll$|$, $|$pitch$|<6^\circ$ within 75\,s. We report Wilson 95\,\% intervals, McNemar's exact test for
+paired success contrasts (Holm-corrected), and medians with bootstrap intervals for time and energy.
+
+\textbf{E1: climb-limit validation.} \todo{Measured vs predicted climb, three motors $\times$ three speeds,
+MuJoCo + Gazebo spot checks; target $|\Delta|\le2^\circ$.}
+
+\textbf{E2: pothole escape.} Traps of 30, 45, 60 and 80\,mm under one front corner and a soft-soil pocket; motors as
+in Table~\ref{tab:motors}; strategies: the rolling chain of our behaviour tree (reverse, push-pull, unload and
+reverse, traction vector), reverse only, push-pull only, the lift-driven extraction and its ablations (no orient,
+no clearance gate, pure retrace), and the selector.
+
+\emph{Pilot results.} With the 330\,rpm motor model, none of 19 trials of 11 rolling and posture strategies on two
+trap courses escaped (and none of 19 with a what-if gearbox efficiency of 0.6), whereas 4 of 34 trials with an
+idealised velocity-servo drive did. With the lift-driven controller, the first Gazebo trials
+(Fig.~\ref{fig:pilot}, Table~\ref{tab:pilot}) escaped from all three pothole depths with the 330\,rpm motor in
+20--22\,s, where the rolling chain escaped only from the shallowest one. With the 107\,rpm motor, plain reversing
+escaped from 45 and 60\,mm in under 2\,s, but the lift-driven controller failed twice with the body pitched
+26$^\circ$ back onto the trapped wheel. This counter-example is the motivation for the selector and is being
+investigated. These are single trials (existence proofs), not rates.
+\todo{E2 full grid, n = 20 per cell, with the GM37-555 motor; table + figure with Wilson CIs; McNemar for (d) vs
+best rolling and (h) vs best single strategy.}
+
+\begin{table}[t]
+\centering
+\caption{Gazebo pilot, one trial per cell\pilot. Energy is total battery energy over the trial, including 22\,W of
+electronics. Pre-v3 escape controller.}
+\label{tab:pilot}
+\begin{tabular}{llcccc}
+\toprule
+Motor & Trap & Rolling chain & Lift-driven & $t$ (s) & peak pitch\\
+\midrule
+330 rpm & 30 mm & \checkmark\ (reverse) & \checkmark & 20.4 & 6.4$^\circ$\\
+330 rpm & 45 mm & -- & \checkmark & 20.2 & 4.8$^\circ$\\
+330 rpm & 60 mm & -- & \checkmark & 22.3 & 7.4$^\circ$\\
+107 rpm & 45 mm & \checkmark\ (reverse) & -- & -- & 26.0$^\circ$\\
+107 rpm & 60 mm & \checkmark\ (reverse) & -- & -- & 25.6$^\circ$\\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize \pilot n = 1: existence proof only. $t$ and peak pitch refer to the lift-driven controller.
+With the 107\,rpm motor the robot was not trapped by the 30\,mm pothole.}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_stuck_wheel_pilot.pdf}
+\caption{Gazebo pilot of the stuck-wheel study (n = 1 per cell, pre-v3 escape controller): (a) outcome per motor,
+pothole depth and strategy (filled = escaped); (b) time to escape of the successful trials.}
+\label{fig:pilot}
+\end{figure}
+
+\textbf{E3: ditch crossing.} \todo{Transverse ditches 80--250\,mm wide, 30--80\,mm deep; drive-through vs policy
+raise vs lift-walk vs learned.}
+
+\textbf{E4: courses.} \todo{Ten seeded mixed courses (gap, rock, side slope, ditch, grade) and one Yosemite road
+segment; anticipatory motor-aware policy vs reactive, fixed home, fixed narrow-high, motor limits off, governor off;
+two motors. Metrics: completion, time, minimum tip margin, collisions, false refusals, energy.} In development
+pilots with the 330\,rpm motor no mode completed the mixed course, which is consistent with the drive limit of
+Fig.~\ref{fig:climb}; these pilots used earlier code and are not reported as results.
+
+\textbf{E5: learned versus scripted.} \todo{MuJoCo multi-task PPO (8 tasks incl.\ stuck wheel and ditch) vs the
+scripted controllers, 200 episodes per task on a held-out seed, at least three training seeds
+\cite{schulman2017ppo}.}
+
+%-------------------------------------------------------------------------------------------------
+\section{Limitations}
+All results are from simulation. Gazebo models contacts as rigid and smooths the motor load with a 0.3\,s filter,
+which makes it optimistic on slopes; MuJoCo uses Coulomb friction without tyre slip compliance; neither models soil
+deformation beyond a sinkage approximation. The motor constants are datasheet values, and the 555-can motor in
+particular has not been bench-tested; \eqref{eq:climb} is only as good as these constants. The pothole traps are
+rigid boxes. The elevation map cannot see into ditches and is fooled by tall grass (a fix is in progress), which
+affects E4 but not E2. Real-robot validation (motor bench fit, pothole rig, slope board) is required before the
+results can be claimed for the physical rover \cite{kadian2020sim2real}. \todo{Update after the real-robot tests.}
+
+\section{Conclusion}
+\todo{Write after E2/E4 results. Planned message: on a rover whose wheels are weak, the actuator model should decide
+both the reconfiguration limits and the recovery strategy, and the strong lift actuators, not the wheels, should do
+the vertical work.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

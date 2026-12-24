@@ -40,7 +40,9 @@
 
 wheel_links: [front_left_wheel, front_right_wheel, rear_left_wheel, rear_right_wheel]
 wheel_radius: 0.040          # m (URDF)
-wheel_normal_force: 36.7     # N, 14.96 kg * 9.81 / 4 (static; WheelSlip uses a constant normal force)
+wheel_normal_force: 40.0     # N, 16.31 kg * 9.81 / 4 (static; WheelSlip uses a constant normal force). 24 Dec 2026:
+                             # URDF with electronics + large pack + drive_motor:=555 (+4 x 0.18 kg GM37-555 vs
+                             # JGB37-520); was 36.7 (14.96 kg). soil_contact.py wheelslip_fz default must match.
 
 presets:
   default:      # the model before A6: robot xacro mu 1.0, no slip model. Nothing is changed.

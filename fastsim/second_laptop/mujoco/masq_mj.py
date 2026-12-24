@@ -9,7 +9,7 @@ actuators, so here every axis is a joint:
   + = wheel down / body up) -- steer (hinge, servo 1.2 N m, 3 rad/s) -- suspension (slide, 1910 N/m spring, 67 N s/m,
   -25..+9.5 mm, the 4-bar's wheel travel) -- wheel (hinge, DC motor through the gearbox)
 
-Masses / inertias / joint limits / spring from the xacro URDF via masq_params (14.957 kg). The width-stage links
+Masses / inertias / joint limits / spring from the xacro URDF (electronics:=true, 555 motors: 16.31 kg; mj_urdf_text). The width-stage links
 (mimic 0.25-0.75 of the width) are lumped into the chassis / arm at width 0 (~0.9 kg moves at most 0.08 m: small
 CoG error, said here so nobody is surprised).
 
@@ -65,9 +65,40 @@ def _lump(u, links, T, frame):
     return u.lump(links, T, frame)
 
 
+# The robot as built: xacro electronics:=true (3S LiPo large 0.40 kg, Jetson Orin Nano, Teensy, 2 x VNH5019 as fixed
+# masses) + drive_motor 555 (default) -> 16.31 kg. Expanded on Linux into mujoco/cache/masqiller_mj.urdf; Windows (no
+# xacro) uses the copied file. Falls back to masq_params' expansion (electronics off, 15.68 kg) if neither works.
+MJ_URDF = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', 'masqiller_mj.urdf')
+TAU_CAP = 1.5            # N m: URDF wheel effort limit = the GM37 gearbox's 15 kg.cm momentary limit
+FW_ILIM_555 = 6.5        # A: the robot firmware's per-motor current limit for the GM37-555 (VNH5019 current sense)
+
+
+def mj_urdf_text():
+    src = os.path.join(MP.DESC, 'urdf/masqiller.urdf.xacro')
+    if os.path.exists(MJ_URDF) and (os.name == 'nt' or not os.path.exists(src) or os.path.getmtime(MJ_URDF) >= os.path.getmtime(src)):
+        return open(MJ_URDF).read()
+    if os.name != 'nt':
+        import subprocess
+        cmd = ('source /opt/ros/*/setup.bash >/dev/null 2>&1; source %s/ros2_ws/install/setup.bash >/dev/null 2>&1; '
+               'xacro %s sim:=true electronics:=true' % (os.path.expanduser('~'), src))
+        try:
+            out = subprocess.run(['bash', '-c', cmd], capture_output=True, text=True, timeout=120)
+            if out.returncode == 0 and '<robot' in out.stdout:
+                os.makedirs(os.path.dirname(MJ_URDF), exist_ok=True); open(MJ_URDF, 'w').write(out.stdout)
+                return out.stdout
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return MP.urdf_text()
+
+
+def is_555(v):
+    if isinstance(v, str): return v.startswith('gm37_555')
+    return isinstance(v, dict) and float(v.get('stall_current_a', 0)) > 6.0 and 'GM37' in str(v.get('source', 'GM37'))
+
+
 def build_xml(terrain=None, mu=0.8, timestep=0.002, visual=True):
     """MJCF text. terrain(world, asset, mu) adds the ground geoms (default: plane)."""
-    urdf_text = MP.urdf_text(); u = MP.Urdf(urdf_text); rp = MP.robot_params(u)
+    urdf_text = mj_urdf_text(); u = MP.Urdf(urdf_text); rp = MP.robot_params(u)
     T = u.fk(MP.config_q(0.0, 0.0, 0.0, 0.0))
     root = ET.Element('mujoco', model='masqiller')
     ET.SubElement(root, 'compiler', angle='radian', autolimits='true')
@@ -398,7 +429,8 @@ class MasqMJ:
         self.reset()
 
     # ------------------------------------------------------------------------------------------------ config
-    def set_motor(self, variant=None, driver=None, idx=None):
+    def set_motor(self, variant=None, driver=None, idx=None, ilim=None):
+        """ilim: current limit override (A). Default for the GM37-555: min(driver, firmware 6.5 A)."""
         N = self.N; idx = range(N) if idx is None else idx
         if not hasattr(self, 'Ko'):
             for a in ('Ko', 'Rt', 'eta', 'I0', 'drop', 'ilim', 'arm', 'deff', 'istall'):
@@ -409,8 +441,11 @@ class MasqMJ:
             p.update(Ko=kt * Nr, R_motor=R, eta=eta, I0=i0, N=Nr, rotor_inertia=float(v.get('rotor_inertia', 4e-6)))
         else:
             p = MP.motor_params(variant, driver, self.ymot)
+        il = p['i_lim'] if ilim is None else ilim
+        if ilim is None and is_555(variant if variant is not None else self.ymot['motor_model']['variant']):
+            il = min(il, FW_ILIM_555)
         for i in idx:
-            self.set_motor_raw(i, p['Ko'], p['R_motor'] + p['R_drv'], p['eta'], p['I0'], p['drop'], p['i_lim'],
+            self.set_motor_raw(i, p['Ko'], p['R_motor'] + p['R_drv'], p['eta'], p['I0'], p['drop'], il,
                                p['rotor_inertia'] * p['N'] ** 2, p['driver_eff'])
         b = p
         self.cells = b['cells']; self.cap = b['capacity_ah']; self.r0 = b['r0']; self.r1 = b['r1']; self.tau1 = b['tau1']
@@ -427,7 +462,7 @@ class MasqMJ:
         m = self.models[i]; e = float(self.eta[i, 0] * self.eta_scale[i, 0]); Ko = float(self.Ko[i, 0]); R = float(self.Rt[i, 0])
         for a in self.a_drive:
             m.actuator_gainprm[a, 0] = e * Ko / R; m.actuator_biasprm[a, :3] = (0.0, 0.0, -e * Ko * Ko / R)
-            lim = e * Ko * float(self.ilim[i, 0]); m.actuator_forcerange[a] = (-lim, lim)
+            lim = min(e * Ko * float(self.ilim[i, 0]), TAU_CAP); m.actuator_forcerange[a] = (-lim, lim)
         m.dof_armature[self.v_wheel] = float(self.arm[i, 0]) + 5e-6
 
     def set_payload(self, i, kg):

@@ -22,7 +22,13 @@ The camera pose comes from TF (base_frame <- image frame), so the same node runs
 """
 import json
 import math
+import os
 import time
+
+# one BLAS thread: the per-frame matrices are small, and idle OpenBLAS worker threads spinning on a loaded CPU cost
+# more than the maths (live flaws run: 28 threads, 52-61 % of a core at 5 Hz before this)
+for _v in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS'):
+    os.environ.setdefault(_v, '1')
 
 import cv2
 import numpy as np

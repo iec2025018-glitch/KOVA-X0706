@@ -19,5 +19,7 @@ s0=[float(x) for x in '$s0'.split()]; s1=[float(x) for x in '$s1'.split()]
 ds=(s1[0]+s1[1]*1e-9)-(s0[0]+s0[1]*1e-9); dw=$w1-$w0; dc=($c1-$c0)/$(getconf CLK_TCK)
 print(f'sim {ds:.1f} s in wall {dw:.1f} s: RTF {ds/dw:.3f}; gz-sim-main CPU {dc:.1f} s = {100*dc/dw:.0f} % of a core, {dc/max(ds,1e-6):.2f} cpu-s per sim-s')" | tee $OUT.cpu.txt
 kill -INT $G 2>/dev/null; sleep 3
-for p in $(ps -u $USER -o pid=); do e=$( (tr '\0' '\n' < /proc/$p/environ) 2>/dev/null) || continue; grep -qx ROS_DOMAIN_ID=42 <<< "$e" && grep -qx GZ_PARTITION=rearlidar <<< "$e" && [ $p != $$ ] && kill -9 $p 2>/dev/null; done
+# not this script's ancestors (a queue script started with the same env would die too)
+anc=" "; q=$$; while [ "$q" -gt 1 ] 2>/dev/null; do anc="$anc$q "; q=$(ps -o ppid= -p $q | tr -d ' '); done
+for p in $(ps -u $USER -o pid=); do case "$anc" in *" $p "*) continue;; esac; e=$( (tr '\0' '\n' < /proc/$p/environ) 2>/dev/null) || continue; grep -qx ROS_DOMAIN_ID=42 <<< "$e" && grep -qx GZ_PARTITION=rearlidar <<< "$e" && kill -9 $p 2>/dev/null; done
 echo done

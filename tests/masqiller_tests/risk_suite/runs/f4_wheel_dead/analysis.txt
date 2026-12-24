@@ -1,0 +1,341 @@
+{
+ "run": "f4_wheel_dead",
+ "world": "reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PARTIAL",
+  "no_stall": "FAIL",
+  "no_false_stop": "FAIL",
+  "reconfig": "PARTIAL",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "WARN"
+ },
+ "notes": [],
+ "version": null,
+ "end": {
+  "reason": "t_sim",
+  "leg": 0,
+  "kind": "end",
+  "t_sim": 200.0,
+  "t_wall": 834.6
+ },
+ "injections": [
+  {
+   "action": "fault=front_left:free",
+   "kind": "inject",
+   "t_sim": 50.0,
+   "t_wall": 185.9
+  }
+ ],
+ "sim_s": 191.3,
+ "wall_s": 831.1,
+ "rtf": 0.23,
+ "legs": 0,
+ "laps": 0.0,
+ "dist_m": 20.7,
+ "x_max": 20.66,
+ "first_move_sim_s": 3.5,
+ "stalls": [
+  {
+   "x": 19.24,
+   "t0": 68.8,
+   "dur_s": 46.1,
+   "ended": true,
+   "branch": "navigate",
+   "reasons": "roll|rough|step_up",
+   "flags": "width_conflict"
+  },
+  {
+   "x": 20.51,
+   "t0": 119.4,
+   "dur_s": 80.6,
+   "ended": false,
+   "branch": "path_blocked",
+   "reasons": "ditch|gap|obstacle|rough|step_down|step_up",
+   "flags": "ditch_wide|gap_too_narrow|path_blocked|step_too_high",
+   "speed_limit": "0.0"
+  }
+ ],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 0.0,
+   "t0": 9.7,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 1.05,
+   "t0": 13.2,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|step_down|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 18.14,
+   "t0": 64.8,
+   "dur_s": 0.0,
+   "reasons": "roll|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 18.32,
+   "t0": 65.8,
+   "dur_s": 0.0,
+   "reasons": "roll|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 18.62,
+   "t0": 66.8,
+   "dur_s": 0.5,
+   "reasons": "gap|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 81.9,
+   "dur_s": 0.5,
+   "reasons": "roll|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 83.4,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 84.9,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 86.4,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 87.4,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 88.9,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 89.9,
+   "dur_s": 0.5,
+   "reasons": "roll|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 91.4,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 92.9,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 93.9,
+   "dur_s": 0.5,
+   "reasons": "ditch|roll|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 95.4,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 96.9,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 97.9,
+   "dur_s": 0.5,
+   "reasons": "ditch|roll|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 99.4,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 100.9,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 101.9,
+   "dur_s": 0.5,
+   "reasons": "ditch|roll|rough|slip"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 103.4,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|rough|slip|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 104.9,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|rough|slip|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 105.9,
+   "dur_s": 0.5,
+   "reasons": "roll|rough|slip|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 107.4,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 108.9,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|slip|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 109.9,
+   "dur_s": 0.5,
+   "reasons": "roll|rough|slip|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 19.39,
+   "t0": 111.4,
+   "dur_s": 0.5,
+   "reasons": "gap|rough|slip|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 20.51,
+   "t0": 119.4,
+   "dur_s": 0.0,
+   "reasons": "obstacle|roll|rough|step_down"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 20.62,
+   "t0": 120.4,
+   "dur_s": 19.5,
+   "reasons": "obstacle|roll|rough|step_up"
+  },
+  {
+   "branch": "failed",
+   "x": 20.66,
+   "t0": 140.4,
+   "dur_s": 0.0,
+   "reasons": "gap|obstacle|rough|slip"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 20.66,
+   "t0": 140.9,
+   "dur_s": 19.5,
+   "reasons": "gap|obstacle|rough|slip"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 20.65,
+   "t0": 161.4,
+   "dur_s": 38.6,
+   "reasons": "obstacle|roll|rough|slip"
+  }
+ ],
+ "branches": [
+  "failed",
+  "impassable",
+  "navigate",
+  "path_blocked"
+ ],
+ "trace_rows": 1912,
+ "zones": {
+  "passage1": {
+   "reached": true,
+   "rows": 36,
+   "width_min": 350.0,
+   "width_max": 350.0,
+   "lift_mean_max": 40.0,
+   "lean_max_mm": 0.0,
+   "width_before": 350.0,
+   "roll_max_deg": 0.0,
+   "margin_min": 36.8,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 42,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 62.5,
+   "lean_max_mm": 1.0,
+   "width_before": 476.0,
+   "roll_max_deg": 0.0,
+   "margin_min": 35.5,
+   "ok": true
+  },
+  "slope": {
+   "reached": true,
+   "rows": 271,
+   "width_min": 476.0,
+   "width_max": 692.0,
+   "lift_mean_max": 40.8,
+   "lean_max_mm": 80.0,
+   "width_before": 594.0,
+   "roll_max_deg": 15.6,
+   "margin_min": 32.1,
+   "ok": true
+  },
+  "passage2": {
+   "reached": 
+VERDICT f4_wheel_dead started=PASS progress=PARTIAL no_stall=FAIL no_false_stop=FAIL reconfig=PARTIAL no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=WARN

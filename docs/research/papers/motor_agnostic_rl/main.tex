@@ -1,0 +1,173 @@
+% Paper B draft: actuator-class randomised RL so the drive motor can be chosen after training (masqiller)
+% Target: an ICRA 2027 workshop (4 pages + refs; check the chosen workshop's CfP for length/format).
+% STATUS (24 Dec 2026): DRAFT. Every result is SIMULATION (numpy fast simulator). Motor constants are datasheet
+% values (UNBENCHED). One training seed so far. Pending results are marked \todo{...}; never fill them by hand.
+% Build: pdflatex main && bibtex main && pdflatex main && pdflatex main   (pdflatex was not installed when drafted)
+\documentclass[letterpaper, 10pt, conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{xcolor}
+\graphicspath{{../figs/}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{\LARGE \bf Train Before You Buy: Actuator-Class Randomisation Lets a Small Rover\\
+Choose Its Drive Motor After Policy Training}
+
+\author{Anonymous Authors%
+\thanks{Draft of 24 Dec 2026. All results are from simulation; motor constants are datasheet values.}}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\pagestyle{empty}
+
+\begin{abstract}
+Hobby-grade rovers are often built before their drive motors are final: a motor turns out too weak, is out of
+stock, or is replaced by a stronger one. Policies trained for one motor may then fail. We train a single PPO policy
+for a 15\,kg four-wheel swerve rover over a distribution of brushed DC gearmotor \emph{classes} whose stall torque
+spans about a factor of twenty (520-can 330\,rpm and 107\,rpm, and 555-can motors), together with driver,
+gearbox-efficiency, battery, payload, grip and latency randomisation, and give the policy only proprioception and a
+short history. On a fixed set of 240 simulated scenarios, the policy recovers from slip disturbances on low-grip
+patches in 225 cases versus 182 for a scripted controller, and is better or equal on every motor class; on slope
+climbing it succeeds in 126 versus 104 cases, with the gain concentrated on the strongest motors and no change on
+the weakest, which cannot physically climb the slopes. \todo{Add: 5 seeds, per-motor specialists (generality cost),
+and zero-shot results on a motor chosen after training that lies outside the training range (GM37-555PM 250\,rpm).}
+All results are from a fast numpy simulator, with one training seed so far.
+\end{abstract}
+
+\section{Introduction}
+Domain randomisation \cite{tobin2017domain,peng2018dynamics}, accurate actuator models \cite{tan2018sim2real,
+hwangbo2019agile} and adaptive or universal policies \cite{yu2017uposi,kumar2021rma} make learned controllers robust
+to the actuator they will meet. Multi-robot policies go further and control many bodies with one network
+\cite{chen2018hcp,feng2022genloco,bohlinger2024urma}, and design and control can be optimised jointly
+\cite{schaff2019jointly}. We look at a narrower, practical question from a small field rover project: \emph{can the
+policy be trained before the drive motor is chosen, and how much does that cost?}
+
+Our rover (masqiller) changed motors during development: the original 12\,V, 330\,rpm 520-can gearmotor could climb
+only about 3$^\circ$ in its motor model, and the simulation default is now a 555-can motor with roughly 17 times
+the datasheet stall torque. A policy tuned for one would be wrong for the other. We therefore randomise over motor
+classes, not just a $\pm$15\,\% strength band, and measure (i) the gain over a scripted controller per motor class,
+(ii) the cost of generality versus specialists, and (iii) zero-shot performance on a motor chosen after training.
+
+\textbf{Contributions.} (1) A motor-class randomisation scheme built on a physical DC-motor, H-bridge and battery
+model shared with our Gazebo and MuJoCo simulators. (2) A per-motor evaluation of a single PPO policy on two
+recovery tasks against a scripted controller, with intervals. \todo{(3) Specialist baselines and a held-out-motor
+test.} Novelty is modest: motor-strength randomisation is standard \cite{kumar2021rma}; the contribution is the
+hardware-procurement framing on a wheeled rover and the quantified cost of generality.
+
+\section{Method}
+\textbf{Simulator.} A batched numpy simulator of the rover: planar rigid-body dynamics (mass 14.96\,kg) with
+quasi-static pitch and roll from the four wheel contact heights, a port of the rover's swerve driver (50\,Hz steer
+gate, acceleration ramp, steer slew), per-wheel tyres with slip ratio and slip angle under a friction circle,
+per-surface grip presets, gearbox back-drive friction, and a 3S LiPo with sag. It runs at about 3000 times real time
+per process with 1024 environments and agrees with Gazebo on static tip angles (mean error 0.5$^\circ$), drawbar
+slip, and success class in 39 of 40 slope-ladder cases. It does not model collisions, wheel lift-off or soil
+deformation.
+
+\textbf{Motor model and classes.} Each wheel's gearmotor follows the steady DC-motor line with datasheet constants
+($R=V_n/I_s$, $k_t$ from the no-load point, gearbox efficiency from the stall torque), an H-bridge drop and
+on-resistance (VNH5019 85\,\%, L298N 15\,\%), a duty PI speed loop and the battery voltage. Each episode draws one
+motor class for all four wheels: \emph{m330} (JGB37-520, 330\,rpm, stall 1.1\,kg\,cm), \emph{m107enc} (JGB37-520,
+107\,rpm encoder, 4.8\,kg\,cm), each with $\pm$8\,\% speed and $\pm$15\,\% torque spread, or \emph{m555}
+(555-can class: no-load 150--220\,rpm, stall 3.3--8.0\,kg\,cm, stall current 3.0--4.5\,A), with probabilities 0.35,
+0.25 and 0.40. Gearbox efficiency is scaled by U(0.8, 1.4), rolling resistance is soft (U(0.03, 0.08)) in 35\,\% of
+episodes, plus payload 0--3\,kg, grip $\times$0.8--1.2, state of charge 0.55--1, action latency 0--2 steps and
+observation noise. \emph{All motor constants are datasheet values; none is bench-fitted.}
+
+\textbf{Tasks.} \emph{Slip recovery}: the rover enters a low-grip patch (wet grass, grass or sand, $\mu\times$0.7--1.3,
+1.5--3\,m long) on a random base surface at 0.15--0.5\,m/s with lateral velocity up to $\pm$0.4\,m/s, yaw rate up to
+$\pm$2.5\,rad/s, heading error up to $\pm$1\,rad and offset up to $\pm$0.4\,m; success is reaching $x=4$\,m with
+$|y|<0.15$\,m and $|\psi|<0.15$\,rad within 20\,s. \emph{Slope climb}: from 1\,m before a 4\,m wide board inclined at
+3--12$^\circ$, reach 2.5\,m up the board within 40\,s without leaving it.
+
+\textbf{Policy and training.} Actions are body twists ($v_x, v_y$ up to 0.5\,m/s, $\omega_z$ up to 2\,rad/s) at
+20\,Hz through the swerve driver. The observation is 18 proprioceptive terms (body velocity, roll, pitch, steer
+angles, wheel speeds, battery voltage, tip margin, mean slip, lift and width) plus 4 task terms; the policy input is
+$[o_t, o_{t-1}, a_{t-1}]$ so that a feed-forward network can infer motor strength and grip from accelerations and its
+own command. The policy is \emph{not} told the motor class. PPO \cite{schulman2017ppo} with GAE
+\cite{schulman2016gae}, tanh MLPs (128-128) for actor and critic, 512 environments $\times$ 64 steps per update, KL
+early stopping, reward scaling, timeout bootstrapping and a learning rate annealed over the wall-clock budget.
+
+\textbf{Baselines.} Zero action, and a scripted controller per task: for slip, a proportional line and heading
+tracker at 0.3\,m/s; for slopes, a crab switchback that limits the effective grade to about 4$^\circ$ (designed for
+the weak motor). \todo{Add a motor-aware scripted baseline that sets the switchback grade from the motor's climb
+limit (privileged motor knowledge) and per-motor specialists.}
+
+\section{Results}
+\textbf{Protocol.} 240 scenarios from a fixed seed, motor classes cycled (80 per class), deterministic policy, one
+episode each; the same scenarios score every policy. Intervals are 95\,\% Wilson intervals.
+\emph{Caveat}: this is also the set on which the checkpoint was monitored, and there is one training seed; the final
+version will report a held-out scenario seed, five training seeds with bootstrap intervals over seeds
+\cite{agarwal2021precipice}, and McNemar tests on paired episodes.
+
+\begin{table}[t]
+\centering
+\caption{Success on 240 fixed scenarios (80 per motor class), one training seed, simulation.
+Two-proportion $p$ values are unpaired and ignore seed variance.}
+\label{tab:rl}
+\begin{tabular}{llccc}
+\toprule
+Task & Motor & PPO & Scripted & $p$\\
+\midrule
+Slip & all & 225/240 & 182/240 & $<10^{-6}$\\
+ & m330 & 65/80 & 40/80 & $3\times10^{-5}$\\
+ & m107enc & 80/80 & 69/80 & $6\times10^{-4}$\\
+ & m555 class & 80/80 & 73/80 & 0.007\\
+\midrule
+Slope & all & 126/240 & 104/240 & 0.04\\
+ & m330 & 3/80 & 4/80 & 0.7\\
+ & m107enc & 50/80 & 49/80 & 0.9\\
+ & m555 class & 73/80 & 51/80 & $3\times10^{-5}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_rl_success_by_motor.pdf}
+\caption{Success per motor class with 95\,\% Wilson intervals: zero action, scripted controller and the
+motor-randomised PPO policy (fast simulator, one training seed, 240 fixed scenarios). The 555 class is the
+training range (150--220\,rpm).}
+\label{fig:succ}
+\end{figure*}
+
+\textbf{Slip recovery.} The single policy is better or equal on every class (Table~\ref{tab:rl},
+Fig.~\ref{fig:succ}); the largest gain is on the weakest motor (65/80 vs 40/80). \todo{Explain from the traces why the scripted tracker
+fails with the 330\,rpm motor (hypothesis: its fixed 0.3\,m/s request saturates the weak motor during the correction).} Training plateaued after about 2.6\,M steps
+(Fig.~\ref{fig:curves}).
+
+\textbf{Slope climbing.} The gain comes from the 555 class (73/80 vs 51/80): the scripted switchback, designed for
+the weak motor, wastes the stronger motor's torque, while the policy climbs more directly. Neither policy helps the
+330\,rpm motor (3/80, 4/80), whose motor-limited climb is about 3$^\circ$ at 0.1\,m/s: this is a physical limit, not
+a learning failure. Per grade, the policy succeeds in 49/82 (3--6$^\circ$), 42/68 (6--9$^\circ$) and 35/90
+(9--12$^\circ$) scenarios versus 56/82, 43/68 and 5/90 for the scripted controller: it gives up some easy cases and
+wins the steep ones. Slope training is non-monotonic (Fig.~\ref{fig:curves}): success on the 107\,rpm class fell
+from 0.89 to about 0.6 while the 555 class stayed near 0.9, and a longer run on a second machine declined from a
+peak of 47.5\,\% to 35\,\% by 51\,M steps (not shown; to be re-run with checkpoints and seeds).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_rl_learning_curves.pdf}
+\caption{Evaluation success during training, per motor class (one seed). Dashed: scripted controller, all motors.}
+\label{fig:curves}
+\end{figure}
+
+\textbf{Generality cost and motors after training.} \todo{B2: specialists per class (3 seeds) on their own and the
+other classes. B4: zero-shot on GM37-555PM 250\,rpm (19.3\,kg\,cm, outside the training range), GM37-555PM
+160\,rpm, GA37-555 200\,rpm, JGB37-520 200\,rpm and the 330\,rpm motor with gearbox efficiency 0.6. B5: replay in
+MuJoCo.}
+
+\section{Limitations and Next Steps}
+The simulator is planar with quasi-static attitude and has no collisions or soil deformation; the actions are body
+twists through the rover's own driver, not wheel torques; the motor constants come from datasheets, and the 555-class
+range used for training does not contain the motor now chosen for the rover. Results are from one training seed and
+were evaluated on the monitoring set. Real-robot tests (a slip patch and a slope board, with the policy exported as a
+numpy actor) and a motor bench fit are planned. \todo{Update.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

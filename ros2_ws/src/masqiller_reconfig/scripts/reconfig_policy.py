@@ -100,6 +100,7 @@ class ReconfigPolicy(Node):
         self.v = 0.0
         self.cmd = {}
         self.target = None                    # (w, h) last published
+        self.wgate = {}                       # rc.width_gate state (last width-target change: t, direction, pose)
         self.tf = tf2_ros.Buffer(cache_time=Duration(seconds=5))
         self.tfl = tf2_ros.TransformListener(self.tf, self)
         self.tip_ready = False
@@ -383,6 +384,11 @@ class ReconfigPolicy(Node):
             if w != w0 and self.swinging():
                 w = w0
                 flags.add('width_hold_swing')
+            # stationary width gate (no width-target limit cycle while parked / blocked)
+            w, held = rc.width_gate(self.wgate, w, w0, now.nanoseconds * 1e-9, pose, self.v, self.P,
+                                    critical='margin_critical' in flags)
+            if held:
+                flags.add(held)
         self.target = (w, h)
         self.pub_w.publish(Float64(data=float(w)))
         self.pub_h.publish(Float64(data=float(h)))

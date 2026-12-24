@@ -131,7 +131,11 @@ def limits_v2(L, cross_dir=75.0, lat_free=15.0, lat_max=20.0):
                 lat_free=lat_free, lat_max=lat_max, iso_dir=round(min(iso, down_max), 1), iso75=iso)
 
 
-BT_FAILFAST = os.path.join(OUT, 'bt_nav_to_pose_failfast.xml')
+# 24 Dec 2026 (portability, WSL2 / other users): BT paths are emitted as a launch-time token, not an absolute path.
+# nav.launch.py motor_overlay() replaces PKG_SHARE_TOKEN with the masqiller_navigation share dir (the BT xmls are
+# installed with config/), so the overlays work on any username / clone. Was os.path.join(OUT, ...) (/home/<user>/...).
+PKG_SHARE_TOKEN = '$(find-pkg-share masqiller_navigation)'
+BT_FAILFAST = PKG_SHARE_TOKEN + '/config/bt_nav_to_pose_failfast.xml'
 # bundle (h): global terrain_layer cost for cells the D435i has not seen (0 = off = free). 60 -> Smac 2D travel x1.48 at
 # cost_travel_multiplier 2: plans prefer seen terrain but can still explore. Emitted into the GLOBAL costmap of the
 # _dir and _critic overlays only (README.md "unseen_cost").
@@ -147,7 +151,7 @@ def failfast():
         'controller_server': {'ros__parameters': {'progress_checker': {
             'plugin': 'nav2_controller::SimpleProgressChecker',
             'required_movement_radius': 0.25, 'movement_time_allowance': 8.0}}},
-        # absolute source path: a new config file reaches install/share only after the next colcon build
+        # PKG_SHARE_TOKEN path, resolved by nav.launch.py (was an absolute source path)
         'bt_navigator': {'ros__parameters': {'default_nav_to_pose_bt_xml': BT_FAILFAST}},
     }
 
@@ -207,8 +211,8 @@ def _deep(a, b):
 # attitude_fill_radius 0.8: unseen cells within 0.8 m of the robot take the plane of its own attitude (p3: with the
 # box fill only, the route from the goal-3 spot still left up the unseen fall line; the camera faced away and a spin
 # on 10-11 deg is beyond the motor).
-BT_FAILFAST_REPLAN = os.path.join(OUT, 'bt_nav_to_pose_failfast_replan.xml')
-BT_REPLAN = os.path.join(OUT, 'bt_nav_to_pose_replan.xml')
+BT_FAILFAST_REPLAN = PKG_SHARE_TOKEN + '/config/bt_nav_to_pose_failfast_replan.xml'
+BT_REPLAN = PKG_SHARE_TOKEN + '/config/bt_nav_to_pose_replan.xml'
 PLANNER_SEARCH = {
     'plugin': 'masqiller_slope_planner::SlopeLatticePlanner',
     'cells_topic': '/elevation_map/cells', 'grade_resolution': 0.05, 'memory_size_m': 40.0, 'max_age': 5.0,

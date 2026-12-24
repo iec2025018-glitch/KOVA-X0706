@@ -162,4 +162,34 @@ o, _ = run_t(ramp(13.0), P=dict(climb_curve=strong, v_nominal=0.75))
 assert 'climb_limited' not in o['flags'] and o['speed_limit'] > 0.7, o
 print('static climb caps: tip %.1f deg (mu 0.8), grip %.1f deg (mu 0.5); 25 deg ramp at mu 0.45 -> climb_limited (grip)'
       % (cap, pol.climb_static(0.5, 0.0)[0]))
+# lean-then-go: v_level only while the leveler still has work; a saturated / finished lean drives at v_side_lean
+pl = rc.Policy(dict(v_side_lean=0.35))
+assert pl._lean_work(dict(roll_deg=4.0, lift_roll_deg=-3.0, lift_spread=0.03))            # leaning in: slow
+pl.lean_work = pl._lean_work(dict(roll_deg=8.7, lift_roll_deg=-9.0, lift_spread=0.077))   # saturated on the slope
+assert not pl.lean_work and pl.v_lean() == 0.35
+pl.lean_work = pl._lean_work(dict(roll_deg=0.8, lift_roll_deg=-4.0, lift_spread=0.03))    # levelled: go
+assert not pl.lean_work and pl.v_lean() == 0.35
+assert pl._lean_work(dict(roll_deg=-3.0, lift_roll_deg=-9.0, lift_spread=0.077))          # over-lean: unwind slowly
+assert pl._lean_work(dict(roll_deg=-8.7, lift_roll_deg=-9.0, lift_spread=0.077))          # frozen lean on flat: slow
+assert rc.Policy(dict(v_side_lean=0.35)).v_lean() <= 0.14 + 1e-9                          # roll unknown: v_level
+print('lean-then-go: leaning in / lean adds tilt -> v_level; saturated or levelled -> v_side_lean')
+# regression: no width-target oscillation while stationary (frozen 21:14 stack: parked at passage 2 the target cycled
+# 250 <-> 500 mm every 4.5 s for 110 s). Desired width alternating 250 / 500 mm, cmd speed 0, 100 s at 10 Hz:
+P = rc.Policy({}).P
+W = lambda mm: (mm / 1000.0 - 0.476) / 2                                          # track mm -> width offset
+gs, tgt, changes = {}, W(476), 0
+for k in range(1000):
+    want = W(250) if int(k * 0.1 / 4.5) % 2 == 0 else W(500)
+    new, held = rc.width_gate(gs, want, tgt, k * 0.1, (20.57, 0.0), 0.0, P)
+    changes += new != tgt; tgt = new
+assert changes == 1 and abs(tgt - W(250)) < 1e-9, (changes, tgt)                  # one narrowing, then held
+gs, tgt, changes = {}, W(476), 0
+for k in range(1000):                                                            # the same while driving: follows
+    want = W(250) if int(k * 0.1 / 4.5) % 2 == 0 else W(500)
+    new, _ = rc.width_gate(gs, want, tgt, k * 0.1, (0.03 * k, 0.0), 0.3, P)
+    changes += new != tgt; tgt = new
+assert changes >= 20, changes
+new, held = rc.width_gate({'t': 0.0, 'dir': -1, 'pos': (0.0, 0.0)}, W(500), W(250), 1.0, (0.0, 0.0), 0.0, P, critical=True)
+assert new == W(500) and held is None                                             # tip-critical widening passes
+print('stationary width gate: 100 s of 250/500 mm demands parked -> 1 target change (driving: %d)' % changes)
 print('ALL OK')

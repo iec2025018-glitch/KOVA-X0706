@@ -196,6 +196,12 @@ DEFAULTS = dict(
     lean_settle_m=0.01,               # m corner-lift spread (lean_settle cap: a lean left in after a slope, frozen at
     lean_settle_deg=1.5,              # speed) and deg of body tilt the lean ADDS (|body| - |ground| roll / pitch): on
                                       # above it, off below half of it; a lean that levels the body never caps
+    lean_body_deg=2.0,                # lean-then-go: side slope / roll caps are v_level only while the leveler still has
+    lean_sat_m=0.070,                 # work (body roll above this, off below half, and the lift spread below lean_sat_m,
+                                      # i.e. not saturated; or a lean that adds tilt); else v_side_lean (lean frozen)
+    width_dwell_s=3.0,                # stationary width gate (width_gate): while not driving, the width target changes at
+    width_reverse_m=0.10,             # most once per width_dwell_s, and reverses direction only after the robot moved
+    v_still=0.02,                     # width_reverse_m (no 250 <-> 500 mm limit cycle when parked; tip-critical exempt)
     grade_reach=2.5,                  # m: map grade used up to here (robot-scale median of 3 bins); <= 0: old per bin
 )
 
@@ -396,11 +402,39 @@ def features(cells, pose, heading, P, z_ref=None, u_max=None):
     return out, z_ref
 
 
+def width_gate(gs, w, w_prev, t, pos, v, P, critical=False):
+    """stationary width-target gate (24 Dec, anti limit cycle). Parked before a passage, two requirements that want
+    different widths (gap: narrow, roll / grip: wide) made the target cycle 250 <-> 500 mm every ~4.5 s for minutes: the
+    arms (and the steered wheels the width feed-forward rolls sideways) scrubbed at 4 x 5.5 A and the robot crept into
+    the wall. While the commanded speed is below v_still the target changes at most once per width_dwell_s and never
+    reverses its last change before the robot has moved width_reverse_m; driving, or a tip-critical margin, passes.
+    gs: state dict (kept by the caller). -> (w, held flag or None)"""
+    if w_prev is None or w == w_prev:
+        return w, None
+    d = 1 if w > w_prev else -1
+    if v < P['v_still'] and not critical and gs.get('t') is not None:
+        moved = math.hypot(pos[0] - gs['pos'][0], pos[1] - gs['pos'][1]) if pos is not None and gs.get('pos') is not None \
+            else 0.0
+        if t - gs['t'] < P['width_dwell_s'] or (d != gs['dir'] and moved < P['width_reverse_m']):
+            return w_prev, 'width_hold_still'
+    gs.update(t=t, dir=d, pos=None if pos is None else (float(pos[0]), float(pos[1])))
+    return w, None
+
+
 def footprint_extent(P, travel_body, width=0.0):
     """(along, across) half extent of the body rectangle for a body-frame travel direction (rad)."""
     a, b = P['half_length'], P['half_body_home'] + width
     c, s = abs(math.cos(travel_body)), abs(math.sin(travel_body))
     return a * c + b * s, a * s + b * c
+
+
+def obstacle_vcap(P, clear_m):
+    """approach speed cap before a never-drivable obstacle clear_m ahead (gain x (clear - stop), 0 below v_creep);
+    None if none within obstacle_check_m."""
+    if not math.isfinite(clear_m):
+        return None
+    vo = max(0.0, clear_m - P['obstacle_stop_m']) * P['obstacle_gain']
+    return 0.0 if vo < P['v_creep'] else vo
 
 
 def path_clearance(cells, pose, heading, P, width=0.0):
@@ -437,7 +471,10 @@ def path_clearance(cells, pose, heading, P, width=0.0):
         # cells, and the per-cell gradients of a sparse scan are noisy (rig 24 Dec: plane at the 0.12 m box top, or
         # tilted 2-13 deg on a flat floor). Obstacles stand ON the ground: start at a low percentile of the smooth
         # cells within 2 m, then least-squares refit the plane on the band within ground_band of it.
-        far = (d2 < 4.0) & smooth
+        # (policyfix 24 Dec: the cells 'near' already chose, 1 m or the 2 m fallback; always 2 m took the floor BESIDE
+        # a raised deck / bank as the ground plane: reconf course at x 12.5, plane -0.257 m, every deck cell 0.25 m
+        # 'above' it -> path_blocked for good)
+        far = near
         if P['ground_band'] > 0 and far.sum() >= 10:
             A = np.stack([np.ones(len(z)), dx, dy], 1)
             zl = float(np.percentile(z[far] - g0 * dx[far] - g1 * dy[far], P['ground_pct']))
@@ -492,6 +529,8 @@ def path_clearance(cells, pose, heading, P, width=0.0):
     if obst.sum() >= P['obstacle_min_cells']:
         uo = np.sort(u[win][obst])
         out['clear_m'] = round(float(max(0.0, uo[P['obstacle_min_cells'] - 1] - along)), 3)
+        # published with the status: mission_bt caps its attempt / cautious speed floors with it (24 Dec)
+        out['v_cap'] = round(obstacle_vcap(P, out['clear_m']), 3)
     # known share of the corridor right ahead (cells on a res grid inside the window)
     r = P['map_res']
     nb = (win & (u < along + P['blind_check_m'])).sum()
@@ -509,9 +548,29 @@ class Policy:
         self.tip = tip or TipTable()
 
     def v_lean(self):
-        """speed cap while leaning on a side slope: v_side_lean, but never above v_level (the corner leveler holds its
-        lean above its drive_level_speed, 0.15 m/s: a faster cap freezes the lean half-way)."""
-        return min(self.P['v_side_lean'], self.P['v_level']) if self.P['v_level'] > 0 else self.P['v_side_lean']
+        """speed cap while leaning on a side slope: v_level (<= the corner leveler's drive_level_speed, 0.15 m/s: above
+        it the leveler holds the lifts, a faster cap freezes the lean half-way) while the leveler still has work
+        (lean_work), else v_side_lean: a finished or saturated lean is meant to stay frozen."""
+        P = self.P
+        if P['v_level'] > 0 and getattr(self, 'lean_work', True):
+            return min(P['v_side_lean'], P['v_level'])
+        return P['v_side_lean']
+
+    def _lean_work(self, st):
+        """True while the corner leveler can still improve the body roll: body roll > lean_body_deg (off below half)
+        and the lean not saturated (lift spread < lean_sat_m), or the lean adds tilt (lean_settle_deg). Unknown roll:
+        True (conservative: v_level)."""
+        P = self.P
+        roll = st.get('roll_deg')
+        if roll is None:
+            return True
+        on = getattr(self, 'lean_work', True)
+        k = 0.5 if on else 1.0
+        ground = roll - st.get('lift_roll_deg', 0.0)
+        added = abs(roll) - abs(ground)
+        # saturated only matters while UNDER-leaned (body still tilts the ground's way); an over-lean unwinds
+        stuck = st.get('lift_spread', 0.0) >= P['lean_sat_m'] and roll * ground > 0
+        return bool((abs(roll) > P['lean_body_deg'] * k and not stuck) or added > P['lean_settle_deg'] * k)
 
     def climb_static(self, mu=None, h=0.0):
         """(deg, which): the speed-independent climb caps: drive-train torque (P['climb_torque_deg'], gearbox / wheel
@@ -719,6 +778,7 @@ class Policy:
         flags, reasons = set(), []
         cmd = st.get('cmd') or {}
         mu = st.get('mu') if st.get('mu') is not None else P['mu_default']
+        self.lean_work = self._lean_work(st)          # lean-then-go (v_lean)
         if P['mode'] == 'fixed' or cmd.get('mode') == 'set':
             w = cmd.get('width', P['fixed_width']) if cmd.get('mode') == 'set' else P['fixed_width']
             h = cmd.get('height', P['fixed_height']) if cmd.get('mode') == 'set' else P['fixed_height']
@@ -791,8 +851,7 @@ class Policy:
         # obstacle, creep into unmapped ground (reversing / sideways without a sensor that direction)
         cl = st.get('clear') or {}
         if P['obstacle_stop'] and math.isfinite(cl.get('clear_m', float('inf'))):
-            vo = max(0.0, cl['clear_m'] - P['obstacle_stop_m']) * P['obstacle_gain']
-            vo = 0.0 if vo < P['v_creep'] else vo
+            vo = obstacle_vcap(P, cl['clear_m'])
             r = dict(u=0.0, kind='obstacle', val=cl['clear_m'], v_cap=vo, no_wait=True)
             if vo == 0.0:
                 r['flag'] = 'path_blocked'
@@ -882,7 +941,7 @@ class Policy:
 #                       this vegetation, veg 3 ahead of the footprint)
 VEG_DEFAULTS = dict(
     veg_check_m=1.0,          # m ahead of the footprint edge
-    veg_min_cells=6,          # vegetation cells in the corridor before it counts
+    veg_min_cells=15,         # vegetation cells in the corridor before it counts (a few stray cells never do)
     v_veg=0.15,               # m/s in vegetation: support / hidden obstacles are seen late, at short range
     v_veg_tall=0.10,          # m/s in vegetation at least veg_tall_h high
     veg_tall_h=0.30,          # m

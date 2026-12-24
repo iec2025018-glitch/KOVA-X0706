@@ -35,7 +35,7 @@ export FASTDDS_DEFAULT_PROFILES_FILE=$SH/config/dds/fastdds_large_data.xml
 bg() { n=$1; shift; setsid "$@" > $L/$n.log 2>&1 < /dev/null & }
 say() { echo "$(date +%T) $*"; }
 MV=${MOTOR:-gm37_555pm_12v_250rpm_enc}   # 24 Dec 2026: the sim uses the 555 motor only (was jgb37_520_12v_330rpm)
-if [ "$MV" = ideal ]; then ML=""; NV=""; else ML="motor_model:=true motor_variant:=$MV"; NV="motor_variant:=$MV"; fi
+if [ "$MV" = ideal ]; then ML=""; NV="motor_variant:=none"; else ML="motor_model:=true motor_variant:=$MV"; NV="motor_variant:=$MV"; fi
 say "world $WN, motor $MV, profile ${PROFILE:-default}"
 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
 if [ $LEAN = 1 ]; then bg clock ros2 run masqiller_sim_perf clock_throttle --ros-args -p rate:=200.0

@@ -1,0 +1,18 @@
+grassfix state (23:25, 24 Dec) -- on HOLD, resume on the coordinator's go
+DONE (code in place, verified after the 22:59 power cycle: py_compile ok, terrain_layer gtest 6/6, offline replays unchanged)
+  vegetation layer + guards + colour cue + motor-state proprioception; sim-time depth throttle; reconf false positive fixed
+  (offline: 0 porous cells on reconf_repro frames; live reconf_repro x 0-12.4 noveg_check PASS); 555 drives through
+  grass (logs/after_def: x 2.5 -> 5.97, stops 0.15 m before the hidden rock, 10 'confirmed' events, crr 0.068-0.094)
+  harness: run.sh now remote-capable (REMOTE_SLOT keeps slot domain/partition, logs/<tag>/env for stop.sh),
+  gz wrapped in systemd-run --user --scope -p MemoryMax=4500M when available, EGL vendor conditional
+LEFT (2 sims, ~10 min each; laptop 2 via ~/remote_sim/run_remote.sh when ~/remote_sim/READY exists, else 1 local slot)
+  1. reconf_full  whole-course no-grass regression (x 0 -> 25.5), then offline/noveg_check.py logs/reconf_full:
+     cd ~/swerve_metrics/masqiller_tests/grassfix && MAPPER_YAML=$PWD/cfg/zfix.yaml SNAP=1 \
+       WORLD=$HOME/swerve_metrics/masqiller_tests/planning/demo/reconf_demo.sdf POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0" \
+       SPAWN_EXTRA="max_wheel_speed:=19.0" DROP=camera_rear,lidar,imu_a,imu_b,imu_c,tof ./run.sh reconf_full default bt 25.5 600
+  2. before_def   BEFORE with the 555 (veg off):
+     MAPPER_YAML=$PWD/cfg/veg_off_z.yaml WORLD=grassfix2 ./run.sh before_def default bt 11.0 200
+  remote: run_remote.sh --fetch ~/swerve_metrics/masqiller_tests/grassfix/logs/<tag> -- 'cd ~/swerve_metrics/masqiller_tests/grassfix && <command above>'
+  optional: after_330z (330 rpm comparison, cfg/zfix.yaml, grassfix2)
+NOTES for others: on_cloud's cloud_rate throttle still uses time.monotonic (rear-lidar agent's lines);
+  mapper base-z drift (integrate_z, IMU fallback) -0.16 m over 3.7 m is pre-existing; no dependency on /perception topics.

@@ -46,12 +46,17 @@ sim_gate_held() {
 sim_gate_main() {
   while sim_gate_held; do echo "$(date +%T) sim_gate: held by user priority order (sim_sched.sh)" >&2; sleep 30; done
   NEED=${1:-7500}; MAX=${2:-4}; LOCK=$HOME/swerve_metrics/.sim_gate.lock; HOLD=${SIM_GATE_HOLD:-90}
+  # OOM CAP (24 Dec 23:10, after the 22:59 OOM freeze): ~/swerve_metrics/.sim_gate.max = machine-wide max sims
+  # (applies to the priority lane too); every request also keeps SIM_GATE_RESERVE_MB (default 2500) free for the desktop.
+  CAP=$(cat $HOME/swerve_metrics/.sim_gate.max 2>/dev/null | tr -dc 0-9); [ -n "$CAP" ] && [ "$MAX" -gt "$CAP" ] && MAX=$CAP
   if ! sim_gate_heavy; then LIGHT=${SIM_GATE_LIGHT_MB:-5000}; [ "$NEED" -gt "$LIGHT" ] && NEED=$LIGHT; fi
+  NEED=$((NEED + ${SIM_GATE_RESERVE_MB:-2500}))
   EXF=$HOME/swerve_metrics/.sim_gate.exclusive
   if [ "${SIM_GATE_PRIORITY:-0}" = 1 ]; then
     while :; do
       MEM=$(free -m | awk '/^Mem:/{print $7}'); X=$(cat "$EXF" 2>/dev/null)
-      { [ -z "$X" ] || ! kill -0 "$X" 2>/dev/null; } && [ "$MEM" -ge "$NEED" ] && break
+      N=$(ps -eo comm= | grep -c '^gz-sim-main$')
+      { [ -z "$X" ] || ! kill -0 "$X" 2>/dev/null; } && [ "$MEM" -ge "$NEED" ] && [ "$N" -lt "$MAX" ] && break
       echo "$(date +%T) sim_gate(priority): waiting (mem $MEM/$NEED MB, exclusive run ${X:-none})" >&2; sleep 15
     done
     echo "$(date +%T) sim_gate(priority): go (mem $MEM MB)" >&2; return 0

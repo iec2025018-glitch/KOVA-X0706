@@ -5,8 +5,10 @@
   ros2 launch masqiller_navigation nav.launch.py sim:=true localization:=true   # also EKF + /scan + ToF
   terrain:=true (default)   elevation_mapper.py (D435i) + footprint_publisher.py (terrain.launch.py)
   lidar:=l2|2d              l2: /scan from /lidar/points (cloud_to_scan); 2d: RPLIDAR /scan used directly
-  motor_variant:=<variant>  opt-in: merge config/terrain_motor_<variant>.yaml (motor-limited slope / uphill limits of
-                            the terrain_layer, from the drive-motor model) over params_file. '' (default) = unchanged.
+  motor_variant:=<variant>  merge config/terrain_motor_<variant>.yaml (motor-limited slope / uphill limits of the
+                            terrain_layer, from the drive-motor model) over params_file. auto (default since 24 Dec 2026)
+                            = swerve_sim_env motor_model.yaml's default `variant:` (the one spawn's motor model uses), so
+                            spawn and nav agree; none (or '') = params_file unchanged (base nav2_params limits).
 
 Command chain: controller_server -> cmd_vel_nav -> velocity_smoother -> cmd_vel_smoothed -> collision_monitor
 -> /cmd_vel (geometry_msgs/Twist) -> swerve_driver. Not started (not needed now): route, docking,
@@ -58,6 +60,31 @@ def _merge(base, over):
     return base
 
 
+PKG_SHARE_TOKEN = '$(find-pkg-share masqiller_navigation)'   # emitted by motor_slope_limits.py (portable BT paths)
+
+
+def _resolve_tokens(d, share):
+    """replace PKG_SHARE_TOKEN in every string of the merged parameters with this package's share dir"""
+    if isinstance(d, dict):
+        return {k: _resolve_tokens(v, share) for k, v in d.items()}
+    if isinstance(d, list):
+        return [_resolve_tokens(v, share) for v in d]
+    if isinstance(d, str) and PKG_SHARE_TOKEN in d:
+        return d.replace(PKG_SHARE_TOKEN, share)
+    return d
+
+
+def default_motor_variant():
+    """motor_variant:=auto -> (variant, source): the `variant:` of swerve_sim_env config/masqiller_models/
+    motor_model.yaml (spawn_masqiller.launch.py motor_variant '' uses the same), or ('', reason) if unavailable."""
+    try:
+        p = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models', 'motor_model.yaml')
+        with open(p) as f:
+            return str(yaml.safe_load(f)['motor_model']['variant']), p
+    except Exception as e:  # noqa: BLE001  (robot without swerve_sim_env)
+        return '', f'motor_model.yaml not readable ({e})'
+
+
 def motor_overlay(params_file, variant, share):
     """motor_variant:=<v> -> params_file with config/terrain_motor_<v>.yaml deep-merged over it, written to a temp
     file. The overlays are generated from the motor model (swerve_metrics/masqiller_tests/planning/slope_limits/
@@ -74,6 +101,7 @@ def motor_overlay(params_file, variant, share):
         base = yaml.safe_load(f)
     with open(path) as f:
         _merge(base, yaml.safe_load(f))
+    base = _resolve_tokens(base, share)
     fd, out = tempfile.mkstemp(prefix=f'nav2_params_{variant}_', suffix='.yaml')
     with os.fdopen(fd, 'w') as f:
         yaml.safe_dump(base, f, sort_keys=False)
@@ -85,9 +113,15 @@ def setup(context):
     share = get_package_share_directory(PKG)
     sim = arg('sim') == 'true'
     params_file, pre = arg('params_file'), []
-    if arg('motor_variant'):
-        params_file, ov = motor_overlay(params_file, arg('motor_variant'), share)
-        pre.append(LogInfo(msg=f'nav.launch: motor_variant {arg("motor_variant")}: {ov} merged -> {params_file}'))
+    mv = arg('motor_variant').strip()
+    if mv == 'auto':
+        mv, src = default_motor_variant()
+        pre.append(LogInfo(msg=f'nav.launch: motor_variant auto -> {mv or "none"} ({src})'))
+    if mv and mv.lower() not in ('none', 'off', 'false'):
+        params_file, ov = motor_overlay(params_file, mv, share)
+        pre.append(LogInfo(msg=f'nav.launch: motor_variant {mv}: {ov} merged -> {params_file}'))
+    else:
+        pre.append(LogInfo(msg='nav.launch: motor_variant none: base params_file limits (no motor overlay)'))
     params = ParameterFile(RewrittenYaml(source_file=params_file, root_key='',
                                          param_rewrites={'use_sim_time': str(sim)}, convert_types=True),
                            allow_substs=True)
@@ -148,9 +182,10 @@ def generate_launch_description():
                               description='dynamic footprint from the width joints (footprint_publisher.py)'),
         DeclareLaunchArgument('lidar', default_value=default_lidar(),
                               description='l2: /scan from the 3D cloud; 2d: RPLIDAR A1M8 publishes /scan itself'),
-        DeclareLaunchArgument('motor_variant', default_value='',
+        DeclareLaunchArgument('motor_variant', default_value='auto',
                               description="drive motor variant: merge config/terrain_motor_<variant>.yaml "
-                                          "(motor-limited slope limits) over params_file; '' = off"),
+                                          "(motor-limited slope limits) over params_file; auto = motor_model.yaml "
+                                          "default variant (as spawn); none or '' = off"),
         OpaqueFunction(function=setup),
     ])
 

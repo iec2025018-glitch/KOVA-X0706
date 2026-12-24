@@ -255,8 +255,8 @@ class EscapeStuckWheel(Leaf):
         elif len(tr) > 1 or depth < n.escape_depth_min:
             return
         a = n.last_dir - n.yaw()
-        self.core = se.EscapeCore(c, (math.cos(a), math.sin(a)), None, n.escape_params,
-                                  log=lambda s: n.event('escape', s))
+        cls = se.SelectCore if n.escape_mode == 'select' else se.EscapeCore   # select: roll probe, then lift
+        self.core = cls(c, (math.cos(a), math.sin(a)), None, n.escape_params, log=lambda s: n.event('escape', s))
         n.event('escape_start', dict(corner=CORNERS[c], depth=round(depth, 3)))
 
     def update(self):
@@ -552,6 +552,7 @@ class MissionBT(Node):
             return
         self.escape_classes = list(P('escape_classes', ['corner_in_hole', 'stuck_corner', 'no_progress']))
         self.escape_depth_min = P('escape_depth_min', 0.015)
+        self.escape_mode = P('escape_mode', 'select')                # select (roll probe, then lift) | lift
         self.escape_params = json.loads(P('escape_params', '{}'))   # overrides of stuck_escape.DEFAULTS
         self.create_subscription(String, P('motor_state_topic', '/motor_model/state'), self.on_motor_state, 10)
         self.get_logger().info('stuck_escape on: EscapeStuckWheel first in the extraction fallback')
@@ -803,7 +804,23 @@ class MissionBT(Node):
             v = max(min(v, self.v_attempt), self.v_attempt if v < 0.02 else 0.0)   # the attempt may move at creep
         if self.bb.get('fault_cap') is not None:
             v = min(v, self.bb['fault_cap'])
+        oc = self.obstacle_cap()
+        if oc is not None:
+            v = min(v, oc)
         return v
+
+    def obstacle_cap(self):
+        """the policy's approach cap before a never-drivable obstacle in the swept corridor (status clear.v_cap =
+        obstacle_gain x (clear - stop)), if that check was made along the current path heading; else None. Applied
+        AFTER the attempt / cautious floors (24 Dec, rear_lidar default-mount run: the 'impassable' flags of the box
+        ahead set the policy speed to 0, the attempt floor then reversed at v_attempt 0.3 m/s into it, 0.09 m gap)."""
+        st = self.rstatus or {}
+        vc, h, th = (st.get('clear') or {}).get('v_cap'), st.get('heading'), self.path_heading()
+        if not self.obstacle_guard or vc is None or h is None or th is None:
+            return None
+        if abs(math.atan2(math.sin(h - th), math.cos(h - th))) >= self.blocked_tol:
+            return None
+        return max(0.0, float(vc))
 
     def nav_resume(self):
         # fresh no-progress window whenever navigation (re)starts. 11 Dec mix1: the window still held the reverse

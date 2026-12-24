@@ -16,6 +16,7 @@ setup(
         ('share/' + package_name + '/models', glob('models/*')),
     ],
     install_requires=['setuptools'],
+    extras_require={'test': ['pytest']},   # colcon test runs test/ with pytest (was: unittest, 0 tests)
     zip_safe=True,
     maintainer='Masqiller team',
     maintainer_email='masqiller@example.com',

@@ -1,0 +1,46 @@
+22:53:08 code version ed9fa91529, obs deployable-v1 (160), active tasks ['stuck', 'ditch', 'slope', 'side', 'steps']
+22:53:08 trainer PID 6840, worker PIDs [9060, 15372, 16772, 10960], RAM 0.26 GB
+22:54:15 baselines {"baseline": {"success": 0.475, "ret": 0.6452719745001559, "tipped": 0.05, "succ_stuck": 0.625, "ret_stuck": 7.22044999920638, "stuck_m555": 0.6666666666666666, "stuck_m330": 0.0, "stuck_m107enc": 1.0, "succ_ditch": 0.0, "ret_ditch": -12.441698590945748, "ditch_m555": 0.0, "ditch_m330": 0.0, "ditch_m107enc": 0.0, "succ_slope": 0.625, "ret_slope": 3.7955540853472485, "slope_m555": 0.6666666666666666, "slope_m330": 0.0, "slope_m107enc": 1.0, "succ_side": 0.625, "ret_side": 4.125763658126743, "side_m555": 0.6666666666666666, "side_m330": 0.0, "side_m107enc": 1.0, "succ_steps": 0.5, "ret_steps": 0.5262907207661556, "steps_m555": 0.5, "steps_m330": 0.0, "steps_m107enc": 1.0, "succ_m555": 0.5, "succ_m330": 0.0, "succ_m107enc": 0.8, "ditch_max_w": 0.0, "ditch_max_w_m555": 0.0, "ditch_80_140mm": 0.0, "ditch_140_200mm": 0.0, "ditch_200_260mm": 0.0, "succ_slope_yos": 0.5, "succ_slope_flat": 0.75, "succ_side_yos": 0.5, "succ_side_flat": 0.75, "succ_steps_yos": 1.0, "succ_steps_flat": 0.0}, "zero": {"success": 0.0, "ret": -3.9433875034021186, "tipped": 0.05, "succ_stuck": 0.0, "ret_stuck": -4.341936836472087, "stuck_m555": 0.0, "stuck_m330": 0.0, "stuck_m107enc": 0.0, "succ_ditch": 0.0, "ret_ditch": -4.000045841734391, "ditch_m555": 0.0, "ditch_m330": 0.0, "ditch_m107enc": 0.0, "succ_slope": 0.0, "ret_slope": -5.143071772588883, "slope_m555": 0.0, "slope_m330": 0.0, "slope_m107enc": 0.0, "succ_side": 0.0, "ret_side": -3.2316921595811436, "side_m555": 0.0, "side_m330": 0.0, "side_m107enc": 0.0, "succ_steps": 0.0, "ret_steps": -3.0001909066340886, "steps_m555": 0.0, "steps_m330": 0.0, "steps_m107enc": 0.0, "succ_m555": 0.0, "succ_m330": 0.0, "succ_m107enc": 0.0, "ditch_max_w": 0.0, "ditch_max_w_m555": 0.0, "ditch_80_140mm": 0.0, "ditch_140_200mm": 0.0, "ditch_200_260mm": 0.0, "succ_slope_yos": 0.0, "succ_slope_flat": 0.0, "succ_side_yos": 0.0, "succ_side_flat": 0.0, "succ_steps_yos": 0.0, "succ_steps_flat": 0.0}, "code": "ed9fa91529", "eval_s": 67.4}
+22:54:15 scripted baseline success 0.47: stuck 0.62  ditch 0.00  slope 0.62  side 0.62  steps 0.50
+22:54:19 start N=120 (4 workers x 30) T=128 od=334 budget 5.6 h
+22:57:57 update 10 | 0.15M steps | 706 steps/s | episode return -7.624 | success 0.0301 | RAM 0.7 GB | elapsed 0.06 h of 5.6 h
+22:57:57     per task success: stuck 0.103  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow   slip   omni 
+22:57:57     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:01:58 update 20 | 0.31M steps | 670 steps/s | episode return -6.766 | success 0.0489 | RAM 0.3 GB | elapsed 0.13 h of 5.6 h
+23:01:58     per task success: stuck   ditch   slope   side   steps   narrow   slip   omni 
+23:01:58     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:02:09 code version b0b1de7bf5, obs deployable-v1 (160), active tasks ['stuck', 'ditch', 'slope', 'side', 'steps']
+23:02:09 trainer PID 25292, worker PIDs [16236, 22644, 18704, 6492], RAM 0.26 GB
+23:02:09 scripted baseline success 0.47: stuck 0.62  ditch 0.00  slope 0.62  side 0.62  steps 0.50
+23:02:15 resumed at update 20, 0.3M steps
+23:02:15 start N=120 (4 workers x 30) T=128 od=334 budget 5.6 h
+23:05:34 update 30 | 0.46M steps | 701 steps/s | episode return -4.537 | success 0.162 | RAM 0.3 GB | elapsed 0.18 h of 5.6 h
+23:05:34     per task success: stuck 0.426  ditch   slope 0.0  side 0.0  steps 0.0  narrow   slip   omni 
+23:05:34     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:08:41 update 40 | 0.61M steps | 728 steps/s | episode return -4.986 | success 0.1538 | RAM 0.2 GB | elapsed 0.23 h of 5.6 h
+23:08:41     per task success: stuck 0.43  ditch   slope 0.0  side 0.0  steps   narrow   slip   omni 
+23:08:41     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:12:33 update 50 | 0.77M steps | 714 steps/s | episode return -3.564 | success 0.1891 | RAM 0.2 GB | elapsed 0.30 h of 5.6 h
+23:12:33     per task success: stuck 0.42  ditch   slope 0.0  side 0.0  steps 0.0  narrow   slip   omni 
+23:12:33     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:13:04 code version b0b1de7bf5, obs deployable-v1 (160), active tasks ['stuck', 'ditch', 'slope', 'side', 'steps']
+23:13:04 trainer PID 14912, worker PIDs [14939, 14940, 14941, 14942], RAM 0.31 GB
+23:13:04 scripted baseline success 0.47: stuck 0.62  ditch 0.00  slope 0.62  side 0.62  steps 0.50
+23:13:09 resumed at update 50, 0.8M steps
+23:13:09 start N=120 (4 workers x 30) T=128 od=334 budget 5.6 h
+23:17:46 update 60 | 0.92M steps | 681 steps/s | episode return -2.936 | success 0.2349 | RAM 1.2 GB | elapsed 0.38 h of 5.6 h
+23:17:46     per task success: stuck 0.508  ditch   slope 0.0  side 0.0  steps 0.0  narrow   slip   omni 
+23:17:46     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:18:46 ==== EVAL update 60: success 0.12 (scripted baseline 0.47), best score 0.119, 60 s
+23:18:46      RL       : stuck 0.50  ditch 0.00  slope 0.00  side 0.12  steps 0.00
+23:18:46      baseline : stuck 0.62  ditch 0.00  slope 0.62  side 0.62  steps 0.50
+23:18:46      Yosemite ground (RL): slope 0.00  side 0.25  steps 0.00
+23:18:46      widest ditch crossed (555): RL 0 mm, baseline 0 mm
+23:23:00 update 70 | 1.08M steps | 645 steps/s | episode return -2.878 | success 0.25 | RAM 1.3 GB | elapsed 0.46 h of 5.6 h
+23:23:00     per task success: stuck 0.46  ditch   slope 0.0  side 0.0  steps   narrow   slip   omni 
+23:23:00     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:23:10 code version a5a8579076, obs deployable-v1 (160), active tasks ['stuck', 'ditch', 'slope', 'side', 'steps']
+23:23:10 trainer PID 23220, worker PIDs [23226, 23227, 23228, 23229], RAM 0.30 GB
+23:23:10 scripted baseline success 0.47: stuck 0.62  ditch 0.00  slope 0.62  side 0.62  steps 0.50
+23:23:13 resumed at update 70, 1.1M steps
+23:23:13 start N=120 (4 workers x 30) T=128 od=334 budget 5.6 h

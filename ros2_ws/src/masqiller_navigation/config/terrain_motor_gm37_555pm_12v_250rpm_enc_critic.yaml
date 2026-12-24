@@ -3,7 +3,7 @@
 # MPPI MasqillerSlopeCritic (package masqiller_slope_critic MUST be built and sourced, else controller_server fails to configure). Costmap lethal only at the stability limit (base tables); along-track grades are judged per trajectory by the critic.
 # Inputs: m 16.307 kg, r 0.04 m, V 11.1 V, R_drv 0.05, Crr 0.015, eta 0.516. Along-track uphill (deg) hold/climb@0.1/cruise@0.3 = [20.0, 20.0, 20.0];
 # downhill free 20.0 (thermal-continuous braking) / max 20.0 (drive-brake still stops at 0.6 m/s^2; drive-brake hold 20.0, BRAKE-mode 4.8); lateral 15.0/20.0 (grip).
-# Fail fast: progress 0.25 m / 8 s + /home/asus_kash/ros2_ws/src/masqiller_navigation/config/bt_nav_to_pose_failfast.xml (2 recoveries, no spin/wait).
+# Fail fast: progress 0.25 m / 8 s + $(find-pkg-share masqiller_navigation)/config/bt_nav_to_pose_failfast.xml (2 recoveries, no spin/wait).
 # bundle (h): global terrain_layer unseen_cost 60 = cells the D435i has not seen cost 60 instead of free (Smac 2D
 # travel x1.48 at cost_travel_multiplier 2), so plans prefer seen terrain but can still explore; default 0 = off.
 # GRIP CAP (24 Dec 2026): raw motor grades hold 89.1 / climb@0.1 69.9 / cruise@0.3 45.7 deg exceed wheel grip: every grade here is capped at 20.0 deg
@@ -41,4 +41,4 @@ controller_server:
     progress_checker: {plugin: 'nav2_controller::SimpleProgressChecker', required_movement_radius: 0.25,
       movement_time_allowance: 8.0}
 bt_navigator:
-  ros__parameters: {default_nav_to_pose_bt_xml: /home/asus_kash/ros2_ws/src/masqiller_navigation/config/bt_nav_to_pose_failfast.xml}
+  ros__parameters: {default_nav_to_pose_bt_xml: $(find-pkg-share masqiller_navigation)/config/bt_nav_to_pose_failfast.xml}

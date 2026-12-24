@@ -1,7 +1,10 @@
 # Sensor pre-processing for navigation (same file for sim and real robot).
 
 # /lidar/points -> /scan (cloud_to_scan.py, or pointcloud_to_laserscan with the same parameters).
-# The Unitree L2 sits 0.48 m above base_footprint; its lowest ray (-6 deg) meets the floor 4.5 m away.
+# 24 Dec: the L2 is mounted INVERTED (default), centre 0.58 m above base_footprint, FOV -90..+6 deg: it sees the floor
+# from 0.05-0.17 m beyond the body edge, so a slope / ramp START ahead rises into the 0.10 m band (5 deg: ~1.1 m out,
+# 10 deg: ~0.6 m) and shows in /scan as an obstacle; the notes below were measured with the old upright mount:
+# the upright L2 sat 0.48 m above base_footprint; its lowest ray (-6 deg) met the floor 4.5 m away.
 # Height band 0.10..1.0 m above base_footprint. Measured in sim with 0.04: the -2.9 deg ring hits the floor
 # at 8.3-9.4 m with z > 0.04 (phantom ring), so 0.10. Consequence: the 60 mm kerb is not in /scan (the
 # ToF obstacle beams see it). The ring can still leak in if the body pitches > 0.6 deg; the costmaps only mark

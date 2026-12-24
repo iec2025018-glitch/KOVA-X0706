@@ -65,6 +65,39 @@ def _patch(rclpy):
     atexit.register(lambda: state.__setitem__('ex', None))
 
     rclpy.get_global_executor = get_global_executor
+
+    # Clean stop at SIGINT: rclpy's signal handler shuts the context down and spin() then raises
+    # ExternalShutdownException, so nodes without their own handler printed a traceback and exited 1 ('process has
+    # died' at every stop). Here a spin call that ends because the context was shut down just returns, and
+    # rclpy.shutdown() on an already shut down context is a no-op (as try_shutdown), so the script's own tail runs and
+    # the process exits 0. Any other exception still propagates.
+    import functools
+    from rclpy.executors import ExternalShutdownException
+
+    def quiet(fn):
+        @functools.wraps(fn)
+        def wrapper(*a, **k):
+            try:
+                return fn(*a, **k)
+            except ExternalShutdownException:
+                return None
+            except KeyboardInterrupt:
+                if rclpy.ok():
+                    raise
+                return None
+        return wrapper
+
+    for name in ('spin', 'spin_once', 'spin_until_future_complete'):
+        setattr(rclpy, name, quiet(getattr(rclpy, name)))
+    _shutdown = rclpy.shutdown
+
+    @functools.wraps(_shutdown)
+    def shutdown(*a, **k):
+        ctx = k.get('context') or rclpy.get_default_context()
+        if not ctx.ok():
+            return None
+        return _shutdown(*a, **k)
+    rclpy.shutdown = shutdown
     rclpy._masq_fast_executor = True
 
 

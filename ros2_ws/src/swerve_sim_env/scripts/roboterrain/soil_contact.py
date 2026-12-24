@@ -90,9 +90,11 @@ class SoilContact(Node):
         # spring-load audit 11 Dec 2026): the spring force K (q - q_ref) is the SPRUNG load, + m_u g below = W.
         # (The former implicit <springReference> -0.0192053 + DART's bias read 14-29 % high.)
         self.q_ref = float(p('spring_ref', -0.016426).value)
-        self.m_unsprung = float(p('unsprung_kg', 0.541).value)  # wheel 0.223 + carrier 0.319
+        # wheel 0.223 + carrier 0.319 (+ 0.18 drive-motor delta with xacro drive_motor:=555, the default since 24 Dec 2026)
+        self.m_unsprung = float(p('unsprung_kg', 0.541 + tm.DRIVE_MOTOR_KG.get(
+            os.environ.get('MASQILLER_DRIVE_MOTOR', '555'), 0.0) / 4).value)
         self.w_nom = float(p('w_nominal', tm.masqiller_load()).value)
-        self.fz_cfg = float(p('wheelslip_fz', 36.7).value)  # WheelSlip <wheel_normal_force> (grip_presets.yaml)
+        self.fz_cfg = float(p('wheelslip_fz', 40.0).value)  # WheelSlip <wheel_normal_force> (grip_presets.yaml; 36.7 before 24 Dec)
         self.base_mu = float(p('rigid_mu', 1.0).value)      # launch baseline (preset) restored outside zones
         self.base_mu2 = float(p('rigid_mu2', 1.0).value)
         self.base_clong = float(p('rigid_slip_long', 0.0).value)

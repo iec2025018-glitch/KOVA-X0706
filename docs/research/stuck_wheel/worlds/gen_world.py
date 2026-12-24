@@ -6,6 +6,7 @@ Lanes run along +x, 3 m apart in y; the robot starts at x = 0 heading +x and its
   P30  y = 0   pothole 200 x 160 mm (x 0.40..0.60), 30 mm deep, vertical walls (worst case for a 40 mm wheel)
   P45  y = 3   same, 45 mm deep
   P60  y = 6   same, 60 mm deep
+  P80  y = 12  pothole as P30, 80 mm deep (= 2 r: added 24 Dec for the stronger 555 motor)
   SOFT y = 9   loose-sand pocket 300 x 160 mm (x 0.35..0.65); collision top at the static sinkage (19.4 mm) below the
                surface, soil forces + dig-in from soil_contact.py (soil_model:=true, zone file stuck_wheel_soil.yaml)
 Why 30/45/60 mm: 0.75 / 1.1 / 1.5 wheel radii, i.e. from "just climbable with a strong motor" to "geometrically
@@ -27,9 +28,10 @@ TRAPS = [  # name, lane y, x0, x1, depth or None (soil), soil
     ('P45', 3.0, 0.40, 0.60, 0.045, None),
     ('P60', 6.0, 0.40, 0.60, 0.060, None),
     ('SOFT', 9.0, 0.35, 0.65, None, 'loose_sand'),
+    ('P80', 12.0, 0.40, 0.60, 0.080, None),
 ]
 HOLE_W = 0.16
-DOM = (-2.0, 3.0, -1.5, 10.5)
+DOM = (-2.0, 3.0, -1.5, 13.5)
 
 
 def main():

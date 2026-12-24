@@ -14,6 +14,7 @@ Env: WORLD_NAME, WARM, WIN, TAG.
 import csv, json, math, os, re, subprocess, time
 
 WN = os.environ['WORLD_NAME']
+DOMV = os.environ.get('BENCH_DOM', '45').encode(); PARTV = os.environ.get('BENCH_PART', 'rtfwork').encode()   # observe another run read-only
 TCK = os.sysconf('SC_CLK_TCK')
 ME = os.getpid()
 TRACE = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'demo', 'logs', 'reconf_trace.csv')
@@ -71,7 +72,7 @@ def procs():
             env = open(f'/proc/{d}/environ', 'rb').read().split(b'\0')
         except Exception:
             continue
-        if b'ROS_DOMAIN_ID=45' in env and b'GZ_PARTITION=rtfwork' in env:
+        if b'ROS_DOMAIN_ID=' + DOMV in env and b'GZ_PARTITION=' + PARTV in env:
             n = name_of(int(d))
             if n:
                 out[int(d)] = n

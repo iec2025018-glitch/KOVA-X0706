@@ -3,6 +3,7 @@
 behind (x -0.8, near face x -0.675) and one on the left (y 0.9, near face y 0.775).
 Phase rev : /bt/goal 2 m straight behind (mission_bt follow backend; swerve: reverses, no turning)
 Phase side: /bt/goal 2 m to the left (sideways)
+Phase fwd : /bt/goal 2 m straight ahead (free path, the left box alongside: no false path_blocked; REAR_FWD=0 skips)
 Pose (TF odom -> base_footprint, /odom_gt) from the gz dynamic pose, as demo_reconf.py. Writes logs/<tag>_trace.csv and
 logs/<tag>_summary.json: closest gap to each box (negative = contact / climbed), yaw change, BT branches, box cells in the
 elevation map, mapper CPU (from /proc), sim/wall time, mapper cloud timing. Also saves one /lidar/points cloud (npz)."""
@@ -39,7 +40,7 @@ def mapper_cpu():
             if b'elevation_mapper' not in cl or b'python' not in cl:
                 continue
             env = open(f'/proc/{p}/environ', 'rb').read().split(b'\0')
-            if b'ROS_DOMAIN_ID=42' not in env or b'GZ_PARTITION=rearlidar' not in env:
+            if ('ROS_DOMAIN_ID=' + os.environ.get('ROS_DOMAIN_ID', '42')).encode() not in env or ('GZ_PARTITION=' + os.environ.get('GZ_PARTITION', 'rearlidar')).encode() not in env:
                 continue
             f = open(f'/proc/{p}/stat').read().rsplit(')', 1)[1].split()
             return (int(f[11]) + int(f[12])) / tck
@@ -56,7 +57,7 @@ class T(Node):
         s.phase = 'wait'; s.t_ph = None; s.res = {}; s.w0 = time.time(); s.cpu = []
         s.pc = s.create_publisher(Twist, '/cmd_vel', 10); s.pg = s.create_publisher(String, '/bt/goal', 5)
         s.po = s.create_publisher(Odometry, '/odom_gt', 10); s.tb = TransformBroadcaster(s)
-        s.create_subscription(Twist, '/bt/cmd_vel', lambda m: s.phase in ('rev', 'side') and s.pc.publish(m), 10)
+        s.create_subscription(Twist, '/bt/cmd_vel', lambda m: s.phase in ('rev', 'side', 'fwd') and s.pc.publish(m), 10)
         s.create_subscription(String, '/reconfig/status', lambda m: setattr(s, 'st', json.loads(m.data)), 5)
         s.create_subscription(String, '/bt/status', s.on_bt, 10)
         s.create_subscription(String, '/elevation_map/stats', lambda m: setattr(s, 'mstats', json.loads(m.data)), 5)
@@ -128,6 +129,8 @@ class T(Node):
     def gap(s, which):
         x, y = s.p[0], s.p[1]
         w = (s.st.get('measured') or [0.0])[0]
+        if which == 'fwd':
+            return 9.9                                         # free path (progress is x1 - x0)
         return round((x - HALF_L) - REAR_FACE, 3) if which == 'rev' else round(LEFT_FACE - (y + 0.353 + w), 3)
 
     def start(s, ph, t):
@@ -136,7 +139,7 @@ class T(Node):
         s.res[ph] = dict(x0=round(x, 3), y0=round(y, 3), yaw0=round(math.degrees(yaw), 2), min_gap=s.gap(ph), max_dyaw=0.0,
                          box_cells_start=dict(s.box), box_cells_max=0, branches=[], stop_gap=None, cpu0=mapper_cpu(),
                          wall0=time.time(), sim0=t, blind_seen=False, blocked_seen=False)
-        goal = [[x - 2.0, y]] if ph == 'rev' else [[x, y + 2.0]]
+        goal = [[x - 2.0, y]] if ph == 'rev' else ([[x + 2.0, y]] if ph == 'fwd' else [[x, y + 2.0]])
         s.pg.publish(String(data=json.dumps(dict(waypoints=goal))))
         s.get_logger().info(f'phase {ph}: goal {goal}')
 
@@ -194,6 +197,8 @@ class T(Node):
             s.finish(s.phase, t, why)
             if s.phase == 'rev':
                 s.start('side', t)
+            elif s.phase == 'side' and os.environ.get('REAR_FWD', '1') == '1':
+                s.start('fwd', t)
             else:
                 s.phase = 'done'
                 json.dump(dict(tag=TAG, res=s.res, events=s.events[-60:]), open(os.path.join(L, f'{TAG}_summary.json'), 'w'), indent=1)

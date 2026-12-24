@@ -57,6 +57,7 @@ DEFAULTS = dict(
     veg_grow_nbr=1,             # ... for a cell to join vegetation by growth
     veg_core_min=8,             # impermeable elevated cells in 5 x 5 that make a solid body (0: guard off)
     veg_core_grow=1,            # cells around a solid body that never become vegetation
+    veg_core_hits=1.0,          # (decayed) hits a body cell needs (a wall at range is hit rarely)
     veg_nbr_known=6,            # known 3 x 3 neighbours (of 8) both need (the 3 cells behind a wall face are hidden)
     veg_surface_hits=5.0,       # a solid top surface needs this many consistent (decayed) hits
     veg_ray_stride=2,           # every n-th depth ray (of the mapper's pixel_stride grid) is ray-marched
@@ -352,10 +353,11 @@ class VegetationLayer:
             # around it from becoming vegetation. A tuft core without passes is small; a wall, log, rock, deck is not.
             if P['veg_core_min'] > 0:
                 zlo5 = _win_pct(zlo, 5, 30.0)      # low ground near the cell (a percentile: slopes are not 'elevated')
-                elev = enough & ~passed & (hw - zlo5 > thr)
+                elev = known & (ntot >= P['veg_core_hits']) & ~passed & (hw - zlo5 > thr)
                 core = elev & (_box_sum(elev, 5) >= P['veg_core_min'])
                 near_core = _box_sum(core, 2 * int(P['veg_core_grow']) + 1) > 0
                 por &= ~near_core
+                por &= _box_sum(por, k) >= P['veg_extent_min']      # what is left must still be extended
             # grow: blade edges / crowns seen only from the side carry no porosity evidence of their own; an elevated
             # cell right next to vegetation joins it unless its top is a solid surface (hit again and again at the
             # same height and level with >= 4 neighbours: a rock top, a log, a kerb top are; blade tips are not)

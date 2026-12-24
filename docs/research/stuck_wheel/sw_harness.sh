@@ -8,6 +8,10 @@ SDF=$D/worlds/${SW_WORLD:-stuck_wheel}.sdf; WN=${SW_WORLD:-stuck_wheel}; TAG=${T
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 DOM=43; PART=stuckwheel
 export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+# SKIP list (24 Dec): a TAG listed in $D/.skip_tags is not run (superseded by the paper matrix, run_paper.sh)
+grep -qx "$TAG" $D/.skip_tags 2>/dev/null && { echo "$(date +%T) $TAG skipped (.skip_tags)"; exit 0; }
+# NOT-BEFORE hold (24 Dec, coordinator: Yosemite priority test): epoch in $D/.not_before; no new sim starts earlier.
+NB=$(cat $D/.not_before 2>/dev/null); while [ -n "$NB" ] && [ $(date +%s) -lt $NB ]; do echo "$(date +%T) held until $(date -d @$NB +%T)"; sleep 60; NB=$(cat $D/.not_before 2>/dev/null); done
 $HOME/swerve_metrics/masqiller_tests/sim_gate.sh 5000 || exit 1
 # motor variant (24 Dec): comparison labels are pinned explicitly so a change of the yaml default cannot relabel them;
 # MOTOR=default uses the yaml default. The variant actually used is read right before launch and exported to the test.

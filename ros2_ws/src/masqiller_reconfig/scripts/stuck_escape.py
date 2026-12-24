@@ -137,6 +137,7 @@ DEFAULTS = dict(
     lean=dict(stuck=0.08, adj=0.0, diag=0.0),       # m targets per role
     tripod=dict(stuck=0.0, adj=0.08, diag=0.0),
     lean_tol=0.012,
+    gate=True,                                     # False (ablation): pull as soon as the tripod is commanded
     v_orient=0.01, orient_tol=0.12, orient_timeout=3.0,
     lift_tol=0.005, lift_timeout=9.0,
     clear_min=0.015, clear_hold=0.5,
@@ -257,7 +258,9 @@ class EscapeCore:
                 self.goto(t, 'TRIPOD', '' if self.at(js, lifts) else '(lean timeout)')
         elif ph == 'TRIPOD':
             lifts = self.roles('tripod')
-            if self.at(js, lifts) or dt_ph > P['lift_timeout']:
+            if not P['gate']:
+                self.start_pull(t, xy, yaw, 'no clearance gate (ablation)')
+            elif self.at(js, lifts) or dt_ph > P['lift_timeout']:
                 self.goto(t, 'CHECK'); self.clear_since = None
         elif ph == 'CHECK':
             lifts = self.roles('tripod')
@@ -345,3 +348,47 @@ class EscapeCore:
         a = pl['ew'] - yaw
         wz = -P['k_yaw'] * wrap(yaw - self.yaw0)
         return (P['v_pull'] * math.cos(a), P['v_pull'] * math.sin(a), max(-0.3, min(0.3, wz)))
+
+
+class SelectCore:
+    """motor-aware roll-or-lift selector (v3, 24 Dec). Rolling out costs ~1.5 s when the drive can do it (107 rpm / 555
+    motors reverse out of 45-60 mm pits; the 330 rpm one cannot), the lift escape ~20 s. So: PROBE = reverse along the
+    retrace at v_probe for probe_s; if the body moved >= probe_move back AND no corner is low any more, done ('rolled').
+    Otherwise stop and run EscapeCore. The probe measures the drive's real capability on this trap (battery, motor,
+    soil), which a static torque table cannot."""
+
+    def __init__(self, corner, approach=(1.0, 0.0), travel=None, params=None, log=None, probe_s=3.0, v_probe=0.2,
+                 probe_move=0.10):
+        self.args = (corner, approach, travel, params, log)
+        self.log = log or (lambda *a: None)
+        self.probe_s, self.v_probe, self.probe_move = probe_s, v_probe, probe_move
+        self.esc = None; self.t0 = None; self.xy0 = None
+        self.done = False; self.ok = False; self.reason = ''
+        self.stats = dict(h_rel_max=None, exit_used='roll', phases=[(0.0, 'PROBE')])
+
+    def step(self, t, xy, yaw, roll, pitch, js, motor=None):
+        if self.esc is not None:
+            out = self.esc.step(t, xy, yaw, roll, pitch, js, motor)
+            self.done, self.ok, self.reason = self.esc.done, self.esc.ok, self.esc.reason
+            self.stats = dict(self.esc.stats); self.stats['phases'] = [(0.0, 'PROBE')] + [
+                (round(a + self.t_esc, 2), b) for a, b in self.esc.stats['phases']]
+            return out
+        if self.t0 is None:
+            self.t0, self.xy0, self.yaw0 = t, xy, yaw
+        ax, ay = self.args[1]
+        back_w = yaw + math.atan2(-ay, -ax)
+        moved = (xy[0] - self.xy0[0]) * math.cos(back_w) + (xy[1] - self.xy0[1]) * math.sin(back_w)
+        _, depth = low_corner(js, roll, pitch)
+        if moved >= self.probe_move and depth < 0.010:
+            self.done, self.ok, self.reason = True, True, f'rolled out ({moved:.2f} m)'
+            self.stats['phases'].append((round(t - self.t0, 2), 'DONE'))
+            return dict(twist=(0.0, 0.0, 0.0), lifts=None, phase='DONE', h_rel=h_rel(js, self.args[0]))
+        if t - self.t0 > self.probe_s:
+            self.log(f'probe: moved {moved:.3f} m, depth {depth:.3f}: lift escape')
+            self.t_esc = t - self.t0
+            self.esc = EscapeCore(*self.args)
+            return dict(twist=(0.0, 0.0, 0.0), lifts=None, phase='PROBE', h_rel=h_rel(js, self.args[0]))
+        a = back_w - yaw
+        wz = -wrap(yaw - self.yaw0)
+        return dict(twist=(self.v_probe * math.cos(a), self.v_probe * math.sin(a), wz), lifts=None, phase='PROBE',
+                    h_rel=h_rel(js, self.args[0]))

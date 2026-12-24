@@ -30,8 +30,12 @@ YAW_WALK, W_WALK = math.radians(39.0), 0.108
 C = se.CORNERS
 
 
-def trial(rig, pub_w, lane, strat):
+def trial(rig, pub_w, lane, strat, rep=0):
     ly, g = LANES[lane]; x1 = X0 + g
+    import random
+    seed = (sum(map(ord, f'{lane}:{strat}')) * 1000 + rep) if rep else 0
+    rnd = random.Random(seed)
+    dx, dy, dyaw = (rnd.uniform(-0.01, 0.01), rnd.uniform(-0.01, 0.01), math.radians(rnd.uniform(-1, 1))) if rep else (0, 0, 0)
     walk = strat == 'walk'
     yaw0 = YAW_WALK if walk else 0.0
     width = W_WALK if walk else 0.0
@@ -44,14 +48,14 @@ def trial(rig, pub_w, lane, strat):
     hold(1.0, None)
     hold(7.0, [nom] * 4)
     for _ in range(2):
-        rig.set_pose(-0.05, ly, 0.20, yaw0); hold(1.5, [nom] * 4)
+        rig.set_pose(-0.05 + dx, ly + dy, 0.20, yaw0 + dyaw); hold(1.5, [nom] * 4)
     hold(2.0, [nom] * 4)
     rig.e_bat = 0.0
     p = rig.pose; wh0 = rig.wheels()
     order = sorted(range(4), key=lambda k: -wh0[k][0]) if walk else []
     k_i = 0; st = 'APPROACH'; t_st = rig.now(); t0 = rig.now(); tl = t0
     prog = []; t_ok = None; peak = dict(roll=0.0, pitch=0.0)
-    row = dict(motor=MOTOR, variant=os.environ.get('MOTOR_VARIANT_USED'), lane=lane, width_m=g, strategy=strat, success=0,
+    row = dict(seed=seed, rep=rep, **sw.STAMP, motor=MOTOR, variant=os.environ.get('MOTOR_VARIANT_USED'), lane=lane, width_m=g, strategy=strat, success=0,
                t_cross=None, reason=None, peak_roll=None, peak_pitch=None, energy_j=None, wheels_lifted=0, log='')
     events = []
     while True:
@@ -138,8 +142,8 @@ def main():
     try:
         rig.spin_for(8.0, lambda _: rig.cmd())
         for tr in [s for s in os.environ.get('TRIALS', '').split(',') if s]:
-            lane, strat = tr.split(':')
-            trial(rig, pub_w, lane, strat)
+            f = tr.split(':')
+            trial(rig, pub_w, f[0], f[1], int(f[2]) if len(f) > 2 else 0)
         return 0
     finally:
         for sig in (signal.SIGINT, signal.SIGKILL):

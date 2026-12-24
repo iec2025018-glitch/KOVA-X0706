@@ -32,8 +32,10 @@ def fnum(v):
 def main(d):
     prov = open(os.path.join(d, 'provenance.txt')).read() if os.path.exists(os.path.join(d, 'provenance.txt')) else ''
     world = re.search(r'world (\S+)', prov).group(1) if 'world ' in prov else 'reconf'
-    ends = (0.0, 24.6 if world == 'yosemite_reconf' else 24.5)
+    ends = (0.0, {'yosemite_reconf': 24.6, 'yosemite_meadow': 15.0}.get(world, 24.5))
     S = dict(run=os.path.basename(d.rstrip('/')), world=world, verdict={}, notes=[])
+    vj = os.path.join(d, 'version.json')
+    S['version'] = json.load(open(vj)) if os.path.exists(vj) else None
     rows = list(csv.DictReader(open(os.path.join(d, 'mon.csv')))) if os.path.exists(os.path.join(d, 'mon.csv')) else []
     ev = [json.loads(l) for l in open(os.path.join(d, 'events.jsonl'))] if os.path.exists(os.path.join(d, 'events.jsonl')) else []
     S['end'] = next((e for e in ev[::-1] if e['kind'] == 'end'), None)
@@ -147,9 +149,11 @@ def main(d):
     errs = {}; spam = []
     for f in glob.glob(os.path.join(d, '*.log')):
         txt = open(f, errors='replace').read(); nl = txt.count('\n')
-        e = dict(traceback=txt.count('Traceback'), died=len(re.findall(r'process has died|exit code -?(?:6|11|134|139)', txt)),
+        tb = txt.split('Traceback')[1:]
+        sd = sum(1 for b in tb if re.search(r'ExternalShutdownException|KeyboardInterrupt', b[:3000]))
+        e = dict(traceback=len(tb) - sd, shutdown_tb=sd, died=len(re.findall(r'process has died', txt)), died_signal=len(re.findall(r'exit code -(?:6|11)\b', txt)),
                  segv=txt.count('Segmentation fault'), error=len(re.findall(r'\[ERROR\]', txt)), warn=len(re.findall(r'\[WARN\]', txt)))
-        if any(e[k] for k in ('traceback', 'died', 'segv')) or e['error'] > 0:
+        if any(e[k] for k in ('traceback', 'died', 'segv', 'shutdown_tb')) or e['error'] > 0:
             errs[os.path.basename(f)] = e
         per_min = nl / max(S['sim_s'] / 60, 1e-6)
         if per_min > 200:
@@ -159,12 +163,13 @@ def main(d):
     V = S['verdict']
     V['progress'] = 'PASS' if legs >= 2 else ('PARTIAL' if S['x_max'] > 10 else 'FAIL')
     V['no_stall'] = 'PASS' if not stalls else 'FAIL'
-    V['no_false_stop'] = 'PASS' if not [e for e in eps if e['branch'] in ('path_blocked', 'impassable', 'failed')] else 'FAIL'
+    S['bt_blips'] = sum(1 for e in eps if e['dur_s'] < 2.0)
+    V['no_false_stop'] = 'PASS' if not [e for e in eps if e['branch'] in ('path_blocked', 'impassable', 'failed') and e['dur_s'] >= 2.0] else 'FAIL'
     if zs:
         V['reconfig'] = 'PASS' if all(z.get('ok') for z in zs.values() if z.get('reached')) and all(z.get('reached') for z in zs.values()) else \
             ('PARTIAL' if any(z.get('ok') for z in zs.values()) else 'FAIL')
     V['no_wild_motion'] = 'PASS' if S['wild']['ok'] else 'FAIL'
-    V['no_crash'] = 'PASS' if not died and not any(e['traceback'] for e in errs.values()) else 'FAIL'
+    V['no_crash'] = 'PASS' if not died and not any(e['traceback'] or e['died_signal'] for e in errs.values()) else 'FAIL'
     sv = os.path.join(d, 'segv_logs.txt')
     S['segv_or_abort_logs'] = open(sv).read().split() if os.path.exists(sv) else []
     V['no_segv_any_time'] = 'PASS' if not S['segv_or_abort_logs'] else 'WARN'

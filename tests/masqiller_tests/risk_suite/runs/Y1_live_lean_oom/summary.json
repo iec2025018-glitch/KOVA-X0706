@@ -1,0 +1,182 @@
+{
+ "run": "Y1_live_lean_oom",
+ "world": "yosemite_reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PARTIAL",
+  "no_stall": "PASS",
+  "no_false_stop": "PASS",
+  "reconfig": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "WARN"
+ },
+ "notes": [],
+ "version": {
+  "commit": "ffbe711",
+  "commit_time": "2026-12-24 22:41",
+  "src_sha": "af043675fa6e",
+  "src_eq_commit": false,
+  "demo_sha": "5dcd3e0ac880",
+  "changed_since_commit": "masqiller_perception/masqiller_perception/terrain_node.py masqiller_reconfig/test/test_rl_obs.py masqiller_reconfig/test/test_stuck_escape.py masqiller_reconfig/test/test_reconfig_core.py masqiller_reconfig/scripts/stuck_escape.py masqiller_reconfig/scripts/reconfig_policy.py masqiller_reconfig/scripts/reconfig_core.py masqiller_reconfig/scripts/rl_skill_core.py",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-24 22:46:01"
+ },
+ "end": null,
+ "injections": [],
+ "sim_s": 160.2,
+ "wall_s": 817.7,
+ "rtf": 0.196,
+ "legs": 1,
+ "laps": 0.5,
+ "dist_m": 33.0,
+ "x_max": 24.39,
+ "first_move_sim_s": 1.8,
+ "stalls": [],
+ "bt_episodes": [],
+ "branches": [
+  "goal",
+  "navigate"
+ ],
+ "trace_rows": 1599,
+ "zones": {
+  "logs_gap": {
+   "reached": true,
+   "rows": 24,
+   "width_min": 350.0,
+   "width_max": 350.0,
+   "lift_mean_max": 0.8,
+   "lean_max_mm": 1.0,
+   "width_before": 350.0,
+   "roll_max_deg": 2.3,
+   "margin_min": 37.5,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 58,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 65.8,
+   "lean_max_mm": 6.0,
+   "width_before": 476.0,
+   "roll_max_deg": 0.9,
+   "margin_min": 33.4,
+   "ok": true
+  },
+  "bank": {
+   "reached": true,
+   "rows": 1368,
+   "width_min": 476.0,
+   "width_max": 644.0,
+   "lift_mean_max": 42.2,
+   "lean_max_mm": 78.0,
+   "width_before": 477.0,
+   "roll_max_deg": 9.4,
+   "margin_min": 33.3,
+   "ok": true
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.024,
+  "yaw_rate_max": 0.12,
+  "v_max": 0.749,
+  "margin_min_deg": 33.67,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 3.45,
+  "i_p99_a": 1.21,
+  "i_mean_a": 0.36,
+  "limited_frac": 0.0,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89965,
+  "soc_end": 0.86678,
+  "drain_pct_per_sim_min": 1.231,
+  "bms_cut": false,
+  "v_min": 11.824
+ },
+ "died": [],
+ "mem_top": [
+  {
+   "name": "sh",
+   "rss_mb_end": 0.0,
+   "growth_mb": -1.0,
+   "mb_per_sim_min": -0.96
+  },
+  {
+   "name": "ros2_run_masqiller_sim_perf",
+   "rss_mb_end": 0.0,
+   "growth_mb": -10.3,
+   "mb_per_sim_min": -7.18
+  },
+  {
+   "name": "clock_throttle",
+   "rss_mb_end": 6.2,
+   "growth_mb": -15.0,
+   "mb_per_sim_min": -10.43
+  },
+  {
+   "name": "robot_state_publisher",
+   "rss_mb_end": 6.0,
+   "growth_mb": -16.9,
+   "mb_per_sim_min": -11.74
+  },
+  {
+   "name": "ros2_launch_swerve_sim_env",
+   "rss_mb_end": 1.2,
+   "growth_mb": -17.5,
+   "mb_per_sim_min": -12.16
+  },
+  {
+   "name": "parameter_bridge",
+   "rss_mb_end": 19.0,
+   "growth_mb": -23.3,
+   "mb_per_sim_min": -16.17
+  },
+  {
+   "name": "imu_cov_fill.py",
+   "rss_mb_end": 10.8,
+   "growth_mb": -24.9,
+   "mb_per_sim_min": -17.28
+  },
+  {
+   "name": "gz-sim-main",
+   "rss_mb_end": 0.0,
+   "growth_mb": -18.9,
+   "mb_per_sim_min": -18.05
+  }
+ ],
+ "rss_total_mb_end": 956.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 98,
+   "warn": 10
+  }
+ },
+ "log_spam": [
+  {
+   "log": "world.log",
+   "lines": 563,
+   "lines_per_sim_min": 211
+  }
+ ],
+ "bt_blips": 0,
+ "segv_or_abort_logs": []
+}

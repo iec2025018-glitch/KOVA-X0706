@@ -11,6 +11,7 @@ source "$(dirname "$0")/common.sh"; export GZ_PARTITION=${CALIB_GZ_PARTITION:-ca
 TRUTH=$(cd "$(dirname "$TRUTH")" && pwd)/$(basename "$TRUTH"); mkdir -p $S
 trap cleanup EXIT
 unset MASQILLER_LIDAR MASQILLER_IMU_CONFIG MASQILLER_SENSOR_MOUNT MASQILLER_CAMERA_REAR MASQILLER_ELECTRONICS
+export MASQILLER_LIDAR=2d   # the calibration tools use the RPLIDAR /scan + laser_link (sim default = inverted L2 since 24 Dec)
 export MASQILLER_CALIBRATION=$TRUTH
 ~/swerve_metrics/masqiller_tests/sim_gate.sh 7500 || exit 1
 ros_env

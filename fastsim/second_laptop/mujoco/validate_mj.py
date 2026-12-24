@@ -36,10 +36,17 @@ MOTORS = [('m330', 'jgb37_520_12v_330rpm'), ('m107enc', 'jgb37_520_12v_107rpm_en
 SOC = 0.9
 
 
+PAYLOAD_EQ = 0.63   # kg: MuJoCo model (electronics:=true, 16.31 kg) minus lite's masq_params URDF (15.68 kg)
+
+
 class LiteRig:
     name = 'lite'
     def __init__(self, variant, surface):
-        self.s = MasqLite(1, surface=surface, variant=None if isinstance(variant, dict) else variant, driver='vnh5019', passes=2)
+        # same robot as MuJoCo: lite's URDF mass is 15.68 kg (electronics off) -> +0.63 kg payload = 16.31 kg;
+        # the GM37-555 gets the firmware current limit 6.5 A like MasqMJ
+        self.s = MasqLite(1, surface=surface, variant=None if isinstance(variant, dict) else variant, driver='vnh5019', passes=2,
+                          payload_kg=PAYLOAD_EQ)
+        if M.is_555(variant): self.s.ilim[:] = np.minimum(self.s.ilim, M.FW_ILIM_555)
         if isinstance(variant, dict):
             s = self.s; Nr, R, kt, i0, eta, vn = M.MP.motor_constants(variant)
             s.Ko[:] = kt * Nr; s.Rt[:] = R + s.Rdrv; s.eta[:] = eta; s.I0[:] = i0; s.Jw[:] = s.Jw_wheel + 4e-6 * Nr ** 2

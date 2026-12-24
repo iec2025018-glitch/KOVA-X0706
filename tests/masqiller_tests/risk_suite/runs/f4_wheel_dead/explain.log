@@ -1,0 +1,13 @@
+This plugin does not support propagateSizeHints()
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/f4_wheel_dead/drv/explain_window.py", line 113, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/f4_wheel_dead/drv/explain_window.py", line 106, in main
+    rclpy.spin_once(n, timeout_sec=0.05)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 303, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<string>", line 2, in <module>
+rclpy.executors.ExternalShutdownException

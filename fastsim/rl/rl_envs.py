@@ -37,20 +37,36 @@ MOTOR_P = (0.35, 0.25, 0.40)
 DRIVERS = {'vnh5019': (0.0, 0.05, 12.0), 'l298n': (1.9, 0.65, 2.0)}     # drop V, R ohm, current limit A
 
 
-def motor_spec(rng, cls, ymot):
-    """-> (variant dict for MP.motor_constants, rotor inertia at the motor shaft)."""
+def motor_spec(rng, cls, ymot, m555='range'):
+    """-> (variant dict for MP.motor_constants, rotor inertia at the motor shaft).
+    cls 'yaml:<variant>': that motor_model.yaml variant exactly (no unit spread, no rng draws; held-out evaluation).
+    m555 'range' (default, the 24 Dec training range) | 'gm37': m555 re-centred on the TT GM37-555PM 1:19 sheet
+    (yaml gm37_555pm_12v_250rpm_enc: 250 rpm, stall 19.3 kg.cm / 8.5 A) with rpm x0.92-1.08, torque x0.85-1.15."""
+    if cls.startswith('yaml:'):
+        v = dict(ymot['variants'][cls[5:]])
+        return v, float(v.get('rotor_inertia', 1.5e-6))
     if cls in ('m330', 'm107enc'):
         v = dict(ymot['variants']['jgb37_520_12v_330rpm' if cls == 'm330' else 'jgb37_520_12v_107rpm_enc'])
         v['no_load_rpm'] = float(v['no_load_rpm']) * rng.uniform(0.92, 1.08)
         v['stall_torque_kgcm'] = float(v['stall_torque_kgcm']) * rng.uniform(0.85, 1.15)
         return v, 1.5e-6
+    if m555 == 'gm37':
+        v = dict(ymot['variants']['gm37_555pm_12v_250rpm_enc'])
+        v['no_load_rpm'] = float(v['no_load_rpm']) * rng.uniform(0.92, 1.08)
+        v['stall_torque_kgcm'] = float(v['stall_torque_kgcm']) * rng.uniform(0.85, 1.15)
+        return v, float(v.get('rotor_inertia', 4.0e-6))
     rpm = rng.uniform(150.0, 220.0)
     return dict(v_nom=12.0, ratio=7000.0 / rpm, no_load_rpm=rpm, no_load_current_a=0.2,
                 stall_torque_kgcm=rng.uniform(3.3, 8.0), stall_current_a=rng.uniform(3.0, 4.5)), 4.0e-6
 
 
 class MotorDR:
-    """Mixin: motor / driver / eta / rolling-resistance DR at every (auto-)reset."""
+    """Mixin: motor / driver / eta / rolling-resistance DR at every (auto-)reset.
+    driver_mode 'mix' (default: VNH5019 85 %, L298N 15 %) or a fixed 'vnh5019' / 'l298n' (no rng draw).
+    m555 class attribute: 'range' (default) or 'gm37' (see motor_spec)."""
+    driver_mode = 'mix'
+    m555 = 'range'
+
     def _init_dr(self, motor_class='mix', dr_motor=True):
         self.motor_class = motor_class; self.dr_motor = dr_motor
         self.motor_id = np.zeros(self.N, int); self.stall_nm = np.zeros(self.N); self.noload_ws = np.zeros(self.N)
@@ -65,13 +81,14 @@ class MotorDR:
         if getattr(self, 'dr_motor', False):
             s = self.sim; idx = np.flatnonzero(m); ymot = s.ymot
             for i, cls in zip(idx, self._pick_class(idx)):
-                v, rotor = motor_spec(self.rng, cls, ymot)
+                v, rotor = motor_spec(self.rng, cls, ymot, self.m555)
                 Nr, R, kt, i0, eta, vn = MP.motor_constants(v)
-                drv = 'l298n' if self.rng.random() < 0.15 else 'vnh5019'
+                if self.driver_mode == 'mix': drv = 'l298n' if self.rng.random() < 0.15 else 'vnh5019'
+                else: drv = self.driver_mode
                 drop, rd, il = DRIVERS[drv]
                 s.Ko[i] = kt * Nr; s.Rt[i] = R + rd; s.Rdrv[i] = rd; s.eta[i] = eta; s.I0[i] = i0
                 s.drop[i] = drop; s.ilim[i] = il; s.Jw[i] = s.Jw_wheel + rotor * Nr ** 2
-                self.motor_id[i] = MOTOR_CLASSES.index(cls)
+                self.motor_id[i] = MOTOR_CLASSES.index(cls) if cls in MOTOR_CLASSES else -1
                 self.stall_nm[i] = kt * Nr * eta * (min(12.0 / (R + rd), il) - i0)
                 self.noload_ws[i] = float(v['no_load_rpm']) * 2 * math.pi / 60
         super()._reset(m)
@@ -161,4 +178,9 @@ class SlipRecoveryDR(MotorDR, E.SlipRecoveryEnv):
         return rew - 5.0 * fail, succ, fail
 
 
-TASKS = {'slope': SlopeClimbDR, 'slip': SlipRecoveryDR}
+class SlopeClimbGM(SlopeClimbDR):
+    """SlopeClimbDR with the m555 class re-centred on the GM37-555PM 250 rpm sheet (motor_spec m555='gm37')."""
+    m555 = 'gm37'
+
+
+TASKS = {'slope': SlopeClimbDR, 'slip': SlipRecoveryDR}     # 'slope_gm' is registered by train_seeds.py

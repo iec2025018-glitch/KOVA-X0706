@@ -143,27 +143,84 @@ def below_normal():
             pass
 
 
-def guard(path, min_free_gb=40.0, max_ram_gb=6.0):
-    """laptop safety (shared Windows laptop): stop if the disk holding the checkpoints has < 40 GB free, or our
-    processes (this + workers) use > 6 GB RAM. -> reason string or ''"""
-    import shutil
-    free = shutil.disk_usage(os.path.abspath(path)).free / 1e9
-    if free < min_free_gb: return 'disk free %.1f GB < %.0f GB' % (free, min_free_gb)
+def rss_of(pid):
+    """resident memory of one process in bytes (psutil, or Win32 K32GetProcessMemoryInfo / Linux /proc)."""
     try:
         import psutil
-        me = psutil.Process(); rss = me.memory_info().rss + sum(c.memory_info().rss for c in me.children(recursive=True))
-        if rss / 1e9 > max_ram_gb: return 'RAM %.2f GB > %.1f GB' % (rss / 1e9, max_ram_gb)
-    except Exception:
+        return psutil.Process(pid).memory_info().rss
+    except ImportError:
         pass
-    return ''
+    except Exception:
+        return 0
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [('cb', wintypes.DWORD), ('PageFaultCount', wintypes.DWORD)] + [
+                (n, ctypes.c_size_t) for n in ('PeakWorkingSetSize', 'WorkingSetSize', 'QuotaPeakPagedPoolUsage',
+                                               'QuotaPagedPoolUsage', 'QuotaPeakNonPagedPoolUsage', 'QuotaNonPagedPoolUsage',
+                                               'PagefileUsage', 'PeakPagefileUsage')]
+        h = ctypes.windll.kernel32.OpenProcess(0x1000 | 0x0010, False, pid)
+        if not h: return 0
+        c = PMC(); c.cb = ctypes.sizeof(PMC)
+        ok = ctypes.windll.kernel32.K32GetProcessMemoryInfo(h, ctypes.byref(c), c.cb); ctypes.windll.kernel32.CloseHandle(h)
+        return int(c.WorkingSetSize) if ok else 0
+    try:
+        return int(open('/proc/%d/statm' % pid).read().split()[1]) * os.sysconf('SC_PAGE_SIZE')
+    except Exception:
+        return 0
+
+
+PIDS = []      # worker PIDs (set by main)
 
 
 def ram_gb():
+    return sum(rss_of(p) for p in [os.getpid()] + PIDS) / 1e9
+
+
+def guard(path, min_free_gb=40.0, max_ram_gb=6.0):
+    """laptop safety (shared Windows laptop): stop if the disk holding the checkpoints has < 40 GB free, or our
+    processes (trainer + workers) use > 6 GB RAM. -> reason string or ''"""
+    import shutil
+    free = shutil.disk_usage(os.path.abspath(path)).free / 1e9
+    if free < min_free_gb: return 'disk free %.1f GB < %.0f GB' % (free, min_free_gb)
+    r = ram_gb()
+    if r > max_ram_gb: return 'RAM %.2f GB > %.1f GB' % (r, max_ram_gb)
+    return ''
+
+
+def pid_alive(pid):
     try:
         import psutil
-        me = psutil.Process(); return (me.memory_info().rss + sum(c.memory_info().rss for c in me.children(recursive=True))) / 1e9
+        return psutil.pid_exists(pid) and 'python' in psutil.Process(pid).name().lower()
+    except ImportError:
+        if os.name == 'nt':
+            import ctypes
+            h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+            if not h: return False
+            code = ctypes.c_ulong(); ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code)); ctypes.windll.kernel32.CloseHandle(h)
+            return code.value == 259
+        try:
+            os.kill(pid, 0); return True
+        except OSError:
+            return False
     except Exception:
-        return float('nan')
+        return False
+
+
+def single_instance(ck):
+    """refuse to start a second trainer on the same checkpoint folder (after a reboot the autostart .bat and a manual
+    start could otherwise both run)."""
+    lk = os.path.join(ck, 'train.lock')
+    try:
+        old = int(open(lk).read().split()[0])
+        if old != os.getpid() and pid_alive(old):
+            print('another trainer (PID %d) is already running on %s: not starting a second one' % (old, ck), flush=True)
+            time.sleep(20); sys.exit(0)
+    except (OSError, ValueError, IndexError):
+        pass
+    open(lk, 'w').write('%d %s\n' % (os.getpid(), time.strftime('%Y-%m-%d %H:%M:%S')))
 
 
 def main():
@@ -181,10 +238,15 @@ def main():
     from ppo_masq import RunningMeanStd, Stack
     import tasks_env as T
     torch.set_num_threads(args.threads); torch.manual_seed(args.seed)
-    os.makedirs(args.ckdir, exist_ok=True); os.makedirs(args.out, exist_ok=True)
-    log = lambda *a: print(time.strftime('%H:%M:%S'), *a, flush=True)
+    os.makedirs(args.ckdir, exist_ok=True); os.makedirs(args.out, exist_ok=True); single_instance(args.ckdir)
+    flog = open(os.path.join(args.out, 'mt_log.txt'), 'a')
+
+    def log(*a):        # the on-screen window + fastsim/rl/mt_log.txt (readable remotely)
+        line = ' '.join([time.strftime('%H:%M:%S')] + [str(x) for x in a]); print(line, flush=True)
+        flog.write(line + '\n'); flog.flush()
     TASKS = list(T.TASKS)
-    vec = Vec(args.workers, args.envs, args.seed + 1)
+    vec = Vec(args.workers, args.envs, args.seed + 1); PIDS[:] = [p.pid for p in vec.procs]
+    log('trainer PID %d, worker PIDs %s, RAM %.2f GB' % (os.getpid(), PIDS, ram_gb()))
     f_base = os.path.join(args.out, 'mt_baseline.json')
     if os.path.exists(f_base):
         base = json.load(open(f_base))

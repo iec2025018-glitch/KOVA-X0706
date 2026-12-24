@@ -240,10 +240,14 @@ def sec_ratio():
     emit('offline.motor.cfg.ratio_preserving_limit', cfg['motor_model'].get('ratio_preserving_limit'), 'motor_model.yaml',
          source='coordinator fix 11 Dec (flat-arc stall found by the slip agent)')
 
+    RATIO_VARIANT = 'jgb37_520_12v_330rpm'
+
     def run(mod, reqs, effs, load=None, dt=0.01, V=12.0):
         c = dict(cfg['motor_model'])
         c.update(cfg['drivers'][c['driver']])
-        M = [mod.Motor(cfg['variants'][c['variant']], c, dt) for _ in range(4)]
+        # Pinned to the 520 (24 Dec 2026, 555 switch): at 0.085/0.095 N m the 555 never saturates, so the
+        # fraction would be a trivial 1.0 and the ratio-preserving limiter would go untested.
+        M = [mod.Motor(cfg['variants'][RATIO_VARIANT], c, dt) for _ in range(4)]
         n = types.SimpleNamespace(m=M, W=list('abcd'), faults={}, c=c, req=None)
         w = [0.0] * 4
         n.g = lambda x: (w[n.W.index(x)], 0.0)

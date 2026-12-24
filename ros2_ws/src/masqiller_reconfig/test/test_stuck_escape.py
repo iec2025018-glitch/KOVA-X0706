@@ -91,7 +91,7 @@ class StubNode:
     def __init__(self):
         self.clock = 0.0; self.js = js_of([0.04] * 4); self.rp = (0.0, 0.0); self.p = [0.42, 0.0]
         self.last_dir = 0.0; self.escape_classes = ['corner_in_hole', 'stuck_corner', 'no_progress']
-        self.escape_depth_min = 0.015; self.escape_params = {}; self.motor_state = None
+        self.escape_depth_min = 0.015; self.escape_params = {}; self.motor_state = None; self.escape_mode = 'select'
         self.cmds = []; self.ovr = []; self.events = []
 
     def t(self): return self.clock
@@ -141,3 +141,31 @@ def test_lean_guard_blocks_pull_when_body_tips_into_trap():
         core.step(t, (0.4, 0.0), 0.0, math.radians(-14), math.radians(25), js, None)
         t += 0.1
     assert 'PULL' not in [p for _, p in core.stats['phases']]
+
+
+def test_select_rolls_when_drive_can_and_lifts_when_not():
+    # drive can roll out: body moves back, the low corner disappears -> 'rolled' without lifting
+    sc = se.SelectCore(0, (1.0, 0.0), 0.16)
+    js = js_of([0.04] * 4); xy = [0.42, 0.0]; t = 0.0
+    while not sc.done and t < 10:
+        out = sc.step(t, tuple(xy), 0.0, 0.0, 0.0, js, None)
+        xy[0] += out['twist'][0] * 0.1; t += 0.1
+    assert sc.ok and 'rolled' in sc.reason
+    # drive cannot: no motion during the probe -> hands over to the lift escape
+    sc = se.SelectCore(0, (1.0, 0.0), 0.16)
+    js = js_of([0.04] * 4); xy = [0.42, 0.0]; t = 0.0
+    while not sc.done and t < 120:
+        out = sc.step(t, tuple(xy), 0.0, 0.0, 0.0, js, None)
+        if out['lifts']:
+            for k, c in enumerate(C):
+                q = js[f'{c}_lift_joint']; js[f'{c}_lift_joint'] = q + max(-0.0012, min(0.0012, out['lifts'][k] - q))
+        if sc.esc is not None:
+            xy[0] += out['twist'][0] * 0.1; xy[1] += out['twist'][1] * 0.1
+        t += 0.1
+    assert sc.ok and sc.esc is not None and 'placed' in sc.reason
+
+
+def test_nogate_ablation_pulls_before_tripod_done():
+    core = plant(se.EscapeCore(0, (1.0, 0.0), 0.16, params={'gate': False}), js_of([0.04] * 4), [0.42, 0.0], 0.0)
+    names = [p for _, p in core.stats['phases']]
+    assert 'CHECK' not in names and 'PULL' in names

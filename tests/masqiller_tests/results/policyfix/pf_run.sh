@@ -40,7 +40,7 @@ cleanup() {
 export PF_TAG=$TAG
 trap cleanup EXIT
 say "world $WN, motor $MV (motor_model.yaml variant: $YV), code $CODE, cfg $CFG"
-__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world systemd-run --user --scope -p MemoryMax=4500M -q gz sim -r -s --headless-rendering $SDF
 bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock
 for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && break; sleep 3; done
 say "world up"

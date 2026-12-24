@@ -45,7 +45,36 @@ COURSES = {
     'P45': dict(y=3.0, rect=(0.40, 0.60, 3.158, 3.318)),
     'P60': dict(y=6.0, rect=(0.40, 0.60, 6.158, 6.318)),
     'SOFT': dict(y=9.0, rect=(0.35, 0.65, 9.158, 9.318)),
+    'P80': dict(y=12.0, rect=(0.40, 0.60, 12.158, 12.318)),
 }
+# strategies: chain = mission_bt Extract leaves (current BT); core = stuck_escape classes (+ ablation parameters)
+CHAINS = {'base': None, 'reverse': [('reverse', 15.0)]}
+CORES = {'escape': ('EscapeCore', {}), 'select': ('SelectCore', {}),
+         'escape_noorient': ('EscapeCore', {'orient_timeout': 0.0}), 'escape_nogate': ('EscapeCore', {'gate': False})}
+
+
+def _stamp():
+    import hashlib
+    def sh(*a):
+        try:
+            return subprocess.run(list(a), capture_output=True, text=True, timeout=10).stdout.strip()
+        except Exception:  # noqa: BLE001
+            return ''
+    repo = os.path.expanduser('~/KOVA-X0706')
+    files = [os.path.expanduser(p) for p in ('~/ros2_ws/src/masqiller_reconfig/scripts/stuck_escape.py',
+                                             '~/ros2_ws/src/masqiller_reconfig/scripts/mission_bt.py',
+                                             os.path.join(HERE, 'sw_trials.py'), os.path.join(HERE, 'dc_trials.py'))]
+    h = hashlib.sha1()
+    for f in files:
+        try:
+            h.update(open(f, 'rb').read())
+        except OSError:
+            pass
+    return dict(git_head=sh('git', '-C', repo, 'rev-parse', '--short', 'HEAD'),
+                git_dirty=int(bool(sh('git', '-C', repo, 'status', '--porcelain'))), src_hash=h.hexdigest()[:10])
+
+
+STAMP = _stamp()
 NAN = float('nan')
 
 
@@ -173,11 +202,11 @@ def deck_ok(course, wh, rpy):
 BASE = [('reverse', 5.0), ('push_pull', 10.0), ('unload_reverse', 14.0), ('traction_vector', 14.0)]
 
 
-def base_cmd(t, corner, back_body, rig):
+def base_cmd(t, corner, back_body, rig, chain=None):
     """mission_bt Extract.update for the chain, body frame (heading held at 0 offset: the trials start at yaw 0)."""
     V = 0.2
     acc = 0.0
-    for name, b in BASE:
+    for name, b in (chain or BASE):
         if t < acc + b:
             tt = t - acc; break
         acc += b
@@ -201,22 +230,26 @@ def base_cmd(t, corner, back_body, rig):
     return (V * math.cos(th), V * math.sin(th), 0.0), lifts, name
 
 
-def trial(rig, course, strat):
+def trial(rig, course, strat, rep=0):
     cfg = COURSES[course]; ly = cfg['y']
+    import random
+    seed = (sum(map(ord, f'{course}:{strat}')) * 1000 + rep) if rep else 0
+    rnd = random.Random(seed)
+    dx, dy, dyaw = (rnd.uniform(-0.01, 0.01), rnd.uniform(-0.01, 0.01), math.radians(rnd.uniform(-1, 1))) if rep else (0, 0, 0)
     w0 = time.time()
     # reset: stop, nominal lifts, teleport twice, settle
     rig.override(None)
     rig.spin_for(1.0, lambda _: (rig.cmd(), rig.override(None)))
     rig.spin_for(5.0, lambda _: (rig.cmd(), rig.override([0.04] * 4)))
-    rig.set_pose(-0.05, ly, 0.17, 0.0); rig.spin_for(1.0, lambda _: rig.cmd())
-    rig.set_pose(-0.05, ly, 0.17, 0.0); rig.spin_for(3.0, lambda _: rig.cmd())
+    rig.set_pose(-0.05 + dx, ly + dy, 0.17, dyaw); rig.spin_for(1.0, lambda _: rig.cmd())
+    rig.set_pose(-0.05 + dx, ly + dy, 0.17, dyaw); rig.spin_for(3.0, lambda _: rig.cmd())
     rig.override(None)
     soc0 = rig.bat.percentage if rig.bat is not None else None
     rig.e_bat = 0.0
     log = []; det = se.StuckDetector(); found = None
     yaw0 = rig.pose['rpy'][2]
     t0 = rig.now(); tl = t0; peak = dict(roll=0.0, pitch=0.0, i=0.0)
-    row = dict(ver=se.VERSION, variant=os.environ.get('MOTOR_VARIANT_USED'), yaml_default=os.environ.get('MOTOR_YAML_DEFAULT'), motor=MOTOR, course=course, strategy=strat, trapped=0, t_detect=None, corner=None, depth_est=None,
+    row = dict(seed=seed, rep=rep, **STAMP, ver=se.VERSION, variant=os.environ.get('MOTOR_VARIANT_USED'), yaml_default=os.environ.get('MOTOR_YAML_DEFAULT'), motor=MOTOR, course=course, strategy=strat, trapped=0, t_detect=None, corner=None, depth_est=None,
                success=0, t_escape=None, sub=None, peak_roll=None, peak_pitch=None, peak_i_motor=None, energy_j=None,
                h_rel_max=None, exit=None, phases=None, reason=None, bms_cut=None, wall_s=None)
     stage = 'approach'; ts = None; core = None; t_ok = None; cmd = (V_APP, 0.0, 0.0); sub = None
@@ -243,17 +276,18 @@ def trial(rig, course, strat):
             if found:
                 row.update(trapped=1, t_detect=round(rel, 2), corner=C[found['corner']], depth_est=round(found['depth'], 3))
                 print(f'DETECT {course} {strat} t={rel:.2f} {found}', flush=True)
-                stage = strat; ts = t; cmd = (0.0, 0.0, 0.0)
-                if strat == 'escape':
-                    core = se.EscapeCore(found['corner'], found['approach'], found['travel_since_drop'],
-                                         log=lambda s: print(f'  [{t - t0:6.2f}] {s}', flush=True))
+                stage = 'base' if strat in CHAINS else 'escape'; ts = t; cmd = (0.0, 0.0, 0.0)
+                if strat in CORES:
+                    cls, prm = CORES[strat]
+                    core = getattr(se, cls)(found['corner'], found['approach'], found['travel_since_drop'], params=prm,
+                                            log=lambda s: print(f'  [{t - t0:6.2f}] {s}', flush=True))
             elif rel > 14.0 or p['x'] > 1.2:
                 print(f'NOT TRAPPED {course} x={p["x"]:.3f}', flush=True)
                 row['reason'] = 'not_trapped'; break
         elif stage == 'base':
             c = found['corner']
             back = math.atan2(-found['approach'][1], -found['approach'][0])
-            tw, lifts, sub_ = base_cmd(t - ts, c, back, rig)
+            tw, lifts, sub_ = base_cmd(t - ts, c, back, rig, CHAINS[strat])
             if sub_ != sub:
                 print(f'  [{rel:6.2f}] base -> {sub_}', flush=True); sub = sub_
             if tw is None:
@@ -312,7 +346,7 @@ def trial(rig, course, strat):
             w.writeheader()
         w.writerow(row)
     os.makedirs(TRACE, exist_ok=True)
-    with open(os.path.join(TRACE, f'{MOTOR}_{course}_{strat}.csv'), 'w', newline='') as f:
+    with open(os.path.join(TRACE, f'{MOTOR}_{course}_{strat}' + (f'_r{rep}' if rep else '') + '.csv'), 'w', newline='') as f:
         w = csv.writer(f)
         w.writerow(['t', 'stage', 'sub', 'x', 'y', 'z', 'roll', 'pitch'] + [f'{c}_{k}' for c in ('fl', 'fr', 'rl', 'rr') for k in 'xyz']
                    + [f'lift_{c}' for c in ('fl', 'fr', 'rl', 'rr')] + [f'susp_{c}' for c in ('fl', 'fr', 'rl', 'rr')]
@@ -337,8 +371,8 @@ def main():
         if not all(abs(v - 0.04) < 0.006 for v in lf):
             print('ABORT: lifts do not follow the arbiter', flush=True); return 3
         for tr in [s for s in os.environ.get('TRIALS', '').split(',') if s]:
-            course, strat = tr.split(':')
-            trial(rig, course, strat)
+            f = tr.split(':')
+            trial(rig, f[0], f[1], int(f[2]) if len(f) > 2 else 0)
         return 0
     finally:
         for sig in (signal.SIGINT, signal.SIGKILL):

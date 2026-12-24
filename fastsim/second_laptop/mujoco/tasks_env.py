@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Multi-task RL env on the realistic MuJoCo masqiller (masq_mj: every URDF joint, CAD visuals), 24 Dec 2026.
 
-One generalist policy, seven tasks (task one-hot + goal + terrain height scan in the observation; why one policy:
+One generalist policy, eight tasks (task one-hot + goal + terrain height scan in the observation; why one policy:
 ~10 cores overnight split over 7 separate trainers would give each ~1.4 cores, a few M steps; one trainer gets all the
 throughput and the tasks share the skills: posture by the lifts, width, swerve driving):
 
   stuck    one corner wheel in a 30-60 mm pothole (vertical walls) or a soft pocket; get all wheels back on the deck
            (aligned with ~/swerve_metrics/research/stuck_wheel and stuck_escape.py)
+  ditch    cross a transverse trench (eval: 80-250 mm wide, 30-80 mm deep; training curriculum from 40 mm / 15 mm
+           up to 250 mm / 80 mm), vertical walls, without getting
+           stuck: lift a corner over it, walk with lifts / width, shift load (goal 0.45 m past the far edge)
   slope    climb 2.5 m up a uniform 3-25 deg grade (the 555 makes steep grades possible), lifts free for posture
   side     traverse 2.5 m along a 5-30 deg side slope (lift lean + width), tip-margin reward
   steps    a 20-60 mm kerb across the lane, or 3-5 rocks (boxes 20-60 mm) in the wheel tracks; reach 2 m
@@ -21,14 +24,15 @@ height scan (7 x 5 points from -0.3..0.6 m ahead, +-0.35 m sideways, body-yaw fr
 
 Curriculum: per task a level d in [0, 1] (set by the trainer from recent success: > 0.7 -> +0.1, < 0.25 -> -0.05);
 the hardness parameter is drawn U(0, max(d, 0.15)) of its easy..hard range. Eval uses d = 1 (the full range).
-Domain randomisation: motor 70 % 555 class around gm37_555pm_12v_250rpm_enc (rpm x0.92-1.08, stall torque
-x0.85-1.15, stall current x0.9-1.1), 15 % m330, 15 % m107enc (rl_envs.motor_spec); driver VNH5019 85 % / L298N 15 %;
+Domain randomisation: motor 70 % the real GM37-555PM 1:19 (gm37_555pm_12v_250rpm_enc datasheet constants; rpm x0.92-1.08,
+gear efficiency 0.45-0.60 ~ stall torque +-15 %, current limit 5.5-8.5 A, torque cap 1.5 N m, VNH5019), 15 % m330,
+15 % m107enc (rl_envs.motor_spec; driver VNH5019 85 % / L298N 15 %, gear eff x0.8-1.2);
 gearbox eta x0.8-1.2; robot mass x0.9-1.1 plus payload 0-2 kg; grip preset x0.8-1.2; SoC 0.55-1; action latency
 0-2 steps (0-100 ms); observation noise 0.01 (+ 2 cm on the height scan).
 
 Action (14, 20 Hz): 4 steer x pi/2 | 4 wheel speeds x 10 rad/s | 4 lifts -> 0..80 mm | 2 widths -> -120..+108 mm.
-Observation (86): proprio 33 [roll, pitch, gyro 3, body vx vy wz, steer 4, wheel w/15 4, I/I_stall 4, lift/0.08 4,
-susp/0.02 4, width/0.108 2, battery/12.6, time frac, tip margin], task one-hot 7, goal 5 [dx, dy (body, /2), dist/2,
+Observation (87): proprio 33 [roll, pitch, gyro 3, body vx vy wz, steer 4, wheel w/15 4, I/I_stall 4, lift/0.08 4,
+susp/0.02 4, width/0.108 2, battery/12.6, time frac, tip margin], task one-hot 8, goal 5 [dx, dy (body, /2), dist/2,
 sin, cos heading error], stuck 5 [corner one-hot 4, h_rel/0.05], height scan 35, level d.
 Reward: goal tasks: 2 x progress towards the goal (potential), stuck: potential on the stuck wheel (height out of the
 hole + 3 x distance past the edge); +10 success, -10 tip (> 35 deg) / fall; -0.05 x motor overload (I > 0.6 I_stall),
@@ -47,12 +51,12 @@ import masq_mj as M                                          # noqa: E402
 import rl_envs                                               # noqa: E402
 
 MP = M.MP
-TASKS = ('stuck', 'slope', 'side', 'steps', 'narrow', 'slip', 'omni')
-TASK_P = (0.28, 0.14, 0.12, 0.13, 0.11, 0.11, 0.11)
-TASK_LABEL = {'stuck': 'stuck wheel (30-60 mm hole)', 'slope': 'slope climb 3-25 deg', 'side': 'side slope 5-30 deg',
+TASKS = ('stuck', 'ditch', 'slope', 'side', 'steps', 'narrow', 'slip', 'omni')
+TASK_P = (0.22, 0.18, 0.11, 0.10, 0.11, 0.09, 0.09, 0.10)
+TASK_LABEL = {'stuck': 'stuck wheel (30-60 mm hole)', 'ditch': 'ditch crossing 80-250 mm', 'slope': 'slope climb 3-25 deg', 'side': 'side slope 5-30 deg',
               'steps': 'steps / rocks 20-60 mm', 'narrow': 'narrow passage', 'slip': 'slip / soft / grass drag',
               'omni': 'reverse / sideways'}
-MAX_T = {'stuck': 45.0, 'slope': 35.0, 'side': 30.0, 'steps': 30.0, 'narrow': 35.0, 'slip': 25.0, 'omni': 25.0}
+MAX_T = {'stuck': 45.0, 'ditch': 40.0, 'slope': 35.0, 'side': 30.0, 'steps': 30.0, 'narrow': 35.0, 'slip': 25.0, 'omni': 25.0}
 MOTOR_CLASSES = ('m555', 'm330', 'm107enc')
 MOTOR_P = (0.70, 0.15, 0.15)
 SURF = ('asphalt', 'packed_dirt', 'grass', 'gravel', 'wet_concrete', 'granite')
@@ -61,32 +65,39 @@ DIAG = np.array([3, 2, 1, 0]); ADJ = np.array([[1, 2], [0, 3], [0, 3], [1, 2]])
 NBOX = 14
 GX, GY = np.meshgrid(np.array([-0.3, -0.15, 0.0, 0.15, 0.3, 0.45, 0.6]), np.array([-0.35, -0.2, 0.0, 0.2, 0.35]))
 SCAN = np.stack([GX.ravel(), GY.ravel()], 1)                 # (35, 2) body-yaw frame
-OBS_DIM = 33 + 7 + 5 + 5 + 35 + 1; ACT_DIM = 14
+OBS_DIM = 33 + 8 + 5 + 5 + 35 + 1; ACT_DIM = 14
 COL = dict(floor='0.62 0.63 0.6 1', deck='0.6 0.6 0.58 1', hole='0.33 0.24 0.16 1', soft='0.85 0.75 0.5 1',
            kerb='0.55 0.5 0.45 1', rock='0.5 0.47 0.42 1', wall='0.75 0.45 0.3 1', patch='0.3 0.55 0.28 1')
 
 
-def m555_spec(rng, ymot):
+def m555_spec(rng, ymot, randomize=True):
+    """TT GM37-555PM 1:19 (gm37_555pm_12v_250rpm_enc, manufacturer datasheet: 250 rpm, I0 0.25 A, stall 19.3 kg.cm /
+    8.5 A, model gear efficiency 0.516). DR around these REAL constants: rpm x0.92-1.08, gear efficiency 0.45-0.60
+    (= stall torque about +-15 %), current limit 5.5-8.5 A (robot firmware ~6.5 A). Torque is also capped at 1.5 N m
+    (gearbox momentary limit / URDF effort) by masq_mj. -> (variant dict, rotor inertia, current limit A)"""
     v = dict(ymot['variants']['gm37_555pm_12v_250rpm_enc'])
+    if not randomize:
+        return v, float(v.get('rotor_inertia', 4e-6)), 6.5
     v['no_load_rpm'] = float(v['no_load_rpm']) * rng.uniform(0.92, 1.08)
-    v['stall_torque_kgcm'] = float(v['stall_torque_kgcm']) * rng.uniform(0.85, 1.15)
-    v['stall_current_a'] = float(v['stall_current_a']) * rng.uniform(0.9, 1.1)
-    return v, float(v.get('rotor_inertia', 4e-6))
+    v['efficiency_override'] = rng.uniform(0.45, 0.60)
+    return v, float(v.get('rotor_inertia', 4e-6)), rng.uniform(5.5, 8.5)
 
 
 class MultiTaskEnv:
     def __init__(self, n_envs=1, seed=0, randomize=True, tasks=None, task_p=None, motor_class='mix', levels=None,
-                 auto_reset=True, visual=False, control_dt=0.05, fixed=None):
+                 auto_reset=True, visual=False, control_dt=0.05, fixed=None, nsub=2):
         self.N = N = n_envs; self.rng = np.random.default_rng(seed); self.randomize = randomize
         self.tasks = list(tasks or TASKS); p = np.array(task_p or [TASK_P[TASKS.index(t)] for t in self.tasks], float)
         self.task_p = p / p.sum(); self.motor_class = motor_class; self.auto_reset = auto_reset
         self.levels = dict(levels or {t: 0.0 for t in TASKS}); self.fixed = fixed      # fixed: per-env task list (eval)
-        self.sim = s = M.MasqMJ(N, terrain=M.terrain_boxes, surface='asphalt', visual=visual, seed=seed)
+        # physics 5 ms (2 substeps per 10 ms control tick): same results as 2 ms on the validation cases
+        # (wheel loads, top speed, 25 deg hold, 20 deg climb, twisted stance), ~2x faster
+        self.sim = s = M.MasqMJ(N, terrain=M.terrain_boxes, surface='asphalt', visual=visual, seed=seed, nsub=nsub)
         self.ticks = int(round(control_dt / s.dt)); self.control_dt = self.ticks * s.dt
         self.gb = [s.gid('tb%d' % k) for k in range(NBOX)]
         self.boxes = np.zeros((N, NBOX, 5)); self.boxes[..., 4] = -9.0           # x0 x1 y0 y1 ztop (ztop -9 = unused)
         self.task = np.zeros(N, int); self.goal = np.zeros((N, 3)); self.hole = np.zeros((N, 4)); self.depth = np.zeros(N)
-        self.corner = np.zeros(N, int); self.prev_phi = np.zeros(N); self.ok_steps = np.zeros(N, int)
+        self.ditch_w = np.zeros(N); self.corner = np.zeros(N, int); self.prev_phi = np.zeros(N); self.ok_steps = np.zeros(N, int)
         self.motor_id = np.zeros(N, int); self.delay = np.zeros(N, int); self.abuf = np.zeros((3, N, ACT_DIM))
         self.ep_ret = np.zeros(N); self.ep_len = np.zeros(N, int); self.max_t = np.zeros(N); self.hard = np.zeros(N)
         self.obs_noise = 0.01 if randomize else 0.0; self.ymot = s.ymot; self.start = np.zeros((N, 3))
@@ -130,7 +141,10 @@ class MultiTaskEnv:
                   else TASKS.index(self.tasks[rng.choice(len(self.tasks), p=self.task_p)]))
             self.task[i] = ti; task = TASKS[ti]
             d = 1.0 if self.fixed is not None else self.levels.get(task, 0.0)
-            hard = rng.uniform(0.0, max(d, 0.15)); self.hard[i] = hard
+            hard = rng.uniform(0.0, max(d, 0.15))
+            if self.fixed is not None and task == 'ditch':    # eval: ditch widths evenly spread over 80-250 mm
+                hard = (i + 0.5) / N
+            self.hard[i] = hard
             self.max_t[i] = MAX_T[task]
             self._dr(i)
             mu = s.presets[SURF[rng.integers(len(SURF))]]['mu'] * rng.uniform(0.8, 1.2) if self.randomize else 0.8
@@ -168,11 +182,15 @@ class MultiTaskEnv:
     def _dr(self, i):
         s = self.sim; rng = self.rng; mc = self.motor_class
         cls = (MOTOR_CLASSES[rng.choice(3, p=MOTOR_P)] if mc == 'mix' else mc if isinstance(mc, str) else mc[i % len(mc)])
-        v, rotor = m555_spec(rng, self.ymot) if cls == 'm555' else rl_envs.motor_spec(rng, cls, self.ymot)
+        if cls == 'm555':      # the robot's motor: VNH5019 only (L298N's 2 A would be far below this motor's 8.5 A stall)
+            v, rotor, il555 = m555_spec(rng, self.ymot, self.randomize)
+            drop, rd, il = rl_envs.DRIVERS['vnh5019']; il = min(il, il555); s.eta_scale[i] = 1.0   # eta already drawn
+        else:                  # comparison motors (330 rpm JGB37-520, 107 rpm): rl_envs ranges, VNH 85 % / L298N 15 %
+            v, rotor = rl_envs.motor_spec(rng, cls, self.ymot)
+            drv = 'l298n' if (self.randomize and rng.random() < 0.15) else 'vnh5019'
+            drop, rd, il = rl_envs.DRIVERS[drv]
+            s.eta_scale[i] = rng.uniform(0.8, 1.2) if self.randomize else 1.0
         Nr, R, kt, i0, eta, vn = MP.motor_constants(v)
-        drv = 'l298n' if (self.randomize and rng.random() < 0.15) else 'vnh5019'
-        drop, rd, il = rl_envs.DRIVERS[drv]
-        s.eta_scale[i] = rng.uniform(0.8, 1.2) if self.randomize else 1.0
         s.set_motor_raw(i, kt * Nr, R + rd, eta, i0, drop, il, rotor * Nr ** 2)
         self.motor_id[i] = MOTOR_CLASSES.index(cls)
         s.c_rr[i] = rng.uniform(0.0, 0.03) if self.randomize else 0.0
@@ -206,6 +224,16 @@ class MultiTaskEnv:
         px = rng.uniform(-1, 1) * max(Lh / 2 - s.r - 0.005, 0.0); py = rng.uniform(-1, 1) * max(Wh / 2 - 0.02, 0.0)
         bx, by = SX[c] * s.Lh, SY[c] * (s.Th0 + wd); cy_, sy_ = math.cos(yaw), math.sin(yaw)
         return px - (cy_ * bx - sy_ * by), py - (sy_ * bx + cy_ * by), yaw, wd
+
+    def _setup_ditch(self, i, hard, mu):
+        rng = self.rng
+        if self.fixed is not None:      # evaluation: the user's spec, 80-250 mm wide, 30-80 mm deep
+            w = 0.08 + 0.17 * hard; depth = rng.uniform(0.03, 0.08)
+        else:                           # training curriculum: starts narrower than the wheel (81 mm) and shallow
+            w = 0.04 + 0.21 * hard; depth = rng.uniform(0.015, 0.025 + 0.055 * hard)
+        x0 = rng.uniform(0.4, 0.6)
+        self._floor(i, x1=x0); self._box(i, 1, x0, x0 + w, -4.0, 4.0, -depth, col='hole'); self._box(i, 2, x0 + w, 6.0, -4.0, 4.0, 0.0, col='floor')
+        self.ditch_w[i] = w; self.depth[i] = depth; self.goal[i] = (x0 + w + 0.45, 0.0, 0.0)
 
     def _setup_slope(self, i, hard, mu):
         self._floor(i); deg = 3.0 + 22.0 * hard
@@ -254,7 +282,7 @@ class MultiTaskEnv:
         succ = dist < 0.2
         succ = np.where(tk == 'omni', (dist < 0.12) & (np.abs(herr) < 0.15) & (np.hypot(s.V[:, 0], s.V[:, 1]) < 0.1), succ)
         succ = np.where(tk == 'slip', (dist < 0.25) & (np.abs(herr) < 0.2), succ)
-        succ = np.where(np.isin(tk, ['slope', 'side', 'steps', 'narrow']), s.pos[:, 0] >= self.goal[:, 0] - 0.1, succ)
+        succ = np.where(np.isin(tk, ['slope', 'side', 'steps', 'narrow', 'ditch']), s.pos[:, 0] >= self.goal[:, 0] - 0.1, succ)
         others = np.zeros(N)
         st = tk == 'stuck'
         if st.any():
@@ -301,7 +329,8 @@ class MultiTaskEnv:
         self.ep_ret += rew; self.ep_len += 1
         obs = self._obs()
         info = dict(success=succ.copy(), tipped=tip.copy(), timeout=timeout & ~succ & ~tip, episode_return=self.ep_ret.copy(),
-                    episode_length=self.ep_len.copy(), motor_id=self.motor_id.copy(), task=self.task.copy(), hard=self.hard.copy())
+                    episode_length=self.ep_len.copy(), motor_id=self.motor_id.copy(), task=self.task.copy(), hard=self.hard.copy(),
+                    ditch_w=self.ditch_w.copy())
         if self.auto_reset and done.any():
             info['final_obs'] = obs.copy(); self._reset(done); obs = self._obs()
         return obs, rew.astype(np.float32), done, info
@@ -311,7 +340,7 @@ class MultiTaskEnv:
         prop = np.concatenate([s.roll[:, None], s.pitch[:, None], s.sens[:, 4:7], s.V, s.delta, s.w / 15.0,
                                s.i_motor / np.maximum(s.istall, 1e-3), s.lift / 0.08, s.susp / 0.02, s.width / 0.108,
                                s.vbat / 12.6, (s.t / self.max_t)[:, None], np.clip(s.margin_tip, -1, 1)[:, None]], 1)
-        oh = np.zeros((N, 7)); oh[ar, self.task] = 1.0
+        oh = np.zeros((N, len(TASKS))); oh[ar, self.task] = 1.0
         cy, sy = np.cos(s.yaw), np.sin(s.yaw)
         dx = self.goal[:, 0] - s.pos[:, 0]; dy = self.goal[:, 1] - s.pos[:, 1]
         bx, by = cy * dx + sy * dy, -sy * dx + cy * dy; dist = np.hypot(dx, dy)
@@ -350,7 +379,8 @@ class Baseline:
     goal tasks: P controller to the goal (0.25 m/s, heading held), plus
       slope: rear lifts up / front down in proportion to the grade (level the body) | side: lean (downhill lifts up,
       uphill down), width out | steps: lifts 60 mm (clearance) and 0.12 m/s | narrow: width fully in |
-      slip: line-following P controller (lateral + heading) | omni: P to the goal, heading held, stop at the goal."""
+      slip: line-following P controller (lateral + heading) | omni: P to the goal, heading held, stop at the goal |
+      ditch: like steps (lifts 60 mm, 0.12 m/s straight across)."""
     def __init__(self, env):
         import stuck_escape_ref as SE
         self.SE = SE; self.env = env; self.cores = [None] * env.N; self.tl = np.zeros(env.N)
@@ -360,7 +390,7 @@ class Baseline:
         dx = e.goal[:, 0] - s.pos[:, 0]; dy = e.goal[:, 1] - s.pos[:, 1]; cy, sy = np.cos(s.yaw), np.sin(s.yaw)
         bx, by = cy * dx + sy * dy, -sy * dx + cy * dy; dist = np.maximum(np.hypot(bx, by), 1e-6)
         herr = np.arctan2(np.sin(s.yaw - e.goal[:, 2]), np.cos(s.yaw - e.goal[:, 2]))
-        v = np.minimum(0.25, 0.8 * dist); v = np.where(tk == 'steps', np.minimum(v, 0.12), v)
+        v = np.minimum(0.25, 0.8 * dist); v = np.where(np.isin(tk, ['steps', 'ditch']), np.minimum(v, 0.12), v)
         vx, vy = v * bx / dist, v * by / dist; wz = np.clip(-1.5 * herr, -0.6, 0.6)
         sl = tk == 'slip'
         vx = np.where(sl, 0.25, vx); vy = np.where(sl, np.clip(-1.5 * (s.pos[:, 1] - e.goal[:, 1]), -0.25, 0.25), vy)
@@ -369,7 +399,7 @@ class Baseline:
         L = np.where((tk == 'slope')[:, None], np.clip(0.04 + np.array([-1, -1, 1, 1]) * 0.14 * np.sin(pitch)[:, None] * -1, 0, 0.08), L)
         L = np.where((tk == 'side')[:, None], np.clip(0.04 + np.array([-1, 1, -1, 1]) * 0.24 * np.sin(roll)[:, None], 0, 0.08), L)
         W = np.where((tk == 'side')[:, None], 0.108, W)
-        L = np.where((tk == 'steps')[:, None], 0.06, L); W = np.where((tk == 'narrow')[:, None], -0.12, W)
+        L = np.where(np.isin(tk, ['steps', 'ditch'])[:, None], 0.06, L); W = np.where((tk == 'narrow')[:, None], -0.12, W)
         st, sp = twist_to_modules(s, vx, vy, wz)
         a[:, 0:4] = st; a[:, 4:8] = sp
         stuck = np.flatnonzero(tk == 'stuck')
@@ -403,6 +433,7 @@ def evaluate(policy_fn, n_per_task=12, seed=777, tasks=TASKS, env=None, return_e
     if env is None:
         env = MultiTaskEnv(n, seed=seed, randomize=True, motor_class=motors, auto_reset=False, fixed=fixed)
     obs = env.reset(seed=seed); alive = np.ones(n, bool); succ = np.zeros(n, bool); tip = np.zeros(n, bool); ret = np.zeros(n)
+    dw = env.ditch_w.copy(); tk0 = env.task.copy(); mid0 = env.motor_id.copy()
     for _ in range(int(max(MAX_T.values()) / env.control_dt) + 2):
         a = policy_fn(env, obs); obs, r, d, info = env.step(a)
         ret += np.where(alive, r, 0.0); new = d & alive; succ[new] = info['success'][new]; tip[new] = info['tipped'][new]
@@ -413,8 +444,16 @@ def evaluate(policy_fn, n_per_task=12, seed=777, tasks=TASKS, env=None, return_e
     for t in tasks:
         mm = ta == t; out['succ_' + t] = float(succ[mm].mean()); out['ret_' + t] = float(ret[mm].mean())
     for k, cn in enumerate(MOTOR_CLASSES):
-        mm = env.motor_id == k
+        mm = mid0 == k
         if mm.any(): out['succ_' + cn] = float(succ[mm].mean())
+    dm = tk0 == TASKS.index('ditch')
+    if dm.any():   # widest ditch crossed (any motor / with the 555), and success per width band
+        ok = dm & succ; ok5 = ok & (mid0 == 0)
+        out['ditch_max_w'] = float(dw[ok].max()) if ok.any() else 0.0
+        out['ditch_max_w_m555'] = float(dw[ok5].max()) if ok5.any() else 0.0
+        for lo, hi in ((0.08, 0.14), (0.14, 0.20), (0.20, 0.26)):
+            mm = dm & (dw >= lo) & (dw < hi)
+            out['ditch_%d_%dmm' % (lo * 1000, hi * 1000)] = float(succ[mm].mean()) if mm.any() else float('nan')
     return (out, env) if return_env else out
 
 

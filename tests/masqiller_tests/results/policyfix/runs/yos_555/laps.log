@@ -5,3 +5,25 @@
 [INFO] [1798131229.101240296] [demo_reconf]: x 5.85: Lap 1: granite rocks, 90 mm high ahead
 [INFO] [1798131250.226786244] [demo_reconf]: x 8.35: Lap 1: granite rocks, 90 mm high under the robot
 [INFO] [1798131284.522590084] [demo_reconf]: x 10.31: Lap 1: earth bank, tilts 15 deg ahead
+[INFO] [1798131314.112111623] [demo_reconf]: x 12.32: Lap 1: earth bank, tilts 15 deg under the robot
+[INFO] [1798131666.420584699] [demo_reconf]: PF: leg 0 done
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/results/policyfix/pf_laps.py", line 189, in <module>
+    rclpy.spin(n)
+    ~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+    executor.spin_once()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 889, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException

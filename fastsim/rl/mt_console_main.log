@@ -1,0 +1,104 @@
+23:13:04 code version b0b1de7bf5, obs deployable-v1 (160), active tasks ['stuck', 'ditch', 'slope', 'side', 'steps']
+23:13:04 trainer PID 14912, worker PIDs [14939, 14940, 14941, 14942], RAM 0.31 GB
+23:13:04 scripted baseline success 0.47: stuck 0.62  ditch 0.00  slope 0.62  side 0.62  steps 0.50
+23:13:09 resumed at update 50, 0.8M steps
+23:13:09 start N=120 (4 workers x 30) T=128 od=334 budget 5.6 h
+23:17:46 update 60 | 0.92M steps | 681 steps/s | episode return -2.936 | success 0.2349 | RAM 1.2 GB | elapsed 0.38 h of 5.6 h
+23:17:46     per task success: stuck 0.508  ditch   slope 0.0  side 0.0  steps 0.0  narrow   slip   omni 
+23:17:46     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+23:18:46 ==== EVAL update 60: success 0.12 (scripted baseline 0.47), best score 0.119, 60 s
+23:18:46      RL       : stuck 0.50  ditch 0.00  slope 0.00  side 0.12  steps 0.00
+23:18:46      baseline : stuck 0.62  ditch 0.00  slope 0.62  side 0.62  steps 0.50
+23:18:46      Yosemite ground (RL): slope 0.00  side 0.25  steps 0.00
+23:18:46      widest ditch crossed (555): RL 0 mm, baseline 0 mm
+23:23:00 update 70 | 1.08M steps | 645 steps/s | episode return -2.878 | success 0.25 | RAM 1.3 GB | elapsed 0.46 h of 5.6 h
+23:23:00     per task success: stuck 0.46  ditch   slope 0.0  side 0.0  steps   narrow   slip   omni 
+23:23:00     curriculum level: stuck 0.0  ditch 0.0  slope 0.0  side 0.0  steps 0.0  narrow 0.0  slip 0.0  omni 0.0
+Terminated                 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 nice -n 10 $PY ppo_mt.py --hours 5.6 --workers 4 --envs 30 --threads 2 --resume
+=== training finished Thu Dec 24 11:23:06 PM IST 2026 : final evaluation ===
+Process SpawnProcess-1:
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 320, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/fastsim/mujoco/ppo_mt.py", line 59, in worker
+    remote.send((obs, r, d, out))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 213, in send
+    self._send_bytes(_ForkingPickler.dumps(obj))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 438, in _send_bytes
+    self._send(header)
+    ~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 401, in _send
+    n = write(self._handle, buf)
+BrokenPipeError: [Errno 32] Broken pipe
+Process SpawnProcess-2:
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 320, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/fastsim/mujoco/ppo_mt.py", line 59, in worker
+    remote.send((obs, r, d, out))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 213, in send
+    self._send_bytes(_ForkingPickler.dumps(obj))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 438, in _send_bytes
+    self._send(header)
+    ~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 401, in _send
+    n = write(self._handle, buf)
+BrokenPipeError: [Errno 32] Broken pipe
+Process SpawnProcess-4:
+Traceback (most recent call last):
+Process SpawnProcess-3:
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 320, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 320, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/fastsim/mujoco/ppo_mt.py", line 59, in worker
+    remote.send((obs, r, d, out))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 213, in send
+    self._send_bytes(_ForkingPickler.dumps(obj))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 438, in _send_bytes
+    self._send(header)
+    ~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 401, in _send
+    n = write(self._handle, buf)
+BrokenPipeError: [Errno 32] Broken pipe
+  File "/usr/lib/python3.14/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/asus_kash/swerve_metrics/fastsim/mujoco/ppo_mt.py", line 59, in worker
+    remote.send((obs, r, d, out))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 213, in send
+    self._send_bytes(_ForkingPickler.dumps(obj))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 438, in _send_bytes
+    self._send(header)
+    ~~~~~~~~~~^^^^^^^^
+  File "/usr/lib/python3.14/multiprocessing/connection.py", line 401, in _send
+    n = write(self._handle, buf)
+BrokenPipeError: [Errno 32] Broken pipe
+final eval: 10 jobs (('stuck', 'ditch', 'slope', 'side', 'steps') x ['baseline', 'ppo']), 200 episodes each, seed 4242, code a5a8579076
+/usr/lib/python3.14/multiprocessing/resource_tracker.py:396: UserWarning: resource_tracker: There appear to be 6 leaked semaphore objects to clean up at shutdown: {'/mp-0zo5sexx', '/mp-sq2ob3ka', '/mp-zjryue_b', '/mp-8q0iuxm7', '/mp-f91jg0q8', '/mp-xvoyt_z8'}
+  warnings.warn(
+ide 0.62  steps 0.50
+23:23:13 resumed at update 70, 1.1M steps
+23:23:13 start N=120 (4 workers x 30) T=128 od=334 budget 5.6 h
