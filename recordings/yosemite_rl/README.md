@@ -15,3 +15,4 @@ Sim 10, read over gz-transport (`masqiller_tests/rec/sim_rec.py`). There is no G
 | File | Run tag | What it shows | Result |
 |---|---|---|---|
 | rocks_baseline_rec_test_base.mp4 | rec_test_base | Rocks section, scripted controller only (BASELINE=1, no RL): the reference the policy has to beat. This was also the recorder's acceptance test | PASS: u 6.5 → 12.4, passed u 11.0 after 10.8 sim s, no mission_failed |
+| steps_baseline_rec_test_steps_base.mp4 | rec_test_steps_base | Kerb-steps section, scripted controller only (BASELINE=1): the robot reaches the first 40 mm kerb at u 25.6, then the recoveries (lift memory / step up) repeat until the mission gives up. Second recorder test, the FAIL case | FAIL: max u 25.70 (pass needs 31.8), mission_failed: too_many_recoveries after 38 sim s |

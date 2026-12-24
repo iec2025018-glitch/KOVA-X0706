@@ -102,3 +102,20 @@ RESULT steps_base_r2 pass=0
 04:47:25 start ./rl_yosemite_trial.sh /home/asus_kash/rl_runs/gpu/deploy_0445.npz rocks rocks_gpu_final
 policy /home/asus_kash/rl_runs/gpu/deploy_0445.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
 mission_bt rl_skills True | section rocks
+rl_yosemite_trial rocks_gpu_final: section rocks, npz /home/asus_kash/rl_runs/gpu/deploy_0445.npz, baseline 0, start u 6.5 (x:=31.999 y:=-34.766 z:=4.91 yaw:=4.2324), pass u >= 11.0
+start 04:47:26 load 16.84 mem_avail 4907
+robot up after 256 s: 04:51:38 robot up: 6/6 controllers
+PASS=1  max u 11.169 (pass at 11.0), sim s from start to pass: 10.4
+rl_skill: start 0 ok 0 fail 0 | other extraction events 0 | driver watchdog fallbacks 0
+mission_failed: none
+world: lines 464, tracebacks 0, died 0
+spawn: lines 86, tracebacks 0, died 0
+stack: lines 24, tracebacks 0, died 0
+laps: lines 3, tracebacks 0, died 0
+rlrunner: lines 1, tracebacks 0, died 0
+leftover after cleanup: 0
+RESULT rocks_gpu_final pass=1
+04:52:46 end rc=0 ./rl_yosemite_trial.sh /home/asus_kash/rl_runs/gpu/deploy_0445.npz rocks rocks_gpu_final
+04:52:46 start ./rl_yosemite_trial.sh /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz rocks rocks_cpu_final
+policy /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
+mission_bt rl_skills True | section rocks

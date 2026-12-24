@@ -202,7 +202,10 @@ def compose(f, t, card=False):
     if st:
         if card:
             cv2.rectangle(img, (0, H // 2 - 40), (Wd, H // 2 + 40), (0, 0, 0), -1)
-            text(img, st, (20, H // 2 + 12), 1.0, status_col(st), 2)
+            sc = 1.0                    # shrink until the verdict line fits the frame width
+            while sc > 0.45 and cv2.getTextSize(st, cv2.FONT_HERSHEY_SIMPLEX, sc, 2)[0][0] > Wd - 40:
+                sc -= 0.05
+            text(img, st, (20, H // 2 + 12), sc, status_col(st), 2)
         else:
             text(img, st, (8, 56), 0.6, status_col(st))
     return img

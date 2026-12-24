@@ -19,8 +19,8 @@ window** from the screen. That rules it out for this work:
      or the whole lane for rs_run). The distance is chosen so the section fits the 1.3 rad FOV. It picks the side whose
      shoulder is nearest lane height, so a bank does not fill the view. It renders at 384x216 and is used as an inset.
    - `rec_cam_follow`: a free model (gravity off, tiny inertia, **no collision, no visual**) that the recorder moves
-     behind and above the robot (offset -1.5, -0.55, +0.75 m in the robot's yaw frame, the same view as the demo's GUI
-     follow camera). It renders at 960x540 and is the main picture.
+     behind and above the robot (offset -2.0, -0.7, +1.0 m in the robot's yaw frame: the demo GUI's follow view
+     -1.5/-0.55/+0.75, moved back after the first test filled the frame with the robot). It renders at 960x540 and is the main picture.
    Both are rendered by the world's own `Sensors` system (ogre2, headless EGL on the RTX 3050) at `update_rate` 10 Hz
    of **sim** time.
 2. **`sim_rec.py`** (system `/usr/bin/python3`, cv2 4.10 FFMPEG, no ROS) subscribes to both images over gz-transport,
@@ -86,5 +86,33 @@ window** from the screen. That rules it out for this work:
 `cp -p masqiller_tests/results/rs_run.sh.pre_rec masqiller_tests/risk_suite/rs_run.sh` (do it atomically: tmp + mv),
 or just never set REC=1. `masqiller_tests/rec/` can be deleted. Nothing else depends on it.
 
-## Status
-(filled in below after the test run)
+## Status — LIVE (opt-in), tested 25 Dec 04:41 and 04:49
+**Test 1:** `REC=1 BASELINE=1 DOM=58 T_MAX=420 ./rl_yosemite_trial.sh none rocks rec_test_base`. Result: PASS (u 6.5 → 12.4,
+passed u 11.0 after 10.8 sim s), the same verdict and timing as `rocks_base_final` (10.3 s).
+Video: 167 frames, 960x540 H.264, 4.1 MB, 16.7 s (14.6 sim s + 2 s end card), 0 filled, 0 dropped. Read back with cv2: all
+frames decode. Checked by eye at frames 0 / 80 / 166: the robot is centred in the follow view, the 4 granite rocks pass
+under it, and the section inset shows the rocks and the robot crossing them.
+**Test 2 (FAIL case, kerb steps):** `REC=1 BASELINE=1 DOM=58 T_MAX=240 ./rl_yosemite_trial.sh none steps rec_test_steps_base`.
+Result: FAIL, max u 25.70, `too_many_recoveries`, the same as the earlier no-REC `steps_base_r2` (25.7, same failure).
+Video: 406 frames, 7.5 MB. The inset shows all three kerbs. The end card shows the red FAIL verdict. set_pose: 1358 ok,
+1 failed.
+After test 2 the end-card text was shrunk to fit the frame width (the long FAIL line was clipped).
+
+**RTF cost** (`rec/run_rtf.py`, the same method for every run; one run per row, on a shared, loaded machine):
+
+| run | REC | load at start | RTF (lap lines) | RTF (whole run) |
+|---|---|---|---|---|
+| rocks_base_final | no | 7.0 | 0.422 | 0.421 |
+| rocks_gpubest_0420 | no (RL runner on) | 13.6 | 0.371 | 0.359 |
+| **rec_test_base** | **yes** | 18.8 | 0.462 | 0.441 |
+| steps_base_final | no | 12.0 | — (stuck) | 0.273 |
+| steps_base_r2 | no | 18.5 | — | 0.457 |
+| **rec_test_steps_base** | **yes** | 14.4 | — | 0.415 |
+
+The REC runs fall inside the spread of the no-REC runs (0.27-0.46). Any cost from the two extra 10 Hz renders is smaller
+than the run-to-run noise caused by machine load (RL training on the GPU at 100 %, 1-2 other sims). The gz `/stats`
+mean during the REC runs (0.448 and 0.42) agrees with the frame-stamp RTF (0.453 and 0.415). A clean number needs a
+paired exclusive A/B (`MAX_SIMS=1`, back to back). It was not run, because it would block the RL trial queue. If
+REC ever looks costly, `REC_SIZE=640x360` makes the main render cheaper.
+
+**rs_run.sh REC=1:** camera injection validated offline (`gz sdf -k` Valid for the reconf world copy). Live test: see below.

@@ -1,3 +1,14 @@
 rl_yosemite_trial rec_test_steps_base: section steps, npz none, baseline 1, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
 start 04:43:15 load 14.35 mem_avail 4827
 robot up after 355 s: 04:49:06 robot up: 6/6 controllers
+PASS=0  max u 25.701 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 0 ok 0 fail 0 | other extraction events 10 | driver watchdog fallbacks 0
+mission_failed: mission_failed: too_many_recoveries
+world: lines 485, tracebacks 0, died 0
+spawn: lines 85, tracebacks 0, died 0
+stack: lines 131, tracebacks 0, died 0
+laps: lines 4, tracebacks 0, died 0
+video: 04:50:45 sim_rec: done {"out": "/home/asus_kash/swerve_metrics/masqiller_tests/rlbridge/runs/rec_test_steps_base/video.mp4", "tag": "rec_test_steps_base", "frames": 406, "filled": 0, "dropped": 0, "size_mb": 7.47, "size": [960, 540], "fps": 10.0, "sim_s": 38.5, "wall_s": 92.8, "rtf_frames": 0.415, "rtf_stats_mean": 0.42, "status": "FAIL  max u 25.701 (pass at 31.8)  t_pass never  mission_failed: t
+rtf (lap lines): rtf 0.094  (sim 4.0 s / wall 42.6 s, u 24.60 -> 25.30, 4 lap lines)
+leftover after cleanup: 0
+RESULT rec_test_steps_base pass=0
