@@ -31,7 +31,11 @@ SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
 XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"
 case $WORLD in
   reconf) SDF=${SDF:-$D/reconf_demo.sdf}; POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0"; ENDS=0,24.5;;
-  yosemite_reconf) SDF=${SDF:-$D/yosemite_reconf.sdf}; POSE="x:=35.0 y:=-29.0 z:=$(python3 $D/make_yosemite_reconf.py | awk '{print $3}') yaw:=4.2324"; ENDS=0,24.6;;
+  yosemite_reconf)   # make_yosemite_reconf.py rewrites yosemite_reconf.sdf next to itself: run a copy in the run dir
+    mkdir -p $L/yw; cp -p $D/make_yosemite_reconf.py $L/yw/; ln -sf $D/yosemite_demo.sdf $L/yw/yosemite_demo.sdf
+    YZ=$(python3 $L/yw/make_yosemite_reconf.py | awk '{print $3}'); SDF=${SDF:-$L/yw/yosemite_reconf.sdf}
+    cmp -s $L/yw/yosemite_reconf.sdf $D/yosemite_reconf.sdf || echo "NOTE: generated yosemite_reconf.sdf differs from planning/demo copy" >> $L/run.txt
+    POSE="x:=35.0 y:=-29.0 z:=$YZ yaw:=4.2324"; ENDS=0,24.6;;
   *) echo "world?"; exit 2;;
 esac
 WN=$(grep -o '<world name="[^"]*' $SDF | head -1 | cut -d'"' -f2)
@@ -75,6 +79,8 @@ say "monitor: $(tail -1 $L/mon.log) after $((SECONDS-T0)) s"
 cp -p $L/drv/logs/reconf_trace.csv $L/ 2>/dev/null
 ps -o pid=,stat=,comm= $(ours) 2>/dev/null > $L/procs_at_end.txt
 cleanup
+sleep 3; LO=$(ours); say "leftover processes after cleanup: $(echo $LO | wc -w) ${LO:+($(ps -o pid=,stat=,comm= $LO | tr '\n' ' '))}"
+grep -lE 'Segmentation fault|exit code -11|exit code -6|core dumped' $L/*.log 2>/dev/null | xargs -r -n1 basename > $L/segv_logs.txt
 rm -rf $L/drv/logs/*.png $L/drv/__pycache__ 2>/dev/null
 python3 $RS/rs_analyze.py $L > $L/analysis.txt 2>&1; tail -25 $L/analysis.txt | tee -a $L/run.txt
 say "done"

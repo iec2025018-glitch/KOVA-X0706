@@ -23,8 +23,9 @@ height scan (7 x 5 points from -0.3..0.6 m ahead, +-0.35 m sideways, body-yaw fr
 
 Curriculum: per task a level d in [0, 1] (set by the trainer from recent success: > 0.7 -> +0.1, < 0.25 -> -0.05);
 the hardness parameter is drawn U(0, max(d, 0.15)) of its easy..hard range. Eval uses d = 1 (the full range).
-Domain randomisation: motor 70 % 555 class around gm37_555pm_12v_250rpm_enc (rpm x0.92-1.08, stall torque
-x0.85-1.15, stall current x0.9-1.1), 15 % m330, 15 % m107enc (rl_envs.motor_spec); driver VNH5019 85 % / L298N 15 %;
+Domain randomisation: motor 70 % the real GM37-555PM 1:19 (gm37_555pm_12v_250rpm_enc datasheet constants; rpm x0.92-1.08,
+gear efficiency 0.45-0.60 ~ stall torque +-15 %, current limit 5.5-8.5 A, torque cap 1.5 N m, VNH5019), 15 % m330,
+15 % m107enc (rl_envs.motor_spec; driver VNH5019 85 % / L298N 15 %, gear eff x0.8-1.2);
 gearbox eta x0.8-1.2; robot mass x0.9-1.1 plus payload 0-2 kg; grip preset x0.8-1.2; SoC 0.55-1; action latency
 0-2 steps (0-100 ms); observation noise 0.01 (+ 2 cm on the height scan).
 
@@ -68,12 +69,17 @@ COL = dict(floor='0.62 0.63 0.6 1', deck='0.6 0.6 0.58 1', hole='0.33 0.24 0.16 
            kerb='0.55 0.5 0.45 1', rock='0.5 0.47 0.42 1', wall='0.75 0.45 0.3 1', patch='0.3 0.55 0.28 1')
 
 
-def m555_spec(rng, ymot):
+def m555_spec(rng, ymot, randomize=True):
+    """TT GM37-555PM 1:19 (gm37_555pm_12v_250rpm_enc, manufacturer datasheet: 250 rpm, I0 0.25 A, stall 19.3 kg.cm /
+    8.5 A, model gear efficiency 0.516). DR around these REAL constants: rpm x0.92-1.08, gear efficiency 0.45-0.60
+    (= stall torque about +-15 %), current limit 5.5-8.5 A (robot firmware ~6.5 A). Torque is also capped at 1.5 N m
+    (gearbox momentary limit / URDF effort) by masq_mj. -> (variant dict, rotor inertia, current limit A)"""
     v = dict(ymot['variants']['gm37_555pm_12v_250rpm_enc'])
+    if not randomize:
+        return v, float(v.get('rotor_inertia', 4e-6)), 6.5
     v['no_load_rpm'] = float(v['no_load_rpm']) * rng.uniform(0.92, 1.08)
-    v['stall_torque_kgcm'] = float(v['stall_torque_kgcm']) * rng.uniform(0.85, 1.15)
-    v['stall_current_a'] = float(v['stall_current_a']) * rng.uniform(0.9, 1.1)
-    return v, float(v.get('rotor_inertia', 4e-6))
+    v['efficiency_override'] = rng.uniform(0.45, 0.60)
+    return v, float(v.get('rotor_inertia', 4e-6)), rng.uniform(5.5, 8.5)
 
 
 class MultiTaskEnv:
@@ -134,7 +140,10 @@ class MultiTaskEnv:
                   else TASKS.index(self.tasks[rng.choice(len(self.tasks), p=self.task_p)]))
             self.task[i] = ti; task = TASKS[ti]
             d = 1.0 if self.fixed is not None else self.levels.get(task, 0.0)
-            hard = rng.uniform(0.0, max(d, 0.15)); self.hard[i] = hard
+            hard = rng.uniform(0.0, max(d, 0.15))
+            if self.fixed is not None and task == 'ditch':    # eval: ditch widths evenly spread over 80-250 mm
+                hard = (i + 0.5) / N
+            self.hard[i] = hard
             self.max_t[i] = MAX_T[task]
             self._dr(i)
             mu = s.presets[SURF[rng.integers(len(SURF))]]['mu'] * rng.uniform(0.8, 1.2) if self.randomize else 0.8
@@ -172,11 +181,15 @@ class MultiTaskEnv:
     def _dr(self, i):
         s = self.sim; rng = self.rng; mc = self.motor_class
         cls = (MOTOR_CLASSES[rng.choice(3, p=MOTOR_P)] if mc == 'mix' else mc if isinstance(mc, str) else mc[i % len(mc)])
-        v, rotor = m555_spec(rng, self.ymot) if cls == 'm555' else rl_envs.motor_spec(rng, cls, self.ymot)
+        if cls == 'm555':      # the robot's motor: VNH5019 only (L298N's 2 A would be far below this motor's 8.5 A stall)
+            v, rotor, il555 = m555_spec(rng, self.ymot, self.randomize)
+            drop, rd, il = rl_envs.DRIVERS['vnh5019']; il = min(il, il555); s.eta_scale[i] = 1.0   # eta already drawn
+        else:                  # comparison motors (330 rpm JGB37-520, 107 rpm): rl_envs ranges, VNH 85 % / L298N 15 %
+            v, rotor = rl_envs.motor_spec(rng, cls, self.ymot)
+            drv = 'l298n' if (self.randomize and rng.random() < 0.15) else 'vnh5019'
+            drop, rd, il = rl_envs.DRIVERS[drv]
+            s.eta_scale[i] = rng.uniform(0.8, 1.2) if self.randomize else 1.0
         Nr, R, kt, i0, eta, vn = MP.motor_constants(v)
-        drv = 'l298n' if (self.randomize and rng.random() < 0.15) else 'vnh5019'
-        drop, rd, il = rl_envs.DRIVERS[drv]
-        s.eta_scale[i] = rng.uniform(0.8, 1.2) if self.randomize else 1.0
         s.set_motor_raw(i, kt * Nr, R + rd, eta, i0, drop, il, rotor * Nr ** 2)
         self.motor_id[i] = MOTOR_CLASSES.index(cls)
         s.c_rr[i] = rng.uniform(0.0, 0.03) if self.randomize else 0.0

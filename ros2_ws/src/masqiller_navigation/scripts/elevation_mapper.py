@@ -533,6 +533,11 @@ class ElevationMapper(Node):
                                      qos_profile_sensor_data)
         self.pub_veg = self.create_publisher(String, '/elevation_map/vegetation', 2)
         self.create_subscription(String, P('veg_wheel_topic', '/terrain/wheel_states'), self.on_wheel_states, 10)
+        # per-wheel torque straight from the motor model when it runs (sim): tau_load / tau_avail / limited and the
+        # model's mass, so 'impassable for this motor' follows motor_model.yaml's variant with no motor constants here
+        self.veg_motor = None
+        self.create_subscription(String, P('veg_motor_state_topic', '/motor_model/state'),
+                                 lambda m: setattr(self, 'veg_motor', (self.get_clock().now().nanoseconds * 1e-9, m.data)), 10)
         self.get_logger().info('vegetation layer on: layers on the support surface, extra fields ' + ' '.join(VL.VEG_FIELDS))
 
     def veg_motor_model(self, path):
@@ -618,6 +623,24 @@ class ElevationMapper(Node):
         self.stats['veg'] = {k: info[k] for k in ('porous', 'kept_solid', 'cells_ok', 'cells_block')}
         self.pub_veg.publish(String(data=json.dumps(info)))
 
+    def veg_use_motor_state(self, ws, t):
+        """replace the per-wheel torque / load / saturation of wheel_states with /motor_model/state (fresh < 0.5 s)."""
+        if self.veg_motor is None or t - self.veg_motor[0] > 0.5 or not ws.get('wheels'):
+            ws['torque_from'] = 'wheel_states'
+            return
+        try:
+            ms = json.loads(self.veg_motor[1])
+            tl, ta, lim = ms['tau_load'], ms['tau_avail'], ms['limited']
+            for i, w in enumerate(ws['wheels'][:4]):
+                w['torque'] = float(tl[i])
+                w['load'] = abs(float(tl[i])) / float(ta[i]) if float(ta[i]) > 1e-3 else 1.0
+                w['torque_saturated'] = bool(lim[i])
+            if ms.get('mass_kg'):
+                self.veg.P['veg_mass_kg'] = float(ms['mass_kg'])
+            ws['torque_from'] = 'motor_model'
+        except (KeyError, IndexError, TypeError, ValueError):
+            ws['torque_from'] = 'wheel_states'
+
     def on_wheel_states(self, m):
         now = self.get_clock().now().nanoseconds * 1e-9     # sim time with use_sim_time
         if now < self.veg_last_wheel - 1.0:
@@ -633,6 +656,7 @@ class ElevationMapper(Node):
         q = tb.rotation
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
         t = self.get_clock().now().nanoseconds * 1e-9
+        self.veg_use_motor_state(ws, t)
         self.veg.sync(self.ox, self.oy)
         ev = self.veg.on_wheels(t, (tb.translation.x, tb.translation.y, yaw), ws)
         if ev:

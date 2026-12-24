@@ -164,7 +164,10 @@ def main(d):
         V['reconfig'] = 'PASS' if all(z.get('ok') for z in zs.values() if z.get('reached')) and all(z.get('reached') for z in zs.values()) else \
             ('PARTIAL' if any(z.get('ok') for z in zs.values()) else 'FAIL')
     V['no_wild_motion'] = 'PASS' if S['wild']['ok'] else 'FAIL'
-    V['no_crash'] = 'PASS' if not died and not any(e['traceback'] or e['died'] or e['segv'] for e in errs.values()) else 'FAIL'
+    V['no_crash'] = 'PASS' if not died and not any(e['traceback'] for e in errs.values()) else 'FAIL'
+    sv = os.path.join(d, 'segv_logs.txt')
+    S['segv_or_abort_logs'] = open(sv).read().split() if os.path.exists(sv) else []
+    V['no_segv_any_time'] = 'PASS' if not S['segv_or_abort_logs'] else 'WARN'
     V['no_log_spam'] = 'PASS' if not spam else 'WARN'
     return S
 

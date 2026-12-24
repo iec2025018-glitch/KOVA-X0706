@@ -147,4 +147,19 @@ for deg, lo, hi in ((13.0, 0.47, 0.53), (20.0, 0.33, 0.40)):
     assert 'climb_limited' not in o['flags'] and lo < o['speed_limit'] < hi, (deg, o)
 print('555-shaped curve: 13 deg -> %.2f m/s, 20 deg -> %.2f m/s'
       % tuple(run_t(ramp(d), P=dict(climb_curve=c555, v_nominal=0.75))[0]['speed_limit'] for d in (13.0, 20.0)))
+# static climb caps (24 Dec): min(motor at speed, gearbox / wheel torque, grip atan(mu) - reserve, fore-aft tip - reserve)
+strong = [[v, th] for v, th in zip(np.arange(0, 0.78, 0.02).round(2), np.interp(np.arange(0, 0.78, 0.02), [0, 0.1, 0.5, 0.76], [89.0, 58.0, 27.0, 12.0]))]
+pol = rc.Policy(dict(climb_curve=strong, v_nominal=0.75))
+cap, which = pol.climb_static(0.8, 0.0)
+assert which == 'tip' and 29.0 < cap < 31.5, (cap, which)                         # fallback table 35.2 - 5
+assert pol.climb_static(0.5, 0.0)[1] == 'grip' and abs(pol.climb_static(0.5, 0.0)[0] - 24.6) < 0.1
+assert rc.Policy(dict(climb_torque_deg=20.0)).climb_static(0.8, 0.0) == (20.0, 'torque')
+assert pol.climb_speed(32.0, 0.8) is None and pol.climb_which == 'tip'           # motor alone: 0.3 m/s
+assert abs(pol.climb_speed(25.0, 0.8) - 0.53) < 0.02                              # under the caps: motor line
+o, _ = run_t(ramp(25.0), P=dict(climb_curve=strong, v_nominal=0.75), st=dict(mu=0.45))
+assert 'climb_limited' in o['flags'] and any(r.get('limit') == 'grip' for r in o['active']), o
+o, _ = run_t(ramp(13.0), P=dict(climb_curve=strong, v_nominal=0.75))
+assert 'climb_limited' not in o['flags'] and o['speed_limit'] > 0.7, o
+print('static climb caps: tip %.1f deg (mu 0.8), grip %.1f deg (mu 0.5); 25 deg ramp at mu 0.45 -> climb_limited (grip)'
+      % (cap, pol.climb_static(0.5, 0.0)[0]))
 print('ALL OK')

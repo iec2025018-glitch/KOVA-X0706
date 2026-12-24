@@ -49,11 +49,8 @@ def dds_profile_actions(tag):
 
 
 def default_lidar():
-    """Same rule as the xacro: MASQILLER_LIDAR l2|2d, or auto (default) = 2d unless MASQILLER_SENSOR_MOUNT=v1."""
-    v = os.environ.get('MASQILLER_LIDAR', 'auto')
-    if v in ('l2', '2d'):
-        return v
-    return 'l2' if os.environ.get('MASQILLER_SENSOR_MOUNT', 'v2') == 'v1' else '2d'
+    """Same rule as the xacro: MASQILLER_LIDAR 2d, else l2 (auto = l2 since 24 Dec: the inverted Unitree L2)."""
+    return '2d' if os.environ.get('MASQILLER_LIDAR', 'auto') == '2d' else 'l2'
 
 def setup(context):
     arg = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731

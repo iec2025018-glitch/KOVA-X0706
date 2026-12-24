@@ -7,7 +7,8 @@ sys.path.insert(0, os.path.expanduser('~/ros2_ws/src/masqiller_navigation/script
 sys.path.insert(0, os.path.expanduser('~/ros2_ws/src/masqiller_reconfig/scripts'))
 import elevation_mapper as em, reconfig_core as rc
 D = os.path.dirname(os.path.realpath(__file__))
-V = {'inv10': ('inv10', 0, 0), 'inv25': ('inv25', 0, 0), 'tilt40r': ('tilt40r', 0, 0), 'invp30r': ('invp30r', 0, 0),
+V = {'fin': ('inv10', 0, 0), 'finwide': ('inv10', 0.108, 0.08), 'finnarrow': ('inv10', -0.12, 0),   # URDF default (= inv10 pose)
+     'inv10': ('inv10', 0, 0), 'inv25': ('inv25', 0, 0), 'tilt40r': ('tilt40r', 0, 0), 'invp30r': ('invp30r', 0, 0),
      'inv0': ('invdeck', 0, 0), 'invwide': ('invdeck', 0.108, 0.08), 'invnarrow': ('invdeck', -0.12, 0), 'raised': ('raised', 0, 0),
      'tilt40': ('tilt40', 0, 0), 'tilt30': ('tilt30', 0, 0), 'invp30': ('invp30', 0, 0), 'up': (None, 0, 0)}
 OBJ = {'rear_box': (-0.8, 0.0, 0.25, 1.0, 0.0, 0.12), 'left_box': (0.0, 0.9, 1.0, 0.25, 0.0, 0.12),

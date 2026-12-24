@@ -109,13 +109,15 @@ def run(tag, mod, params, quiet=False):
     # dead reckoning (hold last accepted twist through gaps) vs GT
     x0, y0, a0 = gt_at(rows[0]['t'])
 
-    def integrate(use):
+    def integrate(use, gap_gt=False):
         x, y, a = x0, y0, a0
         v = np.zeros(3)
         for i in range(1, len(rows)):
             dt = rows[i]['t'] - rows[i - 1]['t']
             if use(rows[i]):
                 v = np.array(rows[i]['v'])
+            elif gap_gt:
+                v = np.array(rows[i]['gt'])          # gaps: perfect wheel+IMU stand-in -> error = VO's own share
             c, s = math.cos(a + 0.5 * v[2] * dt), math.sin(a + 0.5 * v[2] * dt)
             x += (c * v[0] - s * v[1]) * dt
             y += (s * v[0] + c * v[1]) * dt
@@ -128,6 +130,8 @@ def run(tag, mod, params, quiet=False):
     for name, use in (('all_ok', lambda r: r['ok']), ('trusted', lambda r: r['ok'] and r['trusted'])):
         x, y, _ = integrate(use)
         err = math.hypot(x - xe, y - ye)
+        xg, yg, _ = integrate(use, True)
+        err_g = math.hypot(xg - xe, yg - ye)
         sel = [r for r in rows if use(r)]
         if sel:
             e = np.array([np.hypot(r['v'][0] - r['gt'][0], r['v'][1] - r['gt'][1]) for r in sel])
@@ -137,6 +141,7 @@ def run(tag, mod, params, quiet=False):
             jumps = np.hypot(*np.diff(vs, axis=0).T) / np.maximum(np.diff(ts), 1e-3) if len(sel) > 1 else np.zeros(1)
             sig = np.array([math.hypot(r['sig'][0], r['sig'][1]) for r in sel])
             res[name] = dict(coverage=round(len(sel) / len(rows), 3), end_err_m=round(err, 3),
+                             vo_share_end_err_m=round(err_g, 3), vo_share_drift_per_m=round(err_g / max(dist, 1e-6), 4),
                              drift_per_m=round(err / max(dist, 1e-6), 4), speed_err_mean=round(float(e.mean()), 4),
                              speed_err_p95=round(float(np.percentile(e, 95)), 4), wz_err_mean=round(float(ez.mean()), 4),
                              jumps_gt1p5=round(float(np.mean(jumps > 1.5)), 3),

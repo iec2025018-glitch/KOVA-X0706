@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PPO (torch, CPU) for the multi-task MuJoCo masqiller (tasks_env.MultiTaskEnv), worker processes, 24 Dec 2026.
 
-    python ppo_mt.py --hours 9 --workers 9 --envs 24 [--resume]
+    python ppo_mt.py --hours 9 --workers 4 --envs 30 [--resume]
 
 Same PPO core as fastsim/rl/ppo_masq.py (policy input [obs_t, obs_t-1, a_t-1], running mean/std normalisation, tanh
 MLP actor / critic, GAE, clipped surrogate, KL early stop, return-std reward scaling, timeout bootstrapping), with
@@ -143,14 +143,37 @@ def below_normal():
             pass
 
 
+def guard(path, min_free_gb=40.0, max_ram_gb=6.0):
+    """laptop safety (shared Windows laptop): stop if the disk holding the checkpoints has < 40 GB free, or our
+    processes (this + workers) use > 6 GB RAM. -> reason string or ''"""
+    import shutil
+    free = shutil.disk_usage(os.path.abspath(path)).free / 1e9
+    if free < min_free_gb: return 'disk free %.1f GB < %.0f GB' % (free, min_free_gb)
+    try:
+        import psutil
+        me = psutil.Process(); rss = me.memory_info().rss + sum(c.memory_info().rss for c in me.children(recursive=True))
+        if rss / 1e9 > max_ram_gb: return 'RAM %.2f GB > %.1f GB' % (rss / 1e9, max_ram_gb)
+    except Exception:
+        pass
+    return ''
+
+
+def ram_gb():
+    try:
+        import psutil
+        me = psutil.Process(); return (me.memory_info().rss + sum(c.memory_info().rss for c in me.children(recursive=True))) / 1e9
+    except Exception:
+        return float('nan')
+
+
 def main():
     below_normal()
     ap = argparse.ArgumentParser()
-    ap.add_argument('--hours', type=float, default=9.0); ap.add_argument('--workers', type=int, default=5)
-    ap.add_argument('--envs', type=int, default=24); ap.add_argument('--steps', type=int, default=128)
+    ap.add_argument('--hours', type=float, default=9.0); ap.add_argument('--workers', type=int, default=4)
+    ap.add_argument('--envs', type=int, default=30); ap.add_argument('--steps', type=int, default=128)
     ap.add_argument('--threads', type=int, default=1); ap.add_argument('--seed', type=int, default=0)
-    ap.add_argument('--lr', type=float, default=3e-4); ap.add_argument('--eval-every', type=int, default=40)
-    ap.add_argument('--eval-n', type=int, default=12); ap.add_argument('--resume', action='store_true')
+    ap.add_argument('--lr', type=float, default=3e-4); ap.add_argument('--eval-every', type=int, default=60)
+    ap.add_argument('--eval-n', type=int, default=8); ap.add_argument('--resume', action='store_true')
     ap.add_argument('--out', default=os.path.join(FS, 'rl')); ap.add_argument('--ckdir', default=os.path.join(ROOT, 'rl_runs', 'mt'))
     args = ap.parse_args()
     import torch
@@ -169,6 +192,7 @@ def main():
         t0 = time.time(); base = dict(baseline=vec.evaluate('baseline', TASKS, args.eval_n), zero=vec.evaluate('zero', TASKS, args.eval_n))
         base['eval_s'] = round(time.time() - t0, 1); json.dump(base, open(f_base, 'w'), indent=1)
         log('baselines', json.dumps(base))
+    log('scripted baseline success %.2f: %s' % (base['baseline']['success'], '  '.join('%s %.2f' % (t, base['baseline'].get('succ_' + t, float('nan'))) for t in TASKS)))
 
     N = args.workers * args.envs; Tn = args.steps; gamma, lam = 0.995, 0.95; na = T.ACT_DIM
     obs = vec.reset(); od1 = obs.shape[1]; od = 2 * od1 + na
@@ -293,14 +317,19 @@ def main():
                         if sr > 0.7: levels[t] = min(1.0, levels[t] + 0.1); h.clear()
                         elif sr < 0.25: levels[t] = max(0.0, levels[t] - 0.05); h.clear()
                 vec.levels(levels); save(os.path.join(ck, 'latest.pt'))          # resume point every 10 updates
+                why = guard(ck)
+                if why:
+                    log('!! SAFETY STOP: %s -- checkpoint saved, training stopped (resume with --resume)' % why); break
                 el = time.time() - tstart; ne = len(win['ret'])
                 row = [upd, steps, round(el / 3600, 4), round(steps / max(el, 1)), round(float(np.mean(win['ret'])), 3) if ne else '',
                        round(float(np.mean(win['succ'])), 4) if ne else '', round(float(np.mean(win['tip'])), 4) if ne else '', ne,
                        round(float(np.mean(kls)), 5) if kls else '', round(float(torch.exp(ac.log_std.detach()).mean()), 4), round(lr, 7)] + \
                       [round(float(np.mean(hist[t])), 3) if len(hist[t]) else '' for t in TASKS] + [round(levels[t], 2) for t in TASKS]
                 wtr.writerow(row); ftr.flush(); win = dict(ret=[], succ=[], tip=[])
-                log('upd %d %.2fM steps %d sps ret %s succ %s levels %s' % (upd, steps / 1e6, row[3], row[4], row[5],
-                    ' '.join('%s=%.1f' % (t[:4], levels[t]) for t in TASKS)))
+                log('update %d | %.2fM steps | %d steps/s | episode return %s | success %s | RAM %.1f GB | elapsed %.2f h of %.1f h'
+                    % (upd, steps / 1e6, row[3], row[4], row[5], ram_gb(), el / 3600, args.hours))
+                log('    per task success: ' + '  '.join('%s %s' % (t, row[11 + k]) for k, t in enumerate(TASKS)))
+                log('    curriculum level: ' + '  '.join('%s %.1f' % (t, levels[t]) for t in TASKS))
             if upd % args.eval_every == 0:
                 t0 = time.time(); ev = vec.evaluate(weights(), TASKS, args.eval_n); el = time.time() - tstart
                 if wev is None:
@@ -321,8 +350,12 @@ def main():
                             baseline=base, checkpoints=ck, pid=os.getpid(), eval_s=round(time.time() - t0, 1))
                 json.dump(summ, open(os.path.join(args.out, 'mt_summary.json.tmp'), 'w'), indent=1)
                 os.replace(os.path.join(args.out, 'mt_summary.json.tmp'), os.path.join(args.out, 'mt_summary.json'))
-                log('EVAL upd %d success %.3f (%s) [baseline %.3f] best %.3f (%.0f s)' % (upd, ev['success'], ' '.join(
-                    '%s %.2f' % (t[:4], ev['succ_' + t]) for t in TASKS), base['baseline']['success'], best, time.time() - t0))
+                log('==== EVAL update %d: success %.2f (scripted baseline %.2f), best score %.3f, %.0f s' % (
+                    upd, ev['success'], base['baseline']['success'], best, time.time() - t0))
+                log('     RL       : ' + '  '.join('%s %.2f' % (t, ev['succ_' + t]) for t in TASKS))
+                log('     baseline : ' + '  '.join('%s %.2f' % (t, base['baseline'].get('succ_' + t, float('nan'))) for t in TASKS))
+                log('     widest ditch crossed (555): RL %.0f mm, baseline %.0f mm' % (1000 * ev.get('ditch_max_w_m555', 0),
+                    1000 * base['baseline'].get('ditch_max_w_m555', 0)))
         save(os.path.join(ck, 'latest.pt')); log('done: budget reached')
     finally:
         vec.close()

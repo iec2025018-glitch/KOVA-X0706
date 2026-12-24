@@ -10,7 +10,9 @@
        MASQILLER_ELECTRONICS.
        sensor_mount: v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI; D435i at the
                      deck front edge, 30 deg down) | v1 (the CAD mount: identical to the pre-study URDF with all "auto" args)
-       lidar: auto (2d with v2, l2 with v1) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link) | l2 (Unitree L2 3D, /lidar/points)
+       lidar: auto (= l2 since 24 Dec) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link) | l2 (Unitree L2 3D, /lidar/points)
+       lidar_mount: auto (inverted with v2, upright with v1) | inverted (L2 upside down, 100 mm above the CAD body centre,
+                    hanger plate on a front post: sees the ground / low obstacles / wheels all round) | upright (CAD)
        imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,
                    /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)
        camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw
@@ -21,6 +23,7 @@
                     gearmotor vs the JGB37-520 the CAD carrier assumes | 520: the CAD masses only (pre-24-Dec URDF) -->
   <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>
   <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>
+  <xacro:arg name="lidar_mount" default="$(optenv MASQILLER_LIDAR_MOUNT auto)"/>
   <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>
   <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>
   <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>
@@ -48,7 +51,8 @@
   <xacro:arg name="lidar2d_plane_z" default="0.420"/>
   <xacro:arg name="lidar2d_plane_above_mount" default="0.035"/>
   <xacro:property name="mount_v2" value="${'$(arg sensor_mount)' == 'v2'}"/>
-  <xacro:property name="lidar_2d" value="${'$(arg lidar)' == '2d' or ('$(arg lidar)' == 'auto' and mount_v2)}"/>
+  <xacro:property name="lidar_2d" value="${'$(arg lidar)' == '2d'}"/>
+  <xacro:property name="lidar_inv" value="${not lidar_2d and ('$(arg lidar_mount)' == 'inverted' or ('$(arg lidar_mount)' == 'auto' and mount_v2))}"/>
   <xacro:property name="imu_triple" value="${'$(arg imu_config)' in ('triple', 'triple_only') or ('$(arg imu_config)' == 'auto' and mount_v2)}"/>
   <xacro:property name="imu_single" value="${'$(arg imu_config)' != 'triple_only'}"/>
   <xacro:property name="cam_rear" value="${'$(arg camera_rear)' == 'true' or ('$(arg camera_rear)' == 'auto' and mount_v2)}"/>
@@ -78,11 +82,30 @@
       <material name="printed"/>
     </visual>
     <xacro:unless value="${lidar_2d}">
+    <xacro:if value="${lidar_inv}">
+    <visual name="Lidar_L2_1">
+      <origin xyz="0 0 0.937" rpy="3.14159 0 1.5708"/>
+      <geometry><mesh filename="${mesh_dir}/Lidar_L2_1.stl" scale="0.001 0.001 0.001"/></geometry>
+      <material name="printed"/>
+    </visual>
+    <visual name="lidar_hanger_plate">
+      <origin xyz="-0.04875 0 0.497" rpy="0 0 0"/>
+      <geometry><box size="0.1025 0.08 0.006"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="lidar_hanger_post">
+      <origin xyz="-0.0075 0 0.4115" rpy="0 0 0"/>
+      <geometry><box size="0.02 0.02 0.177"/></geometry>
+      <material name="alu"/>
+    </visual>
+    </xacro:if>
+    <xacro:unless value="${lidar_inv}">
     <visual name="Lidar_L2_1">
       <origin xyz="0 0 -0.12" rpy="0 0 -1.5708"/>
       <geometry><mesh filename="${mesh_dir}/Lidar_L2_1.stl" scale="0.001 0.001 0.001"/></geometry>
       <material name="printed"/>
     </visual>
+    </xacro:unless>
     </xacro:unless>
     <xacro:if value="${lidar_2d}">
     <visual name="lidar2d_body">
@@ -1460,7 +1483,12 @@
 
   <!-- ===== sensor frames ===== -->
   <link name="lidar_link"/>
+  <xacro:if value="${lidar_inv}">
+  <joint name="lidar_link_joint" type="fixed"><parent link="base_link"/><child link="lidar_link"/><origin xyz="${' '.join(str(v) for v in calj['lidar_link_joint']['xyz']) if 'xyz' in calj.get('lidar_link_joint', dict()) else '-0.06 0 0.4585'}" rpy="${' '.join(str(v) for v in calj['lidar_link_joint']['rpy']) if 'rpy' in calj.get('lidar_link_joint', dict()) else '3.14159 0 0'}"/></joint>
+  </xacro:if>
+  <xacro:unless value="${lidar_inv}">
   <joint name="lidar_link_joint" type="fixed"><parent link="base_link"/><child link="lidar_link"/><origin xyz="${' '.join(str(v) for v in calj['lidar_link_joint']['xyz']) if 'xyz' in calj.get('lidar_link_joint', dict()) else '-0.06 0 0.3585'}" rpy="${' '.join(str(v) for v in calj['lidar_link_joint']['rpy']) if 'rpy' in calj.get('lidar_link_joint', dict()) else '0 0 0'}"/></joint>
+  </xacro:unless>
   <xacro:if value="${lidar_2d}">
   <link name="laser_link"/>
   <joint name="laser_link_joint" type="fixed"><parent link="base_link"/><child link="laser_link"/><origin xyz="${' '.join(str(v) for v in calj['laser_link_joint']['xyz']) if 'xyz' in calj.get('laser_link_joint', dict()) else '$(arg lidar2d_x) 0 $(arg lidar2d_plane_z)'}" rpy="${' '.join(str(v) for v in calj['laser_link_joint']['rpy']) if 'rpy' in calj.get('laser_link_joint', dict()) else '0 0 0'}"/></joint>

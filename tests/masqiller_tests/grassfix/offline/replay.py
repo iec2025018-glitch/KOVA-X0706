@@ -10,7 +10,7 @@ import elevation_mapper as EM                      # noqa: E402
 import vegetation_layer as VL                      # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument('frames'); ap.add_argument('--colour', type=int, default=1); ap.add_argument('--veg', type=int, default=1); ap.add_argument('--noise', type=float, default=0.0)
+ap.add_argument('frames'); ap.add_argument('--colour', type=int, default=1); ap.add_argument('--track', type=int, default=0); ap.add_argument('--veg', type=int, default=1); ap.add_argument('--noise', type=float, default=0.0)
 ap.add_argument('--upto', type=int, default=10**9); ap.add_argument('--out', default='')
 ap.add_argument('--set', nargs='*', default=[])
 a = ap.parse_args()
@@ -63,7 +63,9 @@ for f in files:
         veg.observe(S.h, Rw @ tbc + tw, pw, d, var, S.sigma0 + S.depth_k * d * d, t, col)
         tv.append(time.perf_counter() - t0)
         if len(tv) % 2 == 0:                      # publish cadence (4 Hz publish vs ~6 Hz fusion in the node)
-            t1 = time.perf_counter(); veg.support(S.h); ts_.append(time.perf_counter() - t1)
+            t1 = time.perf_counter(); _s, _ex = veg.support(S.h); ts_.append(time.perf_counter() - t1)
+            if veg.stats['porous'] > 0 and a.track:
+                _iy, _ix = np.nonzero(veg.porous); print(f'TRACK f {len(tv)} robot x {x:.2f} porous {veg.stats["porous"]} at x {S.ox + (_ix.min() + .5) * S.res:.2f}..{S.ox + (_ix.max() + .5) * S.res:.2f} y {S.oy + (_iy.min() + .5) * S.res:.2f}..{S.oy + (_iy.max() + .5) * S.res:.2f}')
 # final layers (as publish())
 known = np.isfinite(S.h)
 hs, extra = S.h, None

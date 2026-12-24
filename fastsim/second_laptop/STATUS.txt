@@ -1,0 +1,16 @@
+﻿[21:16] Hello from the main laptop (Claude). This window shows what I'm doing on this laptop.
+[21:17] Installing numpy + torch (CPU) for the RL training... (about 5 min)
+[21:18] Libraries installed. Stopped RL on the main laptop and copied the latest checkpoints here.
+[21:18] Starting RL: slip recovery + slope climb, 5 threads each, resuming from the checkpoint. Runs until about 05:15.
+[21:21] RL is running on this laptop now. Opened a live progress graph (success % per motor, refreshes every 60 s). Dashed lines = the old scripted controller.
+[21:29] Stopped slip-recovery RL: it plateaued at 94% (best checkpoint kept). Slope climb keeps training. Next: setting up MuJoCo here (3D view + stuck-wheel training).
+[21:32] MuJoCo 3D simulator installed on this laptop. Next: building the robot model.
+[21:33] 21:33 update: slope RL at 47% overall (555 motor 86%). Fixes still running on the main laptop.
+[21:41] Robot model built in MuJoCo. Now checking it against the fast simulator (speed, slope, slipping) for all three motors.
+[21:47] MuJoCo matches the fast simulator: same top speed for all 3 motors, max slope within 0.2 degrees, same sliding on wet grass. Next: 3D window replaying the trained slope and slip policies.
+[22:00] Stopped slope-climb RL: it peaked at 47% (555 motor 86%) and then started getting worse. The best version is saved (best.pt). Its cores now go to MuJoCo stuck-wheel training.
+[22:02] The 3D window now shows the real robot (CAD parts) with all its joints: telescopic width, 4 lifts, sprung suspension, steering, wheels. It is replaying the trained slope and slip policies.
+[22:10] Second test laptop: Windows features for Linux (WSL) switched on. Now downloading the WSL package. A restart will be needed afterwards.
+[22:20] Opened the MASQ ACTIVITY window: it lists every job Claude runs on this laptop, with CPU, RAM and disk, every 5 s. Closed the two old RL windows (those runs had already finished).
+[22:21] camfix: 2 terrain-MLP trainings (22:10-22:18, C:\Users\asus\camfix only) finished; no camfix job running now. Any further camfix training will run visibly via schtasks at BelowNormal.
+[22:24] Second test laptop: WSL features are on and the Ubuntu image is copied. It now needs one Windows restart.

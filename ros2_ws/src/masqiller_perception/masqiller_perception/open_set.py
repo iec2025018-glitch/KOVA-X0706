@@ -82,8 +82,8 @@ def patch_geometry(depth, P, K, R_bc, t_bc, row0=0, dmin=0.15, dmax=6.0, sub=2):
                 planar=planar.astype(np.float32), dxy=np.hypot(mx, my).astype(np.float32), nhx=nh[..., 0].astype(np.float32), nhy=nh[..., 1].astype(np.float32))
 
 
-def obstacle_mask(g, nz_max=0.6, res_rel_max=0.02, hspan_min=0.05, max_slope_deg=25.0, step_tol=0.10,
-                  min_frac=0.3, veg=None, min_support=1, ground_d0=0.3):
+def obstacle_mask(g, nz_max=0.6, res_rel_max=0.008, hspan_min=0.05, max_slope_deg=25.0, step_tol=0.10,
+                  min_frac=0.3, veg=None, min_support=1, ground_d0=0.3, rigid_raised=True, res_abs=0.004, min_planar=0.08):
     """Obstacle patches from the geometry (base frame levelled by the IMU roll / pitch, so a pitching body does not
     tilt the ground):
       steep   smooth surface steeper than ~53 deg (|n_z| < nz_max) spanning > hspan_min of height: walls, box faces,
@@ -91,13 +91,15 @@ def obstacle_mask(g, nz_max=0.6, res_rel_max=0.02, hspan_min=0.05, max_slope_deg
       raised  column-wise ground scan from the bottom row up (the classic ground-segmentation sweep): a patch more
               than step_tol above the ground height the column has climbed so far, plus what a max_slope_deg slope
               would add over the horizontal distance, sticks up (wall tops, boxes, rocks); hills up to max_slope_deg
-              stay ground. Patches the colour model calls vegetation (veg mask) are exempt from 'raised'.
+              stay ground. Patches the colour model calls vegetation (veg mask) are exempt from 'raised', and a raised
+              patch must be a coherent surface too (rigid_raised: small plane residual): grass stalks scatter.
     """
     R, C = g['nz'].shape
     rng = np.maximum(np.nan_to_num(g['rng'], nan=1.0), 0.2)
     ok = g['frac'] >= min_frac
     with np.errstate(invalid='ignore'):
-        smooth = g['res'] < res_rel_max * rng + 0.01
+        smooth = np.nan_to_num(g['res'] < res_rel_max * rng + res_abs, nan=0).astype(bool)
+        smooth &= ~np.nan_to_num(g['planar'] < min_planar, nan=0).astype(bool)   # line-like = stalks, not a surface
         steep = ok & (g['nz'] < nz_max) & (g['hspan'] > hspan_min) & smooth
     steep = np.nan_to_num(steep, nan=0).astype(bool)
     if veg is not None:
@@ -114,7 +116,7 @@ def obstacle_mask(g, nz_max=0.6, res_rel_max=0.02, hspan_min=0.05, max_slope_deg
     for i in range(R - 1, -1, -1):                      # bottom (near) row first
         okr = ok[i] & ~steep[i]
         allowed = gh + tan * np.maximum(d[i] - gd, 0) + step_tol
-        up = okr & (h[i] > allowed)
+        up = okr & (h[i] > allowed) & (smooth[i] if rigid_raised else True)
         if veg is not None:
             up &= ~veg[i]
         raised[i] = up

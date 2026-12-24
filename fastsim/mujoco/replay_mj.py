@@ -33,9 +33,9 @@ RUNS = [os.path.join(ROOT, 'rl_runs'), os.path.expanduser('~/rl_runs')]
 SLIP_Y = -10.0
 # motor shown per episode: the robot's 330 rpm, the 107 rpm encoder motor, and the middle of the RL 555 class
 MOTORS = {'m330': 'jgb37_520_12v_330rpm', 'm107enc': 'jgb37_520_12v_107rpm_enc',
-          'm555': dict(v_nom=12.0, ratio=7000.0 / 185.0, no_load_rpm=185.0, no_load_current_a=0.2, stall_torque_kgcm=5.65,
-                       stall_current_a=3.75, rotor_inertia=4e-6)}
-LABEL = {'m330': '330 rpm (robot motor)', 'm107enc': '107 rpm encoder', 'm555': '555 class'}
+          'm555': 'gm37_555pm_12v_250rpm_enc'}     # the REAL GM37-555PM 1:19 (datasheet), firmware 6.5 A, cap 1.5 N m
+# (before 24 Dec ~23:00 this was the old fastsim "555 class" 185 rpm / 5.65 kg.cm / 3.75 A, which was too weak)
+LABEL = {'m330': '330 rpm (robot motor)', 'm107enc': '107 rpm encoder', 'm555': 'GM37-555 250 rpm (real)'}
 
 
 def find_policy(task):
@@ -190,8 +190,18 @@ def lite_score(task, pol, motor, n, seed):
     still draws its per-unit spread), n episodes, deterministic."""
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'rl'))
     import rl_envs
-    env = rl_envs.TASKS[task](n_envs=n, randomize=False, seed=seed, motor_class=motor, auto_reset=False)
-    obs = env.reset(seed=seed); prev = obs.copy(); a = np.zeros((n, 3)); alive = np.ones(n, bool); succ = np.zeros(n, bool)
+    saved = (rl_envs.motor_spec, dict(rl_envs.DRIVERS))
+    if motor == 'm555':   # the REAL GM37-555 (rl_envs' own 'm555' class is the old, too-weak range): datasheet constants,
+        ms0 = rl_envs.motor_spec   # VNH5019 with the firmware 6.5 A limit (monkeypatched in this process only)
+        rl_envs.motor_spec = lambda rng, cls, ymot: ((dict(ymot['variants']['gm37_555pm_12v_250rpm_enc']), 4e-6)
+                                                     if cls == 'm555' else ms0(rng, cls, ymot))
+        d0 = rl_envs.DRIVERS['vnh5019']; rl_envs.DRIVERS.update(l298n=(d0[0], d0[1], 6.5), vnh5019=(d0[0], d0[1], 6.5))
+    try:
+        env = rl_envs.TASKS[task](n_envs=n, randomize=False, seed=seed, motor_class=motor, auto_reset=False)
+        obs = env.reset(seed=seed)
+    finally:
+        rl_envs.motor_spec = saved[0]; rl_envs.DRIVERS.clear(); rl_envs.DRIVERS.update(saved[1])
+    prev = obs.copy(); a = np.zeros((n, 3)); alive = np.ones(n, bool); succ = np.zeros(n, bool)
     for _ in range(int(round(env.max_time / env.control_dt)) + 2):
         a = pol(np.concatenate([obs, prev, a], 1)); prev = obs
         obs, r, d, info = env.step(a)

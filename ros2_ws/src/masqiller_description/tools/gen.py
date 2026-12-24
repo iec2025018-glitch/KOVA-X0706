@@ -138,7 +138,7 @@ for L, (sx, sy) in LEGS.items():
 #   v2: obstacle ToFs pitched 4 deg UP with an 8x8 ROI (20 deg); cliff ToFs moved inboard onto each wheel's own track
 #   (same x / z on the arm), straight ahead (front) / behind (rear), 60 deg down, 4x4 ROI (15 deg); D435i at the top-deck
 #   front edge pitched 30 deg; by default (auto) also the 2D lidar, triple BMI088 and the rear camera.
-# lidar:=auto (2d with v2, l2 with v1) | l2 Unitree L2 3D lidar | 2d: SLAMTEC RPLIDAR A1M8 (datasheet values,
+# lidar:=auto (= l2 since 24 Dec) | l2 Unitree L2 3D lidar | 2d: SLAMTEC RPLIDAR A1M8 (datasheet values,
 #   uncalibrated) on a spacer behind the camera, scan plane over the camera cradle, LaserScan on /scan, laser_link.
 # imu_config:=auto (triple with v2, single with v1) | single: one IMU on imu_link -> /imu/data | triple: three BMI088
 #   (imu_{a,b,c}_link, /imu/{a,b,c}/data, 200 Hz, datasheet noise) PLUS the legacy imu_link -> /imu/data |
@@ -157,6 +157,21 @@ for (name, parent, xyz, rpy) in SENSOR_FRAMES:
         wheel_y = (P(LINKS['%s_wheel' % lname[L]]['o']) - P(LINKS[parent]['o']))[1]
         V2_FRAMES[name] = (np.array([xyz[0], wheel_y, xyz[2]]), np.array([0, V2_CLIFF_PITCH, 0.0 if sy > 0 else math.pi]))
 DECK_Z = [x for (n, _, x, _) in SENSOR_FRAMES if n == 'lidar_link'][0][2] - 0.0355     # top deck (L2 body bottom), base_link z
+# Unitree L2 mount (rear_lidar study 24 Dec, ~/swerve_metrics/masqiller_tests/rear_lidar): lidar_mount:=inverted
+# (default with v2) hangs the L2 upside down (FOV -90..+6 deg: ground, low obstacles and the wheels all round) from a
+# plate on a front post, its centre LID_INV_DZ above the CAD (upright) body centre; upright = the CAD mount.
+LID_INV_DZ = 0.1
+LID_INV_PITCH = math.radians(0.0)
+def _rot_rpy(r, p, y):
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    return np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+                     [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr], [-sp, cp * sr, cp * cr]])
+LID_C = [x for (n, _, x, _) in SENSOR_FRAMES if n == 'lidar_link'][0]
+LID_INV_RPY = np.array([math.pi, LID_INV_PITCH, 0.0])
+LID_INV_R = _rot_rpy(*LID_INV_RPY)
+LID_INV_XYZ = LID_C + np.array([0.0, 0.0, LID_INV_DZ])
+LID_PLATE_Z = LID_INV_XYZ[2] + 0.0355 + 0.003          # hanger plate centre (6 mm) on the inverted L2 mounting base
+LID_POST_X = LID_C[0] + 0.0375 + 0.015                 # 20 mm post just ahead of the body (forward sector = D435i)
 # triple BMI088: near the CoG (base_link (0.9, -1.4, 8.5..54.9) mm over the lift range), 30 mm above the chassis floor
 # plate, 30 mm apart in y (side by side, not stacked). A identity; B 90 deg about z; C chip x->body z, y->x, z->y.
 IMU3 = {'a': ((0.0, 0.0, 0.030), (0.0, 0.0, 0.0)),
@@ -244,7 +259,9 @@ w('       can set the environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LID
 w('       MASQILLER_ELECTRONICS.')
 w('       sensor_mount: v2 (obstacle ToFs 4 deg up, 8x8 ROI; cliff ToFs on each wheel track, 60 deg down, 4x4 ROI; D435i at the')
 w('                     deck front edge, 30 deg down) | v1 (the CAD mount: identical to the pre-study URDF with all "auto" args)')
-w('       lidar: auto (2d with v2, l2 with v1) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link) | l2 (Unitree L2 3D, /lidar/points)')
+w('       lidar: auto (= l2 since 24 Dec) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link) | l2 (Unitree L2 3D, /lidar/points)')
+w('       lidar_mount: auto (inverted with v2, upright with v1) | inverted (L2 upside down, %.0f mm above the CAD body centre,' % (1000 * LID_INV_DZ))
+w('                    hanger plate on a front post: sees the ground / low obstacles / wheels all round) | upright (CAD)')
 w('       imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,')
 w('                   /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)')
 w('       camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw')
@@ -255,6 +272,7 @@ w('       drive_motor: 555 (default since 24 Dec 2026, env MASQILLER_DRIVE_MOTOR
 w('                    gearmotor vs the JGB37-520 the CAD carrier assumes | 520: the CAD masses only (pre-24-Dec URDF) -->')
 w('  <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>')
 w('  <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>')
+w('  <xacro:arg name="lidar_mount" default="$(optenv MASQILLER_LIDAR_MOUNT auto)"/>')
 w('  <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>')
 w('  <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>')
 w('  <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>')
@@ -275,7 +293,8 @@ for an, av in (('lidar2d_samples', '1450'), ('lidar2d_rate', '5.5'), ('lidar2d_r
                ('lidar2d_noise', '0.02'), ('lidar2d_x', '-0.06'), ('lidar2d_plane_z', '0.420'), ('lidar2d_plane_above_mount', '0.035')):
     w('  <xacro:arg name="%s" default="%s"/>' % (an, av))
 w('  <xacro:property name="mount_v2" value="${\'$(arg sensor_mount)\' == \'v2\'}"/>')
-w('  <xacro:property name="lidar_2d" value="${\'$(arg lidar)\' == \'2d\' or (\'$(arg lidar)\' == \'auto\' and mount_v2)}"/>')
+w('  <xacro:property name="lidar_2d" value="${\'$(arg lidar)\' == \'2d\'}"/>')
+w('  <xacro:property name="lidar_inv" value="${not lidar_2d and (\'$(arg lidar_mount)\' == \'inverted\' or (\'$(arg lidar_mount)\' == \'auto\' and mount_v2))}"/>')
 w('  <xacro:property name="imu_triple" value="${\'$(arg imu_config)\' in (\'triple\', \'triple_only\') or (\'$(arg imu_config)\' == \'auto\' and mount_v2)}"/>')
 w('  <xacro:property name="imu_single" value="${\'$(arg imu_config)\' != \'triple_only\'}"/>')
 w('  <xacro:property name="cam_rear" value="${\'$(arg camera_rear)\' == \'true\' or (\'$(arg camera_rear)\' == \'auto\' and mount_v2)}"/>')
@@ -329,6 +348,26 @@ for name, lk in LINKS.items():
             w('    <xacro:unless value="${mount_v2}">')
         if o == 'Lidar_L2:1':
             w('    <xacro:unless value="${lidar_2d}">')
+            # inverted: the L2 mesh turned about its body centre and raised; hanger plate + front post from the top deck
+            Ri = LID_INV_R @ R; ti = LID_INV_XYZ + LID_INV_R @ (t - LID_C)
+            w('    <xacro:if value="${lidar_inv}">')
+            w('    <visual name="%s">' % o.replace(':', '_'))
+            w('      <origin xyz="%s" rpy="%s"/>' % (vec(ti), vec(rpy_of(Ri))))
+            w('      <geometry><mesh filename="${mesh_dir}/%s.stl" scale="0.001 0.001 0.001"/></geometry>' % o.replace(':', '_'))
+            w('      <material name="%s"/>' % col)
+            w('    </visual>')
+            w('    <visual name="lidar_hanger_plate">')
+            w('      <origin xyz="%s %s %s" rpy="0 0 0"/>' % (f((LID_C[0] - 0.04 + LID_POST_X + 0.01) / 2), f(LID_C[1]), f(LID_PLATE_Z)))
+            w('      <geometry><box size="%s 0.08 0.006"/></geometry>' % f(LID_POST_X + 0.01 - LID_C[0] + 0.04))
+            w('      <material name="alu"/>')
+            w('    </visual>')
+            w('    <visual name="lidar_hanger_post">')
+            w('      <origin xyz="%s %s %s" rpy="0 0 0"/>' % (f(LID_POST_X), f(LID_C[1]), f((DECK_Z + LID_PLATE_Z + 0.003) / 2)))
+            w('      <geometry><box size="0.02 0.02 %s"/></geometry>' % f(LID_PLATE_Z + 0.003 - DECK_Z))
+            w('      <material name="alu"/>')
+            w('    </visual>')
+            w('    </xacro:if>')
+            w('    <xacro:unless value="${lidar_inv}">')
         w('    <visual name="%s">' % o.replace(':', '_'))
         w('      <origin xyz="%s" rpy="%s"/>' % (vec(t), vec(rpy_of(R))))
         w('      <geometry><mesh filename="${mesh_dir}/%s.stl" scale="0.001 0.001 0.001"/></geometry>' % o.replace(':', '_'))
@@ -338,6 +377,7 @@ for name, lk in LINKS.items():
             w('    </xacro:unless>')
         if o == 'Lidar_L2:1':
             # RPLIDAR A1M8 housing 96.8 x 70.3 x 55 mm (box, centred on the scan axis: approx.) on a spacer from the top deck
+            w('    </xacro:unless>')
             w('    </xacro:unless>')
             w('    <xacro:if value="${lidar_2d}">')
             w('    <visual name="lidar2d_body">')
@@ -408,7 +448,14 @@ for (name, parent, xyz, rpy) in SENSOR_FRAMES:
     w('  <link name="%s"/>' % name)
     if name in V2_FRAMES:
         w('  <xacro:unless value="${mount_v2}">')
-    if name in ('imu_link', 'lidar_link', 'camera_link'):
+    if name == 'lidar_link':
+        w('  <xacro:if value="${lidar_inv}">')
+        w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin %s/></joint>' % (name, parent, name, calo(name + '_joint', vec(LID_INV_XYZ), vec(LID_INV_RPY))))
+        w('  </xacro:if>')
+        w('  <xacro:unless value="${lidar_inv}">')
+        w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin %s/></joint>' % (name, parent, name, calo(name + '_joint', vec(xyz), vec(rpy))))
+        w('  </xacro:unless>')
+    elif name in ('imu_link', 'lidar_link', 'camera_link'):
         w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin %s/></joint>' % (name, parent, name, calo(name + '_joint', vec(xyz), vec(rpy))))
     else:
         w('  <joint name="%s_joint" type="fixed"><parent link="%s"/><child link="%s"/><origin xyz="%s" rpy="%s"/></joint>' % (name, parent, name, vec(xyz), vec(rpy)))

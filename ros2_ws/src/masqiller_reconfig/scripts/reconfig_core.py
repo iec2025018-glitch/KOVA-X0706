@@ -37,7 +37,9 @@ import numpy as np
 W_MIN, W_MAX = -0.120, 0.108          # width offset (arm travel per side), m
 
 KGCM = 0.0980665
-CLIMB_FALLBACK_DEG = 4.0              # only if motor_model.yaml cannot be read (catalogue 330 rpm, A5)
+CLIMB_FALLBACK_DEG = 12.0             # only if motor_model.yaml cannot be read: the default GM37-555PM 1:19's limit at
+                                      # 0.75 m/s (16.3 kg; 24 Dec, was 4.0 = the 330 rpm 520), with v_climb on any uphill
+                                      # grade and the grip / tip / gearbox caps (climb_static) on top
 G = 9.81
 
 
@@ -136,6 +138,12 @@ DEFAULTS = dict(
     climb_torque_margin=0.9,          # use this share of the available wheel torque
     climb_v_batt=0.0,                 # V at the battery for the derivation; <= 0: cells x 3.7 V (nominal, conservative)
     v_climb=0.10,                     # m/s on grades between grade_on_deg and climb_max_deg (the motor is near stall)
+    # climb caps that do not depend on the speed (24 Dec, 555 motor: its torque line exceeds grip, tip and the gearbox
+    # rating): climb limit = min(motor at speed, gearbox / wheel effort torque, grip atan(mu) - grip_reserve_deg,
+    # fore-aft tip - climb_tip_reserve_deg). P['climb_torque_deg'] (the torque cap as a grade) is set by the node.
+    climb_tau_cap_nm=1.471,           # N m per wheel the drive train may deliver (GM37-555PM gearbox max momentary
+                                      # 15 kg.cm); the node also caps it at the URDF wheel joint effort limit; <= 0: URDF only
+    climb_tip_reserve_deg=5.0,        # deg kept below the static fore-aft tip angle (TipTable.fore_tip) on a climb
     step_on=0.020, step_climb_max=0.040,   # m; climb_max from the probe (see REPORT); above: flag step_too_high
     rough_on=0.010, rough_raise=0.020,
     hole_on=0.08, hole_max=0.20,      # m unseen band: >= hole_on is a ditch, >= hole_max swallows an axle
@@ -505,12 +513,24 @@ class Policy:
         lean above its drive_level_speed, 0.15 m/s: a faster cap freezes the lean half-way)."""
         return min(self.P['v_side_lean'], self.P['v_level']) if self.P['v_level'] > 0 else self.P['v_side_lean']
 
-    def climb_speed(self, grade):
-        """fastest speed (m/s) at which the drive motors climb `grade` deg (P['climb_curve'], speed-dependent A5 motor
-        line); None if not even at v_creep."""
+    def climb_static(self, mu=None, h=0.0):
+        """(deg, which): the speed-independent climb caps: drive-train torque (P['climb_torque_deg'], gearbox / wheel
+        effort limit), grip atan(mu) - grip_reserve_deg, fore-aft tip at the current width / lift - climb_tip_reserve_deg."""
+        P = self.P
+        mu = P['mu_default'] if mu is None else mu
+        caps = [(float(P.get('climb_torque_deg', 90.0)), 'torque'),
+                (math.degrees(math.atan(max(mu, 0.01))) - P['grip_reserve_deg'], 'grip'),
+                (self.tip.fore_tip(P.get('width_now', 0.0), h) - P['climb_tip_reserve_deg'], 'tip')]
+        return min(caps)
+
+    def climb_speed(self, grade, mu=None, h=0.0):
+        """fastest speed (m/s) at which the robot climbs `grade` deg: the speed-dependent A5 motor line (P['climb_curve'])
+        under the static caps (climb_static); None if not even at v_creep (self.climb_which: the binding limit)."""
         c = sorted(self.P['climb_curve'])
         vs, th = [float(a[0]) for a in c], [float(a[1]) for a in c]
-        if grade > float(np.interp(self.P['v_creep'], vs, th)):
+        cap, which = self.climb_static(mu, h)
+        self.climb_which = which if grade > cap else 'motor'
+        if grade > min(cap, float(np.interp(self.P['v_creep'], vs, th))):
             return None
         if grade <= th[-1]:
             return float('inf')                 # climbs it at any speed of the curve (no cap)
@@ -632,7 +652,7 @@ class Policy:
                     gs = [x for x in gs if math.isfinite(x)]
                     grade = float(np.median(gs)) if len(gs) >= 2 and u <= P['grade_reach'] else float('nan')
                 curve = P.get('climb_curve')          # set by the node only when climb_max_deg is derived
-                v_g = self.climb_speed(grade) if (curve and math.isfinite(grade) and grade > 0) else -1.0
+                v_g = self.climb_speed(grade, mu, h_plan) if (curve and math.isfinite(grade) and grade > 0) else -1.0
                 motor_cap = curve and math.isfinite(grade) and grade > 0 and (v_g is None or v_g < P['v_nominal'])
                 if math.isfinite(grade) and (abs(grade) >= P['grade_on_deg'] or motor_cap):
                     r = dict(u=u, kind='grade', val=round(grade, 1))
@@ -644,6 +664,7 @@ class Policy:
                         # wheels: on the grade the robot crawls on (stopping there rolls it back past the hold limit)
                         if v_g is None:
                             r['v_cap'] = P['v_creep']
+                            r['limit'] = self.climb_which       # motor / torque / grip / tip
                             if u > P['half_length']:
                                 r['flag'] = 'climb_limited'
                         elif v_g < P['v_nominal']:
@@ -651,7 +672,8 @@ class Policy:
                     else:
                         if grade > 0:
                             r['v_cap'] = P['v_climb']
-                        if grade > (P['climb_max_deg'] if P['climb_max_deg'] > 0 else CLIMB_FALLBACK_DEG):
+                        if grade > min(P['climb_max_deg'] if P['climb_max_deg'] > 0 else CLIMB_FALLBACK_DEG,
+                                       self.climb_static(mu, h_plan)[0]):
                             r['flag'] = 'climb_limited'
                     R.append(r)
                 st = d.get('step_m', 0.0)

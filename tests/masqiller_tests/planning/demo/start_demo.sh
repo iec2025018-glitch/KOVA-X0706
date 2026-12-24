@@ -56,7 +56,7 @@ else
 # Nav2 parameters: the normal file (Yosemite: the rough-terrain variant the gates use) + the controller's paths for RViz
 NP=$HOME/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/nav2_params.yaml
 if [ $DEMO_WORLD = yosemite ]; then
-  python3 $D/../make_rough_params.py $L/nav2_rough.yaml; NP=$L/nav2_rough.yaml; NV="slam:=false"
+  python3 $D/../make_rough_params.py $L/nav2_rough.yaml; NP=$L/nav2_rough.yaml; NV="$NV slam:=false"   # keep motor_variant (test lead 22:35: the overlay was dropped)
   bg maptf ros2 run tf2_ros static_transform_publisher --frame-id map --child-frame-id odom --ros-args -p use_sim_time:=true
 fi
 python3 - $NP $L/nav2_demo.yaml <<'PY'

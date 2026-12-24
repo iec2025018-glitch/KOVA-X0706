@@ -36,17 +36,24 @@
       </geometry>
       <material name="printed"/>
     </visual>
-    <visual name="lidar2d_body">
-      <origin rpy="0 0 0" xyz="-0.06 0 0.41250000000000003"/>
+    <visual name="Lidar_L2_1">
+      <origin rpy="3.14159 0 1.5708" xyz="0 0 0.937"/>
       <geometry>
-        <box size="0.0968 0.0703 0.055"/>
+        <mesh filename="package://masqiller_description/meshes/visual/Lidar_L2_1.stl" scale="0.001 0.001 0.001"/>
       </geometry>
-      <material name="sensor"/>
+      <material name="printed"/>
     </visual>
-    <visual name="lidar2d_spacer">
-      <origin rpy="0 0 0" xyz="-0.06 0 0.354"/>
+    <visual name="lidar_hanger_plate">
+      <origin rpy="0 0 0" xyz="-0.04875 0 0.497"/>
       <geometry>
-        <cylinder length="0.062" radius="0.02"/>
+        <box size="0.1025 0.08 0.006"/>
+      </geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="lidar_hanger_post">
+      <origin rpy="0 0 0" xyz="-0.0075 0 0.4115"/>
+      <geometry>
+        <box size="0.02 0.02 0.177"/>
       </geometry>
       <material name="alu"/>
     </visual>
@@ -1725,13 +1732,7 @@
   <joint name="lidar_link_joint" type="fixed">
     <parent link="base_link"/>
     <child link="lidar_link"/>
-    <origin rpy="0 0 0" xyz="-0.06 0 0.3585"/>
-  </joint>
-  <link name="laser_link"/>
-  <joint name="laser_link_joint" type="fixed">
-    <parent link="base_link"/>
-    <child link="laser_link"/>
-    <origin rpy="0 0 0" xyz="-0.06 0 0.420"/>
+    <origin rpy="3.14159 0 0" xyz="-0.06 0 0.4585"/>
   </joint>
   <link name="camera_link"/>
   <joint name="camera_link_joint" type="fixed">
@@ -2183,32 +2184,37 @@
       </surface>
     </collision>
   </gazebo>
-  <!-- RPLIDAR A1M8 (datasheet, uncalibrated): one scan plane, LaserScan on gz scan -> ROS /scan, frame laser_link -->
-  <gazebo reference="laser_link">
-    <sensor name="lidar_2d" type="gpu_lidar">
-      <gz_frame_id>laser_link</gz_frame_id>
-      <topic>scan</topic>
-      <update_rate>5.5</update_rate>
+  <gazebo reference="lidar_link">
+    <sensor name="lidar_l2" type="gpu_lidar">
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <topic>lidar</topic>
+      <update_rate>10</update_rate>
       <always_on>true</always_on>
       <visualize>false</visualize>
       <lidar>
         <scan>
           <horizontal>
-            <samples>1450</samples>
+            <samples>360</samples>
             <resolution>1</resolution>
             <min_angle>-3.14159</min_angle>
-            <max_angle>3.137256772413793</max_angle>
+            <max_angle>3.14159</max_angle>
           </horizontal>
+          <vertical>
+            <samples>32</samples>
+            <resolution>1</resolution>
+            <min_angle>-0.1047</min_angle>
+            <max_angle>1.5708</max_angle>
+          </vertical>
         </scan>
         <range>
-          <min>0.15</min>
-          <max>12.0</max>
-          <resolution>0.0005</resolution>
+          <min>0.05</min>
+          <max>30.0</max>
+          <resolution>0.01</resolution>
         </range>
         <noise>
           <type>gaussian</type>
           <mean>0</mean>
-          <stddev>0.02</stddev>
+          <stddev>0.01</stddev>
         </noise>
       </lidar>
     </sensor>

@@ -37,7 +37,9 @@ import numpy as np
 W_MIN, W_MAX = -0.120, 0.108          # width offset (arm travel per side), m
 
 KGCM = 0.0980665
-CLIMB_FALLBACK_DEG = 4.0              # only if motor_model.yaml cannot be read (catalogue 330 rpm, A5)
+CLIMB_FALLBACK_DEG = 12.0             # only if motor_model.yaml cannot be read: the default GM37-555PM 1:19's limit at
+                                      # 0.75 m/s (16.3 kg; 24 Dec, was 4.0 = the 330 rpm 520), with v_climb on any uphill
+                                      # grade and the grip / tip / gearbox caps (climb_static) on top
 G = 9.81
 
 
@@ -136,6 +138,12 @@ DEFAULTS = dict(
     climb_torque_margin=0.9,          # use this share of the available wheel torque
     climb_v_batt=0.0,                 # V at the battery for the derivation; <= 0: cells x 3.7 V (nominal, conservative)
     v_climb=0.10,                     # m/s on grades between grade_on_deg and climb_max_deg (the motor is near stall)
+    # climb caps that do not depend on the speed (24 Dec, 555 motor: its torque line exceeds grip, tip and the gearbox
+    # rating): climb limit = min(motor at speed, gearbox / wheel effort torque, grip atan(mu) - grip_reserve_deg,
+    # fore-aft tip - climb_tip_reserve_deg). P['climb_torque_deg'] (the torque cap as a grade) is set by the node.
+    climb_tau_cap_nm=1.471,           # N m per wheel the drive train may deliver (GM37-555PM gearbox max momentary
+                                      # 15 kg.cm); the node also caps it at the URDF wheel joint effort limit; <= 0: URDF only
+    climb_tip_reserve_deg=5.0,        # deg kept below the static fore-aft tip angle (TipTable.fore_tip) on a climb
     step_on=0.020, step_climb_max=0.040,   # m; climb_max from the probe (see REPORT); above: flag step_too_high
     rough_on=0.010, rough_raise=0.020,
     hole_on=0.08, hole_max=0.20,      # m unseen band: >= hole_on is a ditch, >= hole_max swallows an axle
@@ -158,7 +166,8 @@ DEFAULTS = dict(
     obstacle_stop_m=0.20,             # m between the footprint edge and the obstacle where the robot stops
     obstacle_check_m=1.2,             # m beyond the footprint edge searched
     obstacle_side_margin=0.0,         # m added either side of the swept corridor (passage clearance: gap logic)
-    ground_pct=15.0,                  # percentile of the detrended near cells taken as the ground plane height
+    ground_pct=15.0,                  # path_clearance ground plane: start percentile of the smooth cells within 2 m
+    ground_band=0.02,                 # ... least-squares refit on the cells within this of it (0 = old median plane)
     obstacle_edge_tol=0.06,           # m: cells this close inside the corridor edge count only if the obstacle is
                                       # one-sided; walls on BOTH sides (a passage) are the gap logic's (narrow /
                                       # gap_too_narrow): a 560 mm passage leaves 35 mm a side, under one 5 cm cell
@@ -423,9 +432,22 @@ def path_clearance(cells, pose, heading, P, width=0.0):
     obst = st >= P['obstacle_stop_h']
     if near.sum() >= 10:
         g0, g1 = float(np.median(gx[near])), float(np.median(gy[near]))
-        # low percentile, not the median: with the 3D lidar's near ring unseen, a box top next to the robot can be
-        # most of the 'near' cells (rig 24 Dec: median 0.113 m = the box top); obstacles stand ON the ground
-        z0 = float(np.percentile(z[near] - g0 * dx[near] - g1 * dy[near], P['ground_pct']))
+        z0 = float(np.median(z[near] - g0 * dx[near] - g1 * dy[near]))
+        # lower envelope (3D lidar): its near ring is unseen, so box tops next to the robot can be most of the 'near'
+        # cells, and the per-cell gradients of a sparse scan are noisy (rig 24 Dec: plane at the 0.12 m box top, or
+        # tilted 2-13 deg on a flat floor). Obstacles stand ON the ground: start at a low percentile of the smooth
+        # cells within 2 m, then least-squares refit the plane on the band within ground_band of it.
+        far = (d2 < 4.0) & smooth
+        if P['ground_band'] > 0 and far.sum() >= 10:
+            A = np.stack([np.ones(len(z)), dx, dy], 1)
+            zl = float(np.percentile(z[far] - g0 * dx[far] - g1 * dy[far], P['ground_pct']))
+            sol = np.array([min(z0, zl), g0, g1])
+            for _ in range(3):
+                m = far & (np.abs(z - A @ sol) < P['ground_band'])
+                if m.sum() < 10:
+                    break
+                sol = np.linalg.lstsq(A[m], z[m], rcond=None)[0]
+            z0, g0, g1 = (float(q) for q in sol)
         above = z[win] - (z0 + g0 * dx[win] + g1 * dy[win])
         gw = np.hypot(gx[win], gy[win])
         steep = ~np.isfinite(gw) | (gw > P['edge_grad'])
@@ -458,11 +480,13 @@ def path_clearance(cells, pose, heading, P, width=0.0):
     vw, uw = v[win], u[win]
     edge = obst & (np.abs(vw) > across - P['obstacle_edge_tol'])
     if edge.any():
-        lu, ru = uw[edge & (vw > 0)], uw[edge & (vw < 0)]
-        if len(lu) and len(ru):
-            two = np.zeros(len(uw), bool)
-            two[edge & (vw > 0)] = np.min(np.abs(lu[:, None] - ru[None, :]), axis=1) < 0.15
-            two[edge & (vw < 0)] = np.min(np.abs(ru[:, None] - lu[None, :]), axis=1) < 0.15
+        L, Rt = edge & (vw > 0), edge & (vw < 0)
+        iu = uw[obst & ~edge]           # a full-width wall (obstacle between the two sides too) is no passage
+        near_u = lambda a, b: np.min(np.abs(a[:, None] - b[None, :]), axis=1) < 0.15 if len(b) else np.zeros(len(a), bool)
+        two = np.zeros(len(uw), bool)
+        two[L] = near_u(uw[L], uw[Rt]) & ~near_u(uw[L], iu)
+        two[Rt] = near_u(uw[Rt], uw[L]) & ~near_u(uw[Rt], iu)
+        if two.any():
             out['passage_cells'] = int(two.sum())
             obst &= ~two
     if obst.sum() >= P['obstacle_min_cells']:
@@ -489,12 +513,24 @@ class Policy:
         lean above its drive_level_speed, 0.15 m/s: a faster cap freezes the lean half-way)."""
         return min(self.P['v_side_lean'], self.P['v_level']) if self.P['v_level'] > 0 else self.P['v_side_lean']
 
-    def climb_speed(self, grade):
-        """fastest speed (m/s) at which the drive motors climb `grade` deg (P['climb_curve'], speed-dependent A5 motor
-        line); None if not even at v_creep."""
+    def climb_static(self, mu=None, h=0.0):
+        """(deg, which): the speed-independent climb caps: drive-train torque (P['climb_torque_deg'], gearbox / wheel
+        effort limit), grip atan(mu) - grip_reserve_deg, fore-aft tip at the current width / lift - climb_tip_reserve_deg."""
+        P = self.P
+        mu = P['mu_default'] if mu is None else mu
+        caps = [(float(P.get('climb_torque_deg', 90.0)), 'torque'),
+                (math.degrees(math.atan(max(mu, 0.01))) - P['grip_reserve_deg'], 'grip'),
+                (self.tip.fore_tip(P.get('width_now', 0.0), h) - P['climb_tip_reserve_deg'], 'tip')]
+        return min(caps)
+
+    def climb_speed(self, grade, mu=None, h=0.0):
+        """fastest speed (m/s) at which the robot climbs `grade` deg: the speed-dependent A5 motor line (P['climb_curve'])
+        under the static caps (climb_static); None if not even at v_creep (self.climb_which: the binding limit)."""
         c = sorted(self.P['climb_curve'])
         vs, th = [float(a[0]) for a in c], [float(a[1]) for a in c]
-        if grade > float(np.interp(self.P['v_creep'], vs, th)):
+        cap, which = self.climb_static(mu, h)
+        self.climb_which = which if grade > cap else 'motor'
+        if grade > min(cap, float(np.interp(self.P['v_creep'], vs, th))):
             return None
         if grade <= th[-1]:
             return float('inf')                 # climbs it at any speed of the curve (no cap)
@@ -616,7 +652,7 @@ class Policy:
                     gs = [x for x in gs if math.isfinite(x)]
                     grade = float(np.median(gs)) if len(gs) >= 2 and u <= P['grade_reach'] else float('nan')
                 curve = P.get('climb_curve')          # set by the node only when climb_max_deg is derived
-                v_g = self.climb_speed(grade) if (curve and math.isfinite(grade) and grade > 0) else -1.0
+                v_g = self.climb_speed(grade, mu, h_plan) if (curve and math.isfinite(grade) and grade > 0) else -1.0
                 motor_cap = curve and math.isfinite(grade) and grade > 0 and (v_g is None or v_g < P['v_nominal'])
                 if math.isfinite(grade) and (abs(grade) >= P['grade_on_deg'] or motor_cap):
                     r = dict(u=u, kind='grade', val=round(grade, 1))
@@ -628,6 +664,7 @@ class Policy:
                         # wheels: on the grade the robot crawls on (stopping there rolls it back past the hold limit)
                         if v_g is None:
                             r['v_cap'] = P['v_creep']
+                            r['limit'] = self.climb_which       # motor / torque / grip / tip
                             if u > P['half_length']:
                                 r['flag'] = 'climb_limited'
                         elif v_g < P['v_nominal']:
@@ -635,7 +672,8 @@ class Policy:
                     else:
                         if grade > 0:
                             r['v_cap'] = P['v_climb']
-                        if grade > (P['climb_max_deg'] if P['climb_max_deg'] > 0 else CLIMB_FALLBACK_DEG):
+                        if grade > min(P['climb_max_deg'] if P['climb_max_deg'] > 0 else CLIMB_FALLBACK_DEG,
+                                       self.climb_static(mu, h_plan)[0]):
                             r['flag'] = 'climb_limited'
                     R.append(r)
                 st = d.get('step_m', 0.0)

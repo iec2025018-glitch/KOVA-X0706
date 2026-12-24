@@ -4,7 +4,7 @@
 # their environ holds exactly ROS_DOMAIN_ID=43 AND GZ_PARTITION=stuckwheel. One run at a time (same partition).
 # Env: TAG (log suffix), LAUNCH_EXTRA ("arg:=v ..."), plus the test's env (TRIALS, MOTOR, OUT ...)
 D=$HOME/swerve_metrics/research/stuck_wheel; S=$D/logs; mkdir -p $S
-SDF=$D/worlds/stuck_wheel.sdf; WN=stuck_wheel; TAG=${TAG:-run}
+SDF=$D/worlds/${SW_WORLD:-stuck_wheel}.sdf; WN=${SW_WORLD:-stuck_wheel}; TAG=${TAG:-run}   # SW_WORLD=ditch_cross for the ditch test
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 DOM=43; PART=stuckwheel
 export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST

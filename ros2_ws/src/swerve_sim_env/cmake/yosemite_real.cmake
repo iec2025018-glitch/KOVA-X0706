@@ -1,6 +1,11 @@
 # Suite A: yosemite_real. Nothing here touches roboterrain.
 install(DIRECTORY worlds/yosemite_real DESTINATION share/${PROJECT_NAME}/worlds)
-install(DIRECTORY models/yosemite_real DESTINATION share/${PROJECT_NAME}/models)
+# models/yosemite_real is not in git (1.6 GB; fetch_assets.sh yosemite): a clean checkout must still build.
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/models/yosemite_real)
+  install(DIRECTORY models/yosemite_real DESTINATION share/${PROJECT_NAME}/models)
+else()
+  message(WARNING "models/yosemite_real missing: Yosemite worlds need ./fetch_assets.sh yosemite")
+endif()
 install(DIRECTORY config/yosemite_real DESTINATION share/${PROJECT_NAME}/config)
 install(DIRECTORY media/yosemite_real DESTINATION share/${PROJECT_NAME}/media)
 

@@ -169,6 +169,16 @@ class ReconfigPolicy(Node):
                 self.motor_cfg, self.motor_variant, mass, self.P['climb_torque_margin'], self.P['climb_v_batt'],
                 consts=consts, v_max=max(0.3, float(self.P['v_nominal']) + 0.02))
             info['curve'] = {f'{v:.2f}': d for v, d in self.P['climb_curve'][::5]}
+            # static climb caps (24 Dec): the drive-train torque the gearbox / the URDF wheel joints allow, as a grade;
+            # grip and fore-aft tip are applied per tick (Policy.climb_static: mu, width, lift)
+            taus = [t for t in (float(self.P['climb_tau_cap_nm']), getattr(self, 'wheel_effort', None)) if t and t > 0]
+            if taus:
+                r_w = float(dict(self.motor_cfg['motor_model']).get('wheel_radius', 0.040))
+                sn = 4 * self.P['climb_torque_margin'] * min(taus) / (r_w * info['mass_kg'] * rc.G)
+                self.P['climb_torque_deg'] = math.degrees(math.asin(min(1.0, sn)))
+                info['torque_cap_nm'] = round(min(taus), 3)
+            cap, which = self.pol.climb_static(None, 0.0)
+            info['static_cap'] = dict(deg=round(cap, 2), limit=which, torque_deg=round(self.P.get('climb_torque_deg', 90.0), 2))
             self.P['veg_thrust'], self.P['veg_mass'] = rc.thrust_table(   # vegetation drag check (grass fix)
                 self.motor_cfg, self.motor_variant, mass, consts=consts, v_batt=self.P['climb_v_batt'])
             self.get_logger().info(f'climb limit derived from {self.motor_cfg_path}: {th:.2f} deg at '
@@ -181,8 +191,11 @@ class ReconfigPolicy(Node):
     def on_description(self, m):
         try:
             import xml.etree.ElementTree as ET
-            mass = sum(float(i.find('mass').get('value')) for i in ET.fromstring(m.data).iter('inertial')
-                       if i.find('mass') is not None)
+            root = ET.fromstring(m.data)
+            mass = sum(float(i.find('mass').get('value')) for i in root.iter('inertial') if i.find('mass') is not None)
+            eff = [float(j.find('limit').get('effort')) for j in root.iter('joint') if j.get('name', '').endswith(
+                '_wheel_joint') and j.find('limit') is not None and j.find('limit').get('effort')]
+            self.wheel_effort = min(eff) if eff else None     # N m: the sim's wheel torque limit (climb torque cap)
             if mass > 1.0:
                 self.derive_climb(mass)
         except Exception as e:  # noqa: BLE001

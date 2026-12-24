@@ -1,0 +1,9 @@
+22:21:37 sim_gate: go (mem 5445 MB, sims running 3)
+saved {'/lidar_inv0/points': (11520, 3), '/lidar_invwide/points': (11520, 3), '/lidar_invnarrow/points': (11520, 3), '/lidar_inv10/points': (11520, 3), '/lidar_raised/points': (11520, 3), '/lidar_inv25/points': (11520, 3), '/lidar_tilt40/points': (11520, 3), '/lidar_tilt30/points': (11520, 3), '/lidar_invp30/points': (11520, 3), '/lidar_tilt40r/points': (11520, 3), '/lidar_invp30r/points': (11520, 3), '/lidar_up/points': (11520, 3)}
+./run_rig.sh: line 11: 215819 Segmentation fault         (core dumped) nice -n 10 python3 $D/collect.py $OUT "$@"
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    ds=(s1[0]+s1[1]*1e-9)-(s0[0]+s0[1]*1e-9); dw=1798131129.442087873-1798131114.151926824; dc=(2556-1262)/100
+                                 ~~^^^
+IndexError: list index out of range
+done
