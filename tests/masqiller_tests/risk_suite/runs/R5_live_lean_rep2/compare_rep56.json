@@ -1,0 +1,222 @@
+{
+ "a": "runs/R5_live_lean_rep2",
+ "b": "runs/R6_live_lean_rep3",
+ "rtf_a": 0.332,
+ "rtf_b": 0.354,
+ "ok": false,
+ "rows": [
+  {
+   "check": "arrival x>=3 m (sim s)",
+   "a": 3.8,
+   "b": 3.9,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "arrival x>=6 m (sim s)",
+   "a": 8.6,
+   "b": 8.2,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "arrival x>=9 m (sim s)",
+   "a": 16.2,
+   "b": 18.3,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "arrival x>=12 m (sim s)",
+   "a": 26.8,
+   "b": 25.6,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "arrival x>=15 m (sim s)",
+   "a": 41.2,
+   "b": 37.0,
+   "ok": false,
+   "note": ""
+  },
+  {
+   "check": "arrival x>=18 m (sim s)",
+   "a": 52.0,
+   "b": 54.6,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "arrival x>=21 m (sim s)",
+   "a": 67.0,
+   "b": 65.7,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "arrival x>=24 m (sim s)",
+   "a": 71.3,
+   "b": 70.1,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "profile RMS diff width_mm over 24.5 m",
+   "a": 0,
+   "b": 27.2,
+   "ok": false,
+   "note": "tol 25"
+  },
+  {
+   "check": "profile RMS diff lift_mean_mm over 24.5 m",
+   "a": 0,
+   "b": 14.5,
+   "ok": false,
+   "note": "tol 10"
+  },
+  {
+   "check": "profile RMS diff lean_mm over 24.5 m",
+   "a": 0,
+   "b": 11.3,
+   "ok": true,
+   "note": "tol 15"
+  },
+  {
+   "check": "zone passage1 reached/ok",
+   "a": [
+    true,
+    true
+   ],
+   "b": [
+    true,
+    true
+   ],
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone passage1 width_min mm",
+   "a": 250.0,
+   "b": 250.0,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone passage1 lift max mm",
+   "a": 49.8,
+   "b": 45.8,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone passage2 reached/ok",
+   "a": [
+    true,
+    true
+   ],
+   "b": [
+    true,
+    true
+   ],
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone passage2 width_min mm",
+   "a": 249.0,
+   "b": 250.0,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone passage2 lift max mm",
+   "a": 52.5,
+   "b": 58.0,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone rocks reached/ok",
+   "a": [
+    true,
+    true
+   ],
+   "b": [
+    true,
+    true
+   ],
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone rocks width_min mm",
+   "a": 476.0,
+   "b": 476.0,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone rocks lift max mm",
+   "a": 58.0,
+   "b": 55.5,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone slope reached/ok",
+   "a": [
+    true,
+    true
+   ],
+   "b": [
+    true,
+    true
+   ],
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone slope width_min mm",
+   "a": 476.0,
+   "b": 476.0,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "zone slope lift max mm",
+   "a": 56.5,
+   "b": 55.5,
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "x at common end 333 sim s",
+   "a": 0.27,
+   "b": 2.62,
+   "ok": false,
+   "note": ""
+  },
+  {
+   "check": "legs",
+   "a": 4,
+   "b": 2,
+   "ok": false,
+   "note": ""
+  },
+  {
+   "check": "BT stop episodes >= 2 s",
+   "a": [],
+   "b": [],
+   "ok": true,
+   "note": ""
+  },
+  {
+   "check": "stall count",
+   "a": 0,
+   "b": 1,
+   "ok": false,
+   "note": ""
+  }
+ ]
+}

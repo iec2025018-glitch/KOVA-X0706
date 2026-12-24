@@ -2530,3 +2530,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - GPU RL upd1350: held-out 0.915, stuck 1.00, ditch 0.83.
 - MuJoCo CPU eval upd540: 0.40 (scripted 0.47): slope 0.62 (= scripted), side 0.50, steps 0.75, stuck 0.12.
 - Laptop 2: Yosemite RTF A/B y1_full in progress (viewer on it); CPU 80 %, Windows free RAM 6.1 GB, C: free 80 GB.
+- 02:16 User asked to stop the laptop-2 showcase: closed show_gui.sh + GUI clients (WSL), view_mt.py and rl_progress.py (Windows). Laptop 2 is headless now; all tests keep running.

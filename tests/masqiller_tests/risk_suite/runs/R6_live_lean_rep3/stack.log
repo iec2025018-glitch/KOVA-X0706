@@ -425,3 +425,44 @@
 [mission_bt.py-6] [INFO] [1798145058.062728124] [mission_bt]: impassable: ['ditch_wide']
 [mission_bt.py-6] [INFO] [1798145059.607623965] [mission_bt]: attempt: ['ditch_wide']
 [mission_bt.py-6] [INFO] [1798145091.954284409] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798145099.074400407] [mission_bt]: goal_reached: None
+[mission_bt.py-6] [INFO] [1798145099.360759133] [mission_bt]: goal: {'n': 49}
+[mission_bt.py-6] [INFO] [1798145099.608425968] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798145101.271160982] [mission_bt]: impassable: ['step_too_high', 'width_hold_reverse']
+[mission_bt.py-6] [INFO] [1798145103.059472362] [mission_bt]: attempt: ['step_too_high', 'width_hold_reverse']
+[reconfig_policy.py-3] [FATAL] [1798145122.226229856] [reconfig_policy]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[reconfig_policy.py-3] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[reconfig_policy.py-3] [WARN] [1798145122.245851119] [reconfig_policy]: Error occurred at:
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py", line 397, in tick
+[reconfig_policy.py-3]     self.pub_w.publish(Float64(data=float(w)))
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+[reconfig_policy.py-3]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[reconfig_policy.py-3]     self.__publisher.publish(msg)
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[reconfig_policy.py-3] 
+[reconfig_policy.py-3] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[reconfig_policy.py-3] Traceback (most recent call last):
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py", line 442, in <module>
+[reconfig_policy.py-3]     main()
+[reconfig_policy.py-3]     ~~~~^^
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py", line 435, in main
+[reconfig_policy.py-3]     rclpy.spin(n)
+[reconfig_policy.py-3]     ~~~~~~~~~~^^^
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_sim_perf/share/masqiller_sim_perf/fastpy/sitecustomize.py", line 81, in wrapper
+[reconfig_policy.py-3]     return fn(*a, **k)
+[reconfig_policy.py-3]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+[reconfig_policy.py-3]     executor.spin_once()
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~^^
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py", line 397, in tick
+[reconfig_policy.py-3]     self.pub_w.publish(Float64(data=float(w)))
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+[reconfig_policy.py-3]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[reconfig_policy.py-3]     self.__publisher.publish(msg)
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[reconfig_policy.py-3] rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 158656]
+[INFO] [elevation_mapper.py-1]: process has finished cleanly [pid 158653]
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 158654]
+[ERROR] [reconfig_policy.py-3]: process has died [pid 158655, exit code 1, cmd '/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py --ros-args -r __node:=reconfig_policy --params-file /home/asus_kash/swerve_metrics/masqiller_tests/planning/demo/reconf_demo.yaml --params-file /tmp/launch_params__jfyri21 --params-file /tmp/launch_params_bltzh8kl'].
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 158657]
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 158658]

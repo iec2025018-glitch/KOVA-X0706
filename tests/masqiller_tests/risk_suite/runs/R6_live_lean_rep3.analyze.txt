@@ -1,0 +1,319 @@
+{
+ "run": "R6_live_lean_rep3",
+ "world": "reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PASS",
+  "no_stall": "FAIL",
+  "no_false_stop": "PASS",
+  "reconfig": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "f6e163a",
+  "commit_time": "2026-12-25 01:46",
+  "src_sha": "20abd8f9c1bc",
+  "src_eq_commit": true,
+  "demo_sha": "4c3dab87f28b",
+  "changed_since_commit": "",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 01:58:23"
+ },
+ "end": {
+  "reason": "t_sim",
+  "leg": 2,
+  "kind": "end",
+  "t_sim": 360.0,
+  "t_wall": 988.4
+ },
+ "injections": [],
+ "sim_s": 348.5,
+ "wall_s": 984.3,
+ "rtf": 0.354,
+ "legs": 2,
+ "laps": 1.0,
+ "dist_m": 49.8,
+ "x_max": 24.32,
+ "first_move_sim_s": 3.6,
+ "stalls": [
+  {
+   "x": 21.09,
+   "t0": 98.3,
+   "dur_s": 182.3,
+   "ended": true,
+   "branch": "navigate",
+   "reasons": "",
+   "flags": ""
+  }
+ ],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 6.99,
+   "t0": 25.8,
+   "dur_s": 0.0,
+   "reasons": "obstacle|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 12.13,
+   "t0": 40.8,
+   "dur_s": 0.0,
+   "reasons": "rough|side_slope|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 23.5,
+   "t0": 89.8,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|step_up"
+  },
+  {
+   "branch": "recovery",
+   "x": 20.97,
+   "t0": 99.8,
+   "dur_s": 0.0,
+   "reasons": "hold|ditch|gap|lift_memory"
+  },
+  {
+   "branch": "failed",
+   "x": 20.97,
+   "t0": 143.5,
+   "dur_s": 0.0,
+   "reasons": "hold|gap|lift_memory|step_up"
+  },
+  {
+   "branch": "recovery",
+   "x": 20.97,
+   "t0": 144.0,
+   "dur_s": 0.0,
+   "reasons": "hold|gap|lift_memory|slip|step_up"
+  },
+  {
+   "branch": "recovery",
+   "x": 20.97,
+   "t0": 188.0,
+   "dur_s": 0.5,
+   "reasons": "hold|gap|lift_memory"
+  },
+  {
+   "branch": "recovery",
+   "x": 20.97,
+   "t0": 232.5,
+   "dur_s": 0.0,
+   "reasons": "hold|gap|lift_memory"
+  },
+  {
+   "branch": "impassable",
+   "x": 20.97,
+   "t0": 276.6,
+   "dur_s": 0.5,
+   "reasons": "gap|lift_memory|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 12.09,
+   "t0": 312.2,
+   "dur_s": 0.5,
+   "reasons": "ditch|lean_settle|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 9.3,
+   "t0": 326.2,
+   "dur_s": 0.0,
+   "reasons": "ditch|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 4.97,
+   "t0": 339.7,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 1.17,
+   "t0": 352.2,
+   "dur_s": 0.0,
+   "reasons": "ditch"
+  },
+  {
+   "branch": "impassable",
+   "x": 0.29,
+   "t0": 355.7,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|step_up"
+  }
+ ],
+ "branches": [
+  "failed",
+  "goal",
+  "impassable",
+  "navigate",
+  "recovery"
+ ],
+ "trace_rows": 3466,
+ "zones": {
+  "passage1": {
+   "reached": true,
+   "rows": 88,
+   "width_min": 250.0,
+   "width_max": 349.0,
+   "lift_mean_max": 45.8,
+   "lean_max_mm": 10.0,
+   "width_before": 350.0,
+   "roll_max_deg": 0.8,
+   "margin_min": 32.6,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 142,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 55.5,
+   "lean_max_mm": 12.0,
+   "width_before": 476.0,
+   "roll_max_deg": 0.8,
+   "margin_min": 34.7,
+   "ok": true
+  },
+  "slope": {
+   "reached": true,
+   "rows": 472,
+   "width_min": 476.0,
+   "width_max": 692.0,
+   "lift_mean_max": 55.5,
+   "lean_max_mm": 80.0,
+   "width_before": 676.0,
+   "roll_max_deg": 20.5,
+   "margin_min": 28.5,
+   "ok": true
+  },
+  "passage2": {
+   "reached": true,
+   "rows": 1902,
+   "width_min": 250.0,
+   "width_max": 330.0,
+   "lift_mean_max": 58.0,
+   "lean_max_mm": 13.0,
+   "width_before": 250.0,
+   "roll_max_deg": 0.7,
+   "margin_min": 32.1,
+   "ok": true,
+   "narrowed_before_entry": true
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.026,
+  "yaw_rate_max": 0.09,
+  "v_max": 0.752,
+  "margin_min_deg": 22.18,
+  "yaw_dev_max_deg": 2.1,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 6.92,
+  "i_p99_a": 6.47,
+  "i_mean_a": 2.24,
+  "limited_frac": 0.416,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89956,
+  "soc_end": 0.66139,
+  "drain_pct_per_sim_min": 4.101,
+  "bms_cut": false,
+  "v_min": 10.694
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 328.1,
+   "growth_mb": 6.2,
+   "mb_per_sim_min": 2.14
+  },
+  {
+   "name": "explain_window.py",
+   "rss_mb_end": 287.5,
+   "growth_mb": 3.0,
+   "mb_per_sim_min": 1.05
+  },
+  {
+   "name": "demo_reconf.py",
+   "rss_mb_end": 142.6,
+   "growth_mb": 2.6,
+   "mb_per_sim_min": 0.89
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 155.4,
+   "growth_mb": 2.0,
+   "mb_per_sim_min": 0.69
+  },
+  {
+   "name": "parameter_bridge",
+   "rss_mb_end": 121.9,
+   "growth_mb": 1.9,
+   "mb_per_sim_min": 0.66
+  },
+  {
+   "name": "stability_guard.py",
+   "rss_mb_end": 212.0,
+   "growth_mb": 1.5,
+   "mb_per_sim_min": 0.52
+  },
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 184.4,
+   "growth_mb": 1.4,
+   "mb_per_sim_min": 0.5
+  },
+  {
+   "name": "gz-sim-main",
+   "rss_mb_end": 1162.1,
+   "growth_mb": 1.3,
+   "mb_per_sim_min": 0.45
+  }
+ ],
+ "rss_total_mb_end": 4223.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 292,
+   "warn": 6
+  },
+  "stack.log": {
+   "traceback": 0,
+   "shutdown_tb": 1,
+   "died": 1,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 1,
+   "warn": 117
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 14,
+ "segv_or_abort_logs": []
+}
+VERDICT R6_live_lean_rep3 started=PASS progress=PASS no_stall=FAIL no_false_stop=PASS reconfig=PASS no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=PASS
