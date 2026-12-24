@@ -41,6 +41,10 @@ DEFAULTS = dict(
     veg_up_rate=0.05,           # zlo / zfree relax upward by this share per observation (forgetting)
     veg_up_rate_cloud=0.05,     # the same for lidar clouds (v5 ran 0.0: zlo could only fall, the support / ground plane
                                 # sank 6 cm -> everything 'above ground', Y2b v5 blocked at x 10.4; replay confirmed)
+    veg_pending=False,          # a cell first seen (fewer than veg_min_hits) right next to vegetation and not higher than
+                                # it is vegetation until its own evidence decides (lidar tuft tops at 1-1.4 m were 1-frame
+                                # obstacles: path_blocked blips, Y2b v5 replay)
+    veg_tex_hi_frac=0.5,        # the same split for the range-texture counts
     veg_hi_frac=0.5,            # an 'elevated' hit (colour / texture shares) lies in the upper part of its column: above
                                 # zlo + max(thr / 2, veg_hi_frac x (top - zlo)). With thr / 2 alone, ground hits 2-3 cm above
                                 # a slightly low zlo counted as 'elevated' and their soil colour vetoed tufts (Y2b v5)
@@ -79,7 +83,7 @@ DEFAULTS = dict(
     veg_col_min=0.3,            # share of vegetation-coloured hits below which a layer is 'not vegetation'
     veg_col_hits=3.0,           # (decayed) coloured hits needed to judge
     veg_col_dark=60.0,          # max channel (0-255) below this: no colour evidence
-    veg_col_conf=0.7,           # share of vegetation-coloured elevated hits that CONFIRMS vegetation without rays through
+    veg_col_conf=0.5,           # share of vegetation-coloured elevated hits that CONFIRMS vegetation without rays through
                                 # it (dense tufts / clumps occlude their own core; 0: colour only vetoes)
     veg_col_body_grow=1,
     veg_col_body_min=6,         # coherent elevated surface cells in 5 x 5 that make a body (a box / rock top; a lone
@@ -386,7 +390,7 @@ class VegetationLayer:
             te = tex[ok]
             has = np.isfinite(te)
             ragged = has & (te > P['veg_tex_rel'] + P['veg_tex_k'] * 2.45 * sigma_range[ok] / np.maximum(d[ok], 0.1))
-            hi = has & (z > zl[flat] + np.maximum(0.5 * self._thr(flat), P['veg_hi_frac'] * (hf[flat] - zl[flat])))
+            hi = has & (z > zl[flat] + np.maximum(0.5 * self._thr(flat), P['veg_tex_hi_frac'] * (hf[flat] - zl[flat])))
             dkt = np.where(np.bincount(flat, weights=has, minlength=NN)[cells] > 0, dk, 1.0)
             for arr, w in ((self.nt_hi, hi), (self.nr_hi, hi & ragged)):
                 a = arr.reshape(-1)
@@ -517,11 +521,18 @@ class VegetationLayer:
             g = int(P['veg_grow'])
             grow = known & ~surf & ~por & (_box_sum(por, 2 * g + 1) > 0) if g > 0 else np.zeros_like(por)
             grow &= (nb_known >= P['veg_nbr_known']) & (nb_pass >= P['veg_grow_nbr'])     # same guard as above (wall next to grass)
+            pend = np.zeros_like(por)
+            if P['veg_pending']:
+                vtop = _win_max(np.where(por, hw, -np.inf), 5)
+                pend = known & ~por & ~grow & (ntot < P['veg_min_hits']) & (_box_sum(por, 3) > 0) & \
+                    (hw <= vtop + P['veg_mem_tol'])
+                if 'near_body' in locals():
+                    pend &= ~near_body
             # local ground under the vegetation (see _ground), only where it is needed
             low = np.fmin(zlo, zf_ok)
-            G = self._ground(np.where(known, np.where(por, low, hw), np.nan), por | grow)
+            G = self._ground(np.where(known, np.where(por, low, hw), np.nan), por | grow | pend)
             G = np.where(np.isfinite(G), G, low)
-            por = por | (grow & (hw - G > thr))
+            por = por | (grow & (hw - G > thr)) | (pend & (hw - G > thr))
             # remembered vegetation (see veg_mem): only cells whose top is not higher than remembered, not next to a
             # coherent elevated surface; the colour veto and the hidden-solid tests below still apply
             memv = np.zeros_like(por)

@@ -9,6 +9,7 @@ import numpy as np
 ap = argparse.ArgumentParser(); ap.add_argument('rec'); ap.add_argument('--mods', default=os.path.expanduser('~/ros2_ws/src/masqiller_navigation/scripts'))
 ap.add_argument('--set', nargs='*', default=[]); ap.add_argument('--zcam', default='live'); ap.add_argument('--out', default='')
 ap.add_argument('--veg', type=int, default=1); ap.add_argument('--xmax', type=float, default=1e9); ap.add_argument('--rset', nargs='*', default=[]); ap.add_argument('--dump', type=int, default=0)
+ap.add_argument('--liftcomp', default='', help='reconf_trace.csv: add the mean lift (h1..h4 mm) at the frame stamp to the sensor height (elevation_mapper lift_compensation)')
 a = ap.parse_args()
 sys.path.insert(0, a.mods); sys.path.insert(1, os.path.expanduser('~/ros2_ws/src/masqiller_reconfig/scripts'))
 import elevation_mapper as EM, vegetation_layer as VL, reconfig_core as rc  # noqa: E401,E402
@@ -51,6 +52,12 @@ def zalign(pw, flat_tol=0.02, gate=0.15, min_cells=30):
     return float(np.median(d)) if len(d) >= min_cells else None
 P = dict(rc.DEFAULTS); P.update(rparams); P['travel_body'] = 0.0; P['width_now'] = 0.0
 pol = rc.Policy(P)
+LT = None
+if a.liftcomp:
+    _r = list(csv.DictReader(open(a.liftcomp)))
+    LT = (np.array([float(q['t']) for q in _r]), np.array([sum(float(q[k]) for k in ('h1', 'h2', 'h3', 'h4')) / 4e3 for q in _r]))
+def lift(t):
+    return float(np.interp(t, LT[0], LT[1])) if LT is not None else 0.0
 rows = []; first_block = None; fl = collections.Counter(); nblk = 0
 for t, kind, f in ev:
     D = np.load(f)
@@ -62,7 +69,7 @@ for t, kind, f in ev:
         rays = np.stack([(uu - cx) / fx, (vv - cy) / fy, np.ones_like(uu, float)], -1).reshape(-1, 3)
         d = depth[np.ix_(vs, us)].reshape(-1).astype(np.float64)
         ok = np.isfinite(d) & (d > 0.25) & (d < 4.0); d = d[ok]; pc = rays[ok] * d[:, None]
-        tb = D['T_bc']; Rbc = EM.quat_to_R(tb[3], tb[4], tb[5], tb[6]); tbc = tb[:3]
+        tb = D['T_bc']; Rbc = EM.quat_to_R(tb[3], tb[4], tb[5], tb[6]); tbc = tb[:3] + np.array([0.0, 0.0, lift(t)])
         pb = pc @ Rbc.T + tbc
         keep = ~((pb[:, 0] > -0.30) & (pb[:, 0] < 0.30) & (pb[:, 1] > -0.50) & (pb[:, 1] < 0.50))
         q = D['quat']; Rw = EM.quat_to_R(q[1], q[2], q[3], q[0]); tw = np.array([x, y, zlive(x)])
@@ -112,7 +119,7 @@ for t, kind, f in ev:
     else:
         ps = D['xyz'].astype(np.float64); ps = ps[np.isfinite(ps).all(1)]
         rng = np.sqrt((ps * ps).sum(1)); ok = (rng > 0.30) & (rng < S.size / math.sqrt(2)); ps, rng = ps[ok], rng[ok]
-        T = D['T_bs']; Rs = EM.quat_to_R(T[3], T[4], T[5], T[6]); ts = T[:3]
+        T = D['T_bs']; Rs = EM.quat_to_R(T[3], T[4], T[5], T[6]); ts = T[:3] + np.array([0.0, 0.0, lift(t)])
         pb = ps @ Rs.T + ts
         keep = ~((pb[:, 0] > -0.32) & (pb[:, 0] < 0.32) & (pb[:, 1] > -0.40) & (pb[:, 1] < 0.40))
         x, y, z, yaw = D['pose']

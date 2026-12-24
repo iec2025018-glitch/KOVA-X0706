@@ -83,3 +83,25 @@
 [spawner-9] [INFO] [1798142966.228533948] [spawner_lift_controller]: Configured and activated lift_controller
 [INFO] [spawner-9]: process has finished cleanly [pid 146845]
 [stability_guard.py-15] [INFO] [1798142971.858548242] [stability_guard]: body-frame limits ready (8.4 s): body tilt deg at tip, uniform lift 0 / max, narrow / home / wide: +x 39.6/34.4 39.6/34.4 39.6/34.4; -x 39.9/34.8 39.9/34.8 39.9/34.8; +y 34.9/29.9 54.9/50.2 63.7/59.8; -y 34.3/29.4 54.6/49.9 63.5/59.6
+[parameter_bridge-3] [INFO] [1798144209.431900481] [rclcpp]: signal_handler(signum=2)
+[robot_state_publisher-1] [INFO] [1798144209.431942779] [rclcpp]: signal_handler(signum=2)
+[swerve_driver.py-12] [FATAL] [1798144209.454284629] [swerve_driver]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_driver.py-12] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_driver.py-12] [WARN] [1798144209.462840239] [swerve_driver]: Error occurred at:
+[swerve_driver.py-12]   File "/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/swerve_driver.py", line 660, in step
+[swerve_driver.py-12]     self.pub_w.publish(Float64MultiArray(data=speeds))
+[swerve_driver.py-12]     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[swerve_driver.py-12]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[swerve_driver.py-12]     self.__publisher.publish(msg)
+[swerve_driver.py-12]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[swerve_driver.py-12] 
+[swerve_driver.py-12] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [swerve_driver.py-12]: process has finished cleanly [pid 146848]
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 146671]
+[INFO] [parameter_bridge-3]: process has finished cleanly [pid 146673]
+[INFO] [swerve_odometry.py-13]: process has finished cleanly [pid 146849]
+[INFO] [lift_actuator.py-11]: process has finished cleanly [pid 146847]
+[INFO] [mimic_follower.py-14]: process has finished cleanly [pid 146850]
+[INFO] [stability_guard.py-15]: process has finished cleanly [pid 146851]
+[INFO] [motor_model.py-16]: process has finished cleanly [pid 146852]
+[INFO] [imu_cov_fill.py-5]: process has finished cleanly [pid 146675]

@@ -174,6 +174,11 @@ DEFAULTS = dict(
     obstacle_side_margin=0.0,         # m added either side of the swept corridor (passage clearance: gap logic)
     ground_pct=15.0,                  # path_clearance ground plane: start percentile of the smooth cells within 2 m
     ground_band=0.02,                 # ... least-squares refit on the cells within this of it (0 = old median plane)
+    ground_back_m=0.2,                # m: the plane is fitted on the cells ahead of u > -this (travel side; < 0: all
+    ground_side_m=0.15,               #    cells of the disc) and within ground_side_m beside the swept corridor
+    obstacle_step_tol=0.02,           # m: a step-layer cell alone needs step >= stop_h + this, or also stop_h above
+                                      #    the plane (rocks 25 Dec: the step layer is the largest drop to 16 neighbours,
+                                      #    on a 1 cm noisy deck a 90 mm rock read 0.111: 27 of 40 noisy maps blocked)
     obstacle_edge_tol=0.06,           # m: cells this close inside the corridor edge count only if the obstacle is
                                       # one-sided; walls on BOTH sides (a passage) are the gap logic's (narrow /
                                       # gap_too_narrow): a 560 mm passage leaves 35 mm a side, under one 5 cm cell
@@ -491,11 +496,23 @@ def path_clearance(cells, pose, heading, P, width=0.0):
     smooth = np.isfinite(gx) & np.isfinite(gy) & (np.nan_to_num(cells['step_m']) < P['step_on']) \
         & (np.hypot(np.nan_to_num(gx), np.nan_to_num(gy)) < P['edge_grad'])
     d2 = dx * dx + dy * dy
-    near = (d2 < 1.0) & smooth
+    # rocks 25 Dec (e1_soak / R4, reverse at x 8.2 / 9.2): the map patch on the far side of the robot read 5 cm lower
+    # than the travel side (map patches fused at different base z / attitude), the 1 m disc plane settled between them
+    # (-0.105 vs deck -0.075) and a 90 mm rock stood 0.125 'above' it -> path_blocked for good. Obstacles stand on the
+    # ground of the travel side: fit the plane there (u > -ground_back_m).
+    # ... and within ground_side_m of the corridor: the disc also held the floor BESIDE a raised course (reconf slope
+    # entry x 12.5: ground 0.25 m below the boards at |y| > 0.7 -> plane -0.25, clear 0 in the synthetic map)
+    fwd = (u > -P['ground_back_m']) & (np.abs(v) < lat + P['ground_side_m']) if P['ground_back_m'] >= 0 \
+        else np.ones(len(u), bool)
+    near = (d2 < 1.0) & smooth & fwd
     if near.sum() < 10:                  # 3D lidar only (its ground ring starts 0.2-1 m out): look up to 2 m
+        near = (d2 < 4.0) & smooth & fwd
+    if near.sum() < 10:
         near = (d2 < 4.0) & smooth
     st = np.nan_to_num(cells['step_m'][win])
-    obst = st >= P['obstacle_stop_h']
+    tol = P.get('obstacle_step_tol', 0.0)
+    obst = st >= P['obstacle_stop_h'] + tol
+    stp = st >= P['obstacle_stop_h']          # ... or step >= stop_h and also stop_h above the plane (below)
     if near.sum() >= 10:
         g0, g1 = float(np.median(gx[near])), float(np.median(gy[near]))
         z0 = float(np.median(z[near] - g0 * dx[near] - g1 * dy[near]))
@@ -543,7 +560,7 @@ def path_clearance(cells, pose, heading, P, width=0.0):
                     jump.add(k)
                 prev, gap = prof[k], 0
             steep |= np.isin(kb, list(jump))
-        obst |= hi & steep
+        obst |= hi & (steep | stp)
         out['ground_z'] = round(z0, 3)
     # passage: obstacle cells in the outer band on both sides at the same u (+-0.15 m) are passage walls -> gap logic
     vw, uw = v[win], u[win]

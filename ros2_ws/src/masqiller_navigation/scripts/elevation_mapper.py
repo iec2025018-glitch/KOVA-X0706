@@ -301,6 +301,7 @@ class ElevationMapper(Node):
             self.get_logger().warning(f'tf: {e}', throttle_duration_sec=5.0)
             return
         Rbc, tbc = self.T_bc
+        tbc = self.lift_offset(tbc)          # the body is raised by the lifts (not in TF)
         pb = pc @ Rbc.T + tbc                # base frame (body)
         x0, x1, y0, y1 = self.self_box
         keep = ~((pb[:, 0] > x0) & (pb[:, 0] < x1) & (pb[:, 1] > y0) & (pb[:, 1] < y1))
@@ -385,7 +386,17 @@ class ElevationMapper(Node):
         self.cs_joints = P('cloud_self_width_joints', ['width_left_joint', 'width_right_joint'])
         self.cs_wmax = P('cloud_self_width_max', 0.108)       # m, used until the joints are known
         self.cs_w = None
-        if self.cs_dynamic:
+        # lift compensation (rocks 25 Dec): the camera and the L2 sit on the body, which the four lead-screw lifts raise
+        # up to 80 mm, but base_footprint -> base_link is a fixed 0.12 m in TF. Raised 45-50 mm, every fresh frame put
+        # the ground 45-50 mm too low, while the cells in the self-filter zone under / next to the body kept their
+        # pre-lift height: the 90 mm rock under the rear edge then stood 0.125 m above the fresh ground -> path_blocked
+        # for good (e1_soak x 8.22, R4 x 9.16, reverse over the rocks). The mean lift joint position is added to the
+        # sensor height (body roll / pitch from unequal lifts is in the IMU attitude already).
+        self.lift_comp = P('lift_compensation', True)
+        self.lift_joints = P('lift_joints', ['front_left_lift_joint', 'front_right_lift_joint',
+                                             'rear_left_lift_joint', 'rear_right_lift_joint'])
+        self.lift_m = 0.0
+        if self.cs_dynamic or self.lift_comp:
             from sensor_msgs.msg import JointState
             self.create_subscription(JointState, '/joint_states', self.on_cloud_js, 10)
         for t in topics:
@@ -398,6 +409,15 @@ class ElevationMapper(Node):
             self.cs_w = tuple(m.position[m.name.index(j)] for j in self.cs_joints)
         except (ValueError, IndexError):
             pass
+        if self.lift_comp:
+            ls = [m.position[m.name.index(j)] for j in self.lift_joints if j in m.name]
+            if ls and len(ls) == len(self.lift_joints):
+                self.lift_m = float(sum(ls) / len(ls))
+                self.stats['lift_m'] = round(self.lift_m, 4)
+
+    def lift_offset(self, t):
+        """sensor -> base translation t with the body lift added (lift_compensation)."""
+        return t + np.array([0.0, 0.0, self.lift_m]) if self.lift_comp else t
 
     def cloud_self_keep(self, pb):
         """mask of the base-frame cloud points that are NOT the robot itself (width-aware footprint box)."""
@@ -463,6 +483,7 @@ class ElevationMapper(Node):
             self.get_logger().warning(f'tf ({topic}): {e}', throttle_duration_sec=5.0)
             return
         Rs, ts = self.cloud_T[m.header.frame_id]
+        ts = self.lift_offset(ts)            # the body is raised by the lifts (not in TF)
         pb = ps @ Rs.T + ts                  # base frame (body)
         keep = self.cloud_self_keep(pb)
         self.stats['cloud_self_removed'] = int((~keep).sum())
