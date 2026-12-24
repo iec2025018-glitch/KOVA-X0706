@@ -2511,3 +2511,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - dl_slope_R1b (laptop 2) hit its 3600 s timeout; partial results fetched.
 - Laptop 2 RTF job: yb1.txt was never synced (run_remote syncs only py/sh/sdf/yaml/md...). rtf_yfast2 and 3 ran only the physics check. Copied yb1.txt via heredoc; rtf_yfast4 is queued next after gf_before_def (which grabbed the slot); other waiters paused until it starts. GUI follower now prefers Yosemite sims (show_gui.sh.pre_yospref).
 - GPU RL upd870: 0.86 (stuck 0.99, ditch 0.73). Slope seed 3 held-out 0.654 vs 0.50.
+- 01:44 Main laptop: R5_live_lean_rep2 + e1_soak_live running. Laptop 2: gf_before_def (until ~01:56), then rtf_yfast4 (Yosemite). GPU upd1020 0.868 (stuck 0.975, ditch 0.76). MuJoCo CPU eval upd480 0.35 (steps 0.88 vs scripted 0.50; slope 0.50, side 0.25, stuck 0.12).
