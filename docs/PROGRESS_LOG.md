@@ -2474,3 +2474,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Grass agent done: L2 cloud z-align, vegetation memory, leg-1 flicker damping 1.5 s, on_cloud stamp throttle. Offline: lane lethal cells 172 -> 24, walls/rocks still lethal. Y2b v3 queued after Y4.
 - GPU RL: the ditch 0 % result was invalid. TASK_P_NIGHT had ditch=0, so there were no ditch episodes. Own mix (stuck 0.45 / ditch 0.55) since 00:25. At 14.9M steps: held-out stuck 0.51 (scripted 0.67), ditch re-check ~16M.
 - MuJoCo CPU: 4.3M steps, training success 0.65 (stuck 0.36, slope 0.57, side 0.60); eval upd240 0.23 vs scripted 0.47. Fastsim slope seed 2 at 25.9M (done soon), held-out 0.56 vs heuristic 0.50.
+
+## 00:45 25 Dec — status
+- Y4_live_lean (Yosemite core, live perception, 555 motor, lean profile): first full Yosemite out-and-back. Leg 1 reached x 24.25 at t 79 s. The reverse leg passed the 90 mm granite rocks (the Y3 fail point) and the 620 mm logs gap, then returned to x 0.29 and began lap 2 before T_SIM ended (progress PARTIAL only because time ran out). All other checks PASS, including no_crash.
+- R2_live_base ALL PASS per the test lead. The only errors are shutdown-time tracebacks (reconfig_policy, stability_guard, imu_cov_fill); fix scheduled after R3 to keep the R2/R3 src_sha equal.
+- Y2b_meadow_lean_v3 (grass fix) is running on the main laptop. Memory is tight: 1.5 GB available, 14.5 GB swap free.
+- GPU RL at 19.3M: ditch curriculum 0 -> 0.3 since the fix, held-out stuck 0.615 (scripted 0.67). MuJoCo CPU eval upd300 0.40 (scripted 0.47), up from 0.23. Fastsim slope seed 2 finished (25M); seed 3 (smoothing 0.7) started.
+- Laptop 2: CPU 90-99 %; the duplicate rl_progress.py was closed. Stuck-wheel matrix gm37_main: 2/60 trials done; one P30 trial was NOT TRAPPED (check the setup). The slope test dl_slope_R1b is running.

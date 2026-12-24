@@ -1,0 +1,8 @@
+== ana_rev reverse 8.5-10.5
+leg 0: t 6-79 (73 s) x -0.00->24.24 | yaw -1.0..0.3 | recovery entries 0 failed 0 | width tgt changes 18 | window x 8.5-10.5: n 68 blind 0 lift tgt min 40.0 max 53.0 time 7 s | branches {'navigate': 715, 'impassable': 13, 'goal': 2}
+leg 1: t 79-171 (92 s) x 24.27->0.35 | yaw -0.6..0.9 | recovery entries 0 failed 0 | width tgt changes 24 | window x 8.5-10.5: n 61 blind 0 lift tgt min 40.0 max 40.0 time 6 s | branches {'navigate': 886, 'impassable': 28, 'goal': 2}
+leg 2: t 171-171 (0 s) x 0.29->0.29 | yaw -0.2..-0.2 | recovery entries 0 failed 0 | width tgt changes 0 | window x 8.5-10.5: n 0 blind 0 lift tgt min None max None time 0 s | branches {'navigate': 1}
+== check_width_osc
+PASS runs/Y4_live_lean/reconf_trace.csv: max width-target reversals while stationary in 30 s = 0
+== out of limits: 0
+== lidar_l2 in urdf: 1
