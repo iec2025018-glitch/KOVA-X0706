@@ -77,3 +77,57 @@
 [mission_bt.py-6] [INFO] [1798149596.829259533] [mission_bt]: goal: {'n': 19}
 [mission_bt.py-6] [INFO] [1798149597.144759022] [mission_bt]: path_blocked: {'clear_m': 0.188, 'seen': 0.963, 'along': 0.261, 'across': 0.255, 'travel_body': -3.045, 'ground_z': -0.038, 'v_cap': 0.0}
 [mission_bt.py-6] [INFO] [1798149603.559124032] [mission_bt]: path_blocked: {'clear_m': 0.139, 'seen': 1.0, 'along': 0.324, 'across': 0.322, 'travel_body': -2.617, 'ground_z': -0.038, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798149662.958645185] [mission_bt]: mission_failed: path_blocked
+[mission_bt.py-6] [INFO] [1798149663.553054964] [mission_bt]: goal: {'n': 19}
+[mission_bt.py-6] [INFO] [1798149663.800757668] [mission_bt]: path_blocked: {'clear_m': 0.177, 'seen': 0.957, 'along': 0.271, 'across': 0.274, 'travel_body': -3.005, 'ground_z': -0.039, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798149666.081222524] [mission_bt]: path_blocked: {'clear_m': 0.182, 'seen': 0.944, 'along': 0.27, 'across': 0.269, 'travel_body': -3.008, 'ground_z': -0.039, 'v_cap': 0.0}
+[terrain_proprioception.py-2] [INFO] [1798149666.246372827] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798149666.323302112] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798149667.303318754] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798149667.395037844] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798149727.964871120] [mission_bt]: mission_failed: path_blocked
+[mission_bt.py-6] [INFO] [1798149728.607807363] [mission_bt]: goal: {'n': 19}
+[mission_bt.py-6] [INFO] [1798149728.906482713] [mission_bt]: path_blocked: {'clear_m': 0.157, 'seen': 0.954, 'along': 0.26, 'across': 0.253, 'travel_body': -3.053, 'ground_z': -0.039, 'v_cap': 0.0}
+[mission_bt.py-6] [INFO] [1798149734.981565175] [mission_bt]: path_blocked: {'clear_m': 0.163, 'seen': 0.952, 'along': 0.258, 'across': 0.252, 'travel_body': -3.061, 'ground_z': -0.04, 'v_cap': 0.0}
+[elevation_mapper.py-1] [FATAL] [1798149777.442570418] [elevation_mapper]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[elevation_mapper.py-1] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[elevation_mapper.py-1] [WARN] [1798149777.462347288] [elevation_mapper]: Error occurred at:
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 828, in publish
+[elevation_mapper.py-1]     self.veg_extend(msg, arr, known, vex)
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 714, in veg_extend
+[elevation_mapper.py-1]     self.pub_veg.publish(String(data=json.dumps(info)))
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[elevation_mapper.py-1]     self.__publisher.publish(msg)
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[elevation_mapper.py-1] 
+[elevation_mapper.py-1] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[elevation_mapper.py-1] Traceback (most recent call last):
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 861, in <module>
+[elevation_mapper.py-1]     main()
+[elevation_mapper.py-1]     ~~~~^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 851, in main
+[elevation_mapper.py-1]     rclpy.spin(n)
+[elevation_mapper.py-1]     ~~~~~~~~~~^^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_sim_perf/share/masqiller_sim_perf/fastpy/sitecustomize.py", line 81, in wrapper
+[elevation_mapper.py-1]     return fn(*a, **k)
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+[elevation_mapper.py-1]     executor.spin_once()
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 828, in publish
+[elevation_mapper.py-1]     self.veg_extend(msg, arr, known, vex)
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 714, in veg_extend
+[elevation_mapper.py-1]     self.pub_veg.publish(String(data=json.dumps(info)))
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-1]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[elevation_mapper.py-1]     self.__publisher.publish(msg)
+[elevation_mapper.py-1]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[elevation_mapper.py-1] rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 265038]
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 265040]
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 265039]
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 265036]
+[INFO] [reconfig_policy.py-3]: process has finished cleanly [pid 265037]
+[ERROR] [elevation_mapper.py-1]: process has died [pid 265035, exit code 1, cmd '/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py --ros-args -r __node:=elevation_mapper --params-file /home/asus_kash/ros2_ws/install/masqiller_navigation/share/masqiller_navigation/config/sensors.yaml --params-file /tmp/launch_params_haf0yua5 --params-file /tmp/launch_params_t93m_g6_'].
