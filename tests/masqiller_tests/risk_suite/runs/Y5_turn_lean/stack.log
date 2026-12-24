@@ -21,3 +21,24 @@
 [elevation_mapper.py-1] [WARN] [1798148108.143412609] [elevation_mapper]: tf (/lidar/points): "odom" passed to lookupTransform argument target_frame does not exist. 
 [reconfig_policy.py-3] [INFO] [1798148109.119027395] [reconfig_policy]: tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: 29.3 / 52.5 / 62.4 deg
 [mission_bt.py-6] [INFO] [1798148111.033151990] [mission_bt]: goal: {'n': 50}
+[terrain_proprioception.py-2] [INFO] [1798148247.252967244] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798148247.782519052] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798148248.155762907] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798148248.593465318] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798148250.592276641] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-6] [INFO] [1798148251.911583580] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-6] [INFO] [1798148251.919747524] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798148252.474730769] [mission_bt]: heading_trip: {'strategy': 'reverse', 'why': 'yaw rate 41 deg/s (heading error 15 deg)', 'err_deg': 15.2}
+[mission_bt.py-6] [INFO] [1798148252.480199403] [mission_bt]: extract_skip: {'strategy': 'push_pull', 'why': 'heading_tripped'}
+[mission_bt.py-6] [INFO] [1798148252.484101304] [mission_bt]: mission_failed: extraction_exhausted
+[mission_bt.py-6] [INFO] [1798148255.839103514] [mission_bt]: goal: {'n': 49}
+[mission_bt.py-6] [INFO] [1798148388.951842537] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-6] [INFO] [1798148390.169376438] [mission_bt]: attempt: ['step_too_high']
+[terrain_proprioception.py-2] [INFO] [1798148414.041668820] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798148414.144962488] [terrain_proprioception]: front_left: OK -> SLIPPING
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 248389]
+[INFO] [elevation_mapper.py-1]: process has finished cleanly [pid 248383]
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 248390]
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 248391]
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 248384]
+[INFO] [reconfig_policy.py-3]: process has finished cleanly [pid 248388]

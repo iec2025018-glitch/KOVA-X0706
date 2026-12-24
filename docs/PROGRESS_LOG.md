@@ -2562,3 +2562,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Laptop 2: stuck-wheel matrix 51+ rows; physics check; pothole paper test (Windows) first cell: scripted escape m555 30 mm 163/200 = 81.5 % (CI 0.755-0.863).
 - Main laptop memory tight but OK (1.7 GB available, swap 13.9 GB free).
 - 03:05 Y2b_meadow_lean_v7 = best grass run yet: leg 1 PASS (x 14.66 at t 115.9); leg 2 reversed through v6's block point (10.15) to x 5.36 when T_SIM=200 ended. One 2.6 s block at 13.65; 17.4 s block at x 5.37 at the very end (cleared? unknown). v7z rerun with T_SIM 320 in the zbase regression set. ETA: sims done ~03:55, report ~04:10.
+
+## 03:14 25 Dec — status
+- Y5_turn_lean (DEMO_TURN=1 full yosemite_reconf out-and-back): ALL PASS.
+- zbase mapper installed (md5 3196c40b); Y6_zbase_lean running on DOM 53, then R9 and Y2b v7z (T_SIM 320).
+- Pothole paper test (Windows, n=200): m555 30 mm escape 81.5 %, rolling-only 97.5 % (!), ppo_cpu (older Windows copy) 1.5 %; 45 mm escape 70 %. Finding: on shallow 30 mm potholes the lift escape is worse than plain rolling.
+- GPU RL upd2040: 0.953 (stuck 1.00, ditch 0.905); best 0.972. MuJoCo CPU eval upd780: 0.45 (best 0.50; scripted 0.47).
+- Laptop 2: stuck-wheel 59 rows; physics check running.

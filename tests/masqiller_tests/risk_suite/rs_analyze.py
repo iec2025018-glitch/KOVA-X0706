@@ -116,7 +116,10 @@ def main(d):
     mar = [fnum(r['margin']) for r in rows if r['margin'] not in ('', 'None')]
     S['wild'] = dict(lat_max_m=round(max(abs(q) for q in y), 3), yaw_rate_max=round(max(yr), 2) if yr else None,
                      v_max=round(max(v), 3) if v else None, margin_min_deg=round(min(mar), 2) if mar else None)
-    yw = [abs(math.degrees(fnum(r['yaw']))) for r in rows if not math.isnan(fnum(r['yaw']))]
+    # TURN runs turn round in place at the lane ends: rows within 1 m of an end are the intended turn, not a heading error
+    xe = (min(x), max(x))
+    yw = [abs(math.degrees(fnum(r['yaw']))) for r in rows if not math.isnan(fnum(r['yaw']))
+          and not (TURN and (fnum(r['x']) - xe[0] < 1.0 or xe[1] - fnum(r['x']) < 1.0))]
     S['wild']['yaw_dev_max_deg'] = round(max(min(a, 180 - a) if TURN else a for a in yw), 1) if yw else None
     S['wild']['ok'] = (S['wild']['yaw_dev_max_deg'] or 0) < 30 and S['wild']['lat_max_m'] < 0.6 and (not yr or max(yr) < 2.0) and (not v or max(v) < 1.1) and (not mar or min(mar) > 0)
     # motor / battery

@@ -63,7 +63,7 @@ if [ "${MEADOW:-0}" = 1 ]; then   # lap driver copy: the yosemite_reconf lane tu
   grep -q 'math.radians(60.0)), (15.0, 0.0)' $L/drv/demo_reconf.py || { echo "meadow lane patch failed" >> $L/run.txt; exit 3; }
 fi
 { echo "date $(date '+%F %T') world $WORLD sdf $SDF motor $MV profile ${PROFILE:-default} frozen ${FROZEN:-live}"
-  echo "spawn_args $XA"; echo "spawn_extra ${SPAWN_EXTRA:-} inject ${INJECT:-} load $(cut -d' ' -f1-3 /proc/loadavg) mem_avail_mb $(free -m | awk '/^Mem:/{print $7}')"
+  echo "spawn_args $XA"; [ "${DEMO_TURN:-0}" = 1 ] && echo "env DEMO_TURN=1"; echo "spawn_extra ${SPAWN_EXTRA:-} inject ${INJECT:-} load $(cut -d' ' -f1-3 /proc/loadavg) mem_avail_mb $(free -m | awk '/^Mem:/{print $7}')"
   cd $HOME/ros2_ws/src && md5sum masqiller_navigation/scripts/elevation_mapper.py masqiller_navigation/scripts/vegetation_layer.py \
     masqiller_reconfig/scripts/{mission_bt,reconfig_core,reconfig_policy,lift_arbiter,stuck_escape,bt_lite}.py \
     masqiller_recovery/scripts/terrain_proprioception.py masqiller_description/scripts/corner_leveler.py \

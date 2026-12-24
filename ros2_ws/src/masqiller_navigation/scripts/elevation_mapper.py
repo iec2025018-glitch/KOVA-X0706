@@ -379,6 +379,12 @@ class ElevationMapper(Node):
         # beyond cloud_zalign_max is the map being wrong, not frame drift: the cloud is fused unshifted (the Kalman
         # gate then resets the walked cells to the base-z level).
         self.cloud_zalign_max = P('cloud_zalign_max', 0.04)
+        # ... and the offset is a base-z error, not an L2 error (R7 tap 25 Dec: the raw L2 ground matched the base z to 2 mm;
+        # R8: the base z walked -0.08 .. -0.50 over a lap (IMU fallback / map-grade integration) and the L2 offset sat at
+        # the +-0.04 cap, i.e. the camera (follows the base z, never aligned) and the L2 (follows the map) wrote up to the
+        # 4 cm step_climb_max apart -> step_up / step_too_high at the lap-2 start). cloud_zalign_base_gain of each
+        # accepted offset is added to the base z, so the camera frames that follow land on the map level too.
+        self.cloud_zalign_base_gain = P('cloud_zalign_base_gain', 1.0)
         self.cloud_T = {}                                     # frame_id -> (R, t) sensor -> base (static)
         self.cloud_last = {}
         self.stats['clouds'] = {}
@@ -506,16 +512,22 @@ class ElevationMapper(Node):
         var = self.cloud_sigma ** 2 + (self.att_sigma * d) ** 2
         self.roll_to(tw[0], tw[1])
         if self.cloud_zalign and len(pw):
-            dz = self.zalign(pw)
-            self.stats['cloud_dz'] = None if dz is None else round(dz, 4)
-            if dz is not None:
-                pw[:, 2] += dz
+            self.apply_zalign(pw)
         n_cells = self.fuse_world(pw, var, stamp.nanoseconds * 1e-9)
         if self.veg is not None and self.veg_clouds:
             self.veg_observe(rpy_to_R(r, p, yaw) @ ts + tw, pw, d, var, np.full(len(d), self.cloud_sigma),
                              stamp.nanoseconds * 1e-9, cloud=True)
         self.stats['clouds'][topic] = dict(n=self.stats['clouds'].get(topic, {}).get('n', 0) + 1, points=int(len(pw)),
                                            cells=n_cells, ms=round((time.perf_counter() - t0) * 1e3, 2))
+
+    def apply_zalign(self, pw):
+        """z-align an odom-frame cloud (in place) to the map and move the base z by the same offset (gain): -> dz."""
+        dz = self.zalign(pw)
+        self.stats['cloud_dz'] = None if dz is None else round(dz, 4)
+        if dz is not None:
+            pw[:, 2] += dz
+            self.z += getattr(self, 'cloud_zalign_base_gain', 0.0) * dz
+        return dz
 
     def zalign(self, pw):
         """median z offset map - frame over the frame's locally flat cells that the map knows, or None."""
