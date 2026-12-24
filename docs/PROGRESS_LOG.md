@@ -2569,3 +2569,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Pothole paper test (Windows, n=200): m555 30 mm escape 81.5 %, rolling-only 97.5 % (!), ppo_cpu (older Windows copy) 1.5 %; 45 mm escape 70 %. Finding: on shallow 30 mm potholes the lift escape is worse than plain rolling.
 - GPU RL upd2040: 0.953 (stuck 1.00, ditch 0.905); best 0.972. MuJoCo CPU eval upd780: 0.45 (best 0.50; scripted 0.47).
 - Laptop 2: stuck-wheel 59 rows; physics check running.
+
+## 03:30 25 Dec — status
+- Y6_zbase_lean (full yosemite_reconf out-and-back on the zbase mapper): ALL PASS (no regression vs Y4). R9_zbase_lean + Y2b_meadow_lean_v7z (T_SIM 320) running.
+- Stuck-wheel paper matrix gm37_main DONE (60 trials, laptop 2): with the GM37-555 every trapped case escaped, under base, escape and select alike (P60/P80 5/5 each). P30 never traps; P45 traps 1-3/5. => With the 555 the escape logic adds nothing over base; its value must come from weak motors (lane B m330 next). Lane A now on gm37_abl.
+- GPU RL upd2220: 0.97 (stuck 1.00, ditch 0.94), best 0.983.
+- Pothole (Windows, older policy copies): ppo_gpu 30 mm 46 % (stale policy), rolling 97.5 %, escape 81.5 %; 45 mm escape 70 %.
