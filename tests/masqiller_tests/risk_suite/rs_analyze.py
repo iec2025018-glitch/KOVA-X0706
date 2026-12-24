@@ -52,7 +52,8 @@ def main(d):
     y = [fnum(r['y']) for r in rows]
     S['sim_s'] = round(t[-1] - t[0], 1); S['wall_s'] = round(tw[-1] - tw[0], 1)
     S['rtf'] = round(S['sim_s'] / max(S['wall_s'], 1e-6), 3)
-    legs = int(fnum(rows[-1]['leg'])); S['legs'] = legs; S['laps'] = legs / 2
+    legs = max([int(fnum(rows[-1]['leg']))] + [int(e['leg']) for e in ev if e.get('kind') == 'leg'])  # last leg event comes after the last row
+    S['legs'] = legs; S['laps'] = legs / 2
     dist = sum(abs(x[i + 1] - x[i]) for i in range(len(x) - 1)); S['dist_m'] = round(dist, 1); S['x_max'] = round(max(x), 2)
     S['first_move_sim_s'] = next((round(t[i] - t[0], 1) for i in range(len(x)) if abs(x[i] - x[0]) > 0.3), None)
     # stalls: windows with < 0.2 m progress (not within 0.6 m of a lane end), after the first move
