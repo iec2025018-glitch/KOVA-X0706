@@ -158,6 +158,11 @@ DEFAULTS = dict(
     obstacle_stop_m=0.20,             # m between the footprint edge and the obstacle where the robot stops
     obstacle_check_m=1.2,             # m beyond the footprint edge searched
     obstacle_side_margin=0.0,         # m added either side of the swept corridor (passage clearance: gap logic)
+    ground_pct=15.0,                  # path_clearance ground plane: start percentile of the smooth cells within 2 m
+    ground_band=0.02,                 # ... least-squares refit on the cells within this of it (0 = old median plane)
+    obstacle_edge_tol=0.06,           # m: cells this close inside the corridor edge count only if the obstacle is
+                                      # one-sided; walls on BOTH sides (a passage) are the gap logic's (narrow /
+                                      # gap_too_narrow): a 560 mm passage leaves 35 mm a side, under one 5 cm cell
     obstacle_min_cells=2,
     obstacle_gain=0.8,                # 1/s: speed cap = gain x (clear - stop) (stops smoothly)
     blind_check_m=0.6,                # m beyond the footprint edge where the map must have cells
@@ -420,6 +425,21 @@ def path_clearance(cells, pose, heading, P, width=0.0):
     if near.sum() >= 10:
         g0, g1 = float(np.median(gx[near])), float(np.median(gy[near]))
         z0 = float(np.median(z[near] - g0 * dx[near] - g1 * dy[near]))
+        # lower envelope (3D lidar): its near ring is unseen, so box tops next to the robot can be most of the 'near'
+        # cells, and the per-cell gradients of a sparse scan are noisy (rig 24 Dec: plane at the 0.12 m box top, or
+        # tilted 2-13 deg on a flat floor). Obstacles stand ON the ground: start at a low percentile of the smooth
+        # cells within 2 m, then least-squares refit the plane on the band within ground_band of it.
+        far = (d2 < 4.0) & smooth
+        if P['ground_band'] > 0 and far.sum() >= 10:
+            A = np.stack([np.ones(len(z)), dx, dy], 1)
+            zl = float(np.percentile(z[far] - g0 * dx[far] - g1 * dy[far], P['ground_pct']))
+            sol = np.array([min(z0, zl), g0, g1])
+            for _ in range(3):
+                m = far & (np.abs(z - A @ sol) < P['ground_band'])
+                if m.sum() < 10:
+                    break
+                sol = np.linalg.lstsq(A[m], z[m], rcond=None)[0]
+            z0, g0, g1 = (float(q) for q in sol)
         above = z[win] - (z0 + g0 * dx[win] + g1 * dy[win])
         gw = np.hypot(gx[win], gy[win])
         steep = ~np.isfinite(gw) | (gw > P['edge_grad'])
@@ -448,6 +468,19 @@ def path_clearance(cells, pose, heading, P, width=0.0):
             steep |= np.isin(kb, list(jump))
         obst |= hi & steep
         out['ground_z'] = round(z0, 3)
+    # passage: obstacle cells in the outer band on both sides at the same u (+-0.15 m) are passage walls -> gap logic
+    vw, uw = v[win], u[win]
+    edge = obst & (np.abs(vw) > across - P['obstacle_edge_tol'])
+    if edge.any():
+        L, Rt = edge & (vw > 0), edge & (vw < 0)
+        iu = uw[obst & ~edge]           # a full-width wall (obstacle between the two sides too) is no passage
+        near_u = lambda a, b: np.min(np.abs(a[:, None] - b[None, :]), axis=1) < 0.15 if len(b) else np.zeros(len(a), bool)
+        two = np.zeros(len(uw), bool)
+        two[L] = near_u(uw[L], uw[Rt]) & ~near_u(uw[L], iu)
+        two[Rt] = near_u(uw[Rt], uw[L]) & ~near_u(uw[Rt], iu)
+        if two.any():
+            out['passage_cells'] = int(two.sum())
+            obst &= ~two
     if obst.sum() >= P['obstacle_min_cells']:
         uo = np.sort(u[win][obst])
         out['clear_m'] = round(float(max(0.0, uo[P['obstacle_min_cells'] - 1] - along)), 3)

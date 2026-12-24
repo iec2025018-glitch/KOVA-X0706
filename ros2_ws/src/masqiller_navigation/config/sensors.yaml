@@ -19,7 +19,10 @@ pointcloud_to_laserscan:
     angle_increment: 0.0174533   # 1 deg, the L2 sim cloud has 360 samples per ring
     scan_time: 0.1
     range_min: 0.10
-    self_filter_box: [-0.27, 0.27, -0.39, 0.39]   # footprint 0.48 x 0.72 + 3 cm
+    self_filter_box: [-0.27, 0.27, -0.39, 0.39]   # footprint 0.48 x 0.72 + 3 cm (at width offset 0)
+    # inverted L2 (default since 24 Dec) sees its own wheels: the box y edges follow the width joints (rig: wheels out to
+    # +-0.47 m at width +0.108; chassis +-0.294 m at -0.12 -> floor self_filter_min_half_width 0.33)
+    self_filter_width_joints: [width_left_joint, width_right_joint]
     range_max: 20.0
     use_inf: true
     inf_epsilon: 1.0
@@ -56,6 +59,7 @@ pointcloud_to_laserscan_slam:
     scan_time: 0.1
     range_min: 0.10
     self_filter_box: [-0.27, 0.27, -0.39, 0.39]
+    self_filter_width_joints: [width_left_joint, width_right_joint]
     range_max: 20.0
     use_inf: true
     inf_epsilon: 1.0
@@ -98,9 +102,9 @@ elevation_mapper:
     zgrad_max_step: 0.02          # within 0.3 m), else from the IMU body pitch
     zgrad_step_radius: 0.30
     # extra 3D inputs (24 Dec, rear / side coverage): PointCloud2 topics fused into the same map (setup_clouds). The
-    # Unitree L2 (/lidar/points) exists only with lidar:=l2 (sensor_mount:=v1); no publisher = no cost. [''] = off.
-    # NOTE the URDF mounts the L2 upright (-6..+90 deg): its lowest ray reaches the ground only ~4.5 m out and a 0.12 m
-    # obstacle only 3.4-4.5 m out, so near-ground coverage needs it mounted inverted / tilted (test: ~/swerve_metrics/masqiller_tests/rear_lidar).
+    # Unitree L2 (/lidar/points): the default sensor since 24 Dec (lidar:=auto -> l2), mounted INVERTED (-90..+6 deg) so
+    # it sees the ground and low obstacles all round; lidar:=2d (RPLIDAR) -> no publisher, no cost. [''] = off.
+    # Upright (lidar_mount:=upright) its lowest ray reaches the ground only ~4.5 m out (test: ~/swerve_metrics/masqiller_tests/rear_lidar).
     cloud_topics: ['/lidar/points']
     cloud_rate: 5.0               # clouds fused per second per topic (the L2 runs at 10 Hz)
     cloud_stride: 1               # point decimation (11.5 k points per L2 cloud: ~2 ms numpy, no need)

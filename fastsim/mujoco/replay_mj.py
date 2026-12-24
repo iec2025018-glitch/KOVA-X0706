@@ -75,6 +75,8 @@ class Course:
             max_t = 20.0
         obs = self.obs(task); prev = obs.copy(); a = np.zeros(3); res = 'timeout'
         t_wall = time.time(); k = 0
+        # real-time pacing: wall clock (perf_counter) locked to sim time; RTF measured over the last ~2 s of wall time
+        tw0 = time.perf_counter(); ts0 = float(s.t[0]); hist = [(tw0, ts0)]; busy = 0.0
         while s.t[0] < max_t - 1e-9:
             x = np.concatenate([obs, prev, a]); a = pol(x[None])[0]
             s.set_twist(a[0] * 0.5, a[1] * 0.5, a[2] * 2.0); s.step(5); k += 1
@@ -93,11 +95,21 @@ class Course:
                 info = ('slope %.0f deg, up the board %.2f / 2.50 m' % (deg, (s.pos[0, 0] - 1.0) / math.cos(ang)) if task == 'slope'
                         else 'slip patch (wet grass mu 0.22): x %.2f / 4.00 m, off line %.2f m, heading %.0f deg' % (
                             s.pos[0, 0], s.pos[0, 1] - SLIP_Y, math.degrees(s.yaw[0])))
+                now = time.perf_counter(); hist.append((now, float(s.t[0])))
+                while len(hist) > 2 and now - hist[0][0] > 2.0: hist.pop(0)
+                rtf = (hist[-1][1] - hist[0][1]) / max(hist[-1][0] - hist[0][0], 1e-6)
+                warn = '' if rtf > 0.97 or now - tw0 < 1.0 else '   !! SLOWER THAN REAL TIME: this laptop cannot keep up'
                 view.set_texts([(None, None, label, ''), (None, M.mujoco.mjtGridPos.mjGRID_BOTTOMLEFT,
-                                 'motor: %s   t %.1f s   speed %.2f m/s   battery %.1f V' % (LABEL[motor], s.t[0], math.hypot(*s.V[0, :2]), s.vbat[0, 0]), info)])
+                                 'sim time %.2f s   real-time factor %.2fx%s\nspeed %.2f m/s   motor: %s   battery %.1f V' % (
+                                     s.t[0], rtf, warn, math.hypot(*s.V[0, :2]), LABEL[motor], s.vbat[0, 0]), info)])
                 view.sync()
-                dt = t_wall + k * 0.05 - time.time()
+                target = tw0 + (float(s.t[0]) - ts0); busy += time.perf_counter() - now
+                dt = target - time.perf_counter()
                 if dt > 0: time.sleep(dt)
+        if view is not None:
+            wall = time.perf_counter() - tw0; simt = float(s.t[0]) - ts0
+            with open(os.path.join(HERE, 'results', 'replay_view.log'), 'a') as fh:
+                fh.write('%s %s %s deg %.1f: sim %.2f s in wall %.2f s -> RTF %.3f\n' % (time.strftime('%H:%M:%S'), task, motor, deg, simt, wall, simt / max(wall, 1e-6)))
         return res, float(s.t[0])
 
     def obs(self, task):

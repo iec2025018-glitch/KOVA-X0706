@@ -1,0 +1,80 @@
+#!/bin/bash
+# rs_run.sh <tag> <reconf|yosemite_reconf> : one risk-suite run = headless mirror of planning/demo/start_demo.sh
+# (reconf branches: same world, pose, spawn args, stack launch, lap driver, panel + explain windows Qt-offscreen;
+# no gz GUI / RViz), plus rs_mon.py (observer + scheduled fault injection) and rs_analyze.py.
+# Isolation: ROS_DOMAIN_ID=$DOM (50-55), GZ_PARTITION=test${DOM}_<tag>; cleanup kills only processes with BOTH in
+# their environment. The lap driver demo_reconf.py writes logs/ next to itself, so a fresh copy runs from the run dir
+# (the user's demo trace is never touched).
+# Env: DOM=50..55  PROFILE=lean (start_demo.sh opt-in: clock_throttle 200 Hz + fastpy)  FROZEN=<dir> (snapshot stack)
+#      SPAWN_EXTRA="arg:=v ..."  MOTOR=<variant>  T_SIM=300  T_WALL=3600  LEGS=0  INJECT="t:action;..." (rs_mon.py)
+#      WINDOWS=1|0  MAXSIMS=4 (sim_gate)  SDF=<world copy>
+RS=$HOME/swerve_metrics/masqiller_tests/risk_suite; D=$HOME/swerve_metrics/masqiller_tests/planning/demo
+TAG=$1; WORLD=${2:-reconf}; DOM=${DOM:-50}; PART=test${DOM}_$TAG; L=$RS/runs/$TAG
+case $DOM in 5[0-5]) ;; *) echo "DOM must be 50-55"; exit 2;; esac
+rm -rf $L; mkdir -p $L/drv/logs
+export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST DEMO_WORLD=$WORLD
+anc=" "; p=$$; while [ "$p" -gt 1 ] 2>/dev/null; do anc="$anc$p "; p=$(ps -o ppid= -p $p | tr -d ' '); done
+ours() { for p in $(ps -u $USER -o pid=); do case "$anc" in *" $p "*) continue;; esac
+  e=$( (tr '\0' '\n' < /proc/$p/environ) 2>/dev/null) || continue
+  grep -qx ROS_DOMAIN_ID=$DOM <<< "$e" && grep -qx GZ_PARTITION=$PART <<< "$e" && echo $p; done; }
+cleanup() { local K; K=$(ours); [ -n "$K" ] && kill -CONT $K 2>/dev/null; [ -n "$K" ] && kill -INT $K 2>/dev/null
+  for i in $(seq 15); do sleep 1; [ -z "$(ours)" ] && break; done; K=$(ours); [ -n "$K" ] && kill -9 $K 2>/dev/null; }
+trap 'cleanup; exit 130' INT TERM
+cleanup
+say() { echo "$(date +%T) [$TAG] $*" | tee -a $L/run.txt; }
+[ $WORLD = yosemite_reconf ] && export SIM_GATE_HEAVY=1
+$HOME/swerve_metrics/masqiller_tests/sim_gate.sh ${MEM_MIN:-5000} ${MAXSIMS:-4} 2>&1 | tail -1 >> $L/run.txt || exit 1
+source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
+LEAN=0; [ "${PROFILE:-}" = lean ] && LEAN=1
+[ $LEAN = 1 ] && source $(ros2 pkg prefix masqiller_sim_perf)/share/masqiller_sim_perf/fastpy/fast_env.sh
+SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
+XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"
+case $WORLD in
+  reconf) SDF=${SDF:-$D/reconf_demo.sdf}; POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0"; ENDS=0,24.5;;
+  yosemite_reconf) SDF=${SDF:-$D/yosemite_reconf.sdf}; POSE="x:=35.0 y:=-29.0 z:=$(python3 $D/make_yosemite_reconf.py | awk '{print $3}') yaw:=4.2324"; ENDS=0,24.6;;
+  *) echo "world?"; exit 2;;
+esac
+WN=$(grep -o '<world name="[^"]*' $SDF | head -1 | cut -d'"' -f2)
+export GZ_SIM_RESOURCE_PATH=$SH/models/yosemite_real:$SH/models/roboterrain:$HOME/ros2_ws/install/masqiller_description/share
+export GZ_SIM_SYSTEM_PLUGIN_PATH=$HOME/ros2_ws/install/swerve_sim_env/lib:${GZ_SIM_SYSTEM_PLUGIN_PATH:-}
+export __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia
+export FASTDDS_DEFAULT_PROFILES_FILE=$SH/config/dds/fastdds_large_data.xml
+[ -f "$FASTDDS_DEFAULT_PROFILES_FILE" ] || unset FASTDDS_DEFAULT_PROFILES_FILE
+bg() { n=$1; shift; setsid "$@" > $L/$n.log 2>&1 < /dev/null & }
+MV=${MOTOR:-gm37_555pm_12v_250rpm_enc}; export MOTOR=$MV
+cp -p $D/demo_reconf.py $D/demo_panel.py $D/explain_window.py $L/drv/ 2>/dev/null
+{ echo "date $(date '+%F %T') world $WORLD sdf $SDF motor $MV profile ${PROFILE:-default} frozen ${FROZEN:-live}"
+  echo "spawn_extra ${SPAWN_EXTRA:-} inject ${INJECT:-} load $(cut -d' ' -f1-3 /proc/loadavg) mem_avail_mb $(free -m | awk '/^Mem:/{print $7}')"
+  cd $HOME/ros2_ws/src && md5sum masqiller_navigation/scripts/elevation_mapper.py masqiller_navigation/scripts/vegetation_layer.py \
+    masqiller_reconfig/scripts/{mission_bt,reconfig_core,reconfig_policy,lift_arbiter,stuck_escape,bt_lite}.py \
+    masqiller_recovery/scripts/terrain_proprioception.py masqiller_description/scripts/corner_leveler.py \
+    swerve_sim_env/config/masqiller_models/motor_model.yaml swerve_sim_env/launch/spawn_masqiller.launch.py \
+    masqiller_description/urdf/masqiller.urdf.xacro $D/reconf_demo.yaml $D/demo_reconf.py 2>&1; } > $L/provenance.txt
+say "world $WN, motor $MV, profile ${PROFILE:-default}, frozen ${FROZEN:-live}, extra '${SPAWN_EXTRA:-}', inject '${INJECT:-}'"
+T0=$SECONDS
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
+if [ $LEAN = 1 ]; then bg clock ros2 run masqiller_sim_perf clock_throttle --ros-args -p rate:=200.0
+else bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock; fi
+UP=0; for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && { UP=1; break; }; sleep 3; done
+say "world up=$UP after $((SECONDS-T0)) s"
+bg spawn ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN $POSE \
+  sensors:=true cascade:=stages odom_tf:=false stability_guard:=true motor_model:=true motor_variant:=$MV $XA ${SPAWN_EXTRA:-}
+for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge 6 ] && break; sleep 2; done
+NC=$(grep -c 'Configured and activated' $L/spawn.log); say "robot up: $NC/6 controllers after $((SECONDS-T0)) s"
+if [ -n "${FROZEN:-}" ]; then FROZEN=$FROZEN bg stack ros2 launch $RS/stack.launch.py
+else bg stack ros2 launch $D/reconf_demo.launch.py; fi
+bg laps python3 $L/drv/demo_reconf.py --ros-args -p use_sim_time:=true
+if [ "${WINDOWS:-1}" = 1 ]; then
+  QT_QPA_PLATFORM=offscreen bg panel python3 $L/drv/demo_panel.py --ros-args -p use_sim_time:=true
+  REC_FPS=10 EXPLAIN_KIND=feature QT_QPA_PLATFORM=offscreen bg explain python3 $L/drv/explain_window.py --ros-args -p use_sim_time:=true
+fi
+say "stack started after $((SECONDS-T0)) s"
+OUT=$L T_SIM=${T_SIM:-300} T_WALL=${T_WALL:-3600} LEGS=${LEGS:-0} ENDS=$ENDS INJECT="${INJECT:-}" \
+  python3 $RS/rs_mon.py --ros-args -p use_sim_time:=true > $L/mon.log 2>&1
+say "monitor: $(tail -1 $L/mon.log) after $((SECONDS-T0)) s"
+cp -p $L/drv/logs/reconf_trace.csv $L/ 2>/dev/null
+ps -o pid=,stat=,comm= $(ours) 2>/dev/null > $L/procs_at_end.txt
+cleanup
+rm -rf $L/drv/logs/*.png $L/drv/__pycache__ 2>/dev/null
+python3 $RS/rs_analyze.py $L > $L/analysis.txt 2>&1; tail -25 $L/analysis.txt | tee -a $L/run.txt
+say "done"

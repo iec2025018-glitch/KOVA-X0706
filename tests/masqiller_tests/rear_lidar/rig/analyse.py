@@ -7,7 +7,8 @@ sys.path.insert(0, os.path.expanduser('~/ros2_ws/src/masqiller_navigation/script
 sys.path.insert(0, os.path.expanduser('~/ros2_ws/src/masqiller_reconfig/scripts'))
 import elevation_mapper as em, reconfig_core as rc
 D = os.path.dirname(os.path.realpath(__file__))
-V = {'inv0': ('invdeck', 0, 0), 'invwide': ('invdeck', 0.108, 0.08), 'invnarrow': ('invdeck', -0.12, 0), 'raised': ('raised', 0, 0),
+V = {'inv10': ('inv10', 0, 0), 'inv25': ('inv25', 0, 0), 'tilt40r': ('tilt40r', 0, 0), 'invp30r': ('invp30r', 0, 0),
+     'inv0': ('invdeck', 0, 0), 'invwide': ('invdeck', 0.108, 0.08), 'invnarrow': ('invdeck', -0.12, 0), 'raised': ('raised', 0, 0),
      'tilt40': ('tilt40', 0, 0), 'tilt30': ('tilt30', 0, 0), 'invp30': ('invp30', 0, 0), 'up': (None, 0, 0)}
 OBJ = {'rear_box': (-0.8, 0.0, 0.25, 1.0, 0.0, 0.12), 'left_box': (0.0, 0.9, 1.0, 0.25, 0.0, 0.12),
        'right_box': (0.0, -0.628, 1.0, 0.25, 0.0, 0.12), 'bar_front': (1.0, 0.0, 0.1, 1.2, 0.70, 0.85),
@@ -28,9 +29,10 @@ def run(npz):
     d = np.load(npz); rows = []
     for k in d.files:
         name = k.split('_')[1]
-        if name not in V:
+        base = name[:-1] if name.endswith('n') and name[:-1] in V else name
+        if base not in V:
             continue
-        cal, w, h = V[name]; R, t = T_of(cal)
+        cal, w, h = V[base]; R, t = T_of(cal)
         p = d[k]; n = len(p); p = p[np.isfinite(p).all(1)]
         pb = p @ R.T + t; pb[:, 2] += 0.12 + h            # base_footprint frame (z above ground)
         x, y, z = pb.T
@@ -53,7 +55,11 @@ def run(npz):
         o = em.ElevationMapper.__new__(em.ElevationMapper)
         o.N, o.res, o.size = 160, 0.05, 8.0; o.h = np.full((160, 160), np.nan); o.v = np.full((160, 160), np.nan); o.ox = o.oy = -4.0
         o.last_t = None; o.q_time = 2e-6; o.gate_sigma = 3.0; o.gate_min = 0.03; o.slope_win = 7; o.rough_win = 5
-        keep = ~((x > SELF['x0']) & (x < SELF['x1']) & (np.abs(y) < SELF['ym'])) & (z < 0.6 + 0.0) & (np.hypot(x, y) < 5.6)
+        # the mapper's new width-aware cloud self-filter (cloud_self_keep defaults), not the old static box
+        hw = max(0.37 + w, 0.30) + 0.03
+        selfbox = (x > -0.32) & (x < 0.32) & (np.abs(y) < hw)
+        keep = ~selfbox & (z < 0.6 + 0.0) & (np.hypot(x, y) < 5.6)
+        leak = int((selfm & ~selfbox).sum())                 # robot hits the filter misses (must be 0)
         pw = pb[keep].copy(); pw[:, 2] -= h                 # map heights relative to the base footprint plane
         o.fuse_world(pw, np.full(len(pw), 4e-4), 0.0)
         gx, gy, sl, st, ro, sup = o.layers(o.h)
@@ -62,7 +68,7 @@ def run(npz):
         P = dict(rc.DEFAULTS)
         clr = {nm: rc.path_clearance(cells, (0, 0, 0), hd, P, w)['clear_m'] for nm, hd in (('rev', math.pi), ('left', math.pi / 2), ('right', -math.pi / 2), ('fwd', 0.0))}
         rows.append(dict(v=name, w=w, h=h, rays=n, returns_pct=round(100 * len(p) / n), self_hits=int(selfm.sum()),
-                         self_removed_by_box=int((~keep & ~ground).sum()), ring_from_edge=ring, hits=hits, clear_m=clr, self_ext=ext,
+                         self_removed_by_box=int((selfbox).sum()), self_leak=leak, ring_from_edge=ring, hits=hits, clear_m=clr, self_ext=ext,
                          known_cells=int(kn.sum())))
     return rows
 

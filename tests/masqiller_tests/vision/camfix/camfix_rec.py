@@ -108,7 +108,7 @@ class Rec(Node):
     def on_ci(s, k, m):
         if k not in s.ci:
             s.ci[k] = dict(k=list(m.k), width=m.width, height=m.height, frame=m.header.frame_id)
-            if len(s.ci) == 2:
+            if 'color' in s.ci and 'depth' in s.ci:
                 json.dump(s.ci, open(os.path.join(FR, 'camera_info.json'), 'w'))
 
     def save_tf(s, frame):
@@ -120,7 +120,8 @@ class Rec(Node):
             return
         s.ci['T_bc'] = dict(t=[tr.translation.x, tr.translation.y, tr.translation.z],
                             q=[tr.rotation.x, tr.rotation.y, tr.rotation.z, tr.rotation.w], frame=frame)
-        json.dump(s.ci, open(os.path.join(FR, 'camera_info.json'), 'w'))
+        if 'color' in s.ci and 'depth' in s.ci:
+                json.dump(s.ci, open(os.path.join(FR, 'camera_info.json'), 'w'))
 
     def on_depth(s, m):
         with s.flock:

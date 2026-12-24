@@ -1,0 +1,3475 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <world name="rig">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse><specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+    <model name="ground_plane">
+      <static>true</static><pose>0.0 0 0 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><plane><normal>0 0 1</normal><size>72.0 40</size></plane></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface></collision>
+        <visual name="v"><geometry><plane><normal>0 0 1</normal><size>72.0 40</size></plane></geometry>
+          <material><ambient>0.55 0.55 0.55 1</ambient><diffuse>0.55 0.55 0.55 1</diffuse></material></visual>
+      </link>
+    </model>
+<model name="rig_solo2d">
+    <link name="base_footprint">
+      <inertial>
+        <pose>0.001360343203490366 -0.0017851165828442681 0.19618841360169809 0 0 0</pose>
+        <mass>10.643138</mass>
+        <inertia>
+          <ixx>0.73480990703816873</ixx>
+          <ixy>-0.002388384451308896</ixy>
+          <ixz>0.001474040635642613</ixz>
+          <iyy>0.30485192117862608</iyy>
+          <iyz>0.0041934089218406446</iyz>
+          <izz>0.83491682415417412</izz>
+        </inertia>
+      </inertial>
+      <collision name="base_footprint_fixed_joint_lump__base_link_collision">
+        <pose>0 0 0.28000000000000003 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.40000000000000002 0.41999999999999998 0.32600000000000001</size>
+          </box>
+        </geometry>
+      </collision>
+      <collision name="base_footprint_fixed_joint_lump__base_link_collision_1">
+        <pose>0 0 0.092999999999999999 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.20000000000000001 0.16 0.053999999999999999</size>
+          </box>
+        </geometry>
+      </collision>
+      <collision name="base_footprint_fixed_joint_lump__front_left_lift_carriage_collision_2">
+        <pose>0.1484 0.26900000000000002 0.21475 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.1178 0.16800000000000001 0.22550000000000001</size>
+          </box>
+        </geometry>
+      </collision>
+      <collision name="base_footprint_fixed_joint_lump__rear_left_lift_carriage_collision_3">
+        <pose>-0.1484 0.27050000000000002 0.21475 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.1178 0.16500000000000001 0.22550000000000001</size>
+          </box>
+        </geometry>
+      </collision>
+      <collision name="base_footprint_fixed_joint_lump__front_right_lift_carriage_collision_4">
+        <pose>0.1484 -0.27050000000000002 0.21475 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.1178 0.16500000000000001 0.22550000000000001</size>
+          </box>
+        </geometry>
+      </collision>
+      <collision name="base_footprint_fixed_joint_lump__rear_right_lift_carriage_collision_5">
+        <pose>-0.1484 -0.26900000000000002 0.21475 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.1178 0.16800000000000001 0.22550000000000001</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name="base_footprint_fixed_joint_lump__fixed_1_visual">
+        <pose>0 0 0 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/fixed_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__lidar2d_body_visual_1">
+        <pose>-0.059999999999999998 0 0.53249999999999997 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.096799999999999997 0.070300000000000001 0.055</size>
+          </box>
+        </geometry>
+        <material>
+          <diffuse>0.125 0.625 1 1</diffuse>
+          <ambient>0.125 0.625 1 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__lidar2d_spacer_visual_2">
+        <pose>-0.059999999999999998 0 0.47399999999999998 0 0 0</pose>
+        <geometry>
+          <cylinder>
+            <length>0.062</length>
+            <radius>0.02</radius>
+          </cylinder>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__Under_tray_1_visual_3">
+        <pose>0 0 0 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/Under_tray_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__E_stop_1_visual_4">
+        <pose>0 0 0 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/E_stop_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__VISION_camera_yoke_1_visual_5">
+        <pose>-0.089315500000000006 0 0.063673299999999988 -0.26179899999999984 -2.7755575615628914e-17 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/VISION_camera_yoke_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__VISION_tilt_cradle_1_visual_6">
+        <pose>-0.189581 0 0.15041450000000001 -0.52359900000000004 -1.1102230246251565e-16 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/VISION_tilt_cradle_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__IMU_1_visual_7">
+        <pose>0 0 0 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/IMU_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__IMU_mount_hardware_1_visual_8">
+        <pose>0 0 0 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/IMU_mount_hardware_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__HEXWEAR_L_pads_on_fixed_1_visual_9">
+        <pose>0 0 0 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/HEXWEAR_L_pads_on_fixed_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__HEXWEAR_R_pads_on_fixed_1_visual_10">
+        <pose>0 0 0 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/HEXWEAR_R_pads_on_fixed_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__rotL0_15_1_visual_11">
+        <pose>-0.044207999999999997 -0.20837800000000001 0.17319200000000001 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL0_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__rotL0_145_1_visual_12">
+        <pose>-0.044207999999999997 -0.11855 0.29682900000000001 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL0_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__rotR0_15_1_visual_13">
+        <pose>-0.044207999999999997 0.20837800000000001 0.17319200000000001 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR0_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__rotR0_145_1_visual_14">
+        <pose>-0.044207999999999997 0.11855 0.29682900000000001 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR0_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__camera_rear_link_visual_15">
+        <pose>-0.20636184458230411 -1.4961351669786989e-08 0.42205212170342848 0 0.34906600000000004 3.1415899999999999</pose>
+        <geometry>
+          <box>
+            <size>0.012 0.025000000000000001 0.025000000000000001</size>
+          </box>
+        </geometry>
+        <material>
+          <diffuse>0.125 0.625 1 1</diffuse>
+          <ambient>0.125 0.625 1 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__telL4_1_visual_16">
+        <pose>0 -0.032000000000000001 -1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telL4_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__rotL4_145_1_visual_17">
+        <pose>-0.014416 -0.034465000000000003 0.45660699999999999 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL4_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__rotL4_15_1_visual_18">
+        <pose>-0.014416 -0.124293 0.33296900000000001 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL4_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__HEXWEAR_L_pads_on_stage4_1_visual_19">
+        <pose>0 0 -1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/HEXWEAR_L_pads_on_stage4_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_FL_guide_block_1_visual_20">
+        <pose>0 0 -1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_FL_guide_block_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_BL_guide_block_1_visual_21">
+        <pose>0 0 -1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_BL_guide_block_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__tipFL_1_visual_22">
+        <pose>0.0042160000000000001 -0.039877999999999997 -1.387778780781446e-17 0 0 -1.5411699999999999</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/tipFL_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__tipBL_1_visual_23">
+        <pose>-0.0042160000000000001 -0.039877999999999997 -1.387778780781446e-17 0 0 -1.60042</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/tipBL_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__hex_follower_FL_1_visual_24">
+        <pose>-0.165794 -0.047648000000000003 -1.387778780781446e-17 0 0 -1.5286</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hex_follower_FL_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__hex_follower_BL_1_visual_25">
+        <pose>0.165794 -0.047648000000000003 -1.387778780781446e-17 0 0 -1.6129899999999997</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hex_follower_BL_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_FL_carriage_1_visual_26">
+        <pose>0 2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_FL_carriage_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_FL_leadscrew_1_visual_27">
+        <pose>0 2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_FL_leadscrew_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__legFL_input_1_visual_28">
+        <pose>-0.12973999999999999 -0.032000000000000001 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFL_input_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__PIN_FL_pinion_grub_1_visual_29">
+        <pose>0 2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIN_FL_pinion_grub_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_BL_carriage_1_visual_30">
+        <pose>0 2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_BL_carriage_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_BL_leadscrew_1_visual_31">
+        <pose>0 2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_BL_leadscrew_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__legBL_input_1_visual_32">
+        <pose>0.12973999999999999 -0.032000000000000001 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBL_input_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__PIN_BL_pinion_grub_1_visual_33">
+        <pose>0 2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIN_BL_pinion_grub_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__telR4_1_visual_34">
+        <pose>0 0.032000000000000001 -1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telR4_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__rotR4_145_1_visual_35">
+        <pose>-0.014416 0.034465000000000003 0.45660699999999999 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR4_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__rotR4_15_1_visual_36">
+        <pose>-0.014416 0.124293 0.33296900000000001 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR4_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__HEXWEAR_R_pads_on_stage4_1_visual_37">
+        <pose>0 0 -1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/HEXWEAR_R_pads_on_stage4_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_FR_guide_block_1_visual_38">
+        <pose>0 0 -1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_FR_guide_block_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_BR_guide_block_1_visual_39">
+        <pose>0 0 -1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_BR_guide_block_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__tipFR_1_visual_40">
+        <pose>0.0042160000000000001 0.039877999999999997 -1.387778780781446e-17 0 0 -1.60042</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/tipFR_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__tipBR_1_visual_41">
+        <pose>-0.0042160000000000001 0.039877999999999997 -1.387778780781446e-17 0 0 -1.5411699999999999</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/tipBR_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__hex_follower_FR_1_visual_42">
+        <pose>-0.165794 0.047648000000000003 -1.387778780781446e-17 0 0 -1.6129899999999997</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hex_follower_FR_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__hex_follower_BR_1_visual_43">
+        <pose>0.165794 0.047648000000000003 -1.387778780781446e-17 0 0 -1.5286</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hex_follower_BR_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_FR_carriage_1_visual_44">
+        <pose>0 -2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_FR_carriage_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_FR_leadscrew_1_visual_45">
+        <pose>0 -2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_FR_leadscrew_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__legFR_input_1_visual_46">
+        <pose>-0.12973999999999999 0.032000000000000001 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFR_input_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__PIN_FR_pinion_grub_1_visual_47">
+        <pose>0 -2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIN_FR_pinion_grub_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_BR_carriage_1_visual_48">
+        <pose>0 -2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_BR_carriage_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__LIFT_BR_leadscrew_1_visual_49">
+        <pose>0 -2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/LIFT_BR_leadscrew_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__legBR_input_1_visual_50">
+        <pose>0.12973999999999999 0.032000000000000001 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBR_input_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <visual name="base_footprint_fixed_joint_lump__PIN_BR_pinion_grub_1_visual_51">
+        <pose>0 -2.775557561562891e-17 1.387778780781446e-17 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIN_BR_pinion_grub_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.37500003 0.450000018 0.5625 1</diffuse>
+          <ambient>0.37500003 0.450000018 0.5625 1</ambient>
+        </material>
+      </visual>
+      <sensor name="d435i" type="rgbd_camera">
+        <topic>camera/rgbd</topic>
+        <update_rate>30</update_rate>
+        <always_on>true</always_on>
+        <camera>
+          <horizontal_fov>1.5184</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.10000000000000001</near>
+            <far>10</far>
+          </clip>
+          <depth_camera>
+            <clip>
+              <near>0.20000000000000001</near>
+              <far>10</far>
+            </clip>
+            <output>depths</output>
+          </depth_camera>
+        </camera>
+        <pose>0.214974 0 0.50631499999999996 0 0.52359900000000004 0</pose>
+        <gz_frame_id>camera_optical_frame</gz_frame_id>
+      </sensor>
+      <sensor name="d435i_color" type="camera">
+        <topic>camera/image</topic>
+        <update_rate>30</update_rate>
+        <always_on>true</always_on>
+        <camera>
+          <camera_info_topic>camera/camera_info</camera_info_topic>
+          <horizontal_fov>1.2042999999999999</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.10000000000000001</near>
+            <far>10</far>
+          </clip>
+        </camera>
+        <pose>0.214974 0 0.50631499999999996 0 0.52359900000000004 0</pose>
+        <gz_frame_id>camera_optical_frame</gz_frame_id>
+      </sensor>
+      <sensor name="imu" type="imu">
+        <topic>imu</topic>
+        <update_rate>100</update_rate>
+        <always_on>true</always_on>
+        <pose>0 0 0.070499999999999993 0 0 0</pose>
+        <gz_frame_id>imu_link</gz_frame_id>
+        <imu />
+      </sensor>
+      <sensor name="lidar_2d" type="gpu_lidar">
+        <topic>scan</topic>
+        <update_rate>5.5</update_rate>
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <lidar>
+          <scan>
+            <horizontal>
+              <samples>1450</samples>
+              <resolution>1</resolution>
+              <min_angle>-3.1415899999999999</min_angle>
+              <max_angle>3.1372567724137932</max_angle>
+            </horizontal>
+          </scan>
+          <range>
+            <min>0.14999999999999999</min>
+            <max>12</max>
+            <resolution>0.00050000000000000001</resolution>
+          </range>
+          <noise>
+            <type>gaussian</type>
+            <mean>0</mean>
+            <stddev>0.02</stddev>
+          </noise>
+        </lidar>
+        <pose>-0.059999999999999998 0 0.54000000000000004 0 0 0</pose>
+        <gz_frame_id>laser_link</gz_frame_id>
+      </sensor>
+    </link>
+    <joint name="left_width_stage1_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 0.042000000000000003 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>left_width_stage1</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.029999999999999999</lower>
+          <upper>0.027</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="left_width_stage1">
+      <pose relative_to="left_width_stage1_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.0031004100000000001 0.075212100000000004 0.00038289999999999998 0 0 0</pose>
+        <mass>0.13619899999999999</mass>
+        <inertia>
+          <ixx>0.00044213100000000001</ixx>
+          <ixy>-6.5215900000000001e-07</ixy>
+          <ixz>4.2465100000000001e-07</ixz>
+          <iyy>0.00072896600000000005</iyy>
+          <iyz>-4.3356000000000001e-08</iyz>
+          <izz>0.00100008</izz>
+        </inertia>
+      </inertial>
+      <visual name="left_width_stage1_fixed_joint_lump__telL1_1_visual">
+        <pose>0 -0.050000000000000003 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telL1_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage1_fixed_joint_lump__rotL1_145_1_visual_1">
+        <pose>0.036039000000000002 -0.13952899999999999 0.10677399999999999 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL1_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage1_fixed_joint_lump__rotL1_15_1_visual_2">
+        <pose>0.036039000000000002 -0.22935700000000001 -0.016864000000000001 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL1_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage1_fixed_joint_lump__guideL_240_1_1_visual_3">
+        <pose>0 -0.032955999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideL_240_1_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage1_fixed_joint_lump__guideL_-240_1_1_visual_4">
+        <pose>0 -0.032955999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideL_-240_1_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="left_width_stage2_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 0.084000000000000005 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>left_width_stage2</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.059999999999999998</lower>
+          <upper>0.053999999999999999</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="left_width_stage2">
+      <pose relative_to="left_width_stage2_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.0016983300000000001 0.073359400000000005 0.043826700000000003 0 0 0</pose>
+        <mass>0.20121900000000001</mass>
+        <inertia>
+          <ixx>0.00131055</ixx>
+          <ixy>5.4508600000000001e-07</ixy>
+          <ixz>1.5367599999999998e-05</ixz>
+          <iyy>0.0026369200000000001</iyy>
+          <iyz>-0.00015539199999999999</iyz>
+          <izz>0.0025443900000000001</izz>
+        </inertia>
+      </inertial>
+      <visual name="left_width_stage2_fixed_joint_lump__telL2_1_visual">
+        <pose>0 -0.10000000000000001 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telL2_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage2_fixed_joint_lump__rotL2_145_1_visual_1">
+        <pose>-0.028830999999999999 -0.16050800000000001 0.14671799999999999 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL2_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage2_fixed_joint_lump__rotL2_15_1_visual_2">
+        <pose>-0.028830999999999999 -0.250336 0.023081000000000001 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL2_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage2_fixed_joint_lump__guideL_240_2_1_visual_3">
+        <pose>0 -0.097049999999999997 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideL_240_2_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage2_fixed_joint_lump__guideL_-240_2_1_visual_4">
+        <pose>0 -0.097049999999999997 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideL_-240_2_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage2_fixed_joint_lump__HEXWEAR_L_pads_on_stage2_1_visual_5">
+        <pose>0 -0.084000000000000005 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/HEXWEAR_L_pads_on_stage2_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="left_width_stage3_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 0.126 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>left_width_stage3</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.089999999999999997</lower>
+          <upper>0.081000000000000003</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="left_width_stage3">
+      <pose relative_to="left_width_stage3_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.0029551 0.06164 0.000470707 0 0 0</pose>
+        <mass>0.094581999999999999</mass>
+        <inertia>
+          <ixx>0.00030661499999999999</ixx>
+          <ixy>1.58709e-06</ixy>
+          <ixz>1.9341100000000001e-07</ixz>
+          <iyy>0.00040675500000000002</iyy>
+          <iyz>-5.0731799999999996e-07</iyz>
+          <izz>0.00064676600000000001</izz>
+        </inertia>
+      </inertial>
+      <visual name="left_width_stage3_fixed_joint_lump__telL3_1_visual">
+        <pose>0 -0.14999999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telL3_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage3_fixed_joint_lump__rotL3_145_1_visual_1">
+        <pose>0.021623 -0.18148700000000001 0.18666199999999999 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL3_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage3_fixed_joint_lump__rotL3_15_1_visual_2">
+        <pose>0.021623 -0.271314 0.063024999999999998 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotL3_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage3_fixed_joint_lump__guideL_240_3_1_visual_3">
+        <pose>0 -0.12005 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideL_240_3_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage3_fixed_joint_lump__guideL_-240_3_1_visual_4">
+        <pose>0 -0.12005 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideL_-240_3_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="right_width_stage1_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 -0.042000000000000003 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>right_width_stage1</child>
+      <axis>
+        <xyz>0 -1 0</xyz>
+        <limit>
+          <lower>-0.029999999999999999</lower>
+          <upper>0.027</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="right_width_stage1">
+      <pose relative_to="right_width_stage1_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.0031004499999999998 -0.075697799999999996 0.00038290200000000001 0 0 0</pose>
+        <mass>0.13619700000000001</mass>
+        <inertia>
+          <ixx>0.00044169000000000001</ixx>
+          <ixy>6.5029500000000001e-07</ixy>
+          <ixz>4.2464999999999998e-07</ixz>
+          <iyy>0.000728935</iyy>
+          <iyz>8.2597300000000008e-09</iyz>
+          <izz>0.00099959700000000007</izz>
+        </inertia>
+      </inertial>
+      <visual name="right_width_stage1_fixed_joint_lump__telR1_1_visual">
+        <pose>0 0.050000000000000003 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telR1_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage1_fixed_joint_lump__rotR1_145_1_visual_1">
+        <pose>0.036039000000000002 0.13952899999999999 0.10677399999999999 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR1_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage1_fixed_joint_lump__rotR1_15_1_visual_2">
+        <pose>0.036039000000000002 0.22935700000000001 -0.016864000000000001 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR1_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage1_fixed_joint_lump__guideR_240_1_1_visual_3">
+        <pose>0 0.032955999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideR_240_1_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage1_fixed_joint_lump__guideR_-240_1_1_visual_4">
+        <pose>0 0.032955999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideR_-240_1_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="right_width_stage2_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 -0.084000000000000005 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>right_width_stage2</child>
+      <axis>
+        <xyz>0 -1 0</xyz>
+        <limit>
+          <lower>-0.059999999999999998</lower>
+          <upper>0.053999999999999999</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="right_width_stage2">
+      <pose relative_to="right_width_stage2_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.0014859199999999999 -0.079674099999999998 0.044018799999999997 0 0 0</pose>
+        <mass>0.202103</mass>
+        <inertia>
+          <ixx>0.00134004</ixx>
+          <ixy>-3.2629199999999998e-06</ixy>
+          <ixz>1.7203299999999998e-05</ixz>
+          <iyy>0.0026422400000000001</iyy>
+          <iyz>0.000107415</iyz>
+          <izz>0.0025758199999999999</izz>
+        </inertia>
+      </inertial>
+      <visual name="right_width_stage2_fixed_joint_lump__telR2_1_visual">
+        <pose>0 0.10000000000000001 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telR2_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage2_fixed_joint_lump__rotR2_145_1_visual_1">
+        <pose>-0.028830999999999999 0.16050800000000001 0.14671799999999999 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR2_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage2_fixed_joint_lump__rotR2_15_1_visual_2">
+        <pose>-0.028830999999999999 0.250336 0.023081000000000001 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR2_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage2_fixed_joint_lump__guideR_240_2_1_visual_3">
+        <pose>0 0.055955999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideR_240_2_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage2_fixed_joint_lump__guideR_-240_2_1_visual_4">
+        <pose>0 0.055955999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideR_-240_2_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage2_fixed_joint_lump__HEXWEAR_R_pads_on_stage2_1_visual_5">
+        <pose>0 0.084000000000000005 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/HEXWEAR_R_pads_on_stage2_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="right_width_stage3_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 -0.126 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>right_width_stage3</child>
+      <axis>
+        <xyz>0 -1 0</xyz>
+        <limit>
+          <lower>-0.089999999999999997</lower>
+          <upper>0.081000000000000003</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="right_width_stage3">
+      <pose relative_to="right_width_stage3_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.0029551 -0.06164 0.000470707 0 0 0</pose>
+        <mass>0.094581999999999999</mass>
+        <inertia>
+          <ixx>0.00030661499999999999</ixx>
+          <ixy>-1.58709e-06</ixy>
+          <ixz>1.9341100000000001e-07</ixz>
+          <iyy>0.00040675500000000002</iyy>
+          <iyz>5.0731799999999996e-07</iyz>
+          <izz>0.00064676600000000001</izz>
+        </inertia>
+      </inertial>
+      <visual name="right_width_stage3_fixed_joint_lump__telR3_1_visual">
+        <pose>0 0.14999999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telR3_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage3_fixed_joint_lump__rotR3_145_1_visual_1">
+        <pose>0.021623 0.18148700000000001 0.18666199999999999 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR3_145_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage3_fixed_joint_lump__rotR3_15_1_visual_2">
+        <pose>0.021623 0.271314 0.063024999999999998 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/rotR3_15_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage3_fixed_joint_lump__guideR_240_3_1_visual_3">
+        <pose>0 0.12005 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideR_240_3_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage3_fixed_joint_lump__guideR_-240_3_1_visual_4">
+        <pose>0 0.12005 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/guideR_-240_3_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_left_steer_joint" type="revolute">
+      <pose relative_to="base_footprint">0.14030000000000001 0.23799999999999999 0.14799999999999999 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>front_left_steer</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-1.5708</lower>
+          <upper>1.5708</upper>
+          <effort>1.2</effort>
+          <velocity>3</velocity>
+        </limit>
+        <dynamics>
+          <damping>0.050000000000000003</damping>
+          <friction>0.02</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_left_steer">
+      <pose relative_to="front_left_steer_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.0121551 -0.0088569100000000008 -0.041047500000000001 0 0 0</pose>
+        <mass>0.21535199999999999</mass>
+        <inertia>
+          <ixx>0.000231454</ixx>
+          <ixy>4.3272000000000002e-05</ixy>
+          <ixz>6.9861200000000001e-05</ixz>
+          <iyy>0.00022025699999999999</iyy>
+          <iyz>-5.6886499999999998e-05</iyz>
+          <izz>0.000213136</izz>
+        </inertia>
+      </inertial>
+      <visual name="front_left_steer_fixed_joint_lump__legFL_steer_1_visual">
+        <pose>-0.27004 -0.27000000000000002 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFL_steer_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_left_steer_fixed_joint_lump__SPC_FL_spindle_spacers_1_visual_1">
+        <pose>-0.14030000000000001 -0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPC_FL_spindle_spacers_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_left_steer_fixed_joint_lump__PIV_FL_fork_pins_1_visual_2">
+        <pose>-0.14030000000000001 -0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIV_FL_fork_pins_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_left_steer_fixed_joint_lump__legFL_shockbody_1_visual_3">
+        <pose>-0.27004 -0.27000000000000002 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFL_shockbody_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_left_steer_fixed_joint_lump__SPR_FL_coilover_upper_1_visual_4">
+        <pose>-0.14030000000000001 -0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPR_FL_coilover_upper_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_left_lower_arm_joint" type="revolute">
+      <pose relative_to="front_left_steer">0.054899999999999997 0 -0.087999999999999995 0 0 0</pose>
+      <parent>front_left_steer</parent>
+      <child>front_left_lower_arm</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.59999999999999998</lower>
+          <upper>0.59999999999999998</upper>
+          <effort>50</effort>
+          <velocity>10</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_left_lower_arm">
+      <pose relative_to="front_left_lower_arm_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.01934 0 0 0 0 0</pose>
+        <mass>0.011778</mass>
+        <inertia>
+          <ixx>1.0801999999999999e-05</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>6.1882999999999997e-06</iyy>
+          <iyz>0</iyz>
+          <izz>1.6866000000000001e-05</izz>
+        </inertia>
+      </inertial>
+      <visual name="front_left_lower_arm_fixed_joint_lump__legFL_lower_1_visual">
+        <pose>-0.32494000000000001 -0.27000000000000002 -0.059999999999999998 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFL_lower_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_left_suspension_joint" type="prismatic">
+      <pose relative_to="front_left_steer">0 0 -0.108 0 0 0</pose>
+      <parent>front_left_steer</parent>
+      <child>front_left_wheel_carrier</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-0.025000000000000001</lower>
+          <upper>0.0094999999999999998</upper>
+          <effort>500</effort>
+          <velocity>1</velocity>
+        </limit>
+        <dynamics>
+          <damping>0</damping>
+          <friction>0</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_left_wheel_carrier">
+      <pose relative_to="front_left_suspension_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.062749611109328113 0.01260890510615081 0.0049608095949740839 0 0 0</pose>
+        <mass>0.49853599999999998</mass>
+        <inertia>
+          <ixx>0.00047455556878406839</ixx>
+          <ixy>-3.7688248451680313e-05</ixy>
+          <ixz>5.3315715338791769e-05</ixz>
+          <iyy>0.00067965877249495351</iyy>
+          <iyz>2.8256015871789399e-05</iyz>
+          <izz>0.00097802501929845388</izz>
+        </inertia>
+      </inertial>
+      <visual name="front_left_wheel_carrier_fixed_joint_lump__legFL_carrier_1_visual">
+        <pose>-0.27004 -0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFL_carrier_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_left_wheel_carrier_fixed_joint_lump__PIV_FL_carrier_bolts_1_visual_1">
+        <pose>-0.14030000000000001 -0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIV_FL_carrier_bolts_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_left_wheel_carrier_fixed_joint_lump__legFL_drive_1_visual_2">
+        <pose>-0.27004 -0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFL_drive_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_left_wheel_carrier_fixed_joint_lump__legFL_shockrod_1_visual_3">
+        <pose>-0.27004 -0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFL_shockrod_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_left_wheel_carrier_fixed_joint_lump__SPR_FL_coilover_lower_perch_1_visual_4">
+        <pose>-0.14030000000000001 -0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPR_FL_coilover_lower_perch_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_left_wheel_joint" type="revolute">
+      <pose relative_to="front_left_wheel_carrier">0 0 0 0 0 0</pose>
+      <parent>front_left_wheel_carrier</parent>
+      <child>front_left_wheel</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <effort>1.5</effort>
+          <velocity>20</velocity>
+          <lower>-inf</lower>
+          <upper>inf</upper>
+        </limit>
+        <dynamics>
+          <damping>0.01</damping>
+          <friction>0.01</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_left_wheel">
+      <pose relative_to="front_left_wheel_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-4.0000000000000003e-05 0.0033867300000000001 0 0 0 0</pose>
+        <mass>0.22281999999999999</mass>
+        <inertia>
+          <ixx>0.00012569100000000001</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.00014519700000000001</iyy>
+          <iyz>0</iyz>
+          <izz>0.00012569100000000001</izz>
+        </inertia>
+      </inertial>
+      <collision name="front_left_wheel_collision">
+        <pose>0 0 0 1.5708 0 0</pose>
+        <geometry>
+          <cylinder>
+            <length>0.029999999999999999</length>
+            <radius>0.040000000000000001</radius>
+          </cylinder>
+        </geometry>
+        <surface>
+          <friction>
+            <ode>
+              <mu>1</mu>
+              <mu2>1</mu2>
+            </ode>
+          </friction>
+          <contact>
+            <ode />
+          </contact>
+        </surface>
+      </collision>
+      <visual name="front_left_wheel_fixed_joint_lump__legFL_wheel_1_visual">
+        <pose>-0.27004 -0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFL_wheel_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.099999994 0.099999994 0.099999994 1</diffuse>
+          <ambient>0.099999994 0.099999994 0.099999994 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_left_wheel_fixed_joint_lump__AXL_FL_axle_spacers_1_visual_1">
+        <pose>-0.14030000000000001 -0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/AXL_FL_axle_spacers_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.099999994 0.099999994 0.099999994 1</diffuse>
+          <ambient>0.099999994 0.099999994 0.099999994 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_left_upper_arm_joint" type="revolute">
+      <pose relative_to="front_left_steer">0.054899999999999997 0 -0.063 0 0 0</pose>
+      <parent>front_left_steer</parent>
+      <child>front_left_upper_arm</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.59999999999999998</lower>
+          <upper>0.59999999999999998</upper>
+          <effort>50</effort>
+          <velocity>10</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_left_upper_arm">
+      <pose relative_to="front_left_upper_arm_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.01934 0 0 0 0 0</pose>
+        <mass>0.011778</mass>
+        <inertia>
+          <ixx>1.0801999999999999e-05</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>6.1882999999999997e-06</iyy>
+          <iyz>0</iyz>
+          <izz>1.6866000000000001e-05</izz>
+        </inertia>
+      </inertial>
+      <visual name="front_left_upper_arm_fixed_joint_lump__legFL_upper_1_visual">
+        <pose>-0.32494000000000001 -0.27000000000000002 -0.085000000000000006 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFL_upper_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="left_width_stage5_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 0.20999999999999999 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>left_width_stage5</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.029999999999999999</lower>
+          <upper>0.027</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="left_width_stage5">
+      <pose relative_to="left_width_stage5_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.00052572100000000004 0.051002600000000002 0.060405300000000002 0 0 0</pose>
+        <mass>0.085013000000000005</mass>
+        <inertia>
+          <ixx>0.00043959799999999997</ixx>
+          <ixy>6.4722400000000005e-07</ixy>
+          <ixz>1.5584599999999999e-06</ixz>
+          <iyy>0.00035628599999999998</iyy>
+          <iyz>-9.0997599999999994e-06</iyz>
+          <izz>0.00026516000000000002</izz>
+        </inertia>
+      </inertial>
+      <visual name="left_width_stage5_fixed_joint_lump__telL5_1_visual">
+        <pose>0 -0.25 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telL5_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage5_fixed_joint_lump__armFL_1_visual_1">
+        <pose>0.0041539999999999997 -0.24988199999999999 -0.23000000000000001 0 0 -1.5411699999999999</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/armFL_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage5_fixed_joint_lump__armBL_1_visual_2">
+        <pose>-0.0041539999999999997 -0.24988199999999999 -0.23000000000000001 0 0 -1.60042</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/armBL_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage5_fixed_joint_lump__hexrotL240_1_visual_3">
+        <pose>-0.012494 -0.44746799999999998 0.26220900000000003 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hexrotL240_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage5_fixed_joint_lump__hexrotL350_1_visual_4">
+        <pose>-0.012494 -0.37146000000000001 0.36682500000000001 5.3891845064565501e-16 -1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hexrotL350_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="left_width_stage6_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 0.252 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>left_width_stage6</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.059999999999999998</lower>
+          <upper>0.053999999999999999</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="left_width_stage6">
+      <pose relative_to="left_width_stage6_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>2.2248000000000001e-05 0.0491768 0.18609100000000001 0 0 0</pose>
+        <mass>0.078973000000000002</mass>
+        <inertia>
+          <ixx>0.00016555399999999999</ixx>
+          <ixy>2.3426799999999999e-07</ixy>
+          <ixz>3.27855e-05</ixz>
+          <iyy>0.00075582299999999998</iyy>
+          <iyz>-7.3695000000000003e-06</iyz>
+          <izz>0.00087796900000000004</izz>
+        </inertia>
+      </inertial>
+      <visual name="left_width_stage6_fixed_joint_lump__telL6_1_visual">
+        <pose>0 -0.29999999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telL6_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage6_fixed_joint_lump__hexarmFL_1_visual_1">
+        <pose>0.0083040000000000006 -0.29966300000000001 -0.23000000000000001 0 0 -1.5286</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hexarmFL_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="left_width_stage6_fixed_joint_lump__hexarmBL_1_visual_2">
+        <pose>-0.0083040000000000006 -0.29966300000000001 -0.23000000000000001 0 0 -1.6129899999999997</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hexarmBL_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_left_steer_joint" type="revolute">
+      <pose relative_to="base_footprint">-0.14030000000000001 0.23799999999999999 0.14799999999999999 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>rear_left_steer</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-1.5708</lower>
+          <upper>1.5708</upper>
+          <effort>1.2</effort>
+          <velocity>3</velocity>
+        </limit>
+        <dynamics>
+          <damping>0.050000000000000003</damping>
+          <friction>0.02</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_left_steer">
+      <pose relative_to="rear_left_steer_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.012154999999999999 0.0088567200000000002 -0.041047300000000002 0 0 0</pose>
+        <mass>0.21535099999999999</mass>
+        <inertia>
+          <ixx>0.00023144999999999999</ixx>
+          <ixy>4.3271600000000001e-05</ixy>
+          <ixz>-6.98608e-05</ixz>
+          <iyy>0.000220256</iyy>
+          <iyz>5.6884700000000001e-05</iyz>
+          <izz>0.000213134</izz>
+        </inertia>
+      </inertial>
+      <visual name="rear_left_steer_fixed_joint_lump__legBL_steer_1_visual">
+        <pose>0.27004 -0.27000000000000002 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBL_steer_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_left_steer_fixed_joint_lump__SPC_BL_spindle_spacers_1_visual_1">
+        <pose>0.14030000000000001 -0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPC_BL_spindle_spacers_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_left_steer_fixed_joint_lump__PIV_BL_fork_pins_1_visual_2">
+        <pose>0.14030000000000001 -0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIV_BL_fork_pins_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_left_steer_fixed_joint_lump__legBL_shockbody_1_visual_3">
+        <pose>0.27004 -0.27000000000000002 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBL_shockbody_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_left_steer_fixed_joint_lump__SPR_BL_coilover_upper_1_visual_4">
+        <pose>0.14030000000000001 -0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPR_BL_coilover_upper_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_left_lower_arm_joint" type="revolute">
+      <pose relative_to="rear_left_steer">-0.054899999999999997 0 -0.087999999999999995 0 0 0</pose>
+      <parent>rear_left_steer</parent>
+      <child>rear_left_lower_arm</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.59999999999999998</lower>
+          <upper>0.59999999999999998</upper>
+          <effort>50</effort>
+          <velocity>10</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_left_lower_arm">
+      <pose relative_to="rear_left_lower_arm_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.01934 0 0 0 0 0</pose>
+        <mass>0.011778</mass>
+        <inertia>
+          <ixx>1.0801999999999999e-05</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>6.1882999999999997e-06</iyy>
+          <iyz>0</iyz>
+          <izz>1.6866000000000001e-05</izz>
+        </inertia>
+      </inertial>
+      <visual name="rear_left_lower_arm_fixed_joint_lump__legBL_lower_1_visual">
+        <pose>0.32494000000000001 -0.27000000000000002 -0.059999999999999998 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBL_lower_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_left_suspension_joint" type="prismatic">
+      <pose relative_to="rear_left_steer">0 0 -0.108 0 0 0</pose>
+      <parent>rear_left_steer</parent>
+      <child>rear_left_wheel_carrier</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-0.025000000000000001</lower>
+          <upper>0.0094999999999999998</upper>
+          <effort>500</effort>
+          <velocity>1</velocity>
+        </limit>
+        <dynamics>
+          <damping>0</damping>
+          <friction>0</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_left_wheel_carrier">
+      <pose relative_to="rear_left_suspension_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.062749611109328113 -0.01260890510615081 0.0049608095949740839 0 0 0</pose>
+        <mass>0.49853599999999998</mass>
+        <inertia>
+          <ixx>0.00047455556878406839</ixx>
+          <ixy>-3.7688248451680313e-05</ixy>
+          <ixz>-5.3315715338791769e-05</ixz>
+          <iyy>0.00067965877249495351</iyy>
+          <iyz>-2.8256015871789399e-05</iyz>
+          <izz>0.00097802501929845388</izz>
+        </inertia>
+      </inertial>
+      <visual name="rear_left_wheel_carrier_fixed_joint_lump__legBL_carrier_1_visual">
+        <pose>0.27004 -0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBL_carrier_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_left_wheel_carrier_fixed_joint_lump__PIV_BL_carrier_bolts_1_visual_1">
+        <pose>0.14030000000000001 -0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIV_BL_carrier_bolts_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_left_wheel_carrier_fixed_joint_lump__legBL_drive_1_visual_2">
+        <pose>0.27004 -0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBL_drive_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_left_wheel_carrier_fixed_joint_lump__legBL_shockrod_1_visual_3">
+        <pose>0.27004 -0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBL_shockrod_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_left_wheel_carrier_fixed_joint_lump__SPR_BL_coilover_lower_perch_1_visual_4">
+        <pose>0.14030000000000001 -0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPR_BL_coilover_lower_perch_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_left_wheel_joint" type="revolute">
+      <pose relative_to="rear_left_wheel_carrier">0 0 0 0 0 0</pose>
+      <parent>rear_left_wheel_carrier</parent>
+      <child>rear_left_wheel</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <effort>1.5</effort>
+          <velocity>20</velocity>
+          <lower>-inf</lower>
+          <upper>inf</upper>
+        </limit>
+        <dynamics>
+          <damping>0.01</damping>
+          <friction>0.01</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_left_wheel">
+      <pose relative_to="rear_left_wheel_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>4.0000000000000003e-05 -0.0033867300000000001 0 0 0 0</pose>
+        <mass>0.22281999999999999</mass>
+        <inertia>
+          <ixx>0.00012569100000000001</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.00014519700000000001</iyy>
+          <iyz>0</iyz>
+          <izz>0.00012569100000000001</izz>
+        </inertia>
+      </inertial>
+      <collision name="rear_left_wheel_collision">
+        <pose>0 0 0 1.5708 0 0</pose>
+        <geometry>
+          <cylinder>
+            <length>0.029999999999999999</length>
+            <radius>0.040000000000000001</radius>
+          </cylinder>
+        </geometry>
+        <surface>
+          <friction>
+            <ode>
+              <mu>1</mu>
+              <mu2>1</mu2>
+            </ode>
+          </friction>
+          <contact>
+            <ode />
+          </contact>
+        </surface>
+      </collision>
+      <visual name="rear_left_wheel_fixed_joint_lump__legBL_wheel_1_visual">
+        <pose>0.27004 -0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBL_wheel_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.099999994 0.099999994 0.099999994 1</diffuse>
+          <ambient>0.099999994 0.099999994 0.099999994 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_left_wheel_fixed_joint_lump__AXL_BL_axle_spacers_1_visual_1">
+        <pose>0.14030000000000001 -0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/AXL_BL_axle_spacers_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.099999994 0.099999994 0.099999994 1</diffuse>
+          <ambient>0.099999994 0.099999994 0.099999994 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_left_upper_arm_joint" type="revolute">
+      <pose relative_to="rear_left_steer">-0.054899999999999997 0 -0.063 0 0 0</pose>
+      <parent>rear_left_steer</parent>
+      <child>rear_left_upper_arm</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.59999999999999998</lower>
+          <upper>0.59999999999999998</upper>
+          <effort>50</effort>
+          <velocity>10</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_left_upper_arm">
+      <pose relative_to="rear_left_upper_arm_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.01934 0 0 0 0 0</pose>
+        <mass>0.011778</mass>
+        <inertia>
+          <ixx>1.0801999999999999e-05</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>6.1882999999999997e-06</iyy>
+          <iyz>0</iyz>
+          <izz>1.6866000000000001e-05</izz>
+        </inertia>
+      </inertial>
+      <visual name="rear_left_upper_arm_fixed_joint_lump__legBL_upper_1_visual">
+        <pose>0.32494000000000001 -0.27000000000000002 -0.085000000000000006 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBL_upper_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_right_steer_joint" type="revolute">
+      <pose relative_to="base_footprint">0.14030000000000001 -0.23799999999999999 0.14799999999999999 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>front_right_steer</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-1.5708</lower>
+          <upper>1.5708</upper>
+          <effort>1.2</effort>
+          <velocity>3</velocity>
+        </limit>
+        <dynamics>
+          <damping>0.050000000000000003</damping>
+          <friction>0.02</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_right_steer">
+      <pose relative_to="front_right_steer_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.0121551 -0.0088569100000000008 -0.041047500000000001 0 0 0</pose>
+        <mass>0.21535199999999999</mass>
+        <inertia>
+          <ixx>0.000231454</ixx>
+          <ixy>4.3272000000000002e-05</ixy>
+          <ixz>6.9861200000000001e-05</ixz>
+          <iyy>0.00022025699999999999</iyy>
+          <iyz>-5.6886499999999998e-05</iyz>
+          <izz>0.000213136</izz>
+        </inertia>
+      </inertial>
+      <visual name="front_right_steer_fixed_joint_lump__legFR_steer_1_visual">
+        <pose>-0.27004 0.27000000000000002 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFR_steer_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_right_steer_fixed_joint_lump__SPC_FR_spindle_spacers_1_visual_1">
+        <pose>-0.14030000000000001 0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPC_FR_spindle_spacers_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_right_steer_fixed_joint_lump__PIV_FR_fork_pins_1_visual_2">
+        <pose>-0.14030000000000001 0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIV_FR_fork_pins_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_right_steer_fixed_joint_lump__legFR_shockbody_1_visual_3">
+        <pose>-0.27004 0.27000000000000002 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFR_shockbody_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_right_steer_fixed_joint_lump__SPR_FR_coilover_upper_1_visual_4">
+        <pose>-0.14030000000000001 0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPR_FR_coilover_upper_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_right_lower_arm_joint" type="revolute">
+      <pose relative_to="front_right_steer">0.054899999999999997 0 -0.087999999999999995 0 0 0</pose>
+      <parent>front_right_steer</parent>
+      <child>front_right_lower_arm</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.59999999999999998</lower>
+          <upper>0.59999999999999998</upper>
+          <effort>50</effort>
+          <velocity>10</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_right_lower_arm">
+      <pose relative_to="front_right_lower_arm_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.01934 0 0 0 0 0</pose>
+        <mass>0.011778</mass>
+        <inertia>
+          <ixx>1.0801999999999999e-05</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>6.1882999999999997e-06</iyy>
+          <iyz>0</iyz>
+          <izz>1.6866000000000001e-05</izz>
+        </inertia>
+      </inertial>
+      <visual name="front_right_lower_arm_fixed_joint_lump__legFR_lower_1_visual">
+        <pose>-0.32494000000000001 0.27000000000000002 -0.059999999999999998 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFR_lower_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_right_suspension_joint" type="prismatic">
+      <pose relative_to="front_right_steer">0 0 -0.108 0 0 0</pose>
+      <parent>front_right_steer</parent>
+      <child>front_right_wheel_carrier</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-0.025000000000000001</lower>
+          <upper>0.0094999999999999998</upper>
+          <effort>500</effort>
+          <velocity>1</velocity>
+        </limit>
+        <dynamics>
+          <damping>0</damping>
+          <friction>0</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_right_wheel_carrier">
+      <pose relative_to="front_right_suspension_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.062749611109328113 0.01260890510615081 0.0049608095949740839 0 0 0</pose>
+        <mass>0.49853599999999998</mass>
+        <inertia>
+          <ixx>0.00047455556878406839</ixx>
+          <ixy>-3.7688248451680313e-05</ixy>
+          <ixz>5.3315715338791769e-05</ixz>
+          <iyy>0.00067965877249495351</iyy>
+          <iyz>2.8256015871789399e-05</iyz>
+          <izz>0.00097802501929845388</izz>
+        </inertia>
+      </inertial>
+      <visual name="front_right_wheel_carrier_fixed_joint_lump__legFR_carrier_1_visual">
+        <pose>-0.27004 0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFR_carrier_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_right_wheel_carrier_fixed_joint_lump__PIV_FR_carrier_bolts_1_visual_1">
+        <pose>-0.14030000000000001 0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIV_FR_carrier_bolts_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_right_wheel_carrier_fixed_joint_lump__legFR_drive_1_visual_2">
+        <pose>-0.27004 0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFR_drive_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_right_wheel_carrier_fixed_joint_lump__legFR_shockrod_1_visual_3">
+        <pose>-0.27004 0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFR_shockrod_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_right_wheel_carrier_fixed_joint_lump__SPR_FR_coilover_lower_perch_1_visual_4">
+        <pose>-0.14030000000000001 0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPR_FR_coilover_lower_perch_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_right_wheel_joint" type="revolute">
+      <pose relative_to="front_right_wheel_carrier">0 0 0 0 0 0</pose>
+      <parent>front_right_wheel_carrier</parent>
+      <child>front_right_wheel</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <effort>1.5</effort>
+          <velocity>20</velocity>
+          <lower>-inf</lower>
+          <upper>inf</upper>
+        </limit>
+        <dynamics>
+          <damping>0.01</damping>
+          <friction>0.01</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_right_wheel">
+      <pose relative_to="front_right_wheel_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-4.0000000000000003e-05 0.0033867300000000001 0 0 0 0</pose>
+        <mass>0.22281999999999999</mass>
+        <inertia>
+          <ixx>0.00012569100000000001</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.00014519700000000001</iyy>
+          <iyz>0</iyz>
+          <izz>0.00012569100000000001</izz>
+        </inertia>
+      </inertial>
+      <collision name="front_right_wheel_collision">
+        <pose>0 0 0 1.5708 0 0</pose>
+        <geometry>
+          <cylinder>
+            <length>0.029999999999999999</length>
+            <radius>0.040000000000000001</radius>
+          </cylinder>
+        </geometry>
+        <surface>
+          <friction>
+            <ode>
+              <mu>1</mu>
+              <mu2>1</mu2>
+            </ode>
+          </friction>
+          <contact>
+            <ode />
+          </contact>
+        </surface>
+      </collision>
+      <visual name="front_right_wheel_fixed_joint_lump__legFR_wheel_1_visual">
+        <pose>-0.27004 0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFR_wheel_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.099999994 0.099999994 0.099999994 1</diffuse>
+          <ambient>0.099999994 0.099999994 0.099999994 1</ambient>
+        </material>
+      </visual>
+      <visual name="front_right_wheel_fixed_joint_lump__AXL_FR_axle_spacers_1_visual_1">
+        <pose>-0.14030000000000001 0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/AXL_FR_axle_spacers_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.099999994 0.099999994 0.099999994 1</diffuse>
+          <ambient>0.099999994 0.099999994 0.099999994 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="front_right_upper_arm_joint" type="revolute">
+      <pose relative_to="front_right_steer">0.054899999999999997 0 -0.063 0 0 0</pose>
+      <parent>front_right_steer</parent>
+      <child>front_right_upper_arm</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.59999999999999998</lower>
+          <upper>0.59999999999999998</upper>
+          <effort>50</effort>
+          <velocity>10</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="front_right_upper_arm">
+      <pose relative_to="front_right_upper_arm_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.01934 0 0 0 0 0</pose>
+        <mass>0.011778</mass>
+        <inertia>
+          <ixx>1.0801999999999999e-05</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>6.1882999999999997e-06</iyy>
+          <iyz>0</iyz>
+          <izz>1.6866000000000001e-05</izz>
+        </inertia>
+      </inertial>
+      <visual name="front_right_upper_arm_fixed_joint_lump__legFR_upper_1_visual">
+        <pose>-0.32494000000000001 0.27000000000000002 -0.085000000000000006 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legFR_upper_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_right_steer_joint" type="revolute">
+      <pose relative_to="base_footprint">-0.14030000000000001 -0.23799999999999999 0.14799999999999999 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>rear_right_steer</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-1.5708</lower>
+          <upper>1.5708</upper>
+          <effort>1.2</effort>
+          <velocity>3</velocity>
+        </limit>
+        <dynamics>
+          <damping>0.050000000000000003</damping>
+          <friction>0.02</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_right_steer">
+      <pose relative_to="rear_right_steer_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.012154999999999999 0.0088567200000000002 -0.041047300000000002 0 0 0</pose>
+        <mass>0.21535099999999999</mass>
+        <inertia>
+          <ixx>0.00023144999999999999</ixx>
+          <ixy>4.3271600000000001e-05</ixy>
+          <ixz>-6.98608e-05</ixz>
+          <iyy>0.000220256</iyy>
+          <iyz>5.6884700000000001e-05</iyz>
+          <izz>0.000213134</izz>
+        </inertia>
+      </inertial>
+      <visual name="rear_right_steer_fixed_joint_lump__legBR_steer_1_visual">
+        <pose>0.27004 0.27000000000000002 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBR_steer_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_right_steer_fixed_joint_lump__SPC_BR_spindle_spacers_1_visual_1">
+        <pose>0.14030000000000001 0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPC_BR_spindle_spacers_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_right_steer_fixed_joint_lump__PIV_BR_fork_pins_1_visual_2">
+        <pose>0.14030000000000001 0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIV_BR_fork_pins_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_right_steer_fixed_joint_lump__legBR_shockbody_1_visual_3">
+        <pose>0.27004 0.27000000000000002 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBR_shockbody_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_right_steer_fixed_joint_lump__SPR_BR_coilover_upper_1_visual_4">
+        <pose>0.14030000000000001 0.23799999999999999 -0.14799999999999999 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPR_BR_coilover_upper_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_right_lower_arm_joint" type="revolute">
+      <pose relative_to="rear_right_steer">-0.054899999999999997 0 -0.087999999999999995 0 0 0</pose>
+      <parent>rear_right_steer</parent>
+      <child>rear_right_lower_arm</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.59999999999999998</lower>
+          <upper>0.59999999999999998</upper>
+          <effort>50</effort>
+          <velocity>10</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_right_lower_arm">
+      <pose relative_to="rear_right_lower_arm_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.01934 0 0 0 0 0</pose>
+        <mass>0.011778</mass>
+        <inertia>
+          <ixx>1.0801999999999999e-05</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>6.1882999999999997e-06</iyy>
+          <iyz>0</iyz>
+          <izz>1.6866000000000001e-05</izz>
+        </inertia>
+      </inertial>
+      <visual name="rear_right_lower_arm_fixed_joint_lump__legBR_lower_1_visual">
+        <pose>0.32494000000000001 0.27000000000000002 -0.059999999999999998 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBR_lower_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_right_suspension_joint" type="prismatic">
+      <pose relative_to="rear_right_steer">0 0 -0.108 0 0 0</pose>
+      <parent>rear_right_steer</parent>
+      <child>rear_right_wheel_carrier</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit>
+          <lower>-0.025000000000000001</lower>
+          <upper>0.0094999999999999998</upper>
+          <effort>500</effort>
+          <velocity>1</velocity>
+        </limit>
+        <dynamics>
+          <damping>0</damping>
+          <friction>0</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_right_wheel_carrier">
+      <pose relative_to="rear_right_suspension_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>-0.062749611109328113 -0.01260890510615081 0.0049608095949740839 0 0 0</pose>
+        <mass>0.49853599999999998</mass>
+        <inertia>
+          <ixx>0.00047455556878406839</ixx>
+          <ixy>-3.7688248451680313e-05</ixy>
+          <ixz>-5.3315715338791769e-05</ixz>
+          <iyy>0.00067965877249495351</iyy>
+          <iyz>-2.8256015871789399e-05</iyz>
+          <izz>0.00097802501929845388</izz>
+        </inertia>
+      </inertial>
+      <visual name="rear_right_wheel_carrier_fixed_joint_lump__legBR_carrier_1_visual">
+        <pose>0.27004 0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBR_carrier_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_right_wheel_carrier_fixed_joint_lump__PIV_BR_carrier_bolts_1_visual_1">
+        <pose>0.14030000000000001 0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/PIV_BR_carrier_bolts_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_right_wheel_carrier_fixed_joint_lump__legBR_drive_1_visual_2">
+        <pose>0.27004 0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBR_drive_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_right_wheel_carrier_fixed_joint_lump__legBR_shockrod_1_visual_3">
+        <pose>0.27004 0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBR_shockrod_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_right_wheel_carrier_fixed_joint_lump__SPR_BR_coilover_lower_perch_1_visual_4">
+        <pose>0.14030000000000001 0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/SPR_BR_coilover_lower_perch_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_right_wheel_joint" type="revolute">
+      <pose relative_to="rear_right_wheel_carrier">0 0 0 0 0 0</pose>
+      <parent>rear_right_wheel_carrier</parent>
+      <child>rear_right_wheel</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <effort>1.5</effort>
+          <velocity>20</velocity>
+          <lower>-inf</lower>
+          <upper>inf</upper>
+        </limit>
+        <dynamics>
+          <damping>0.01</damping>
+          <friction>0.01</friction>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_right_wheel">
+      <pose relative_to="rear_right_wheel_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>4.0000000000000003e-05 -0.0033867300000000001 0 0 0 0</pose>
+        <mass>0.22281999999999999</mass>
+        <inertia>
+          <ixx>0.00012569100000000001</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>0.00014519700000000001</iyy>
+          <iyz>0</iyz>
+          <izz>0.00012569100000000001</izz>
+        </inertia>
+      </inertial>
+      <collision name="rear_right_wheel_collision">
+        <pose>0 0 0 1.5708 0 0</pose>
+        <geometry>
+          <cylinder>
+            <length>0.029999999999999999</length>
+            <radius>0.040000000000000001</radius>
+          </cylinder>
+        </geometry>
+        <surface>
+          <friction>
+            <ode>
+              <mu>1</mu>
+              <mu2>1</mu2>
+            </ode>
+          </friction>
+          <contact>
+            <ode />
+          </contact>
+        </surface>
+      </collision>
+      <visual name="rear_right_wheel_fixed_joint_lump__legBR_wheel_1_visual">
+        <pose>0.27004 0.27000000000000002 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBR_wheel_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.099999994 0.099999994 0.099999994 1</diffuse>
+          <ambient>0.099999994 0.099999994 0.099999994 1</ambient>
+        </material>
+      </visual>
+      <visual name="rear_right_wheel_fixed_joint_lump__AXL_BR_axle_spacers_1_visual_1">
+        <pose>0.14030000000000001 0.23799999999999999 -0.040000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/AXL_BR_axle_spacers_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.099999994 0.099999994 0.099999994 1</diffuse>
+          <ambient>0.099999994 0.099999994 0.099999994 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="rear_right_upper_arm_joint" type="revolute">
+      <pose relative_to="rear_right_steer">-0.054899999999999997 0 -0.063 0 0 0</pose>
+      <parent>rear_right_steer</parent>
+      <child>rear_right_upper_arm</child>
+      <axis>
+        <xyz>0 1 0</xyz>
+        <limit>
+          <lower>-0.59999999999999998</lower>
+          <upper>0.59999999999999998</upper>
+          <effort>50</effort>
+          <velocity>10</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="rear_right_upper_arm">
+      <pose relative_to="rear_right_upper_arm_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.01934 0 0 0 0 0</pose>
+        <mass>0.011778</mass>
+        <inertia>
+          <ixx>1.0801999999999999e-05</ixx>
+          <ixy>0</ixy>
+          <ixz>0</ixz>
+          <iyy>6.1882999999999997e-06</iyy>
+          <iyz>0</iyz>
+          <izz>1.6866000000000001e-05</izz>
+        </inertia>
+      </inertial>
+      <visual name="rear_right_upper_arm_fixed_joint_lump__legBR_upper_1_visual">
+        <pose>0.32494000000000001 0.27000000000000002 -0.085000000000000006 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/legBR_upper_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.5625 0.574999988 0.599999964 1</diffuse>
+          <ambient>0.5625 0.574999988 0.599999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="right_width_stage5_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 -0.20999999999999999 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>right_width_stage5</child>
+      <axis>
+        <xyz>0 -1 0</xyz>
+        <limit>
+          <lower>-0.029999999999999999</lower>
+          <upper>0.027</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="right_width_stage5">
+      <pose relative_to="right_width_stage5_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>0.00052572100000000004 -0.051002600000000002 0.060405300000000002 0 0 0</pose>
+        <mass>0.085013000000000005</mass>
+        <inertia>
+          <ixx>0.00043959799999999997</ixx>
+          <ixy>-6.4722400000000005e-07</ixy>
+          <ixz>1.5584599999999999e-06</ixz>
+          <iyy>0.00035628599999999998</iyy>
+          <iyz>9.0997599999999994e-06</iyz>
+          <izz>0.00026516000000000002</izz>
+        </inertia>
+      </inertial>
+      <visual name="right_width_stage5_fixed_joint_lump__telR5_1_visual">
+        <pose>0 0.25 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telR5_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage5_fixed_joint_lump__armFR_1_visual_1">
+        <pose>0.0041539999999999997 0.24988199999999999 -0.23000000000000001 0 0 -1.60042</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/armFR_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage5_fixed_joint_lump__armBR_1_visual_2">
+        <pose>-0.0041539999999999997 0.24988199999999999 -0.23000000000000001 0 0 -1.5411699999999999</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/armBR_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage5_fixed_joint_lump__hexrotR240_1_visual_3">
+        <pose>-0.012494 0.44746799999999998 0.26220900000000003 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hexrotR240_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage5_fixed_joint_lump__hexrotR350_1_visual_4">
+        <pose>-0.012494 0.37146000000000001 0.36682500000000001 -5.3891845064565501e-16 1.2566400000000006 -1.5708000000000004</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hexrotR350_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <joint name="right_width_stage6_joint" type="prismatic">
+      <pose relative_to="base_footprint">0 -0.252 0.23000000000000001 0 0 0</pose>
+      <parent>base_footprint</parent>
+      <child>right_width_stage6</child>
+      <axis>
+        <xyz>0 -1 0</xyz>
+        <limit>
+          <lower>-0.059999999999999998</lower>
+          <upper>0.053999999999999999</upper>
+          <effort>300</effort>
+          <velocity>0.050000000000000003</velocity>
+        </limit>
+        <dynamics>
+          <spring_reference>0</spring_reference>
+          <spring_stiffness>0</spring_stiffness>
+        </dynamics>
+      </axis>
+    </joint>
+    <link name="right_width_stage6">
+      <pose relative_to="right_width_stage6_joint">0 0 0 0 0 0</pose>
+      <inertial>
+        <pose>2.2286600000000001e-05 -0.050065100000000001 0.18609100000000001 0 0 0</pose>
+        <mass>0.078973000000000002</mass>
+        <inertia>
+          <ixx>0.000161829</ixx>
+          <ixy>-2.20852e-07</ixy>
+          <ixz>3.2768300000000003e-05</ixz>
+          <iyy>0.00075530900000000002</iyy>
+          <iyz>7.9933099999999992e-06</iyz>
+          <izz>0.00087373099999999999</izz>
+        </inertia>
+      </inertial>
+      <visual name="right_width_stage6_fixed_joint_lump__telR6_1_visual">
+        <pose>0 0.29999999999999999 -0.23000000000000001 0 0 -1.5708</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/telR6_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage6_fixed_joint_lump__hexarmFR_1_visual_1">
+        <pose>0.0083040000000000006 0.29966300000000001 -0.23000000000000001 0 0 -1.6129899999999997</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hexarmFR_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+      <visual name="right_width_stage6_fixed_joint_lump__hexarmBR_1_visual_2">
+        <pose>-0.0083040000000000006 0.29966300000000001 -0.23000000000000001 0 0 -1.5286</pose>
+        <geometry>
+          <mesh>
+            <scale>0.001 0.001 0.001</scale>
+            <uri>file:///home/asus_kash/ros2_ws/install/masqiller_description/share/masqiller_description/meshes/visual/hexarmBR_1.stl</uri>
+          </mesh>
+        </geometry>
+        <material>
+          <diffuse>0.9375 0.949999988 0.974999964 1</diffuse>
+          <ambient>0.9375 0.949999988 0.974999964 1</ambient>
+        </material>
+      </visual>
+    </link>
+    <frame name="camera_optical_joint" attached_to="camera_link">
+      <pose>0 0 0 -1.5708 -5.5511151231257827e-17 -1.5708</pose>
+    </frame>
+    <frame name="camera_optical_frame" attached_to="camera_optical_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="camera_link_joint" attached_to="base_link">
+      <pose>0.214974 0 0.38631500000000002 0 0.52359900000000004 0</pose>
+    </frame>
+    <frame name="camera_link" attached_to="camera_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="camera_rear_optical_joint" attached_to="camera_rear_link">
+      <pose>0 0 0 -1.5708 -5.5511151231257827e-17 -1.5708</pose>
+    </frame>
+    <frame name="camera_rear_optical_frame" attached_to="camera_rear_optical_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="camera_rear_link_joint" attached_to="base_link">
+      <pose>-0.21199999999999999 0 0.29999999999999999 -5.6337105256500529e-23 0.34906600000000015 3.1415899999999999</pose>
+    </frame>
+    <frame name="camera_rear_link" attached_to="camera_rear_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="imu_a_link_joint" attached_to="base_link">
+      <pose>0 0 0.029999999999999999 0 0 0</pose>
+    </frame>
+    <frame name="imu_a_link" attached_to="imu_a_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="imu_b_link_joint" attached_to="base_link">
+      <pose>0 0.029999999999999999 0.029999999999999999 0 0 1.5707963300000001</pose>
+    </frame>
+    <frame name="imu_b_link" attached_to="imu_b_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="imu_c_link_joint" attached_to="base_link">
+      <pose>0 -0.029999999999999999 0.029999999999999999 -1.5707963300000001 -1.5707963267948966 0</pose>
+    </frame>
+    <frame name="imu_c_link" attached_to="imu_c_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="imu_link_joint" attached_to="base_link">
+      <pose>0 0 -0.049500000000000002 0 0 0</pose>
+    </frame>
+    <frame name="imu_link" attached_to="imu_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="laser_link_joint" attached_to="base_link">
+      <pose>-0.059999999999999998 0 0.41999999999999998 0 0 0</pose>
+    </frame>
+    <frame name="laser_link" attached_to="laser_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="lidar_link_joint" attached_to="base_link">
+      <pose>-0.059999999999999998 0 0.35849999999999999 0 0 0</pose>
+    </frame>
+    <frame name="lidar_link" attached_to="lidar_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="front_left_lift_joint" attached_to="left_arm">
+      <pose>0.14030000000000001 0.070000000000000007 -0.082000000000000003 0 0 0</pose>
+    </frame>
+    <frame name="front_left_lift_carriage" attached_to="front_left_lift_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="front_left_drive_motor_mass_joint" attached_to="front_left_wheel_carrier">
+      <pose>0.082000000000000003 0.0060000000000000001 0 0 0 0</pose>
+    </frame>
+    <frame name="front_left_drive_motor_mass" attached_to="front_left_drive_motor_mass_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="rear_left_lift_joint" attached_to="left_arm">
+      <pose>-0.14030000000000001 0.070000000000000007 -0.082000000000000003 0 0 0</pose>
+    </frame>
+    <frame name="rear_left_lift_carriage" attached_to="rear_left_lift_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="rear_left_drive_motor_mass_joint" attached_to="rear_left_wheel_carrier">
+      <pose>-0.082000000000000003 -0.0060000000000000001 0 0 0 0</pose>
+    </frame>
+    <frame name="rear_left_drive_motor_mass" attached_to="rear_left_drive_motor_mass_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="tof_bl_cliff_link_joint" attached_to="left_arm">
+      <pose>-0.23171 0.070000000000000007 -0.040289999999999999 8.4703653992159041e-22 1.0472000000000001 3.1415899999999999</pose>
+    </frame>
+    <frame name="tof_bl_cliff_link" attached_to="tof_bl_cliff_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="tof_bl_obstacle_link_joint" attached_to="left_arm">
+      <pose>-0.23296 0.17496 -0.019980000000000001 -3.4779189950849125e-18 -0.069813199999999992 2.3561899999999998</pose>
+    </frame>
+    <frame name="tof_bl_obstacle_link" attached_to="tof_bl_obstacle_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="tof_fl_cliff_link_joint" attached_to="left_arm">
+      <pose>0.23171 0.070000000000000007 -0.040289999999999999 0 1.0472000000000001 0</pose>
+    </frame>
+    <frame name="tof_fl_cliff_link" attached_to="tof_fl_cliff_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="tof_fl_obstacle_link_joint" attached_to="left_arm">
+      <pose>0.23296 0.17496 -0.019980000000000001 -6.9558379901698235e-18 -0.069813199999999978 0.78539800000000004</pose>
+    </frame>
+    <frame name="tof_fl_obstacle_link" attached_to="tof_fl_obstacle_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="width_left_joint" attached_to="base_link">
+      <pose>0 0.16800000000000001 0.11 0 0 0</pose>
+    </frame>
+    <frame name="left_arm" attached_to="width_left_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="front_right_lift_joint" attached_to="right_arm">
+      <pose>0.14030000000000001 -0.070000000000000007 -0.082000000000000003 0 0 0</pose>
+    </frame>
+    <frame name="front_right_lift_carriage" attached_to="front_right_lift_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="front_right_drive_motor_mass_joint" attached_to="front_right_wheel_carrier">
+      <pose>0.082000000000000003 0.0060000000000000001 0 0 0 0</pose>
+    </frame>
+    <frame name="front_right_drive_motor_mass" attached_to="front_right_drive_motor_mass_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="rear_right_lift_joint" attached_to="right_arm">
+      <pose>-0.14030000000000001 -0.070000000000000007 -0.082000000000000003 0 0 0</pose>
+    </frame>
+    <frame name="rear_right_lift_carriage" attached_to="rear_right_lift_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="rear_right_drive_motor_mass_joint" attached_to="rear_right_wheel_carrier">
+      <pose>-0.082000000000000003 -0.0060000000000000001 0 0 0 0</pose>
+    </frame>
+    <frame name="rear_right_drive_motor_mass" attached_to="rear_right_drive_motor_mass_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="tof_br_cliff_link_joint" attached_to="right_arm">
+      <pose>-0.23171 -0.070000000000000007 -0.040289999999999999 8.4703653992159041e-22 1.0472000000000001 3.1415899999999999</pose>
+    </frame>
+    <frame name="tof_br_cliff_link" attached_to="tof_br_cliff_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="tof_br_obstacle_link_joint" attached_to="right_arm">
+      <pose>-0.23296 -0.17496 -0.019980000000000001 3.4779189950849125e-18 -0.069813199999999992 -2.3561899999999998</pose>
+    </frame>
+    <frame name="tof_br_obstacle_link" attached_to="tof_br_obstacle_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="tof_fr_cliff_link_joint" attached_to="right_arm">
+      <pose>0.23171 -0.070000000000000007 -0.040289999999999999 0 1.0472000000000001 0</pose>
+    </frame>
+    <frame name="tof_fr_cliff_link" attached_to="tof_fr_cliff_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="tof_fr_obstacle_link_joint" attached_to="right_arm">
+      <pose>0.23296 -0.17496 -0.019980000000000001 6.9558379901698235e-18 -0.069813199999999978 -0.78539800000000004</pose>
+    </frame>
+    <frame name="tof_fr_obstacle_link" attached_to="tof_fr_obstacle_link_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="width_right_joint" attached_to="base_link">
+      <pose>0 -0.16800000000000001 0.11 0 0 0</pose>
+    </frame>
+    <frame name="right_arm" attached_to="width_right_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+    <frame name="base_footprint_joint" attached_to="base_footprint">
+      <pose>0 0 0.12 0 0 0</pose>
+    </frame>
+    <frame name="base_link" attached_to="base_footprint_joint">
+      <pose>0 0 0 0 0 0</pose>
+    </frame>
+  <static>true</static><pose>0.0 0 0.0 0 0 0</pose></model>
+
+    <model name="rear_box_0"><static>true</static><pose>-0.8 0.0 0.06 0 0 0</pose><link name="l"><collision name="c"><geometry><box><size>0.25 1.0 0.12</size></box></geometry></collision><visual name="v"><geometry><box><size>0.25 1.0 0.12</size></box></geometry></visual></link></model>
+    <model name="left_box_0"><static>true</static><pose>0.0 0.9 0.06 0 0 0</pose><link name="l"><collision name="c"><geometry><box><size>1.0 0.25 0.12</size></box></geometry></collision><visual name="v"><geometry><box><size>1.0 0.25 0.12</size></box></geometry></visual></link></model>
+    <model name="right_box_0"><static>true</static><pose>0.0 -0.628 0.06 0 0 0</pose><link name="l"><collision name="c"><geometry><box><size>1.0 0.25 0.12</size></box></geometry></collision><visual name="v"><geometry><box><size>1.0 0.25 0.12</size></box></geometry></visual></link></model>
+    <model name="bar_front_0"><static>true</static><pose>1.0 0.0 0.7749999999999999 0 0 0</pose><link name="l"><collision name="c"><geometry><box><size>0.1 1.2 0.15</size></box></geometry></collision><visual name="v"><geometry><box><size>0.1 1.2 0.15</size></box></geometry></visual></link></model>
+    <model name="bar_rear_0"><static>true</static><pose>-1.4 0.0 0.7749999999999999 0 0 0</pose><link name="l"><collision name="c"><geometry><box><size>0.1 1.2 0.15</size></box></geometry></collision><visual name="v"><geometry><box><size>0.1 1.2 0.15</size></box></geometry></visual></link></model>
+  </world>
+</sdf>

@@ -259,8 +259,11 @@ class ElevationMapper(Node):
         self.oy += sy * self.res
 
     def on_depth(self, m):
-        now = time.monotonic()
-        if self.rays is None or now - self.last_fuse < 1.0 / self.max_rate:
+        # throttle on the image stamp (sim time in simulation): the map must not depend on the real-time factor
+        now = Time.from_msg(m.header.stamp).nanoseconds * 1e-9
+        if now < self.last_fuse - 1.0:
+            self.last_fuse = -1e9                 # clock jumped back (sim reset)
+        if self.rays is None or now - self.last_fuse < 1.0 / self.max_rate - 1e-3:
             return
         self.last_fuse = now
         t0 = time.perf_counter()
@@ -366,7 +369,8 @@ class ElevationMapper(Node):
         # 2D box in base_footprint over all heights, so it holds at every lift (the lift only moves the body in z).
         self.cs_dynamic = P('cloud_self_dynamic', True)       # False: the static self_filter_box (as on_depth)
         self.cs_x = P('cloud_self_x', [-0.29, 0.29])          # m, rear / front body extent incl. ToFs, camera, bumpers
-        self.cs_hw = P('cloud_self_half_width', 0.38)         # m at width offset 0 (body 0.353, wheel / arm outside)
+        self.cs_hw = P('cloud_self_half_width', 0.37)         # m at width offset 0 (rig: robot hits to 0.364 m)
+        self.cs_hw_min = P('cloud_self_half_width_min', 0.30)  # m: the fixed chassis (rig: 0.294 m at width -0.12)
         self.cs_margin = P('cloud_self_margin', 0.03)
         self.cs_joints = P('cloud_self_width_joints', ['width_left_joint', 'width_right_joint'])
         self.cs_wmax = P('cloud_self_width_max', 0.108)       # m, used until the joints are known
@@ -393,7 +397,7 @@ class ElevationMapper(Node):
             wl, wr = self.cs_w if self.cs_w is not None else (self.cs_wmax, self.cs_wmax)
             mg = self.cs_margin
             x0, x1 = self.cs_x[0] - mg, self.cs_x[1] + mg
-            y0, y1 = -(self.cs_hw + wr + mg), self.cs_hw + wl + mg
+            y0, y1 = -(max(self.cs_hw + wr, self.cs_hw_min) + mg), max(self.cs_hw + wl, self.cs_hw_min) + mg
         return ~((pb[:, 0] > x0) & (pb[:, 0] < x1) & (pb[:, 1] > y0) & (pb[:, 1] < y1))
 
     @staticmethod
@@ -615,8 +619,10 @@ class ElevationMapper(Node):
         self.pub_veg.publish(String(data=json.dumps(info)))
 
     def on_wheel_states(self, m):
-        now = time.monotonic()
-        if self.veg is None or now - self.veg_last_wheel < self.veg_wheel_period:
+        now = self.get_clock().now().nanoseconds * 1e-9     # sim time with use_sim_time
+        if now < self.veg_last_wheel - 1.0:
+            self.veg_last_wheel = -1e9
+        if self.veg is None or now - self.veg_last_wheel < self.veg_wheel_period - 1e-3:
             return
         self.veg_last_wheel = now
         try:

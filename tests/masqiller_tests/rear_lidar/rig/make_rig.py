@@ -74,9 +74,13 @@ models = []
 for i, spec_ in enumerate(sys.argv[2:]):
     p = spec_.split(':')
     models.append(robot(p[0], p[1], float(p[2]), float(p[3]), p[4] if len(p) > 4 else '', 12.0 * i))
-    if os.environ.get('RIG_OBJECTS', '1') == '1':
+    if os.environ.get('RIG_OBJECTS', '1') == '1' and not p[0].endswith('n'):     # names ending in n: no objects
         models.append(objects(12.0 * i, i))
 head = open(os.path.expanduser('~/swerve_metrics/masqiller_tests/rear_lidar/rear_test.sdf')).read()
 head = head[:head.index('    <model name="course">')].replace('<world name="rear_test">', '<world name="rig">')
+# the rear_test ground plane is 60 x 30 m at x 5: gpu_lidar sees no floor past x 35 -> cover every robot (24 Dec)
+n_ = len(sys.argv) - 2
+assert head.count('<size>60 30</size>') == 2 and head.count('<pose>5 0 0 0 0 0</pose>') == 1
+head = head.replace('<size>60 30</size>', f'<size>{12.0 * n_ + 60} 40</size>').replace('<pose>5 0 0 0 0 0</pose>', f'<pose>{6.0 * (n_ - 1)} 0 0 0 0 0</pose>')
 open(out, 'w').write(head + '\n'.join(models) + '\n  </world>\n</sdf>\n')
 print('wrote', out, len(models), 'models')

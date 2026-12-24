@@ -33,7 +33,7 @@ def _bsum(a, P):
     return a[:R * P, :C * P].reshape(R, P, C, P).sum((1, 3))
 
 
-def patch_geometry(depth, P, K, R_bc, t_bc, row0=0, dmin=0.15, dmax=6.0):
+def patch_geometry(depth, P, K, R_bc, t_bc, row0=0, dmin=0.15, dmax=6.0, sub=2):
     """depth: float32 metres in the (scaled) colour pixel grid of the whole image; K (fx, fy, cx, cy) at that scale;
     R_bc / t_bc camera optical -> base. Patch grid from row0 (same grid as features.patch_features).
     Returns dict of (R, C) arrays: frac (valid depth fraction), nz (|normal z| of the TLS plane), res (plane residual
@@ -42,8 +42,9 @@ def patch_geometry(depth, P, K, R_bc, t_bc, row0=0, dmin=0.15, dmax=6.0):
     D = depth[row0:]
     H, W = D.shape
     R, C = H // P, W // P
-    D = D[:R * P, :C * P]
-    v, u = np.mgrid[row0:row0 + R * P, 0:C * P].astype(np.float32)
+    D = D[:R * P:sub, :C * P:sub]                        # every sub-th pixel: 4x fewer points, same patch grid
+    v, u = np.mgrid[row0:row0 + R * P:sub, 0:C * P:sub].astype(np.float32)
+    P = P // sub
     ok = np.isfinite(D) & (D > dmin) & (D < dmax)
     Dz = np.where(ok, D, 0).astype(np.float32)
     pc = np.stack([(u - cx) / fx * Dz, (v - cy) / fy * Dz, Dz], -1)
@@ -81,7 +82,7 @@ def patch_geometry(depth, P, K, R_bc, t_bc, row0=0, dmin=0.15, dmax=6.0):
                 planar=planar.astype(np.float32), dxy=np.hypot(mx, my).astype(np.float32), nhx=nh[..., 0].astype(np.float32), nhy=nh[..., 1].astype(np.float32))
 
 
-def obstacle_mask(g, nz_max=0.6, res_rel_max=0.02, hspan_min=0.05, max_slope_deg=25.0, step_tol=0.08,
+def obstacle_mask(g, nz_max=0.6, res_rel_max=0.02, hspan_min=0.05, max_slope_deg=25.0, step_tol=0.10,
                   min_frac=0.3, veg=None, min_support=1, ground_d0=0.3):
     """Obstacle patches from the geometry (base frame levelled by the IMU roll / pitch, so a pitching body does not
     tilt the ground):
@@ -188,31 +189,40 @@ class OodModel:
 
 
 class Smoother:
-    """EMA over the corridor class distribution (classes + unknown + obstacle) with stamp-based decay."""
+    """EMA over the corridor class distribution (terrain classes + unknown + obstacle) with stamp-based decay.
+    Decision order: obstacle when its smoothed share >= obst_share (a wall over a quarter of the corridor matters
+    more than the floor beside it), else the most likely of unknown / terrain; a terrain label is trusted only when
+    its share among the terrain classes >= min_prob, the terrain (known) mass >= min_known and the per-frame
+    decision agreed on it in >= min_agree of the last `hist` frames."""
 
-    def __init__(self, n, tau_s=0.6, min_prob=0.55, min_known=0.5, hist=5, min_agree=0.6):
-        self.n, self.tau, self.min_prob, self.min_known = n, tau_s, min_prob, min_known
-        self.min_agree, self.hist = min_agree, hist
+    def __init__(self, n=0, tau_s=0.6, min_prob=0.55, min_known=0.5, hist=5, min_agree=0.6, obst_share=0.25):
+        self.tau, self.min_prob, self.min_known = tau_s, min_prob, min_known
+        self.min_agree, self.hist, self.obst_share = min_agree, hist, obst_share
         self.p, self.t, self.last = None, None, []
+
+    def _pick(self, p, nt):
+        if p[nt + 1] >= self.obst_share:
+            return nt + 1
+        return int(np.argmax(p[:nt + 1]))
 
     def update(self, t, p):
         p = np.asarray(p, float)
         if self.p is None or self.t is None or t < self.t or t - self.t > 5 * self.tau:
             self.p = p.copy()
+            self.last = []
         else:
             a = 1 - math.exp(-(t - self.t) / self.tau)
             self.p = (1 - a) * self.p + a * p
         self.t = t
-        self.last = (self.last + [int(np.argmax(p))])[-self.hist:]
+        self.last = (self.last + [self._pick(p, len(p) - 2)])[-self.hist:]
         return self.p
 
     def decide(self, n_terrain):
-        """returns (index, prob, trusted). Indices >= n_terrain are unknown / obstacle."""
-        k = int(np.argmax(self.p))
+        """returns (index, prob, trusted). Indices n_terrain / n_terrain + 1 are unknown / obstacle."""
+        k = self._pick(self.p, n_terrain)
         agree = self.last.count(k) / max(len(self.last), 1)
         known = float(self.p[:n_terrain].sum())
         if k < n_terrain:
-            # terrain label: its share among the terrain classes must be clear, and enough of the corridor known
             share = self.p[k] / max(known, 1e-6)
             trusted = share >= self.min_prob and known >= self.min_known and agree >= self.min_agree
             return k, float(share), bool(trusted)

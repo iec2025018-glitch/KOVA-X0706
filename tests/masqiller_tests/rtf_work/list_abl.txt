@@ -4,3 +4,9 @@ a_2ms     reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SDF=/home/asus_kash/
 a_nosens  reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SPAWN_EXTRA=sensors:=false
 a_gzimu   reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SPAWN_EXTRA=imu_accel_source:=gz
 a_nocasc  reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SPAWN_EXTRA=cascade:=false
+a_1ms_b   reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60
+a_2ms_b   reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SDF=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/worlds/reconf_2ms.sdf
+i_base    reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py
+i_lean    reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py CLOCK=200 FAST=1
+i_lean2ms reconf FROZEN=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/frozen_pre STACK=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/stack.launch.py CLOCK=200 FAST=1 SDF=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/worlds/reconf_2ms.sdf
+a_2ms_nosh reconf CLOCK=200 FAST=1 STACK=none WARM=25 WIN=60 SDF=/home/asus_kash/swerve_metrics/masqiller_tests/rtf_work/worlds/reconf_2ms_noshadow.sdf

@@ -18,6 +18,18 @@ Per processed frame (max_rate, default 10 Hz; frames in between are skipped, not
      inlier residual RMS, floored), mapped to the base frame through the camera extrinsic, times cov_scale
      (calibrated against ground truth in sim);
   6. new keyframe when tracked inliers < kf_min_inliers, or translation > kf_dist, or rotation > kf_angle.
+  7. (camfix 24 Dec) trust gating, so a confident-but-wrong VO (maze: plain floor + plain walls) never reaches the EKF:
+     - corners need an ABSOLUTE strength (min eigenvalue >= min_eig_abs over the whole image). goodFeaturesToTrack's
+       qualityLevel is relative to the best corner of each grid cell, so in an untextured cell it accepted render
+       noise / shadow-map aliasing as "corners" (maze frames: ~1e-5 vs >= 3e-3 for real texture);
+     - inlier spread: inliers must cover >= min_spread of the detection grid cells (all on one wall edge = aperture
+       problem, translation along the edge unobservable);
+     - acceleration gate: the planar twist may not jump by more than acc_max * dt + acc_margin from the last
+       accepted one (maze: 57 % of frames jumped > 1.5 m/s^2; the robot cannot);
+     - covariance honesty: floors (cov_floor_v, cov_floor_w) and inflation for few inliers / poor spread; a step
+       whose planar sigma still exceeds sig_v_max is untrusted.
+     An untrusted step is NOT published (ok False, why 'untrusted_<reason>'); tracking state still advances. The EKF
+     then runs on wheels + IMU, as designed for VO dropouts.
 
 Output: nav_msgs/Odometry on out_topic (default /visual_odom): pose = integrated base pose in visual_odom_frame
 (3D, from the camera chain), twist = planar base velocity (vx, vy, wz) between processed frames + covariance.
@@ -46,6 +58,13 @@ DEFAULTS = dict(
     cov_scale=4.0,
     gyro_gate=0.06,                # rad: |VO rotation - gyro rotation| over one step
     max_speed=2.0, max_rate_z=3.0,
+    min_eig_abs=1e-3,              # absolute corner strength (cv2.cornerMinEigenVal, block 3, on the scaled gray image)
+    min_spread=0.2,                # fraction of grid cells holding inliers
+    trust_min_inliers=40,
+    acc_max=1.5, acc_margin=0.1,   # m/s^2, m/s: twist jump gate against the last accepted twist (within acc_window)
+    acc_window=0.35,
+    cov_floor_v=0.01, cov_floor_w=0.01,
+    sig_v_max=0.06,                # m/s: planar sigma above this = untrusted
     sync_tol=0.02,                 # s, colour/depth stamp tolerance
 )
 
@@ -92,6 +111,8 @@ class VisualOdomCore:
         self.t_prev = None
         self.v_prev = np.zeros(6)
         self.stats = dict(frames=0, published=0, keyframes=0, rejected={})
+        self.v_acc = None                # (t, planar twist) of the last accepted step, for the acceleration gate
+        self.n_acc_rej = 0
         self.lk = dict(winSize=(P['klt_win'], P['klt_win']), maxLevel=int(P['klt_levels']),
                        criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 20, 0.03))
 
@@ -137,6 +158,7 @@ class VisualOdomCore:
             cy = np.clip((keep[:, 1] * gy / h).astype(int), 0, gy - 1)
             np.add.at(occ, (cy, cx), 1)
         out = []
+        me = cv2.cornerMinEigenVal(gray, 3) if P.get('min_eig_abs', 0) > 0 else None
         for j in range(gy):
             for i in range(gx):
                 need = per - occ[j, i]
@@ -146,7 +168,12 @@ class VisualOdomCore:
                 y0, y1 = j * h // gy, (j + 1) * h // gy
                 c = cv2.goodFeaturesToTrack(gray[y0:y1, x0:x1], need, P['quality'], P['min_distance'])
                 if c is not None:
-                    out.append(c.reshape(-1, 2) + [x0, y0])
+                    c = c.reshape(-1, 2) + [x0, y0]
+                    if me is not None:
+                        ci = np.clip(np.round(c).astype(int), 0, [w - 1, h - 1])
+                        c = c[me[ci[:, 1], ci[:, 0]] >= P['min_eig_abs']]
+                    if len(c):
+                        out.append(c)
         return np.concatenate(out).astype(np.float32) if out else np.zeros((0, 2), np.float32)
 
     def make_keyframe(self, gray, depth, T_wc, tracked2d=None, tracked3d_w=None):
@@ -273,6 +300,26 @@ class VisualOdomCore:
         sel = [0, 1, 5]
         Cv = C_step[np.ix_(sel, sel)] / (dt * dt)
         self.cov_prev = C_b
+        # trust: spread of the inliers over the detection grid, inflation for few inliers / poor spread, floors
+        gx, gy = P['grid']
+        cells = np.unique(np.clip((p1[inl, 0] * gx / w).astype(int), 0, gx - 1) +
+                          gx * np.clip((p1[inl, 1] * gy / h).astype(int), 0, gy - 1))
+        spread = len(cells) / float(gx * gy)
+        infl = max(1.0, P['trust_min_inliers'] / len(inl)) ** 2 * max(1.0, P['min_spread'] / max(spread, 1e-3)) ** 2
+        Cv = Cv * infl + np.diag([P['cov_floor_v'] ** 2, P['cov_floor_v'] ** 2, P['cov_floor_w'] ** 2])
+        sig_v = math.sqrt(max(np.linalg.eigvalsh(Cv[:2, :2])))
+        untrusted = None
+        if len(inl) < P['trust_min_inliers']:
+            untrusted = 'untrusted_inliers'
+        elif spread < P['min_spread']:
+            untrusted = 'untrusted_spread'
+        elif sig_v > P['sig_v_max']:
+            untrusted = 'untrusted_sigma'
+        if untrusted is None and self.v_acc is not None and t - self.v_acc[0] <= P['acc_window'] and self.n_acc_rej < 3:
+            jump = math.hypot(v[0] - self.v_acc[1][0], v[1] - self.v_acc[1][1])
+            if jump > P['acc_max'] * (t - self.v_acc[0]) + P['acc_margin']:
+                untrusted = 'untrusted_accel'
+                self.n_acc_rej += 1
         # bookkeeping
         self.T_wc = self.kf['T_wc'] @ T_kc
         self.T_kc_prev = T_kc
@@ -285,10 +332,17 @@ class VisualOdomCore:
         if new_kf:
             nc, n3 = self.make_keyframe(gray, depth, self.T_wc, tracked2d=p1[inl])
             self.cov_prev = np.zeros((6, 6))     # the next step is measured against this frame itself
-        self.stats['published'] += 1
         T_wb = self.T_wc @ self.T_cb
+        quality = dict(spread=round(spread, 3), sig_v=round(sig_v, 4), infl=round(infl, 2))
+        if untrusted:
+            d = self._reject(untrusted, dict(twist_untrusted=v, tracked=int(len(ids)), inliers=int(len(inl)),
+                                             ratio=ratio, keyframe=bool(new_kf), quality=quality, dt=dt))
+            return d
+        self.v_acc = (t, v.copy())
+        self.n_acc_rej = 0
+        self.stats['published'] += 1
         return dict(ok=True, twist=v, twist_cov=Cv, T_wb=T_wb, tracked=int(len(ids)), inliers=int(len(inl)),
-                    ratio=ratio, sigma_px=sig, keyframe=bool(new_kf), kf_corners=nc,
+                    ratio=ratio, sigma_px=sig, keyframe=bool(new_kf), kf_corners=nc, quality=quality, trusted=True,
                     ms=(time.perf_counter() - t0) * 1e3, dt=dt)
 
     def _lost(self, gray, depth, t, why, extra=None, keep_kf=False):
@@ -486,7 +540,7 @@ def main():
             info = dict(t=round(t, 3), ok=out['ok'], cpu_ms=round(cpu, 2),
                         cpu_ms_mean=round(sum(self.cpu) / len(self.cpu), 2))
             for k in ('why', 'tracked', 'inliers', 'ratio', 'sigma_px', 'keyframe', 'kf_corners', 'corners',
-                      'with_depth', 'dang', 'dt'):
+                      'with_depth', 'dang', 'dt', 'quality'):
                 if k in out and out[k] is not None:
                     v = out[k]
                     info[k] = round(float(v), 4) if isinstance(v, (float, np.floating)) else v

@@ -51,7 +51,9 @@ say "robot up: $(grep -c 'Configured and activated' $O/spawn.log)/6 controllers"
 ST="-p use_sim_time:=true"
 NAVS=$(ros2 pkg prefix masqiller_navigation)/share/masqiller_navigation/config/sensors.yaml
 RECS=$(ros2 pkg prefix masqiller_recovery)/share/masqiller_recovery/config/terrain_proprioception.yaml
-bg mapper python3 $PF/mapper_snapshot.py --ros-args -r __node:=elevation_mapper --params-file $NAVS $ST -p odom_topic:=/odom_gt
+MAPPER="python3 $PF/mapper_snapshot.py"; [ "${PF_MAPPER:-}" = live ] && MAPPER="ros2 run masqiller_navigation elevation_mapper.py"
+say "mapper: $MAPPER"
+bg mapper $MAPPER --ros-args -r __node:=elevation_mapper --params-file $NAVS $ST -p odom_topic:=/odom_gt
 bg proprio ros2 run masqiller_recovery terrain_proprioception.py --ros-args -r __node:=terrain_proprioception --params-file $RECS $ST -r /odometry/filtered:=/odom
 bg policy python3 $CODE/reconfig_policy.py --ros-args -r __node:=reconfig_policy --params-file $CFG $ST -p mode:=anticipatory \
   -p height_topic:=/reconfig/ride_height -p motor_variant:=$MV

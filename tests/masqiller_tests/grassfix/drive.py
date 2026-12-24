@@ -62,7 +62,7 @@ class Drive(Node):
         s.create_subscription(PointCloud2, '/elevation_map/cells', lambda m: setattr(s, 'cells', m), 2)
         s.cells = None
         s.ev = open(OUT + '/events.jsonl', 'a')
-        if MODE == 'record':
+        if MODE == 'record' or os.environ.get('SNAP'):
             s.create_subscription(Image, '/camera/depth/image_raw', lambda m: setattr(s, 'depth', m), qos_profile_sensor_data)
             s.create_subscription(Image, '/camera/image_raw', lambda m: setattr(s, 'color', m), qos_profile_sensor_data)
             s.create_subscription(CameraInfo, '/camera/depth/camera_info', lambda m: setattr(s, 'K', m), qos_profile_sensor_data)
@@ -72,7 +72,7 @@ class Drive(Node):
         s.w = csv.writer(s.f)
         s.w.writerow('t x y yaw z v cmd_v speed_limit branch flags reasons veg_res wheel_load wheels'.split())
         o = SubscribeOptions(); o.msgs_per_sec = 40; s.gz = GzNode()
-        s.gz.subscribe(Pose_V, '/world/grassfix/dynamic_pose/info', s.on_pose, o)
+        s.gz.subscribe(Pose_V, f"/world/{os.environ.get('GF_WORLD', 'grassfix')}/dynamic_pose/info", s.on_pose, o)
         s.gz.subscribe(StringMsg, '/terrain/wheels', lambda m: setattr(s, 'wheels', m.data))
         s.n_frame = 0; s.t_frame = -1e9; s.t_lidar = -1e9; s.t_cells = -1e9; s.cmd_v = 0.0
         s.create_timer(0.02, s.odom); s.create_timer(0.1, s.tick)
@@ -192,6 +192,8 @@ class Drive(Node):
             s.minclear = min(s.minclear, (ROCK[0] - ROCK[2]) - (x + 0.24))
         if t - s.t_cells > 1.0:
             s.t_cells = t; s.save_cells(t)
+        if MODE != 'record' and os.environ.get('SNAP') and t - s.t_frame > 0.5:   # bt mode frames (offline replay)
+            s.t_frame = t; s.snapshot(t)
         if MODE == 'record':
             v, xs = (A + [0.15, 5.8][len(A):])[:2]
             if t - s.t_frame > 0.5:

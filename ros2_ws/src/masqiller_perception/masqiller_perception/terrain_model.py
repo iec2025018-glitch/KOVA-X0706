@@ -38,7 +38,15 @@ class TerrainClassifier:
         self.nc = len(self.meta['names'])
         self.use_depth = use_depth
         self.max_range = max_range
-        self.model = cv2.ml.RTrees_load(str(model_file))
+        self.mlp = None
+        if str(model_file).endswith('.npz'):                 # camfix MLP (numpy weights, optional 3x3 context)
+            d = np.load(str(model_file))
+            self.mlp = dict(mu=d['mu'].astype(np.float32), sd=d['sd'].astype(np.float32), ctx=bool(d['ctx']),
+                            depth=bool(d['depth']),
+                            W=[d[f'W{i}'].astype(np.float32) for i in range(3)], b=[d[f'b{i}'].astype(np.float32) for i in range(3)])
+            self.model = None
+        else:
+            self.model = cv2.ml.RTrees_load(str(model_file))
         self._geom_key = None
 
     def _geometry(self, shape, K, R_bc, t_bc):
@@ -66,13 +74,35 @@ class TerrainClassifier:
         R, C = X.shape[:2]
         valid = g['valid'][:R, :C]
         probs = np.zeros((R, C, self.nc), np.float32)
-        if valid.any():
+        if valid.any() and self.mlp is not None:
+            m = self.mlp
+            Xg = X[..., :42 if m['depth'] else 39]
+            if m['ctx']:
+                Xg = np.concatenate([Xg, self.context(Xg)], -1)
+            h = (Xg[valid] - m['mu']) / m['sd']
+            h = np.maximum(h @ m['W'][0] + m['b'][0], 0)
+            h = np.maximum(h @ m['W'][1] + m['b'][1], 0)
+            z = h @ m['W'][2] + m['b'][2]
+            z = np.exp(z - z.max(1, keepdims=True))
+            probs[valid] = z / z.sum(1, keepdims=True)
+        elif valid.any():
             v = self.model.getVotes(X[valid].astype(np.float32), 0)
             labels = v[0].astype(int)
             p = np.zeros((v.shape[0] - 1, self.nc), np.float32)
             p[:, labels] = v[1:]
             probs[valid] = p / np.maximum(p.sum(1, keepdims=True), 1)
-        return dict(probs=probs, valid=valid, r0=g['r0'], full_p=self.full_p, rng=g['rng'][:R, :C], xy=g['xy'][:R, :C])
+        return dict(probs=probs, valid=valid, r0=g['r0'], r0s=g['r0s'], full_p=self.full_p, rng=g['rng'][:R, :C],
+                    xy=g['xy'][:R, :C], X=X, Ks=g['Ks'], shape_s=g['shape_s'])
+
+    @staticmethod
+    def context(X):
+        """3x3 neighbourhood mean of the patch features (edge cells: mean over the neighbours that exist)"""
+        R, C = X.shape[:2]
+        k = np.ones((3, 3), np.float32)
+        cnt = cv2.filter2D(np.ones((R, C), np.float32), -1, k, borderType=cv2.BORDER_CONSTANT)
+        out = np.stack([cv2.filter2D(X[..., i].astype(np.float32), -1, k, borderType=cv2.BORDER_CONSTANT)
+                        for i in range(X.shape[-1])], -1)
+        return out / cnt[..., None]
 
     @staticmethod
     def grid_lookup(res, shape, K, R_bc, t_bc, xs, ys):

@@ -31,7 +31,8 @@ from terrain import Incline, Flat                           # noqa: E402
 # the bundle copy of the yaml on the second laptop predates it; rotor 4e-6 kg m^2 as rl_envs.motor_spec's 555 class
 M555 = dict(v_nom=12.0, ratio=40.0, no_load_rpm=200, no_load_current_a=0.25, stall_torque_kgcm=12.0, stall_current_a=5.0,
             rotor_inertia=4e-6)
-MOTORS = [('m330', 'jgb37_520_12v_330rpm'), ('m107enc', 'jgb37_520_12v_107rpm_enc'), ('m555', M555)]
+# m555 = the user's chosen motor and the sim default since 24 Dec: TT GM37-555PM 12 V 250 rpm (1:19) + encoder
+MOTORS = [('m330', 'jgb37_520_12v_330rpm'), ('m107enc', 'jgb37_520_12v_107rpm_enc'), ('m555', 'gm37_555pm_12v_250rpm_enc')]
 SOC = 0.9
 
 

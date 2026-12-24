@@ -69,6 +69,8 @@ if FIXTURE_VARIANT:
     with os.fdopen(_fd, 'w') as _f:
         yaml.safe_dump(_fc, _f)
     CFG = _fp
+    import atexit
+    atexit.register(lambda p=_fp: os.path.exists(p) and os.unlink(p))
 MM_PREROLL_PATH = os.environ.get('MM_PREROLL_PATH', f'{HOME}/swerve_metrics/bundle/staging_rollback/base/motor_model.py')
 sys.path.insert(0, f'{SRC}/masqiller_safety/scripts')     # safety_core for teensy_sim
 

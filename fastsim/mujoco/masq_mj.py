@@ -271,6 +271,23 @@ def terrain_pothole(world, asset, mu):
                                   'rgba': '0.33 0.24 0.16 1'})
 
 
+def set_gravity(s, i, tilt_x=0.0, tilt_y=0.0):
+    """uniform incline for env i by tilting gravity: tilt_y > 0 = ground rises towards +x (climb +x), tilt_x > 0 =
+    ground rises towards +y (side slope, downhill -y). The robot keeps driving on the z = 0 floor."""
+    g = np.array([-math.sin(tilt_y) * math.cos(tilt_x), -math.sin(tilt_x), -math.cos(tilt_y) * math.cos(tilt_x)])
+    g /= np.linalg.norm(g); s.models[i].opt.gravity[:] = G * g; s.ghat[i] = g
+
+
+def terrain_boxes(world, asset, mu, nbox=14):
+    """Generic task terrain: a catch plane 0.5 m down and nbox static boxes 'tb0'.. (group 2) placed per env at reset
+    (set_box): floors, decks, holes, kerbs, rocks, walls, grip patches."""
+    ET.SubElement(world, 'geom', {'class': 'terrain', 'name': 'under', 'type': 'plane', 'size': '30 30 0.1', 'pos': '0 0 -0.5',
+                                  'material': 'grid', 'group': '2'})
+    for k in range(nbox):
+        ET.SubElement(world, 'geom', {'class': 'terrain', 'name': 'tb%d' % k, 'type': 'box', 'size': '0.01 0.01 0.01',
+                                      'pos': '%d 0 -3' % k, 'rgba': '0.6 0.6 0.58 1', 'group': '2'})
+
+
 def set_box(m, gid, center, half):
     # geom_sameframe: a geom compiled at its body's frame / rotation gets the body's pose copied (MuJoCo shortcut),
     # which silently ignored the board's run-time tilt. 0 = mjSAMEFRAME_NONE: pose always from geom_pos / geom_quat.
@@ -374,6 +391,7 @@ class MasqMJ:
         self.t = np.zeros(N); self.energy_j = np.zeros(N); self.tipped = np.zeros(N, bool)
         self.cut = np.zeros(N, bool); self.t_low = np.zeros(N); self.soc = np.zeros((N, 1)); self.v1 = np.zeros((N, 1))
         self.vbat = np.zeros((N, 1)); self.ibat = np.zeros(N)
+        self.ghat = np.tile([0.0, 0.0, -1.0], (N, 1))
         self.set_motor(variant, driver)
         self.threads = max(1, int(threads)); self.pool = ThreadPoolExecutor(self.threads) if self.threads > 1 else None
         bounds = np.linspace(0, N, self.threads + 1).astype(int); self.chunks = [(bounds[k], bounds[k + 1]) for k in range(self.threads)]
@@ -474,11 +492,14 @@ class MasqMJ:
         q, v = self.qpos, self.qvel
         self.pos = q[:, 0:2]; self.zb = q[:, 2]
         w, x, y, z = q[:, 3], q[:, 4], q[:, 5], q[:, 6]
-        self.roll = np.arctan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))
-        self.pitch = np.arcsin(np.clip(2 * (w * y - z * x), -1, 1))
         self.yaw = np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
         cy, sy = np.cos(self.yaw), np.sin(self.yaw)
         self.R = self._rotm(q[:, 3:7])
+        # roll / pitch against GRAVITY (what the IMU measures; REP-103, nose down = +pitch): identical to the
+        # quaternion angles under normal gravity, and right on the tilted-gravity inclines (slope tasks, validation)
+        gb = np.einsum('nji,nj->ni', self.R, self.ghat)
+        self.roll = np.arctan2(-gb[:, 1], -gb[:, 2]); self.pitch = np.arcsin(np.clip(gb[:, 0], -1, 1))
+        self.upg = -gb[:, 2]                                   # cos(body tilt from the gravity vertical)
         om_w = np.einsum('nij,nj->ni', self.R, v[:, 3:6])           # angular velocity, world
         self.om_w = om_w
         self.V = np.stack([cy * v[:, 0] + sy * v[:, 1], -sy * v[:, 0] + cy * v[:, 1], om_w[:, 2]], 1)
@@ -578,9 +599,8 @@ class MasqMJ:
         self.vbat[:, 0] = np.maximum(self._ocv(self.soc[:, 0]) * self.cells - i_b * self.r0 - self.v1[:, 0], 0.0)
         low = self.vbat[:, 0] < self.cut_v; self.t_low = np.where(low, self.t_low + dt, 0.0); self.cut |= self.t_low > 1.0
         self.energy_j += p_tot * dt
-        # real tip-over: body past 60 deg (lite: static margin < 0)
-        up_z = self.R[:, 2, 2]
-        self.tipped |= up_z < 0.5
+        # real tip-over: body past 60 deg from the gravity vertical (lite: static margin < 0)
+        self.tipped |= self.upg < 0.5
         self.t += dt
 
     def _run(self, lo, hi):

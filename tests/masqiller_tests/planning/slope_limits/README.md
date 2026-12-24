@@ -183,3 +183,14 @@ Per-goal diagnosis of the real / eta06 / ideal Rubicon planner gates, the trace 
 global uphill sightline term (`IDEAL_COSTMAP_UPHILL`): ideal gate p9 9/10 (b4 8/10, p5 5/10); RotationShimController
 tried and left off (`ROTATION_SHIM_ON`). Motor, motor model,
 driver and safety limits unchanged.
+
+## 555 motor default (24 Dec 2026; backups: results/*.pre_555default)
+The sim motor is now `gm37_555pm_12v_250rpm_enc` (TT Motor GM37-555PM 1:19, datasheet, unbenched; motor_model.yaml).
+Its motor-limited grades (hold 89, climb@0.1 70, cruise@0.3 46 deg at 16.307 kg, 11.1 V) are far above grip, so the
+generator now caps every overlay grade at `GRIP_MAX_DEG` 20 (= lat_max) and `foreaft_limit_deg` at the base nav2_params
+table per lift (`grip_cap()`, `foreaft()`; the JGB37-520 overlays regenerate byte-identical). Those overlays raise the
+base uphill 4 / 7.5 deg (a 520 proxy) to grip; the header says so (GRIP CAP line). Regenerate:
+
+    python3 motor_slope_limits.py --variants gm37_555pm_12v_250rpm_enc --mass 16.307 --write --write-v2
+
+(16.307 kg = URDF with electronics:=true + large pack + drive_motor:=555, i.e. +4 x 0.18 kg over 15.587.)

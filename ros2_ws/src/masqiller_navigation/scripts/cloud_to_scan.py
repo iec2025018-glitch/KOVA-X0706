@@ -64,6 +64,7 @@ class CloudToScan(Node):
         self.box = list(p('self_filter_box', [0.0, 0.0, 0.0, 0.0]))
         self.box_joints = [j for j in p('self_filter_width_joints', ['']) if j]
         self.box_wmax = p('self_filter_width_max', 0.108)
+        self.box_ymin = p('self_filter_min_half_width', 0.33)     # fixed chassis + 3 cm (rig: 0.294 m at width -0.12)
         self.box_w = None
         if self.box_joints:
             from sensor_msgs.msg import JointState
@@ -143,7 +144,7 @@ class CloudToScan(Node):
             y0, y1 = self.box[2], self.box[3]
             if self.box_joints:
                 wl, wr = self.box_w if self.box_w is not None else (self.box_wmax, self.box_wmax)
-                y0, y1 = y0 - wr, y1 + wl
+                y0, y1 = min(y0 - wr, -self.box_ymin), max(y1 + wl, self.box_ymin)
             keep &= ~((pts[:, 0] >= self.box[0]) & (pts[:, 0] <= self.box[1]) &
                       (pts[:, 1] >= y0) & (pts[:, 1] <= y1))
         pts = pts[keep]
