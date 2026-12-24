@@ -74,6 +74,20 @@ DEFAULTS = dict(
     veg_col_min=0.3,            # share of vegetation-coloured hits below which a layer is 'not vegetation'
     veg_col_hits=3.0,           # (decayed) coloured hits needed to judge
     veg_col_dark=60.0,          # max channel (0-255) below this: no colour evidence
+    veg_col_conf=0.7,           # share of vegetation-coloured elevated hits that CONFIRMS vegetation without rays through
+                                # it (dense tufts / clumps occlude their own core; 0: colour only vetoes)
+    veg_col_body_grow=1,
+    veg_col_body_min=6,         # coherent elevated surface cells in 5 x 5 that make a body (a box / rock top; a lone
+                                # level spot on a tuft crown is not one)
+    veg_col_win=3,              # colour / texture shares of the colour path pooled over this window (1: per cell)
+    veg_texture=True,           # range-texture cue: inverse-depth planarity residual at each hit (blades are ragged;
+                                # walls, box faces, rock and log surfaces are locally planar, whatever their colour)
+    veg_tex_px=[2, 4, 8],       # pixel offsets of the second difference (max over them: blade cards are planar
+                                # themselves, the residual comes from crossing card edges / the ground behind)
+    veg_tex_rel=0.03,           # relative residual above which a hit is 'ragged' (plus veg_tex_k noise sigmas)
+    veg_tex_k=4.0,
+    veg_tex_min=0.25,           # share of ragged elevated hits the colour path also needs (0: texture not required)
+    veg_tex_hits=3.0,           # (decayed) texture-judged hits needed        # cells around a coherent elevated surface (box / rock / log top) the colour path never takes
     # proprioception
     veg_wheel_radius=0.040,     # fallback; the mapper takes wheel_radius from motor_model.yaml
     veg_mass_kg=15.6,           # fallback; the mapper takes vehicle_mass_kg from motor_model.yaml
@@ -137,6 +151,7 @@ class VegetationLayer:
         self.nlo = np.zeros((N, N))
         self.nc_hi, self.nv_hi = np.zeros((N, N)), np.zeros((N, N))   # coloured / vegetation-coloured hits: elevated part
         self.nc_lo, self.nv_lo = np.zeros((N, N)), np.zeros((N, N))   # ... on the lowest layer
+        self.nt_hi, self.nr_hi = np.zeros((N, N)), np.zeros((N, N))   # texture-judged / ragged hits: elevated part
         self.zcol = np.full((N, N), np.nan)                            # zlo the low-layer colour counts belong to
         self.state = np.zeros((N, N), np.uint8)       # proprioceptive: 0 / STATE_OK / STATE_BLOCK
         self.crr_cell = f()                            # measured under the wheels
@@ -161,10 +176,10 @@ class VegetationLayer:
         if sx == 0 and sy == 0:
             return
         for name in ('zlo', 'zfree', 'vhit', 'nlow', 'npass', 'ntot', 'ntop', 'nlo', 'state', 'crr_cell', 'porous', 'veg_h',
-                     'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol'):
+                     'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol', 'nt_hi', 'nr_hi'):
             a = getattr(self, name)
             fill = np.nan if a.dtype.kind == 'f' and name not in ('nlow', 'npass', 'ntot', 'ntop', 'nlo', 'veg_h', 'nc_hi', 'nv_hi',
-                                                                  'nc_lo', 'nv_lo') else 0
+                                                                  'nc_lo', 'nv_lo', 'nt_hi', 'nr_hi') else 0
             a[:] = np.roll(a, (-sy, -sx), axis=(0, 1))
             if sy > 0:
                 a[-sy:, :] = fill
@@ -189,6 +204,36 @@ class VegetationLayer:
         return thr if flat_or_all is None else thr.reshape(-1)[flat_or_all]
 
     # ------------------------------------------------------------------ observations
+    def texture_resid(self, depth, K, pc):
+        """per hit: relative inverse-depth second difference (max of the u and v directions) at the hit's pixel, NaN
+        where not judgeable. A plane is affine in inverse depth over the image, so the residual is ~0 on any locally
+        planar surface (ground, wall, box face, rock / log skin) and large on blades against what lies behind them
+        (range texture: Macedo, Manduchi & Matthies 2000; Lalonde et al. 2006). depth (H, W) metres, K depth 3x3 (9),
+        pc (n, 3) hits in the depth camera's optical frame."""
+        ks = self.P['veg_tex_px']
+        ks = [int(q) for q in (ks if isinstance(ks, (list, tuple)) else [ks])]
+        k = max(ks)
+        out = np.full(len(pc), np.nan)
+        z = pc[:, 2]
+        ok = z > 0.05
+        zz = np.where(ok, z, 1.0)
+        u = np.round(K[0] * pc[:, 0] / zz + K[2]).astype(np.int64)
+        v = np.round(K[4] * pc[:, 1] / zz + K[5]).astype(np.int64)
+        H, W = depth.shape[:2]
+        inside = ok & (u >= k) & (u < W - k) & (v >= k) & (v < H - k)
+        u, v = u[inside], v[inside]
+        with np.errstate(divide='ignore', invalid='ignore'):
+            w = lambda vv, uu: 1.0 / depth[vv, uu].astype(np.float64)  # noqa: E731
+            w0 = w(v, u)
+            e = np.zeros(len(u))
+            for q in ks:
+                eu = np.abs(w(v, u - q) + w(v, u + q) - 2 * w0)
+                ev = np.abs(w(v - q, u) + w(v + q, u) - 2 * w0)
+                e = np.fmax(e, np.fmax(eu, ev) / w0)
+        e[~np.isfinite(e)] = 10.0                 # a neighbour with no return (sky / beyond range): a silhouette edge
+        out[inside] = e
+        return out
+
     def colour_flags(self, rgb, K, pc):
         """per hit: 1 vegetation-coloured, 0 not, -1 outside the colour image. rgb (H, W, 3) uint8, K the colour
         camera's 3x3 (row-major, 9), pc (n, 3) hits in the colour camera's optical frame."""
@@ -213,7 +258,7 @@ class VegetationLayer:
         out[inside] = lab
         return out
 
-    def observe(self, h, origin, pw, d, var, sigma_range, tnow, col=None):
+    def observe(self, h, origin, pw, d, var, sigma_range, tnow, col=None, tex=None):
         """one fused frame. h: the mapper's height grid (after fusing this frame); origin: sensor position (odom);
         pw (n, 3) hits in odom (already band / self filtered), d (n,) ranges, var (n,) per-hit height variance,
         sigma_range (n,) range sigma (m) for the pass margin, col (n,) colour_flags() or None."""
@@ -271,6 +316,14 @@ class VegetationLayer:
             self.nv_lo.reshape(-1)[mc] = 0.0
             zc[mc] = zl[mc]
             for arr, w in ((self.nc_hi, hi), (self.nv_hi, hi & (cf == 1)), (self.nc_lo, lo), (self.nv_lo, lo & (cf == 1))):
+                a = arr.reshape(-1)
+                a[cells] = a[cells] * dk + np.bincount(flat, weights=w, minlength=NN)[cells]
+        if tex is not None and self.P['veg_texture']:
+            te = tex[ok]
+            has = np.isfinite(te)
+            ragged = has & (te > P['veg_tex_rel'] + P['veg_tex_k'] * 2.45 * sigma_range[ok] / np.maximum(d[ok], 0.1))
+            hi = has & (z > zl[flat] + 0.5 * self._thr(flat))
+            for arr, w in ((self.nt_hi, hi), (self.nr_hi, hi & ragged)):
                 a = arr.reshape(-1)
                 a[cells] = a[cells] * dk + np.bincount(flat, weights=w, minlength=NN)[cells]
         self.h_prev = hf.copy()
@@ -358,14 +411,41 @@ class VegetationLayer:
                 near_core = _box_sum(core, 2 * int(P['veg_core_grow']) + 1) > 0
                 por &= ~near_core
                 por &= _box_sum(por, k) >= P['veg_extent_min']      # what is left must still be extended
-            # grow: blade edges / crowns seen only from the side carry no porosity evidence of their own; an elevated
-            # cell right next to vegetation joins it unless its top is a solid surface (hit again and again at the
-            # same height and level with >= 4 neighbours: a rock top, a log, a kerb top are; blade tips are not)
-            g = int(P['veg_grow'])
+            # colour-confirmed vegetation (Yosemite meadow: dense bunchgrass tufts ~0.4 m wide, 0.2-0.3 m tall occlude
+            # their own core, so few rays pass and the core guard reads a tuft as a solid body). A cell whose elevated
+            # hits are overwhelmingly vegetation-coloured (Woebbecke et al. 1995; Manduchi et al. 2005 colour + range
+            # cues) and whose top is NOT a coherent surface is vegetation even without a pass. Never near a coherent
+            # elevated surface (a green box / painted kerb top is flat and hit at the same height again and again;
+            # tuft crowns are ragged), and the hidden-solid tests below still apply to these cells.
             tol_s = np.maximum(2 * P['veg_surface_tol'], thr * 0.5)
             nsim = sum(np.abs(np.roll(np.roll(hw, dy, 0), dx, 1) - hw) <= tol_s
                        for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
             surf = (f_top >= P['veg_top_frac']) & (ntot >= P['veg_surface_hits']) & (nsim >= 4)
+            por_c = np.zeros_like(por)
+            if P['veg_colour'] and P['veg_col_conf'] > 0:
+                zlo5c = _win_pct(zlo, 5, 30.0)
+                up = known & (hw - zlo5c > thr)
+                wv = int(P['veg_col_win'])
+                pool = (lambda a: _box_sum(a, wv)) if wv > 1 else (lambda a: a)
+                nch0 = pool(self.nc_hi[sl])
+                colveg = (nch0 >= P['veg_col_hits']) & (pool(self.nv_hi[sl]) >= P['veg_col_conf'] * nch0)
+                colveg &= ~((self.nc_hi[sl] >= P['veg_col_hits']) & (self.nv_hi[sl] < P['veg_col_min'] * self.nc_hi[sl]))
+                body = surf & up
+                body &= _box_sum(body, 5) >= P['veg_col_body_min']
+                bg = int(P['veg_col_body_grow'])
+                near_body = _box_sum(body, 2 * bg + 1) > 0 if bg > 0 else body
+                cc = enough & up & colveg & ~near_body
+                if P['veg_texture'] and P['veg_tex_min'] > 0:
+                    nt = pool(self.nt_hi[sl])
+                    cc &= (nt >= P['veg_tex_hits']) & (pool(self.nr_hi[sl]) >= P['veg_tex_min'] * nt)
+                por_c = cc & (_box_sum(cc | por, k) >= P['veg_extent_min'])
+                self.dbg = dict(up=up, colveg=colveg, near_body=near_body, cc=cc, enough=enough,
+                                tex=cc | ~(enough & up & colveg & ~near_body))
+                por = por | por_c
+            # grow: blade edges / crowns seen only from the side carry no porosity evidence of their own; an elevated
+            # cell right next to vegetation joins it unless its top is a solid surface (hit again and again at the
+            # same height and level with >= 4 neighbours: a rock top, a log, a kerb top are; blade tips are not)
+            g = int(P['veg_grow'])
             grow = known & ~surf & ~por & (_box_sum(por, 2 * g + 1) > 0) if g > 0 else np.zeros_like(por)
             grow &= (nb_known >= P['veg_nbr_known']) & (nb_pass >= P['veg_grow_nbr'])     # same guard as above (wall next to grass)
             # local ground under the vegetation (see _ground), only where it is needed
@@ -407,7 +487,7 @@ class VegetationLayer:
         crr = np.where(veg > 0, self.crr_for(veg_h), np.nan)
         crr = np.where(np.isfinite(self.crr_cell[sl]) & (veg > 0), self.crr_cell[sl], crr)
         self.stats.update(porous=int(por.sum()), kept_solid=int(solid_in_veg.sum()), solid_colour=int(solid_col.sum()),
-                          colour_veto=int(vetoed.sum()))
+                          colour_veto=int(vetoed.sum()), colour_conf=int(por_c.sum()))
         return s, dict(top_z=hw, veg_h=veg_h, veg=veg, crr=crr)
 
     def _ground(self, L, need):

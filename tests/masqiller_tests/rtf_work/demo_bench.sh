@@ -27,7 +27,7 @@ fi
 source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 if [ "${FAST:-0}" = 1 ]; then export MASQ_FAST_EXECUTOR=1 PYTHONPATH=$HOME/ros2_ws/install/masqiller_sim_perf/share/masqiller_sim_perf/fastpy:$PYTHONPATH; fi
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
-XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"
+XA="leveler:=false drop_sensors:=${DROP:-camera_rear,lidar_2d,imu_a,imu_b,imu_c,tof} sensor_rates:=${RATES:-d435i:10} max_wheel_speed:=19.0"   # DROP, RATES: default = start_demo.sh since 23:40 (L2 kept)
 case $WORLD in
   reconf) SDF=${SDF:-$D/reconf_demo.sdf}; POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0";;
   yosemite_reconf) SDF=${SDF:-$D/yosemite_reconf.sdf}; POSE="x:=35.0 y:=-29.0 z:=4.92 yaw:=4.2324";;
@@ -48,7 +48,7 @@ say "[$TAG] world $WN ($SDF), load $(cut -d' ' -f1 /proc/loadavg)"
     $HOME/ros2_ws/src/masqiller_description/urdf/masqiller.urdf.xacro $HOME/ros2_ws/src/masqiller_description/urdf/masqiller_gazebo.xacro \
     $HOME/ros2_ws/src/swerve_sim_env/launch/spawn_masqiller.launch.py
   echo "robot_scripts $(cat $HOME/ros2_ws/src/masqiller_description/scripts/*.py $HOME/ros2_ws/src/swerve_sim_env/scripts/roboterrain/*.py | md5sum | cut -c1-12)"
-  echo "MASQILLER_DRIVE_MOTOR=${MASQILLER_DRIVE_MOTOR:-unset} FROZEN=${FROZEN:-none} CLOCK=${CLOCK:-bridge} FAST=${FAST:-0} SDF=$(basename $SDF)"; } > $L/provenance.txt 2>&1
+  echo "MASQILLER_DRIVE_MOTOR=${MASQILLER_DRIVE_MOTOR:-unset} FROZEN=${FROZEN:-none} CLOCK=${CLOCK:-bridge} FAST=${FAST:-0} SDF=$(basename $SDF) XA=$XA"; } > $L/provenance.txt 2>&1
 T0=$SECONDS
 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world systemd-run --user --scope --quiet -p MemoryMax=${GZ_MEM:-$([ $WORLD = yosemite_reconf ] && echo 6G || echo 3G)} -p MemorySwapMax=2G gz sim -r -s --headless-rendering $SDF
 if [ "${CLOCK:-bridge}" = bridge ]; then bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock

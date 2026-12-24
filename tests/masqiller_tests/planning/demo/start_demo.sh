@@ -19,11 +19,11 @@ case $DEMO_WORLD in
   maze) SDF=$SH/worlds/roboterrain/rt_maze.sdf; POSE="x:=-2.0 y:=0.0 z:=0.25 yaw:=1.5708"; RV=demo.rviz;;
   yosemite) SDF=$D/yosemite_demo.sdf; POSE="x:=36.2 y:=-29.8 z:=5.09 yaw:=-2.013"; RV=demo_yosemite.rviz;;  # road route
   reconf) SDF=$D/reconf_demo.sdf; POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0"; RV=demo_reconf.rviz
-    XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_clean.config";;
+    XA="leveler:=false drop_sensors:=camera_rear,lidar_2d,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_clean.config";;
   yosemite_reconf) SDF=$D/yosemite_reconf.sdf; POSE="x:=35.0 y:=-29.0 z:=$(python3 $D/make_yosemite_reconf.py | awk '{print $3}') yaw:=4.2324"; RV=demo_reconf.rviz
-    XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_yosemite.config";;
+    XA="leveler:=false drop_sensors:=camera_rear,lidar_2d,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"; GC="--gui-config $D/gui_yosemite.config";;
   flaws) SDF=$D/flaws_demo.sdf; POSE="x:=0.0 y:=0.0 z:=0.12 yaw:=0.0"; RV=demo_reconf.rviz
-    XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof_f,tof_bl_cliff,tof_br_cliff sensor_rates:=d435i:10,tof:10"; GC="--gui-config $D/gui_clean.config";;   # lean: rear obstacle ToFs kept (blind reversing)
+    XA="leveler:=false drop_sensors:=camera_rear,lidar_2d,imu_a,imu_b,imu_c,tof_f,tof_bl_cliff,tof_br_cliff sensor_rates:=d435i:10,tof:10"; GC="--gui-config $D/gui_clean.config";;   # lean: rear obstacle ToFs kept (blind reversing)
   *) echo "world?"; exit 2;;
 esac
 WN=$(grep -o '<world name="[^"]*' $SDF | head -1 | cut -d'"' -f2)

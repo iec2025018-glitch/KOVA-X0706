@@ -54,9 +54,11 @@ MP = M.MP
 TASKS = ('stuck', 'ditch', 'slope', 'side', 'steps', 'narrow', 'slip', 'omni')
 # active tasks and weights for the overnight run (25 Dec, ~6 h CPU): stuck + ditch first, then steps, slopes;
 # narrow / slip / omni stay defined (one-hot slots kept) but are not trained tonight
-TASK_P_NIGHT = dict(stuck=0.43, ditch=0.40, steps=0.12, slope=0.025, side=0.025, narrow=0.0, slip=0.0, omni=0.0)
+# 25 Dec ~00:00: the GPU trainer (MuJoCo Warp) took over stuck + ditch; the CPU run trains steps / side / slope
+# (Yosemite Y3 failed at the rocks; side / slope still trail the scripted controller). stuck kept at 5 % to not forget.
+TASK_P_NIGHT = dict(stuck=0.05, ditch=0.0, steps=0.50, slope=0.15, side=0.30, narrow=0.0, slip=0.0, omni=0.0)
 TASK_P = tuple(TASK_P_NIGHT[t] for t in TASKS)
-ACTIVE = tuple(t for t in TASKS if TASK_P_NIGHT[t] > 0)
+ACTIVE = ('stuck', 'ditch', 'slope', 'side', 'steps')     # evaluated (fixed: keeps the eval CSV columns), trained by TASK_P
 TASK_LABEL = {'stuck': 'stuck wheel (30-60 mm hole)', 'ditch': 'ditch crossing 80-250 mm', 'slope': 'slope climb 3-25 deg', 'side': 'side slope 5-30 deg',
               'steps': 'steps / rocks 20-60 mm', 'narrow': 'narrow passage', 'slip': 'slip / soft / grass drag',
               'omni': 'reverse / sideways'}

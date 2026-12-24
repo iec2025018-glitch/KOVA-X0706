@@ -1,6 +1,6 @@
 # POLICY CONTRACT v2 (v1 kept): RL skill policies -> masqiller ROS (rl_skill_runner)
 
-24 Dec 2026, rev 23:40. **Current: v2 = the 160-dim `deployable-v1` observation of tasks_env.py (section 3v2).** v1
+24 Dec 2026, rev 23:58 (v2 re-verified against tasks_env.py 23:26). **Current: v2 = the 160-dim `deployable-v1` observation of tasks_env.py (section 3v2).** v1
 (87) stays documented in 3b, and the runner still accepts it. The runner selects the version from the npz (`spec`
 JSON `version: "deployable-v1"`, or obs_dim 160 -> v2; 87 -> v1). For every policy meant to run in Gazebo (incl. Yosemite) or on the robot through
 `masqiller_reconfig/scripts/rl_skill_runner.py`. The obs code is `rl_skill_core.py` (ROS-free). The unit test
@@ -93,20 +93,19 @@ ElevGrid (as from `/elevation_map/cells`) the scan error is up to 7 cm, only in 
 | 5-7 | odom_vx, vy, wz | m/s, rad/s | body (along the surface) | **`/odom` twist as is** (swerve_odometry: LSQ wheel FK = tasks_env._odom); NOT `/odometry/filtered`, NOT tilt-projected | scale U(0.95, 1.05)/episode, N(0, 0.02) | yes (slip-blind as on the robot) |
 | 8-11 | steer_* | rad | module | `/joint_states` `*_steer_joint` (100 Hz) | N(0, 0.01) | yes |
 | 12-15 | wheel_w_* | rad/s / 15 | + forward | `/joint_states` `*_wheel_joint` velocity | N(0, 0.2) | yes |
-| 16-19 | motor_I_* | A / 8.5, signed (+ driving forward) | - | `/motor_model/state` `i_motor` (10 Hz, signed); robot: board raw current | gain +-10 %/episode, 10 Hz hold, N(0, 0.1 A) | **caveat**: the real VNH5019 CS reads magnitude only, so the board / runner must sign it by the commanded direction, or train on abs(I) |
+| 16-19 | motor_I_* | abs(A) / 8.5 (magnitude, as the VNH5019 CS reads) | - | `/motor_model/state` `i_motor` (10 Hz), abs taken by the runner; robot: board raw current | gain +-10 %/episode, 10 Hz hold, N(0, 0.1 A) | yes (tasks_env 23:26 trains on abs(I): FIXED) |
 | 20-23 | lift_* | m / 0.08 | - | `/joint_states` `*_lift_joint` | N(0, 1 mm) | yes |
 | 24-25 | width_left/right | m / 0.108 | + wider | `/joint_states` `width_*_joint` | N(0, 1 mm); trained with L = R command | yes |
 | 26 | battery_v | V / 12.6 | - | `/battery_state` (10 Hz) | N(0, 0.05 V) | yes |
 | 27 | skill_time_frac | t / max_time[task] | - | runner clock since the skill start | exact | yes (budgets must match: put them in `spec`) |
 | 28-35 | task_* one-hot | 0/1 | - | request skill | exact | yes |
-| 36-40 | goal x/2, y/2, min(dist, 4)/2, sin, cos heading error | m, - | body-yaw | request `params.goal` [x, y, yaw] (skill frame) + dead reckoning; zeros for stuck | random walk 1 cm/sqrt(s) on the TRUE pose | **caveat**: on the robot the goal drifts with wheel slip, far more than 1 cm/sqrt(s) while wheels spin (ditch, stuck). Fix at the next resume: compute the training goal from the integrated `_odom` (wheel FK) pose, as the robot does |
+| 36-40 | goal x/2, y/2, min(dist, 4)/2, sin, cos heading error | m, - | body-yaw of the dead-reckoned pose | request `params.goal` [x, y, yaw] (skill frame) + dead reckoning EXACTLY as tasks_env.dr: the `/odom` twist as is, Euler at 20 Hz, yaw = integrated wz, from the skill start; zeros for stuck | odometry noise N(0, 0.02) before integration (drifts with slip like the robot) | yes (tasks_env 23:26: FIXED; runner integrate() == env.dr to 0 in the test) |
 | 41-44 | stuck_* corner one-hot | 0/1 | - | BT Classify `stuck_corners` -> `params.corner`; zeros for other tasks | exact | yes |
 | 45-159 | elev (115) | (h - median h at the 4 wheel contacts) clip -0.15..0.30 m / 0.1; unknown = 0 | body-yaw, gravity-level; x -0.35..0.75 step 0.05, y -0.30..0.30 step 0.15, index = iy * 23 + ix | `/elevation_map/cells` (PointCloud2 x y z, odom frame, 5 cm cells, 4 Hz) via ElevGrid at the odom pose; NOT `/elevation_map/height` (RViz, quantised 0..100) | N(0, 2 cm) + offset N(0, 1 cm)/episode; 10 % cells dropped, 50 % for x < 0.15 m; 4 steps extra delay (250-300 ms total) | yes, caveats: 5 cm cell quantisation (a cell on a step edge reads the full step height, so jitter the scan points +-2.5 cm in training); cells behind / under the robot exist only from map memory |
 
-**Privileged / not deployable: none of the 160 elements.** Two elements are mis-modelled; fix them at the next
-resume:
-- goal: train it from the wheel-odometry pose;
-- motor current sign: the board reads magnitude only.
+**Privileged / not deployable: none of the 160 elements.** The two mis-modelled ones are FIXED in tasks_env.py
+23:26: the goal now comes from the wheel-odometry dead-reckoned pose, and the current is abs(I). The runner matches
+both.
 
 Recommended, not required: the +-2.5 cm scan jitter, and `max_time` in `spec`. The runner computes the tip-margin
 safety check itself (3c); it is not an observation in v2.
@@ -155,14 +154,13 @@ through swerve_driver.py: 0.6 m/s^2 / 2 rad/s^2 ramp, steering slew 2.7 rad/s, 0
 |---|---|---|---|---|
 | 0-3 | steer FL..RR | a x pi/2 rad | +-pi/2; joint 3 rad/s | `/rl_skill/module_cmd` [0:4] |
 | 4-7 | wheel FL..RR | a x 10 rad/s | +-10 rad/s (0.40 m/s); motor_model torque / current limits | `/rl_skill/module_cmd` [4:8] |
-| 8-11 | lift FL..RR | 0.04 + 0.04 a m | 0..0.08 m, 12 mm/s | `/reconfig/corner_override` (lift_arbiter, top priority) |
-| 12-13 | width L, R | 0.006 + 0.114 a m | -0.120..+0.108 m (the runner clips the top to 0.108), 50 mm/s | `/track_width_offset` = mean of L and R (ONE width on the robot) |
+| 8-11 | lift FL..RR | 0.04 + 0.04 a m | 0..0.08 m, 12 mm/s | `/rl_skill/module_cmd` [8:12] and `/reconfig/corner_override` (lift_arbiter, top priority) |
+| 12-13 | width L, R | 0.006 + 0.114 a m | -0.120..+0.108 m (the driver clamps the top to 0.108), 45 mm/s ramp | `/rl_skill/module_cmd` [12:14] -> driver passthrough: mean of L and R (ONE width on the robot) |
 
 Hard requirements for the trainers:
 - (a) Train with L = R width, or accept that the runner sends their mean.
-- (b) Wheel and steer commands are not applied yet: swerve_driver.py rewrites the controllers every cycle. It needs a
-  driver yield / passthrough before module policies can move the robot. Until then the runner only publishes
-  `/rl_skill/module_cmd` and flags `modules_not_applied`.
+- (b) Wheel and steer commands are applied through swerve_driver's opt-in module passthrough (24 Dec; see below):
+  one `/rl_skill/module_cmd` message of 14 values; width = mean of L and R, ramped by the driver.
 - (c) Optional, recommended: also export a 3-value twist head (as lite) for skills that do not need per-wheel
   control. That path works today.
 

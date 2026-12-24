@@ -99,15 +99,27 @@ def run_v2(steps=40, seed=3):
     assert T.OBS_DIM == 160 and np.allclose(T.SCAN, C.SCAN2), 'tasks_env scan grid / size changed: update contract v2'
     assert C.MT_MAX_T == dict(T.MAX_T), f'skill_time_frac budgets differ: runner {C.MT_MAX_T} vs tasks_env {T.MAX_T}'
     names = json.loads(T.obs_spec())['names']
-    worst = {m: np.zeros(160) for m in 'ABC'}; fails = []
+    worst = {m: np.zeros(160) for m in 'ABC'}; fails = []; dr_err = 0.0
+    drb = {}                                                          # one dead-reckoning builder per env
     for k in range(steps):
         a = np.clip(rng.normal(0, 0.5, (env.N, 14)), -1, 1); a[:, 4:8] = np.abs(a[:, 4:8]) * 0.6
         env.step(a); o_env = env._obs_now().astype(float); odo = env._odom()
+        if k == 0:
+            odo0 = odo
+        else:
+            for i in range(env.N):                                     # the runner's integrate() vs env.dr
+                st0 = C.RobotState(); st0.vb_wheel = odo[i].copy(); drb[i].integrate(st0, env.control_dt)
+        for i in drb:
+            dr_err = max(dr_err, float(np.abs(np.r_[drb[i].pos, drb[i].yaw_rel] - env.dr[i]).max()))
         # training-side augmentation removed for the comparison (the robot's own latency replaces it): the scan in
         # _obs_now is 4 steps old (sbuf) -> compare with the fresh _scan_now(); the current is the 10 Hz held value
         # (i_hold) = what /motor_model/state carries -> the canned message gets that value
         o_env[:, 45:] = env._scan_now()
         for i in range(env.N):
+            if k == 0:                                                 # dead reckoning from the episode start pose
+                b0 = C.MTObsV2(dict(family='mt_modules', task=fixed[i], max_time=40.0, npz=''), {})
+                b0.pos = env.start[i, :2].copy(); b0.yaw_rel = float(env.start[i, 2]); drb[i] = b0
+                st0 = C.RobotState(); st0.vb_wheel = odo0[i].copy(); drb[i].integrate(st0, env.control_dt)
             st = C.RobotState()
             st.roll, st.pitch, st.yaw = float(s.roll[i]), float(s.pitch[i]), float(s.yaw[i])
             st.gyro = s.sens[i, 4:7].copy(); st.vb_wheel = odo[i].copy(); st.steer = s.delta[i].copy()
@@ -124,7 +136,8 @@ def run_v2(steps=40, seed=3):
                 spec = dict(family='mt_modules', task=fixed[i], max_time=float(env.max_t[i]), npz='')
                 b = C.MTObsV2(spec, dict(goal=list(env.goal[i]), corner=int(max(env.corner[i], 0)), max_time=float(env.max_t[i])),
                               scan_fn=exact if mode != 'C' else (lambda pts: g.sample(*world(pts))))
-                b.start(st, axis_yaw=0.0, pos0=(X, Y)); b.yaw_rel = st.yaw         # skill frame = world frame
+                b.start(st, axis_yaw=0.0, pos0=(X, Y))
+                b.pos = env.dr[i, :2].copy(); b.yaw_rel = float(env.dr[i, 2])  # skill frame = world, pose = env.dr
                 if mode == 'A':                                                      # the env's own wheel contacts
                     xw = s.xw[i, :, :2] - s.pos[i]
                     b.wheel_points = lambda _st, xw=xw: np.stack([cy * xw[:, 0] + sy * xw[:, 1], -sy * xw[:, 0] + cy * xw[:, 1]], 1)
@@ -133,6 +146,9 @@ def run_v2(steps=40, seed=3):
                 if mode == 'A':
                     for j in np.flatnonzero(err > 1e-4):
                         fails.append((k, fixed[i], names[j], float(o[j]), float(o_env[i, j])))
+    print(f'   dead reckoning (MTObsV2.integrate vs tasks_env.dr): max error {dr_err:.1e}')
+    if dr_err > 1e-6:
+        fails.append(('dead_reckoning', dr_err))
     return worst, fails, names
 
 

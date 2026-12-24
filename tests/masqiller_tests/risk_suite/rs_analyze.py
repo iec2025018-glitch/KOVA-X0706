@@ -16,6 +16,7 @@ import csv, glob, json, math, os, re, sys
 from collections import defaultdict
 
 STALL_S = 45.0
+TURN = False   # DEMO_TURN=1 runs turn round at the ends: the heading is 0 or 180 deg
 ZONES = {'reconf': [('passage1', 2.5, 3.7, 'passage', 620), ('rocks', 7.5, 9.0, 'rocks', 90), ('slope', 12.5, 17.5, 'slope', 20),
                     ('passage2', 21.0, 22.2, 'passage', 560)],
          'yosemite_reconf': [('logs_gap', 2.8, 4.0, 'passage', 620), ('rocks', 8.6, 10.0, 'rocks', 90), ('bank', 12.6, 24.1, 'slope', 15)]}
@@ -34,6 +35,8 @@ def main(d):
     world = re.search(r'world (\S+)', prov).group(1) if 'world ' in prov else 'reconf'
     ends = (0.0, {'yosemite_reconf': 24.6, 'yosemite_meadow': 15.0}.get(world, 24.5))
     S = dict(run=os.path.basename(d.rstrip('/')), world=world, verdict={}, notes=[])
+    global TURN
+    TURN = 'DEMO_TURN=1' in prov
     vj = os.path.join(d, 'version.json')
     S['version'] = json.load(open(vj)) if os.path.exists(vj) else None
     rows = list(csv.DictReader(open(os.path.join(d, 'mon.csv')))) if os.path.exists(os.path.join(d, 'mon.csv')) else []
@@ -112,7 +115,9 @@ def main(d):
     mar = [fnum(r['margin']) for r in rows if r['margin'] not in ('', 'None')]
     S['wild'] = dict(lat_max_m=round(max(abs(q) for q in y), 3), yaw_rate_max=round(max(yr), 2) if yr else None,
                      v_max=round(max(v), 3) if v else None, margin_min_deg=round(min(mar), 2) if mar else None)
-    S['wild']['ok'] = S['wild']['lat_max_m'] < 0.6 and (not yr or max(yr) < 2.0) and (not v or max(v) < 1.1) and (not mar or min(mar) > 0)
+    yw = [abs(math.degrees(fnum(r['yaw']))) for r in rows if not math.isnan(fnum(r['yaw']))]
+    S['wild']['yaw_dev_max_deg'] = round(max(min(a, 180 - a) if TURN else a for a in yw), 1) if yw else None
+    S['wild']['ok'] = (S['wild']['yaw_dev_max_deg'] or 0) < 30 and S['wild']['lat_max_m'] < 0.6 and (not yr or max(yr) < 2.0) and (not v or max(v) < 1.1) and (not mar or min(mar) > 0)
     # motor / battery
     im = [fnum(r['i_max']) for r in rows if r['i_max'] not in ('', 'None')]
     soc = [(ti, fnum(r['soc'])) for r, ti in zip(rows, t) if r['soc'] not in ('', 'None')]

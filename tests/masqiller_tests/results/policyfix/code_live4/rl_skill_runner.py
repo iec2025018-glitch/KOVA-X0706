@@ -14,9 +14,10 @@ Interface (JSON on std_msgs/String, like /reconfig/status and /bt/goal: no new i
   /rl_skill/status   {"state": idle|running|succeeded|failed, "skill", "reason", "t", "elapsed", "steps", "progress",
                       "action", "flags"} at 5 Hz and on every transition
 Outputs: lite_twist -> /cmd_vel (Twist) at the policy rate (20 Hz) through the swerve driver;
-         mt_modules -> /rl_skill/module_cmd (Float64MultiArray steer 4 rad, wheel 4 rad/s) [+ the controllers
-         directly only with module_direct:=true, which needs the swerve driver to yield], lifts on
-         /reconfig/corner_override (lift_arbiter), width on /track_width_offset.
+         mt_modules -> /rl_skill/module_cmd (Float64MultiArray 14: steer 4 rad, wheel 4 rad/s, lift 4 m, width L R m)
+         at 20 Hz, applied by swerve_driver's opt-in module passthrough (module_passthrough_topic:=/rl_skill/module_cmd
+         or env MASQ_DRIVER_MODULE_PASSTHROUGH; watchdog 0.2 s -> back to /cmd_vel); lifts also on
+         /reconfig/corner_override (lift_arbiter owns the lifts), released (NaN) at the end.
 Inputs : /imu/data (roll, pitch, gyro, specific force), odom_topic (/odom; /odometry/filtered preferred when fresh),
          /joint_states (steer, wheel, lift, suspension, width), /battery_state, /motor_model/state (currents, BMS cut),
          /reconfig/status (features.near/far.grade).
@@ -57,7 +58,6 @@ class RLSkillRunner(Node):
         self.i_over_s = P('i_over_s', 2.0)
         self.stale_s = P('stale_s', 0.5)
         self.start_wait_s = P('start_wait_s', 2.0)
-        self.module_direct = P('module_direct', False)
         self.imu_gravity = P('imu_includes_gravity', True)
         self.odom_topic = P('odom_topic', '/odom')
         self.filtered_topic = P('filtered_odom_topic', '/odometry/filtered')
@@ -71,11 +71,6 @@ class RLSkillRunner(Node):
         self.pub_st = self.create_publisher(String, '/rl_skill/status', 10)
         self.pub_mod = self.create_publisher(Float64MultiArray, '/rl_skill/module_cmd', 10)
         self.pub_ovr = self.create_publisher(Float64MultiArray, '/reconfig/corner_override', 10)
-        self.pub_w = self.create_publisher(Float64, '/track_width_offset', 10)
-        self.pub_steer = self.pub_wheel = None
-        if self.module_direct:
-            self.pub_steer = self.create_publisher(Float64MultiArray, '/steering_controller/commands', 10)
-            self.pub_wheel = self.create_publisher(Float64MultiArray, '/wheel_controller/commands', 10)
         self.create_subscription(String, '/rl_skill/request', self.on_request, 10)
         self.create_subscription(Imu, P('imu_topic', '/imu/data'), self.on_imu, 50)
         self.create_subscription(Odometry, self.odom_topic, lambda m: self.on_odom(m, False), 50)
@@ -255,6 +250,8 @@ class RLSkillRunner(Node):
         for _ in range(3):
             self.send(0.0, 0.0, 0.0)
         if a and a['fam'] == 'mt_modules':
+            # passthrough: wheels 0 at once, steering held (NaN); the driver's watchdog returns to /cmd_vel 0.2 s later
+            self.pub_mod.publish(Float64MultiArray(data=[NAN] * 4 + [0.0] * 4 + [NAN] * 6))
             self.pub_ovr.publish(Float64MultiArray(data=[NAN] * 4))
         self.status = dict(state=state, skill=a['name'] if a else None, reason=reason)
         extra = dict(elapsed=round(self.t() - a['t0'], 2), steps=a['k'], progress=a['obs'].progress()) if a else None
@@ -322,15 +319,8 @@ class RLSkillRunner(Node):
             self.send(*ob.action_to_twist(act))
         else:
             steer, wheel, lifts, widths = ob.action_split(act)
-            cmd = Float64MultiArray(data=[float(v) for v in np.concatenate([steer, wheel])])
-            self.pub_mod.publish(cmd)
-            if self.module_direct:
-                self.pub_steer.publish(Float64MultiArray(data=[float(v) for v in steer]))
-                self.pub_wheel.publish(Float64MultiArray(data=[float(v) for v in wheel]))
-            else:
-                a['flags'].add('modules_not_applied')       # driver yield missing: see POLICY_CONTRACT.md
+            self.pub_mod.publish(Float64MultiArray(data=[float(v) for v in np.concatenate([steer, wheel, lifts, widths])]))
             self.pub_ovr.publish(Float64MultiArray(data=[float(v) for v in lifts]))
-            self.pub_w.publish(Float64(data=float(np.mean(widths))))
             if ob.no_scan:
                 a['flags'].add('no_scan')
 

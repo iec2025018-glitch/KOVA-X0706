@@ -10,7 +10,7 @@ import elevation_mapper as EM                      # noqa: E402
 import vegetation_layer as VL                      # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument('frames'); ap.add_argument('--colour', type=int, default=1); ap.add_argument('--track', type=int, default=0); ap.add_argument('--veg', type=int, default=1); ap.add_argument('--noise', type=float, default=0.0)
+ap.add_argument('frames'); ap.add_argument('--colour', type=int, default=1); ap.add_argument('--texture', type=int, default=1); ap.add_argument('--track', type=int, default=0); ap.add_argument('--veg', type=int, default=1); ap.add_argument('--noise', type=float, default=0.0)
 ap.add_argument('--upto', type=int, default=10**9); ap.add_argument('--out', default='')
 ap.add_argument('--set', nargs='*', default=[])
 a = ap.parse_args()
@@ -35,14 +35,16 @@ ts_ = []
 for f in files:
     D = np.load(f)
     depth, K = D['depth'], D['K']
+    if a.noise > 0:                               # on the whole image (the texture cue reads neighbour pixels)
+        depth = depth.astype(np.float64)
+        fin = np.isfinite(depth); d0 = np.where(fin, depth, 0.0)
+        depth = np.where(fin, d0 + rng.normal(0, 1, depth.shape) * (0.003 + a.noise * d0 ** 2), depth)
     fx, fy, cx, cy = K[0], K[4], K[2], K[5]
     H, W = depth.shape
     us, vs = np.arange(2, W, 4), np.arange(2, H, 4)
     uu, vv = np.meshgrid(us, vs)
     rays = np.stack([(uu - cx) / fx, (vv - cy) / fy, np.ones_like(uu, float)], -1).reshape(-1, 3)
     d = depth[np.ix_(vs, us)].reshape(-1).astype(np.float64)
-    if a.noise > 0:
-        d = np.where(np.isfinite(d), d + rng.normal(0, 1, d.shape) * (0.003 + a.noise * np.nan_to_num(d) ** 2), d)
     ok = np.isfinite(d) & (d > 0.25) & (d < 4.0)
     d = d[ok]; pc = rays[ok] * d[:, None]
     tb = D['T_bc']; Rbc = EM.quat_to_R(tb[3], tb[4], tb[5], tb[6]); tbc = tb[:3]
@@ -60,7 +62,8 @@ for f in files:
         t0 = time.perf_counter()
         veg.sync(S.ox, S.oy)
         col = veg.colour_flags(D['color'], KC, pcs) if (a.colour and 'color' in D) else None
-        veg.observe(S.h, Rw @ tbc + tw, pw, d, var, S.sigma0 + S.depth_k * d * d, t, col)
+        tex = veg.texture_resid(depth, K, pcs) if a.texture else None
+        veg.observe(S.h, Rw @ tbc + tw, pw, d, var, S.sigma0 + S.depth_k * d * d, t, col, tex)
         tv.append(time.perf_counter() - t0)
         if len(tv) % 2 == 0:                      # publish cadence (4 Hz publish vs ~6 Hz fusion in the node)
             t1 = time.perf_counter(); _s, _ex = veg.support(S.h); ts_.append(time.perf_counter() - t1)

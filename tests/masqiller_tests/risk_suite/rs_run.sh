@@ -30,7 +30,11 @@ source /opt/ros/lyrical/setup.bash; source ~/ros2_ws/install/setup.bash
 LEAN=0; [ "${PROFILE:-}" = lean ] && LEAN=1
 [ $LEAN = 1 ] && source $(ros2 pkg prefix masqiller_sim_perf)/share/masqiller_sim_perf/fastpy/fast_env.sh
 SH=$HOME/ros2_ws/install/swerve_sim_env/share/swerve_sim_env
-XA="leveler:=false drop_sensors:=camera_rear,lidar,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10 max_wheel_speed:=19.0"
+# spawn args: read from the CURRENT start_demo.sh branch at run time (follows its fixes; meadow uses yosemite_reconf's)
+SDW=$([[ $WORLD = yosemite* ]] && echo yosemite_reconf || echo reconf)
+XA_DEMO=$(awk -v k="  $SDW)" 'index($0,k)==1{f=1;next} f&&/XA="/{match($0,/XA="[^"]*"/); print substr($0,RSTART+4,RLENGTH-5); exit}' $D/start_demo.sh)
+[ -n "$XA_DEMO" ] || { echo "could not read XA for $SDW from start_demo.sh" >> $L/run.txt; exit 3; }
+XA=${XA_OVERRIDE:-$XA_DEMO}
 case $WORLD in
   reconf) SDF=${SDF:-$D/reconf_demo.sdf}; POSE="x:=0.0 y:=0.0 z:=0.37 yaw:=0.0"; ENDS=0,24.5;;
   yosemite_reconf)   # make_yosemite_reconf.py rewrites yosemite_reconf.sdf next to itself: run a copy in the run dir
@@ -59,7 +63,7 @@ if [ "${MEADOW:-0}" = 1 ]; then   # lap driver copy: the yosemite_reconf lane tu
   grep -q 'math.radians(60.0)), (15.0, 0.0)' $L/drv/demo_reconf.py || { echo "meadow lane patch failed" >> $L/run.txt; exit 3; }
 fi
 { echo "date $(date '+%F %T') world $WORLD sdf $SDF motor $MV profile ${PROFILE:-default} frozen ${FROZEN:-live}"
-  echo "spawn_extra ${SPAWN_EXTRA:-} inject ${INJECT:-} load $(cut -d' ' -f1-3 /proc/loadavg) mem_avail_mb $(free -m | awk '/^Mem:/{print $7}')"
+  echo "spawn_args $XA"; echo "spawn_extra ${SPAWN_EXTRA:-} inject ${INJECT:-} load $(cut -d' ' -f1-3 /proc/loadavg) mem_avail_mb $(free -m | awk '/^Mem:/{print $7}')"
   cd $HOME/ros2_ws/src && md5sum masqiller_navigation/scripts/elevation_mapper.py masqiller_navigation/scripts/vegetation_layer.py \
     masqiller_reconfig/scripts/{mission_bt,reconfig_core,reconfig_policy,lift_arbiter,stuck_escape,bt_lite}.py \
     masqiller_recovery/scripts/terrain_proprioception.py masqiller_description/scripts/corner_leveler.py \

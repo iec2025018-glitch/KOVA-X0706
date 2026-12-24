@@ -115,6 +115,51 @@ def soft_gate_factor(e, gate, gate_soft):
     return math.cos(e) * (gate_soft - e) / (gate_soft - gate)
 
 
+class ModulePassthrough:
+    """opt-in module passthrough (24 Dec, RL bridge): per-corner commands from rl_skill_runner go straight to the
+    controllers while they keep coming; the twist IK is bypassed. ROS-free (unit-tested: test_module_passthrough.py).
+    Message (Float64MultiArray, FL FR RL RR): 8 = steer 4 (rad) + wheel 4 (rad/s); 14 = + lift 4 (m) + width L R (m).
+    NaN = no command for that value (steer: hold, wheel: 0, lift / width: unchanged).
+    Limits: steer clamped to +-pi/2 and slewed at steer_rate (the driver's own 2.7 rad/s); wheel clamped to max_wheel;
+    lift 0..0.08 m; width -0.120..+0.108 m (one width drive: mean of L and R). Watchdog: no message for > timeout
+    (0.2 s) -> inactive, the driver drives from /cmd_vel again."""
+    LIM = math.pi / 2
+
+    def __init__(self, timeout=0.2, steer_rate=2.7, max_wheel=15.0):
+        self.timeout = timeout; self.steer_rate = steer_rate; self.max_wheel = max_wheel
+        self.t_last = None; self.steer = [float('nan')] * 4; self.wheel = [0.0] * 4
+        self.lift = None; self.width = None
+
+    def command(self, data, now):
+        d = [float(v) for v in data]
+        if len(d) not in (8, 14):
+            return False
+        ok = lambda v: v == v  # noqa: E731  (not NaN)
+        self.steer = [max(-self.LIM, min(self.LIM, v)) if ok(v) else float('nan') for v in d[0:4]]
+        self.wheel = [max(-self.max_wheel, min(self.max_wheel, v)) if ok(v) else 0.0 for v in d[4:8]]
+        self.lift = self.width = None
+        if len(d) == 14:
+            if all(ok(v) for v in d[8:12]):
+                self.lift = [max(0.0, min(0.080, v)) for v in d[8:12]]
+            w = [v for v in d[12:14] if ok(v)]
+            if w:
+                self.width = max(-0.120, min(0.108, sum(w) / len(w)))
+        self.t_last = now
+        return True
+
+    def active(self, now):
+        return self.t_last is not None and now - self.t_last <= self.timeout
+
+    def step(self, angles, dt, rate_scale=None):
+        """-> new steering commands (slewed from `angles`), wheel speeds."""
+        out = []
+        for i, a in enumerate(angles):
+            tgt = self.steer[i] if self.steer[i] == self.steer[i] else a
+            lim = self.steer_rate * dt * (rate_scale[i] if rate_scale is not None else 1.0)
+            out.append(a + max(-lim, min(lim, tgt - a)))
+        return out, list(self.wheel)
+
+
 class SwerveDriver(Node):
     def __init__(self):
         super().__init__('swerve_driver')
@@ -217,7 +262,53 @@ class SwerveDriver(Node):
                 self.create_subscription(String, ft, lambda m: self.set_failed(m.data), 10)
             self.add_on_set_parameters_callback(self.on_params)
             self.get_logger().info(f'fault-aware allocation on (fault topic {ft or "none"})')
+        # opt-in module passthrough (24 Dec, RL bridge): '' (default) = off, nothing subscribed, behaviour unchanged.
+        # env MASQ_DRIVER_MODULE_PASSTHROUGH sets the default topic (e.g. /rl_skill/module_cmd) without a launch edit
+        pt_topic = self.declare_parameter('module_passthrough_topic',
+                                          os.environ.get('MASQ_DRIVER_MODULE_PASSTHROUGH', '')).value
+        self.pt = None; self.pt_on = False
+        if pt_topic:
+            self.pt = ModulePassthrough(self.declare_parameter('module_passthrough_timeout', 0.2).value,
+                                        self.steer_rate, self.max_wheel)
+            self.pt_lifts = self.declare_parameter('module_passthrough_lifts', False).value   # lift_arbiter owns lifts
+            self.create_subscription(Float64MultiArray, pt_topic, self.on_passthrough, 10)
+            self.get_logger().info(f'module passthrough on: {pt_topic} (watchdog {self.pt.timeout} s, '
+                                   f'lifts {"direct" if self.pt_lifts else "via lift_arbiter"})')
         self.create_timer(0.02, self.step)
+
+    def on_passthrough(self, m):
+        if not self.pt.command(m.data, self.get_clock().now().nanoseconds * 1e-9):
+            self.get_logger().warning(f'module passthrough: {len(m.data)} values ignored (8 or 14 expected)')
+
+    def passthrough_step(self, now, dt):
+        """one cycle of module passthrough; True if it drove the controllers (the twist path is skipped)."""
+        if self.pt is None:
+            return False
+        if not self.pt.active(now):
+            if self.pt_on:                        # watchdog: commands stopped -> normal driving from rest
+                self.pt_on = False; self.v = [0.0, 0.0, 0.0]
+                self.get_logger().warning(f'module passthrough: no command for > {self.pt.timeout} s, back to /cmd_vel')
+            return False
+        if not self.pt_on:
+            self.pt_on = True
+            if self.steer_pos is not None:
+                self.angles = list(self.steer_pos)        # slew from where the modules are
+            self.get_logger().info('module passthrough: driving the modules directly')
+        self.angles, speeds = self.pt.step(self.angles, dt, self.rate_scale)
+        if self.ss_on:
+            speeds = [s * self.ss_value for s in speeds]
+        self.v = [0.0, 0.0, 0.0]
+        if self.pt.width is not None and self.pt.width != self.w_target:
+            self.w_target = self.pt.width
+            if self.w_cmd is None:
+                self.w_cmd = self.width if self.w_js else self.pt.width
+            if self.w_ramp <= 0:
+                self.pub_t.publish(Float64MultiArray(data=[self.pt.width] * 2))
+        if self.pt_lifts and self.pt.lift is not None:
+            self.pub_l.publish(Float64MultiArray(data=list(self.pt.lift)))
+        self.pub_s.publish(Float64MultiArray(data=[a - o for a, o in zip(self.angles, self.soff)]))
+        self.pub_w.publish(Float64MultiArray(data=speeds))
+        return True
 
     # ------------------------------------------------------------ fault-tolerant mode (fault_mode aware only)
     def set_failed(self, spec):
@@ -479,6 +570,8 @@ class SwerveDriver(Node):
             self.v = [0.0, 0.0, 0.0]              # safety stop: no deceleration ramp
             self.pub_s.publish(Float64MultiArray(data=[a - o for a, o in zip(self.angles, self.soff)]))   # steering held where it is
             self.pub_w.publish(Float64MultiArray(data=[0.0] * 4))
+            return
+        if self.passthrough_step(now, dt):       # opt-in (module_passthrough_topic); safety stops above still win
             return
         ka = 1.0
         if self.failed:                           # fault_mode aware with a failed wheel only

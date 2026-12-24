@@ -54,6 +54,8 @@ SKILLS = {
                          max_time=45.0),
     'ditch_cross': dict(family='mt_modules', task='ditch', npz=f'{HOME}/rl_runs/mt/best_policy.npz', dt=0.05,
                         max_time=40.0, goal_dist=1.0),
+    'steps_cross': dict(family='mt_modules', task='steps', npz=f'{HOME}/rl_runs/mt/best_policy.npz', dt=0.05,
+                        max_time=30.0, goal_dist=2.0),
 }
 MT_TASKS = ('stuck', 'ditch', 'slope', 'side', 'steps', 'narrow', 'slip', 'omni')
 
@@ -386,7 +388,7 @@ class ElevGrid:
 
 class MTObsV2(LiteObs):
     """contract v2 = tasks_env.MultiTaskEnv._obs_now ('deployable-v1', 160):
-    prop 28 [roll, pitch, gyro 3, odom vx vy wz, steer 4, wheel w/15 4, I/8.5 4, lift/0.08 4, width/0.108 2,
+    prop 28 [roll, pitch, gyro 3, odom vx vy wz, steer 4, wheel w/15 4, abs(I)/8.5 4, lift/0.08 4, width/0.108 2,
     vbat/12.6, t/max_t] | task one-hot 8 | goal 5 [x/2, y/2 body-yaw, min(dist,4)/2, sin, cos heading error; zeros for
     stuck] | stuck corner one-hot 4 (stuck only) | elevation 115: (h - median h at the 4 wheel contacts) clip
     -0.15..0.30 / 0.1, unknown -> 0.
@@ -402,13 +404,21 @@ class MTObsV2(LiteObs):
         self.goal = np.array(params.get('goal', [spec.get('goal_dist', 1.0), 0.0, 0.0]), float)   # skill frame x y yaw
         self.corner = int(params.get('corner', 0)); self.q_est = np.zeros(4)
 
+    def integrate(self, st, dt):
+        """tasks_env (23:26) dead reckoning: the /odom wheel-FK twist as is, Euler at the control rate, yaw from the
+        integrated wz (not the odom / IMU yaw), from the skill start pose."""
+        od = st.vb_wheel if st.vb_wheel is not None else st.vb
+        c, s = math.cos(self.yaw_rel), math.sin(self.yaw_rel)
+        self.pos = self.pos + dt * np.array([c * od[0] - s * od[1], s * od[0] + c * od[1]])
+        self.yaw_rel = self.yaw_rel + od[2] * dt
+
     def wheel_points(self, st):
         """wheel contact points (body-yaw frame, m) for the scan reference height."""
         return np.stack([SX * self.g['Lh'], SY * (self.g['Th0'] + st.width[SIDE])], 1)
 
     def obs_t(self, st, t):
         self.last_st = st
-        im = st.i_motor if st.i_motor is not None else np.zeros(4)
+        im = np.abs(st.i_motor) if st.i_motor is not None else np.zeros(4)   # VNH5019 CS reads |I| (tasks_env 23:26)
         vbat = st.vbat if st.vbat is not None else self.vbat_default
         odo = st.vb_wheel if st.vb_wheel is not None else st.vb
         prop = np.concatenate([[st.roll, st.pitch], st.gyro, odo, st.steer, st.w / 15.0, np.asarray(im, float) / 8.5,

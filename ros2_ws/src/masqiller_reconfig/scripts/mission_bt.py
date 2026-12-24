@@ -14,6 +14,8 @@ pre-empts lower):
                        reverse, push_pull, unload_reverse, traction_vector) -> Resume (cautious: raised, slow)
                     stuck_escape:=true (default false) puts EscapeStuckWheel first in that Fallback for one-corner
                     classes (stuck_escape.py: lean -> tripod -> lift the stuck wheel out -> 3-wheel pull -> place)
+                    rl_skills:=true (default false) puts RLSkill (rl_skill_runner: learned stuck_escape / ditch_cross /
+                    slope_climb) FIRST in that Fallback; if it fails, the HeadingGuard escape and extractions run
                     escape_heading_guard (default true, 24 Dec Y3 fix): every extraction holds the heading it had
                     when the recovery began (stuck_escape.HeadingGuard); a heading trip fails that strategy and
                     leaves only lift + straight ones (unload_reverse, lift_forward); traction_vector (sideways pull)
@@ -324,6 +326,75 @@ class EscapeStuckWheel(Leaf):
             self.n.stop()
 
 
+class RLSkill(Leaf):
+    """learned skill through rl_skill_runner (opt-in: rl_skills, default false; 24 Dec RL bridge).
+    skill None = chosen at start: 'slope_climb' when pitched >= rl_slope_deg, else rl_skill_for_class[stuck_class]
+    (stuck_escape / ditch_cross ...). It records the recovery heading first (HeadingGuard heading0), so the guarded
+    extractions that follow it in the Fallback hold the heading the robot had when the recovery began.
+    Publishes /rl_skill/request and follows /rl_skill/status: RUNNING while the runner drives (no /cmd_vel from here),
+    SUCCESS / FAILURE as the runner reports; no runner answer in 3 s, rl_max_s, unknown skill / no npz, a safety
+    hand-back -> FAILURE, so the scripted HeadingGuard escape runs next. Halted -> cancel request."""
+    def __init__(self, name, n, skill=None):
+        super().__init__(name, n)
+        self.skill = skill
+
+    def on_start(self):
+        n, bb = self.n, self.bb
+        if n.heading_guard_on:
+            n.extract_heading_guard(bb)
+        cls = bb.get('stuck_class') or 'default'
+        self.sk = self.skill or ('slope_climb' if abs(n.pitch_deg()) >= n.rl_slope_deg
+                                 else n.rl_skill_for_class.get(cls, n.rl_skill_for_class.get('default')))
+        self.t0 = self.now()
+        if not self.sk:
+            self.sk = None
+            return
+        params = dict(n.rl_params.get(self.sk, {}))
+        tr = bb.get('stuck_corners') or []
+        if self.sk == 'stuck_escape' and len(tr) == 1:
+            params.setdefault('corner', int(tr[0]))
+        if self.sk in ('ditch_cross', 'steps_cross'):
+            params.setdefault('axis_yaw', float(n.last_dir))           # goal ahead along the travel direction
+        bb['rl_running'] = self.sk
+        n.rl_status = None
+        n.pub_rl.publish(String(data=json.dumps(dict(skill=self.sk, params=params))))
+        n.event('rl_skill_start', dict(skill=self.sk, cls=cls, params=params))
+
+    def update(self):
+        if self.sk is None:
+            return bt.FAILURE                                          # no learned skill for this class
+        n, t = self.n, self.now() - self.t0
+        s = n.rl_status or {}
+        if s.get('skill') == self.sk and s.get('t', -1) >= self.t0 - 0.05:
+            if s.get('state') == 'succeeded':
+                return self.end('rl_skill_ok', s, bt.SUCCESS)
+            if s.get('state') == 'failed':
+                return self.end('rl_skill_fail', s, bt.FAILURE)
+        elif t > 3.0:
+            return self.end('rl_skill_fail', dict(reason='no_runner_status'), bt.FAILURE)
+        if t > n.rl_max_s:
+            n.pub_rl.publish(String(data=json.dumps(dict(cancel=True))))
+            return self.end('rl_skill_fail', dict(reason='bt_timeout'), bt.FAILURE)
+        return bt.RUNNING
+
+    def end(self, kind, s, res):
+        self.n.event(kind, dict(skill=self.sk, reason=s.get('reason'), elapsed=s.get('elapsed')))
+        self.bb['rl_running'] = None
+        self.bb['rl_cooldown_until'] = self.now() + self.n.rl_cooldown_s
+        if res == bt.SUCCESS:
+            self.bb['last_extract'] = 'rl_' + self.sk
+        self.n.override(None)
+        self.n.stop()
+        return res
+
+    def on_stop(self, s):
+        if s is None and self.bb.get('rl_running'):
+            self.n.pub_rl.publish(String(data=json.dumps(dict(cancel=True))))
+            self.bb['rl_running'] = None
+            self.n.override(None)
+            self.n.stop()
+
+
 class Resume(Leaf):
     def update(self):
         bb = self.bb
@@ -468,6 +539,17 @@ class MissionBT(Node):
         self.goal_tol = P('goal_tolerance', 0.12)
         self.k_yaw = P('k_yaw', 1.0)
         self.hold_heading = P('hold_heading', True)
+        # policyfix 24 Dec (Y3): 'lane' = hold the BODY on the lane axis (the path segment, either end leading: the end
+        # nearer the yaw when a new goal arrives; a resent goal keeps it), every error corrected, |wz| <= heading_wz_max
+        # slewed at heading_alpha; the travel direction stays the path's (swerve). 'travel' = the old rule: face the
+        # travel direction, errors > 60 deg ignored -> on the Y3 reverse leg (travel 180 deg) the body a recovery had
+        # yawed to 52 deg was never straightened and a blocked push crept the yaw 52 -> 61 deg in 4 s, uncorrected.
+        # A goal may give 'body_heading' (rad, odom) to override the lane axis.
+        self.heading_mode = P('heading_mode', 'lane')
+        self.heading_wz_max = P('heading_wz_max', 0.15)          # rad/s (the old small-correction clamp)
+        self.heading_alpha = P('heading_alpha', 0.3)             # rad/s^2
+        self.lane_flip = None; self.lane_key = None; self.body_heading = None
+        self.wz_nav = 0.0; self.wz_nav_t = None
         self.margin_crit = P('margin_crit', 8.0)
         self.margin_hyst = P('margin_hysteresis', 4.0)
         self.estop_words = [w.lower() for w in P('estop_words', ['estop', 'e_stop', 'e-stop', 'emergency', 'stop',
@@ -504,6 +586,7 @@ class MissionBT(Node):
             'default': ['reverse', 'push_pull', 'unload_reverse']})))
         self.stuck_escape_setup(P)
         self.heading_guard_setup(P)
+        self.rl_skills_setup(P)
         self.waypoints = [tuple(map(float, p.split(','))) for p in P('waypoints', ['']) if p]
         # state
         self.margin = None; self.margin_latched = False; self.t_margin_ok = None
@@ -547,7 +630,7 @@ class MissionBT(Node):
         C = bt.Condition
         recovery = bt.Sequence('recover', [
             StopRobot('stop', self), Classify('classify', self),
-            bt.Fallback('extract', self.stuck_escape_leaves() + [Extract(f'extract_{s}', self, s)
+            bt.Fallback('extract', self.rl_leaves() + self.stuck_escape_leaves() + [Extract(f'extract_{s}', self, s)
                                     for s in ('reverse', 'push_pull', 'unload_reverse', 'traction_vector',
                                               'lift_forward')]
                         + [RecoveryFailed('extraction_exhausted', self)]),
@@ -568,6 +651,7 @@ class MissionBT(Node):
             bt.ReactiveSequence('path_blocked', [
                 C('blocked_ahead', lambda bb: self.blocked_toward(self.path_heading())),
                 BlockedStop('blocked_stop', self)]),
+            *self.rl_slope_branch(flags),
             bt.ReactiveSequence('impassable', [
                 C('impassable_flag', lambda bb: bool(flags(bb) & impass) and self.t() > bb.get('attempt_until', -1)),
                 Impassable('impassable_stop', self)]),
@@ -639,6 +723,45 @@ class MissionBT(Node):
 
     def stuck_escape_leaves(self):
         return [EscapeStuckWheel('escape_stuck_wheel', self)] if self.stuck_escape else []
+
+    # ------------------------------------------------------------------ RL skills (opt-in, 24 Dec RL bridge)
+    def rl_skills_setup(self, P):
+        """rl_skills false (default) = the tree is unchanged. true: RLSkill FIRST in the extraction fallback (the
+        HeadingGuard escape / guarded extractions run if it fails) and a terrain branch running slope_climb on the
+        policy's climb_limited flag. Needs rl_skill_runner running."""
+        self.rl_skills = P('rl_skills', False)
+        self.rl_status = None
+        if not self.rl_skills:
+            return
+        self.rl_slope_deg = P('rl_slope_deg', 8.0)
+        self.rl_max_s = P('rl_max_s', 50.0)
+        self.rl_cooldown_s = P('rl_cooldown_s', 10.0)
+        self.rl_terrain = P('rl_terrain_slope', True)
+        self.rl_skill_for_class = json.loads(P('rl_skill_for_class', json.dumps({
+            'corner_in_hole': 'stuck_escape', 'stuck_corner': 'stuck_escape', 'no_progress': 'stuck_escape',
+            'axle_in_ditch': 'ditch_cross', 'blocked_front': 'steps_cross', 'default': 'stuck_escape'})))
+        # per-skill request params; slope_climb started ON the slope: foot under the robot, 1.5 m more to climb
+        self.rl_params = json.loads(P('rl_params', json.dumps({'slope_climb': {'foot_dist': 0.0, 'success_up': 1.5}})))
+        self.pub_rl = self.create_publisher(String, '/rl_skill/request', 10)
+        self.create_subscription(String, '/rl_skill/status', self.on_rl_status, 10)
+        self.get_logger().info('rl_skills on: RLSkill first in the extraction fallback')
+
+    def on_rl_status(self, m):
+        try:
+            self.rl_status = json.loads(m.data)
+        except ValueError:
+            pass
+
+    def rl_leaves(self):
+        return [RLSkill('rl_skill', self)] if self.rl_skills else []
+
+    def rl_slope_branch(self, flags):
+        if not (self.rl_skills and self.rl_terrain):
+            return []
+        need = lambda bb: bool(bb.get('rl_running')) or ('climb_limited' in flags(bb)  # noqa: E731
+                                                         and self.t() > bb.get('rl_cooldown_until', -1))
+        return [bt.ReactiveSequence('rl_slope', [bt.Condition('rl_slope_needed', need),
+                                                 RLSkill('rl_slope_climb', self, 'slope_climb')])]
 
     # ------------------------------------------------------------------ conditions
     def margin_check(self):
@@ -798,6 +921,11 @@ class MissionBT(Node):
             return
         self.waypoints = [tuple(p) for p in d.get('waypoints', [])]
         self.wp_i = 0
+        key = tuple(round(c, 2) for c in self.waypoints[-1]) if self.waypoints else None
+        if key != self.lane_key:                  # a new goal: choose the leading end again (a resend keeps it)
+            self.lane_flip, self.lane_key = None, key
+        bh = d.get('body_heading')
+        self.body_heading = float(bh) if bh is not None else None
         self.bb.clear()
         self.margin_latched = False
         self.prog = []
@@ -940,12 +1068,38 @@ class MissionBT(Node):
             return bt.RUNNING
         a = th - yaw
         wz = 0.0
-        if self.hold_heading:
+        if self.hold_heading and self.heading_mode == 'lane':
+            wz = self.lane_wz(th, yaw)
+        elif self.hold_heading:
             e = math.atan2(math.sin(th - yaw), math.cos(th - yaw))
             if abs(e) < math.radians(60):          # small corrections only: the swerve translates anyway
                 wz = max(-0.15, min(0.15, self.k_yaw * e))
         self.send(v * math.cos(a), v * math.sin(a), wz)
         return bt.RUNNING
+
+    def lane_wz(self, th, yaw):
+        """heading_mode 'lane': yaw rate holding the body on the lane axis (see heading_mode); th: travel direction."""
+        i = self.wp_i
+        if i > 0 and math.dist(self.waypoints[i - 1], self.waypoints[i]) > 1e-3:
+            (ax, ay), (bx, by) = self.waypoints[i - 1], self.waypoints[i]
+            lane = math.atan2(by - ay, bx - ax)
+        else:
+            lane = th
+        if self.body_heading is not None:
+            psi = self.body_heading
+        else:
+            if self.lane_flip is None:
+                self.lane_flip = abs(math.atan2(math.sin(yaw - lane), math.cos(yaw - lane))) > math.pi / 2
+            psi = lane + (math.pi if self.lane_flip else 0.0)
+        e = math.atan2(math.sin(psi - yaw), math.cos(psi - yaw))
+        w = max(-self.heading_wz_max, min(self.heading_wz_max, self.k_yaw * e))
+        t = self.t(); dt = 1.0 / self.rate
+        if self.wz_nav_t is None or t - self.wz_nav_t > 3.0 * dt:
+            self.wz_nav = 0.0                       # navigation (re)starts from rest
+        self.wz_nav_t = t
+        step = self.heading_alpha * dt
+        self.wz_nav += max(-step, min(step, w - self.wz_nav))
+        return self.wz_nav
 
     # nav2 backend (NavigateToPose); implemented, not exercised in the reconfig_bt sim evaluation
     def setup_nav2(self):

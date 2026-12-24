@@ -1,0 +1,113 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-24-23-45-16-916832-masqsim-146
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: [spawn_masqiller] Fast DDS profile: /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/dds/fastdds_large_data.xml (exported, kept)
+[INFO] [launch.user]: [masqiller] 154 CAD meshes, 0 missing (drawn as collision shapes); IMU accel: kinematic (KinematicImu, low-pass BMI088 table)
+[INFO] [robot_state_publisher-1]: process started with pid [161]
+[INFO] [create-2]: process started with pid [162]
+[INFO] [parameter_bridge-3]: process started with pid [163]
+[INFO] [spawner-4]: process started with pid [164]
+[INFO] [imu_cov_fill.py-5]: process started with pid [165]
+[robot_state_publisher-1] [INFO] [1798136118.444462852] [robot_state_publisher]: Robot initialized
+[create-2] [INFO] [1798136118.473579557] [ros_gz_sim]: Entity creation successful.
+[INFO] [create-2]: process has finished cleanly [pid 162]
+[parameter_bridge-3] [INFO] [1798136119.507340292] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/lidar/points (gz.msgs.PointCloudPacked) -> /lidar/points (sensor_msgs/msg/PointCloud2)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.540394850] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/scan (gz.msgs.LaserScan) -> /scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.554269757] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/image (gz.msgs.Image) -> /camera/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.561908643] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/camera_info (gz.msgs.CameraInfo) -> /camera/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.572397841] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/depth_image (gz.msgs.Image) -> /camera/depth/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.583282215] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/camera_info (gz.msgs.CameraInfo) -> /camera/depth/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.591161838] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/points (gz.msgs.PointCloudPacked) -> /camera/points (sensor_msgs/msg/PointCloud2)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.602481844] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera_rear/image (gz.msgs.Image) -> /camera_rear/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.608546636] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera_rear/camera_info (gz.msgs.CameraInfo) -> /camera_rear/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.613292731] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu (gz.msgs.IMU) -> /imu/data_gz (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.620073899] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/a (gz.msgs.IMU) -> /imu/a/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.623648485] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/b (gz.msgs.IMU) -> /imu/b/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.629152709] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/c (gz.msgs.IMU) -> /imu/c/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.634279333] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fl_obstacle (gz.msgs.LaserScan) -> /tof/fl_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.639625707] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fl_cliff (gz.msgs.LaserScan) -> /tof/fl_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.648861383] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fr_obstacle (gz.msgs.LaserScan) -> /tof/fr_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.658113406] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fr_cliff (gz.msgs.LaserScan) -> /tof/fr_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.664679531] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/bl_obstacle (gz.msgs.LaserScan) -> /tof/bl_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.669913485] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/bl_cliff (gz.msgs.LaserScan) -> /tof/bl_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.676232312] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/br_obstacle (gz.msgs.LaserScan) -> /tof/br_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798136119.680695469] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/br_cliff (gz.msgs.LaserScan) -> /tof/br_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[spawner-4] [INFO] [1798136119.939961533] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[spawner-4] [WARN] [1798136186.808134054] [spawner_joint_state_broadcaster]: Failed getting a result from calling /controller_manager/load_controller in 60.0. (Attempt 1 of 3.)
+[spawner-4] [WARN] [1798136246.822075981] [spawner_joint_state_broadcaster]: Failed getting a result from calling /controller_manager/load_controller in 60.0. (Attempt 2 of 3.)
+[spawner-4] [WARN] [1798136306.824652610] [spawner_joint_state_broadcaster]: Failed getting a result from calling /controller_manager/load_controller in 60.0. (Attempt 3 of 3.)
+[spawner-4] Traceback (most recent call last):
+[spawner-4]   File "/opt/ros/lyrical/lib/controller_manager/spawner", line 33, in <module>
+[spawner-4]     sys.exit(load_entry_point('controller-manager==6.14.0', 'console_scripts', 'spawner')())
+[spawner-4]              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+[spawner-4]   File "/opt/ros/lyrical/lib/python3.14/site-packages/controller_manager/spawner.py", line 517, in main
+[spawner-4]     ret = load_controller(
+[spawner-4]         node,
+[spawner-4]     ...<3 lines>...
+[spawner-4]         service_call_timeout,
+[spawner-4]     )
+[spawner-4]   File "/opt/ros/lyrical/lib/python3.14/site-packages/controller_manager/controller_manager_services.py", line 243, in load_controller
+[spawner-4]     return service_caller(
+[spawner-4]         node,
+[spawner-4]     ...<4 lines>...
+[spawner-4]         call_timeout,
+[spawner-4]     )
+[spawner-4]   File "/opt/ros/lyrical/lib/python3.14/site-packages/controller_manager/controller_manager_services.py", line 166, in service_caller
+[spawner-4]     raise RuntimeError(
+[spawner-4]         f"Could not successfully call service {fully_qualified_service_name} after {max_attempts} attempts."
+[spawner-4]     )
+[spawner-4] RuntimeError: Could not successfully call service /controller_manager/load_controller after 3 attempts.
+[ERROR] [spawner-4]: process has died [pid 164, exit code 1, cmd '/opt/ros/lyrical/lib/controller_manager/spawner joint_state_broadcaster --controller-manager /controller_manager --param-file /home/asus_kash/.ros/masqiller_sim/wsl1/controllers.yaml --controller-manager-timeout 120 --service-call-timeout 60 --switch-timeout 60 --ros-args'].
+[INFO] [spawner-6]: process started with pid [607]
+[INFO] [spawner-7]: process started with pid [608]
+[INFO] [spawner-8]: process started with pid [609]
+[INFO] [spawner-9]: process started with pid [610]
+[INFO] [spawner-10]: process started with pid [611]
+[INFO] [lift_actuator.py-11]: process started with pid [612]
+[INFO] [swerve_driver.py-12]: process started with pid [613]
+[INFO] [swerve_odometry.py-13]: process started with pid [614]
+[INFO] [mimic_follower.py-14]: process started with pid [615]
+[INFO] [stability_guard.py-15]: process started with pid [616]
+[INFO] [motor_model.py-16]: process started with pid [617]
+[spawner-6] [INFO] [1798136341.463162125] [spawner_width_controller]: waiting for service /controller_manager/list_controllers to become available...
+[motor_model.py-16] [INFO] [1798136341.775619240] [motor_model]: roll-back on: back-driven gain G_b 1.591 (k_m 0.859, mesh eta_g 0.60, eta_bg 0.540, 3 stages), passive gain 1.591
+[mimic_follower.py-14] [INFO] [1798136342.270355198] [mimic_follower]: 10 mimic followers -> /follower_controller/commands
+[motor_model.py-16] [INFO] [1798136342.335090224] [motor_model]: gravity load: attitude auto, contact plane on
+[motor_model.py-16] [INFO] [1798136342.349098968] [motor_model]: motor model variant gm37_555pm_12v_250rpm_enc enabled=True: {"R_ohm": 1.462, "Kt_motor": 0.02341, "Ko_out": 0.4449, "eta": 0.516, "ratio": 19.0, "I0": 0.25, "w0_nom": 26.152, "tau_stall_nom": 1.826, "J_tot": 0.007573, "J_rotor_out": 0.001444, "tau_mech_s": 0.108, "tau_mech_noload_s": 0.023}
+[stability_guard.py-15] [INFO] [1798136342.363946109] [stability_guard]: limits_source urdf: fixed params until the URDF limits are computed
+[stability_guard.py-15] [INFO] [1798136342.364876283] [stability_guard]: limit_frame body (lean_kappa 0.3, steer_envelope True, limit_offset_deg 0.0; ground limits until the body table is computed)
+[motor_model.py-16] [INFO] [1798136344.066700085] [motor_model]: contact plane: wheel corners from robot_description (14 chain joints)
+[motor_model.py-16] [INFO] [1798136344.078851752] [motor_model]: vehicle mass from robot_description: 15.68 kg -> J_tot 0.00786
+[stability_guard.py-15] [INFO] [1798136344.381827966] [stability_guard]: URDF limits: mass 15.677 kg, CoG (+0.9, -1.3, 168.7) mm (width 0, lift 0), sprung=True; tip deg at lift 0 / max lift, narrow / home / wide: +x 36.2/31.0 36.2/31.0 36.2/31.0; -x 36.6/31.4 36.6/31.4 36.6/31.4; +y 29.9/24.9 52.8/47.9 62.6/58.6; -y 29.3/24.4 52.5/47.6 62.4/58.4
+[stability_guard.py-15] [INFO] [1798136357.671668569] [stability_guard]: body-frame limits ready (13.3 s): body tilt deg at tip, uniform lift 0 / max, narrow / home / wide: +x 39.6/34.4 39.6/34.4 39.6/34.4; -x 39.9/34.8 39.9/34.8 39.9/34.8; +y 34.9/29.9 54.9/50.2 63.7/59.8; -y 34.3/29.4 54.6/49.9 63.5/59.6
+[spawner-10] [WARN] [1798136360.864248565] [ros2_control_controller_spawner_wheel_controller]: Failed to acquire lock in 20 seconds. Attempt 1 of 5 failed. Retrying in 3 seconds...
+[spawner-8] [WARN] [1798136361.272683470] [ros2_control_controller_spawner_follower_controller]: Failed to acquire lock in 20 seconds. Attempt 1 of 5 failed. Retrying in 3 seconds...
+[spawner-9] [WARN] [1798136361.447262513] [ros2_control_controller_spawner_lift_controller]: Failed to acquire lock in 20 seconds. Attempt 1 of 5 failed. Retrying in 3 seconds...
+[spawner-7] [WARN] [1798136361.725256633] [ros2_control_controller_spawner_steering_controller]: Failed to acquire lock in 20 seconds. Attempt 1 of 5 failed. Retrying in 3 seconds...
+[spawner-10] [WARN] [1798136383.899215633] [ros2_control_controller_spawner_wheel_controller]: Failed to acquire lock in 20 seconds. Attempt 2 of 5 failed. Retrying in 3 seconds...
+[spawner-8] [WARN] [1798136384.322916364] [ros2_control_controller_spawner_follower_controller]: Failed to acquire lock in 20 seconds. Attempt 2 of 5 failed. Retrying in 3 seconds...
+[spawner-9] [WARN] [1798136384.489699890] [ros2_control_controller_spawner_lift_controller]: Failed to acquire lock in 20 seconds. Attempt 2 of 5 failed. Retrying in 3 seconds...
+[spawner-7] [WARN] [1798136384.757691734] [ros2_control_controller_spawner_steering_controller]: Failed to acquire lock in 20 seconds. Attempt 2 of 5 failed. Retrying in 3 seconds...
+[spawner-10] [WARN] [1798136406.944834832] [ros2_control_controller_spawner_wheel_controller]: Failed to acquire lock in 20 seconds. Attempt 3 of 5 failed. Retrying in 3 seconds...
+[spawner-8] [WARN] [1798136407.338895459] [ros2_control_controller_spawner_follower_controller]: Failed to acquire lock in 20 seconds. Attempt 3 of 5 failed. Retrying in 3 seconds...
+[spawner-9] [WARN] [1798136407.544309908] [ros2_control_controller_spawner_lift_controller]: Failed to acquire lock in 20 seconds. Attempt 3 of 5 failed. Retrying in 3 seconds...
+[spawner-7] [WARN] [1798136407.776283579] [ros2_control_controller_spawner_steering_controller]: Failed to acquire lock in 20 seconds. Attempt 3 of 5 failed. Retrying in 3 seconds...
+[spawner-10] [WARN] [1798136429.958623808] [ros2_control_controller_spawner_wheel_controller]: Failed to acquire lock in 20 seconds. Attempt 4 of 5 failed. Retrying in 3 seconds...
+[spawner-8] [WARN] [1798136430.373616831] [ros2_control_controller_spawner_follower_controller]: Failed to acquire lock in 20 seconds. Attempt 4 of 5 failed. Retrying in 3 seconds...
+[spawner-9] [WARN] [1798136430.590769527] [ros2_control_controller_spawner_lift_controller]: Failed to acquire lock in 20 seconds. Attempt 4 of 5 failed. Retrying in 3 seconds...
+[spawner-7] [WARN] [1798136430.811929294] [ros2_control_controller_spawner_steering_controller]: Failed to acquire lock in 20 seconds. Attempt 4 of 5 failed. Retrying in 3 seconds...
+[spawner-10] [WARN] [1798136452.986397668] [ros2_control_controller_spawner_wheel_controller]: Failed to acquire lock in 20 seconds. Attempt 5 of 5 failed. Retrying in 3 seconds...
+[spawner-8] [WARN] [1798136453.416816352] [ros2_control_controller_spawner_follower_controller]: Failed to acquire lock in 20 seconds. Attempt 5 of 5 failed. Retrying in 3 seconds...
+[spawner-9] [WARN] [1798136453.605151390] [ros2_control_controller_spawner_lift_controller]: Failed to acquire lock in 20 seconds. Attempt 5 of 5 failed. Retrying in 3 seconds...
+[spawner-7] [WARN] [1798136453.824026517] [ros2_control_controller_spawner_steering_controller]: Failed to acquire lock in 20 seconds. Attempt 5 of 5 failed. Retrying in 3 seconds...
+[spawner-10] [ERROR] [1798136455.988704769] [ros2_control_controller_spawner_wheel_controller]: Failed to acquire lock after multiple attempts.
+[spawner-8] [ERROR] [1798136456.420357055] [ros2_control_controller_spawner_follower_controller]: Failed to acquire lock after multiple attempts.
+[ERROR] [spawner-10]: process has died [pid 611, exit code 1, cmd '/opt/ros/lyrical/lib/controller_manager/spawner wheel_controller --controller-manager /controller_manager --param-file /home/asus_kash/.ros/masqiller_sim/wsl1/controllers.yaml --controller-manager-timeout 120 --service-call-timeout 60 --switch-timeout 60 --controller-ros-args -r /wheel_controller/commands:=/wheel_controller/motor --ros-args'].
+[spawner-9] [ERROR] [1798136456.609682457] [ros2_control_controller_spawner_lift_controller]: Failed to acquire lock after multiple attempts.
+[spawner-7] [ERROR] [1798136456.828560792] [ros2_control_controller_spawner_steering_controller]: Failed to acquire lock after multiple attempts.
+[ERROR] [spawner-8]: process has died [pid 609, exit code 1, cmd '/opt/ros/lyrical/lib/controller_manager/spawner follower_controller --controller-manager /controller_manager --param-file /home/asus_kash/.ros/masqiller_sim/wsl1/controllers.yaml --controller-manager-timeout 120 --service-call-timeout 60 --switch-timeout 60 --ros-args'].
+[ERROR] [spawner-9]: process has died [pid 610, exit code 1, cmd '/opt/ros/lyrical/lib/controller_manager/spawner lift_controller --controller-manager /controller_manager --param-file /home/asus_kash/.ros/masqiller_sim/wsl1/controllers.yaml --controller-manager-timeout 120 --service-call-timeout 60 --switch-timeout 60 --controller-ros-args -r /lift_controller/commands:=/lift_controller/slewed --ros-args'].
+[ERROR] [spawner-7]: process has died [pid 608, exit code 1, cmd '/opt/ros/lyrical/lib/controller_manager/spawner steering_controller --controller-manager /controller_manager --param-file /home/asus_kash/.ros/masqiller_sim/wsl1/controllers.yaml --controller-manager-timeout 120 --service-call-timeout 60 --switch-timeout 60 --ros-args'].
+[spawner-6] [FATAL] [1798136461.880772840] [spawner_width_controller]: Could not contact service /controller_manager/list_controllers
+[ERROR] [spawner-6]: process has died [pid 607, exit code 1, cmd '/opt/ros/lyrical/lib/controller_manager/spawner width_controller --controller-manager /controller_manager --param-file /home/asus_kash/.ros/masqiller_sim/wsl1/controllers.yaml --controller-manager-timeout 120 --service-call-timeout 60 --switch-timeout 60 --ros-args'].
+[parameter_bridge-3] [INFO] [1798136496.946969244] [rclcpp]: signal_handler(signum=2)
+[robot_state_publisher-1] [INFO] [1798136496.951800297] [rclcpp]: signal_handler(signum=2)
