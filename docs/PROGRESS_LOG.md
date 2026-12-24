@@ -2512,3 +2512,13 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Laptop 2 RTF job: yb1.txt was never synced (run_remote syncs only py/sh/sdf/yaml/md...). rtf_yfast2 and 3 ran only the physics check. Copied yb1.txt via heredoc; rtf_yfast4 is queued next after gf_before_def (which grabbed the slot); other waiters paused until it starts. GUI follower now prefers Yosemite sims (show_gui.sh.pre_yospref).
 - GPU RL upd870: 0.86 (stuck 0.99, ditch 0.73). Slope seed 3 held-out 0.654 vs 0.50.
 - 01:44 Main laptop: R5_live_lean_rep2 + e1_soak_live running. Laptop 2: gf_before_def (until ~01:56), then rtf_yfast4 (Yosemite). GPU upd1020 0.868 (stuck 0.975, ditch 0.76). MuJoCo CPU eval upd480 0.35 (steps 0.88 vs scripted 0.50; slope 0.50, side 0.25, stuck 0.12).
+- 02:04 ROOT CAUSE of the rocks/slope blocks (rear-lidar agent, read-only tap of e1): the mapper ignores lift (TF base_footprint->base_link fixed 0.12 m), so with the body raised fresh frames put the ground low by ~the lift -> the 90 mm rock reads 0.125 > stop 0.11. Fixes installed 02:01:22 (after R6 loaded the old code): elevation_mapper lift_compensation + path_clearance travel-side plane and step tolerance (backups .pre_liftcomp, .pre_rocks). dl_slope_R1b = PASS (4 slope passes, no deadlock; leg 3 timed out still moving). L1_liftcomp live check queued for the test lead. Likely also behind the grass ground_z drops; grass agent told. Laptop 2: two orphaned GUI clients (~2 GB) were blocking memory; killed them. rtf_yfast4 Yosemite running since 02:02:38, viewer reattached.
+
+## 02:05 25 Dec — status
+- R5_live_lean_rep2 (v5 sha, pre-liftcomp): ALL PASS. R6 (same code) running; R5 vs R6 = repeatability pair.
+- e1_soak_live ended early: no_stall/no_false_stop FAIL (rocks block = the lift bug); no crash, no log spam.
+- L1_liftcomp (first run with the lift-compensation fix) running on DOM 53 since ~02:01:50.
+- GPU RL upd1260 (~62M): held-out 0.907, stuck 1.00, ditch 0.815 (scripted 0.67 / 0); best 0.934.
+- Fastsim slope seed 3 (smoothing 0.7) finished at 25M: best held-out 0.654 vs heuristic 0.50.
+- MuJoCo CPU: training stuck 0.29, slope 0.60, side 0.63, steps 0.62 (curriculum steps 1.0); last eval 0.35 (scripted 0.47).
+- Laptop 2: rtf_yfast4 Yosemite RTF A/B running (viewer on it); stuck-wheel matrix lane A ongoing.

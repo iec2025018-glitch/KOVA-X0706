@@ -44,8 +44,8 @@ DEFAULTS = dict(
     veg_pending=False,          # a cell first seen (fewer than veg_min_hits) right next to vegetation and not higher than
                                 # it is vegetation until its own evidence decides (lidar tuft tops at 1-1.4 m were 1-frame
                                 # obstacles: path_blocked blips, Y2b v5 replay)
-    veg_tex_hi_frac=0.5,        # the same split for the range-texture counts
-    veg_hi_frac=0.5,            # an 'elevated' hit (colour / texture shares) lies in the upper part of its column: above
+    veg_tex_hi_frac=0.0,        # the same split for the range-texture counts: 0 = off (0.5 cut log edges by 5-15 cm, rec3)
+    veg_hi_frac=0.5,            # an 'elevated' hit (colour share; texture: veg_tex_hi_frac) lies in the upper part of its column: above
                                 # zlo + max(thr / 2, veg_hi_frac x (top - zlo)). With thr / 2 alone, ground hits 2-3 cm above
                                 # a slightly low zlo counted as 'elevated' and their soil colour vetoed tufts (Y2b v5)
     veg_extent_win=7,           # cells: porous neighbourhood window ...
