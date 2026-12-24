@@ -5,7 +5,7 @@
 | Component | `~/swerve_metrics/sync_github.sh` |
 | When | 25 Dec, before 04:22:41 (live mtime). The exact time of each line is not recorded. |
 | Status | **Live** |
-| Backups | `results/sync_github.sh.pre_changereasons` (before the change_reasons line), `results/sync_github.sh.pre_recordings` (before the recordings line) |
+| Backups | `~/swerve_metrics/local_backups/sync_github.sh.pre_changereasons` (kept local: it contains the secret-scan patterns) (before the change_reasons line), `~/swerve_metrics/local_backups/sync_github.sh.pre_recordings` (before the recordings line) |
 
 ## Symptom
 The user asked for a "reasons of change" folder in the repo docs. Nothing copied `~/swerve_metrics/change_reasons/` to
@@ -32,5 +32,5 @@ Not recorded: the next successful push showing `docs/change_reasons/` was still 
 - `--delete` on recordings: a recording deleted locally is also deleted from the repo working copy on the next sync.
 
 ## How to roll back
-Copy `results/sync_github.sh.pre_changereasons` back (removes both lines), or `.pre_recordings` (removes only the
+Copy `~/swerve_metrics/local_backups/sync_github.sh.pre_changereasons` (kept local: it contains the secret-scan patterns) back (removes both lines), or `.pre_recordings` (removes only the
 recordings line).

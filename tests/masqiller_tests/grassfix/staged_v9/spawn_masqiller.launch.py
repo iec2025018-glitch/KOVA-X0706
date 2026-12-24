@@ -354,8 +354,14 @@ def setup(context):
     cfg_dir = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models')
 
     doc = xacro.process_file(os.path.join(share, 'urdf', 'masqiller.urdf.xacro'),
-                             mappings={'sim': 'true', 'rigid_suspension': arg('rigid_suspension')})
+                             mappings={'sim': 'true', 'rigid_suspension': arg('rigid_suspension'),
+                                       'electronics': arg('electronics')})
     notes = []
+    # m3 (risk suite 24 Dec): the xacro default is electronics:=false (CAD + 555 motors = 15.68 kg), but the 555
+    # nav/slope overlays, grip_presets wheel_normal_force 40 N and the slip models assume 16.307 kg (with electronics
+    # + large pack). The sim now spawns that robot by default; electronics:=false (or MASQILLER_ELECTRONICS=false)
+    # restores the pre-fix 15.68 kg robot.
+    notes.append(f"electronics {arg('electronics')}")
     urdf, used, missing, followers = fix_urdf(doc.toxml(), share, ctrl, sensors=arg('sensors') == 'true',
                                               cascade={'true': True, 'false': False}.get(arg('cascade'), arg('cascade')),
                                               drop=tuple(arg('drop_sensors').split(',')),
@@ -636,10 +642,21 @@ def safety_nodes(arg, sim, motor_on):
         return []
     cfg = os.path.join(get_package_share_directory('masqiller_safety'), 'config', 'safety.yaml')
     over = {} if motor_on else {'current_source': 'none', 'battery_topic': '', 'require_battery': False}
+    # 25 Dec codefix: the board / supervisor channel limits follow the sim's drive motor (safety_core MOTOR_PROFILES;
+    # motor_variant '' = the motor_model.yaml variant, as the motor model itself)
+    mv = arg('motor_variant')
+    if not mv:
+        try:
+            with open(os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models',
+                                   'motor_model.yaml')) as f:
+                mv = str(yaml.safe_load(f)['motor_model']['variant'])
+        except Exception:  # noqa: BLE001
+            mv = ''
+    prof = {'motor_variant': mv}
     return [Node(package='masqiller_safety', executable='safety_supervisor.py', name='safety_supervisor',
-                 output='screen', parameters=[cfg, sim, over]),
+                 output='screen', parameters=[cfg, sim, over, prof]),
             Node(package='masqiller_safety', executable='teensy_sim.py', name='teensy_sim', output='screen',
-                 parameters=[sim])]
+                 parameters=[sim, prof])]
 
 
 def generate_launch_description():
@@ -691,6 +708,10 @@ def generate_launch_description():
                               description='A8 sensor_delay.py (latency copies <topic>/delayed): auto (on with sensor_noise) | true | false'),
         DeclareLaunchArgument('wheel_collision', default_value='cylinder',
                               description='wheel contact shape: cylinder (CAD) | sphere (robust on heightmaps/meshes)'),
+        DeclareLaunchArgument('electronics', default_value=os.environ.get('MASQILLER_ELECTRONICS') or 'true',
+                              description='xacro electronics: true (default since the m3 fix; env MASQILLER_ELECTRONICS '
+                                          'wins when set) = LiPo + Jetson + Teensy + 2 x VNH5019 reserved masses, '
+                                          '16.307 kg with drive_motor 555 + large pack | false: 15.68 kg (pre-fix spawn)'),
         DeclareLaunchArgument('motor_variant', default_value='',
                               description='with motor_model: JGB37 variant from motor_model.yaml (empty = the yaml default)'),
         DeclareLaunchArgument('safety', default_value='false',
