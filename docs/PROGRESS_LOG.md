@@ -2561,3 +2561,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Y2b_meadow_lean_v7 running (since 02:57; 0 path_blocked so far, at the earth bank x 10.3 on leg 1). Then Y5_turn, zbase install, regression R9 / Y6 / Y2b v7z; the main laptop is free by 04:40.
 - Laptop 2: stuck-wheel matrix 51+ rows; physics check; pothole paper test (Windows) first cell: scripted escape m555 30 mm 163/200 = 81.5 % (CI 0.755-0.863).
 - Main laptop memory tight but OK (1.7 GB available, swap 13.9 GB free).
+- 03:05 Y2b_meadow_lean_v7 = best grass run yet: leg 1 PASS (x 14.66 at t 115.9); leg 2 reversed through v6's block point (10.15) to x 5.36 when T_SIM=200 ended. One 2.6 s block at 13.65; 17.4 s block at x 5.37 at the very end (cleared? unknown). v7z rerun with T_SIM 320 in the zbase regression set. ETA: sims done ~03:55, report ~04:10.
