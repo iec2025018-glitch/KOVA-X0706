@@ -1,0 +1,291 @@
+{
+ "run": "F3_noise_x2_mapfix",
+ "world": "reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "FAIL",
+  "no_stall": "FAIL",
+  "no_false_stop": "FAIL",
+  "reconfig": "PARTIAL",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "02e3476",
+  "commit_time": "2026-12-25 18:28",
+  "src_sha": "e6a82e0fc276",
+  "src_eq_commit": false,
+  "demo_sha": "def38d883cc4",
+  "changed_since_commit": "masqiller_navigation/test/test_input_status.py masqiller_navigation/scripts/elevation_mapper.py masqiller_reconfig/test/test_mission_rl_handover.py masqiller_reconfig/test/test_mapfix.py masqiller_reconfig/scripts/rl_skill_runner.py masqiller_reconfig/scripts/mission_bt.py masqiller_reconfig/scripts/reconfig_policy.py masqiller_reconfig/scripts/reconfig_core.py",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 18:35:00"
+ },
+ "end": {
+  "reason": "t_sim",
+  "leg": 0,
+  "kind": "end",
+  "t_sim": 200.0,
+  "t_wall": 365.3
+ },
+ "injections": [],
+ "sim_s": 190.0,
+ "wall_s": 361.5,
+ "rtf": 0.526,
+ "legs": 0,
+ "laps": 0.0,
+ "dist_m": 7.5,
+ "x_max": 7.5,
+ "first_move_sim_s": 4.0,
+ "stalls": [
+  {
+   "x": 7.4,
+   "t0": 40.6,
+   "dur_s": 159.0,
+   "ended": false,
+   "branch": "path_blocked",
+   "reasons": "gap|gap_memory|grade|obstacle|rough|step_up",
+   "flags": "height_conflict|path_blocked|step_too_high",
+   "speed_limit": "0.0"
+  }
+ ],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 0.01,
+   "t0": 11.6,
+   "dur_s": 0.0,
+   "reasons": "gap|grade|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 3.45,
+   "t0": 24.1,
+   "dur_s": 0.5,
+   "reasons": "gap|gap_memory|grade|rough|side_slope|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 6.87,
+   "t0": 37.1,
+   "dur_s": 0.5,
+   "reasons": "rough|step_down|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.32,
+   "t0": 39.6,
+   "dur_s": 1.0,
+   "reasons": "grade|obstacle|rough|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.45,
+   "t0": 41.6,
+   "dur_s": 2.0,
+   "reasons": "grade|obstacle|rough|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.48,
+   "t0": 44.6,
+   "dur_s": 19.5,
+   "reasons": "gap|gap_memory|grade|obstacle|rough|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.48,
+   "t0": 65.1,
+   "dur_s": 60.0,
+   "reasons": "gap|gap_memory|grade|obstacle|rough|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.48,
+   "t0": 126.1,
+   "dur_s": 19.5,
+   "reasons": "gap|gap_memory|grade|obstacle|rough|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.48,
+   "t0": 146.6,
+   "dur_s": 8.0,
+   "reasons": "gap|gap_memory|grade|obstacle|rough|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.5,
+   "t0": 157.6,
+   "dur_s": 0.5,
+   "reasons": "gap_memory|obstacle"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.5,
+   "t0": 159.1,
+   "dur_s": 19.5,
+   "reasons": "gap|gap_memory|grade|obstacle|rough|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.5,
+   "t0": 179.6,
+   "dur_s": 5.0,
+   "reasons": "gap|gap_memory|grade|obstacle|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 7.5,
+   "t0": 185.1,
+   "dur_s": 0.0,
+   "reasons": "gap|gap_memory|grade|rough|step_up"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 7.5,
+   "t0": 185.6,
+   "dur_s": 14.0,
+   "reasons": "gap|gap_memory|grade|obstacle|rough|step_up"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate",
+  "path_blocked"
+ ],
+ "trace_rows": 1895,
+ "zones": {
+  "passage1": {
+   "reached": true,
+   "rows": 77,
+   "width_min": 250.0,
+   "width_max": 250.0,
+   "lift_mean_max": 80.0,
+   "lean_max_mm": 0.0,
+   "width_before": 250.0,
+   "roll_max_deg": 0.0,
+   "margin_min": 29.9,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 1613,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 80.0,
+   "lean_max_mm": 2.0,
+   "width_before": 476.0,
+   "roll_max_deg": 0.0,
+   "margin_min": 32.9,
+   "ok": true
+  },
+  "slope": {
+   "reached": false
+  },
+  "passage2": {
+   "reached": false
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.007,
+  "yaw_rate_max": 0.02,
+  "v_max": 0.34,
+  "margin_min_deg": 29.96,
+  "yaw_dev_max_deg": 0.3,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 1.15,
+  "i_p99_a": 0.48,
+  "i_mean_a": 0.05,
+  "limited_frac": 0.0,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89965,
+  "soc_end": 0.87261,
+  "drain_pct_per_sim_min": 0.854,
+  "bms_cut": false,
+  "v_min": 12.002
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 125.4,
+   "growth_mb": -13.3,
+   "mb_per_sim_min": -8.42
+  },
+  {
+   "name": "ros2_run_masqiller_sim_perf",
+   "rss_mb_end": 23.4,
+   "growth_mb": -17.1,
+   "mb_per_sim_min": -10.84
+  },
+  {
+   "name": "ros2_launch_reconf_demo.launch.py",
+   "rss_mb_end": 27.3,
+   "growth_mb": -17.8,
+   "mb_per_sim_min": -11.3
+  },
+  {
+   "name": "ros2_launch_swerve_sim_env",
+   "rss_mb_end": 23.9,
+   "growth_mb": -25.4,
+   "mb_per_sim_min": -16.09
+  },
+  {
+   "name": "clock_throttle",
+   "rss_mb_end": 34.0,
+   "growth_mb": -28.3,
+   "mb_per_sim_min": -17.92
+  },
+  {
+   "name": "robot_state_publisher",
+   "rss_mb_end": 33.5,
+   "growth_mb": -28.4,
+   "mb_per_sim_min": -17.97
+  },
+  {
+   "name": "lift_arbiter.py",
+   "rss_mb_end": 48.1,
+   "growth_mb": -30.8,
+   "mb_per_sim_min": -19.51
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 50.8,
+   "growth_mb": -31.6,
+   "mb_per_sim_min": -20.03
+  }
+ ],
+ "rss_total_mb_end": 1945.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 11,
+   "warn": 6
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 6,
+ "segv_or_abort_logs": []
+}
+VERDICT F3_noise_x2_mapfix started=PASS progress=FAIL no_stall=FAIL no_false_stop=FAIL reconfig=PARTIAL no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=PASS

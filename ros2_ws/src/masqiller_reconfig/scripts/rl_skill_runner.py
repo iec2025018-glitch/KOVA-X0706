@@ -255,8 +255,15 @@ class RLSkillRunner(Node):
             self.pub_ovr.publish(Float64MultiArray(data=[NAN] * 4))
         self.status = dict(state=state, skill=a['name'] if a else None, reason=reason)
         extra = dict(elapsed=round(self.t() - a['t0'], 2), steps=a['k'], progress=a['obs'].progress()) if a else None
-        (self.get_logger().info if state == 'succeeded' else self.get_logger().warning)(
-            f'skill {self.status["skill"]} {state}: {reason} {extra}')
+        # one call site per severity (25 Dec, change_reasons/34): rclpy keys its logger context on the call site and
+        # raises 'Logger severity cannot be changed between calls' when one site logs INFO and then WARN -> the runner
+        # died at the first success-after-failure / failure-after-success (Yosemite steps runs: bt_timeout, then
+        # no_runner_status for every later RL attempt)
+        msg = f'skill {self.status["skill"]} {state}: {reason} {extra}'
+        if state == 'succeeded':
+            self.get_logger().info(msg)
+        else:
+            self.get_logger().warning(msg)
         self.publish_status(extra)
 
     # ------------------------------------------------------------------ control step

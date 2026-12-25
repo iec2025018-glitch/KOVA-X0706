@@ -32,6 +32,11 @@ pre-empts lower):
          path_blocked -> BlockedStop: the policy's swept-corridor check (along the ACTUAL travel direction: reversing
                         and sideways too) sees a never-drivable obstacle obstacle_stop_m ahead: stop, no attempt;
                         mission failed 'path_blocked' after blocked_wait_s (obstacle_guard:=false: old behaviour)
+                        rl_blocked_recover (default true, only with rl_skills; 25 Dec change_reasons/34): a block on a
+                        NEW obstacle after a successful extraction (the next kerb after an RL steps_cross) starts a
+                        recovery instead (trigger 'path_blocked', class blocked_front -> steps_cross); retried on that
+                        obstacle within max_recoveries. Budget: max_recoveries is per obstacle (new_obstacle_m),
+                        max_recoveries_total per mission (new_obstacle_m 0 = one mission-wide count, the old rule)
          impassable  -> Impassable: stop, re-check, then one cautious attempt (stuck detection is the backstop)
          clear       -> SUCCESS
       Navigate      backend 'follow' (pure pursuit on waypoints in odom; used in the sim evaluation) or 'nav2'
@@ -159,7 +164,9 @@ class Classify(Leaf):
         hanging = [i for i, s in enumerate(snap) if s == 'HANGING']
         blocked = [i for i, s in enumerate(snap) if s == 'BLOCKED']
         front = all(i in (0, 1) for i in idx) and idx
-        if not idx:
+        if not idx and bb.get('stuck_trigger') == 'path_blocked':
+            cls = 'blocked_front'           # rl_blocked_recover: the policy's block ahead (the next kerb), wheels OK
+        elif not idx:
             cls = 'no_progress'
         elif len(hanging) == 1 and len(idx) <= 2:
             cls = 'corner_in_hole'
@@ -172,6 +179,8 @@ class Classify(Leaf):
         order = self.n.strategy_table.get(cls, self.n.strategy_table['default'])
         bb.update(stuck_class=cls, stuck_corners=idx or [0], strategies=list(order),
                   recover_count=bb.get('recover_count', 0) + 1)
+        if hasattr(self.n, 'obstacle_count'):
+            self.n.obstacle_count(bb)       # per-obstacle budget (change_reasons/34)
         self.n.event('classify', dict(cls=cls, corners=[CORNERS[i] for i in idx], states=snap, strategies=order))
         return bt.SUCCESS
 
@@ -411,8 +420,13 @@ class Resume(Leaf):
         bb['cautious_until'] = self.now() + self.n.cautious_s
         n = self.n
         n.prog = []    # the extraction's reverse samples must not enter the no-progress window (see nav_resume)
-        if bb.get('recover_count', 0) > n.max_recoveries:
+        bb['recover_ok'] = True        # this recovery succeeded (the next one's new-obstacle test, change_reasons/34)
+        # max_recoveries per obstacle (obstacle_n; without the per-obstacle count: the mission-wide recover_count)
+        if bb.get('obstacle_n', bb.get('recover_count', 0)) > n.max_recoveries:
             bb['failed'] = 'too_many_recoveries'
+            n.event('mission_failed', bb['failed'])
+        elif bb.get('recover_count', 0) > getattr(n, 'max_recoveries_total', float('inf')):
+            bb['failed'] = 'too_many_recoveries_total'
             n.event('mission_failed', bb['failed'])
         n.policy({'mode': 'auto'})
         n.event('resume', dict(cautious_s=n.cautious_s))
@@ -574,7 +588,14 @@ class MissionBT(Node):
         self.clear_s = P('extract_clear_s', 0.8)
         self.cautious_s = P('cautious_s', 8.0)
         self.v_cautious = P('v_cautious', 0.10)
-        self.max_recoveries = P('max_recoveries', 4)
+        self.max_recoveries = P('max_recoveries', 4)             # per obstacle (see new_obstacle_m)
+        # 25 Dec (change_reasons/34, Yosemite kerbs 40/60/80 mm): every recovery, RL successes included, counted in one
+        # mission-wide recover_count, so crossing kerb 1 and 2 used the budget kerb 3 needed. A recovery that starts
+        # >= new_obstacle_m ahead (along the previous recovery's travel direction) of where the previous, successful,
+        # one began is on a NEW obstacle: its count restarts. max_recoveries_total caps the whole mission.
+        # new_obstacle_m <= 0: one mission-wide count (the old rule).
+        self.new_obstacle_m = P('new_obstacle_m', 0.5)
+        self.max_recoveries_total = P('max_recoveries_total', 12)
         self.impassable_wait = P('impassable_wait_s', 2.0)
         self.attempt_s = P('attempt_s', 12.0)
         self.max_wait = P('max_wait_s', 30.0)
@@ -750,8 +771,12 @@ class MissionBT(Node):
         policy's climb_limited flag. Needs rl_skill_runner running."""
         self.rl_skills = P('rl_skills', False)
         self.rl_status = None
+        self.rl_blocked_recover = False
         if not self.rl_skills:
             return
+        # 25 Dec (change_reasons/34): path_blocked on a new obstacle after a successful extraction -> recovery
+        # (blocked_front -> steps_cross) instead of BlockedStop -> mission_failed 'path_blocked' 20 s later
+        self.rl_blocked_recover = P('rl_blocked_recover', True)
         self.rl_slope_deg = P('rl_slope_deg', 8.0)
         self.rl_max_s = P('rl_max_s', 50.0)
         self.rl_cooldown_s = P('rl_cooldown_s', 10.0)
@@ -818,6 +843,8 @@ class MissionBT(Node):
             if old and all(p[3] > 0.05 for p in self.prog if t - p[0] <= self.no_progress_s) and \
                     math.dist(old[-1][1:3], self.prog[-1][1:3]) < self.no_progress_m:
                 trig = trig or 'no_progress'
+        if not trig and getattr(self, 'rl_blocked_recover', False) and self.blocked_recover_check(bb):
+            trig = 'path_blocked'           # the next kerb after a successful extraction (change_reasons/34)
         if trig:
             bb['recovering'] = True
             bb['stuck_snapshot'] = list(states)
@@ -826,6 +853,48 @@ class MissionBT(Node):
             self.event('stuck', dict(trigger=trig, states=states))
             return True
         return False
+
+    # ------------------------------------------------------------------ per-obstacle budget (change_reasons/34)
+    def obstacle_progress(self, bb):
+        """m travelled along the previous recovery's travel direction since it began (None: none yet / no pose)."""
+        p0, d0, p = bb.get('recover_xy'), bb.get('recover_dir'), self.xy()
+        if p0 is None or d0 is None or p is None:
+            return None
+        return (p[0] - p0[0]) * math.cos(d0) + (p[1] - p0[1]) * math.sin(d0)
+
+    def new_obstacle(self, bb):
+        """True: the previous recovery succeeded and the robot is >= new_obstacle_m ahead of where it began (a reverse
+        extraction followed by the drive back to the same kerb stays the same obstacle)."""
+        if self.new_obstacle_m <= 0 or not bb.get('recover_ok'):
+            return False
+        d = self.obstacle_progress(bb)
+        return d is not None and d >= self.new_obstacle_m
+
+    def obstacle_count(self, bb):
+        """Classify: count this recovery on its obstacle (bb obstacle_n; a new obstacle restarts it at 1) and record
+        where / along which direction it began."""
+        if 'obstacle_n' not in bb or self.new_obstacle(bb):
+            if 'obstacle_n' in bb:
+                self.event('new_obstacle', dict(id=bb.get('obstacle_id', 0) + 1, trigger=bb.get('stuck_trigger'),
+                                                progress=round(self.obstacle_progress(bb), 2),
+                                                total=bb.get('recover_count')))
+            bb['obstacle_id'] = bb.get('obstacle_id', 0) + 1
+            bb['obstacle_n'] = 0
+            bb['obstacle_by_block'] = bb.get('stuck_trigger') == 'path_blocked'
+        bb['obstacle_n'] += 1
+        bb['recover_xy'], bb['recover_dir'], bb['recover_ok'] = self.xy(), self.last_dir, False
+
+    def blocked_recover_check(self, bb):
+        """rl_blocked_recover: the policy's path_blocked along the path starts a recovery instead of BlockedStop when
+        it is a new obstacle after a successful extraction, or a retry on an obstacle such a block opened, within
+        max_recoveries (that obstacle) and max_recoveries_total. Anything else: BlockedStop as before."""
+        if not self.blocked_toward(self.path_heading()) or self.goal_reached():
+            return False
+        if not bb.get('recover_ok') or bb.get('recover_count', 0) >= self.max_recoveries_total:
+            return False
+        if self.new_obstacle(bb):
+            return True
+        return bool(bb.get('obstacle_by_block')) and bb.get('obstacle_n', 0) < self.max_recoveries
 
     def goal_reached(self):
         if self.backend == 'nav2':

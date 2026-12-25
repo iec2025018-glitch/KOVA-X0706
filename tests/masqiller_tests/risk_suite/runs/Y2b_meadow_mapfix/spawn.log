@@ -1,0 +1,85 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-25-18-36-38-691103-asus-tuf-21407
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: [spawn_masqiller] Fast DDS profile: /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/dds/fastdds_large_data.xml (exported, kept)
+[INFO] [launch.user]: [masqiller] 154 CAD meshes, 0 missing (drawn as collision shapes); electronics true; IMU accel: kinematic (KinematicImu, low-pass BMI088 table)
+[INFO] [robot_state_publisher-1]: process started with pid [21434]
+[INFO] [create-2]: process started with pid [21435]
+[INFO] [parameter_bridge-3]: process started with pid [21436]
+[INFO] [spawner-4]: process started with pid [21437]
+[INFO] [imu_cov_fill.py-5]: process started with pid [21438]
+[robot_state_publisher-1] [INFO] [1798203999.112884313] [robot_state_publisher]: Robot initialized
+[create-2] [INFO] [1798203999.332459651] [ros_gz_sim]: Entity creation successful.
+[INFO] [create-2]: process has finished cleanly [pid 21435]
+[spawner-4] [INFO] [1798203999.658202411] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[spawner-4] [INFO] [1798203999.940088381] [spawner_joint_state_broadcaster]: Loaded joint_state_broadcaster
+[parameter_bridge-3] [INFO] [1798204000.162270843] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/lidar/points (gz.msgs.PointCloudPacked) -> /lidar/points (sensor_msgs/msg/PointCloud2)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.166327868] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/scan (gz.msgs.LaserScan) -> /scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.168957430] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/image (gz.msgs.Image) -> /camera/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.173241772] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/camera_info (gz.msgs.CameraInfo) -> /camera/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.175508594] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/depth_image (gz.msgs.Image) -> /camera/depth/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.176998467] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/camera_info (gz.msgs.CameraInfo) -> /camera/depth/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.179155377] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/points (gz.msgs.PointCloudPacked) -> /camera/points (sensor_msgs/msg/PointCloud2)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.181306553] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera_rear/image (gz.msgs.Image) -> /camera_rear/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.182142787] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera_rear/camera_info (gz.msgs.CameraInfo) -> /camera_rear/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.182613449] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu (gz.msgs.IMU) -> /imu/data_gz (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.183280444] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/a (gz.msgs.IMU) -> /imu/a/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.183761639] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/b (gz.msgs.IMU) -> /imu/b/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.185001299] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/c (gz.msgs.IMU) -> /imu/c/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.186550566] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fl_obstacle (gz.msgs.LaserScan) -> /tof/fl_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.187343466] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fl_cliff (gz.msgs.LaserScan) -> /tof/fl_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.187870311] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fr_obstacle (gz.msgs.LaserScan) -> /tof/fr_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.188359172] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fr_cliff (gz.msgs.LaserScan) -> /tof/fr_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.188845778] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/bl_obstacle (gz.msgs.LaserScan) -> /tof/bl_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.189352229] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/bl_cliff (gz.msgs.LaserScan) -> /tof/bl_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.189903975] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/br_obstacle (gz.msgs.LaserScan) -> /tof/br_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798204000.191558821] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/br_cliff (gz.msgs.LaserScan) -> /tof/br_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[spawner-4] [INFO] [1798204015.790761383] [spawner_joint_state_broadcaster]: Configured and activated joint_state_broadcaster
+[INFO] [spawner-4]: process has finished cleanly [pid 21437]
+[INFO] [spawner-6]: process started with pid [21640]
+[INFO] [spawner-7]: process started with pid [21641]
+[INFO] [spawner-8]: process started with pid [21642]
+[INFO] [spawner-9]: process started with pid [21643]
+[INFO] [spawner-10]: process started with pid [21644]
+[INFO] [lift_actuator.py-11]: process started with pid [21645]
+[INFO] [swerve_driver.py-12]: process started with pid [21646]
+[INFO] [swerve_odometry.py-13]: process started with pid [21647]
+[INFO] [mimic_follower.py-14]: process started with pid [21648]
+[INFO] [stability_guard.py-15]: process started with pid [21649]
+[INFO] [motor_model.py-16]: process started with pid [21650]
+[mimic_follower.py-14] [INFO] [1798204017.241938046] [mimic_follower]: 10 mimic followers -> /follower_controller/commands
+[spawner-7] [INFO] [1798204017.278718321] [spawner_steering_controller]: waiting for service /controller_manager/list_controllers to become available...
+[motor_model.py-16] [INFO] [1798204017.516579738] [motor_model]: roll-back on: back-driven gain G_b 1.591 (k_m 0.859, mesh eta_g 0.60, eta_bg 0.540, 3 stages), passive gain 1.591
+[stability_guard.py-15] [INFO] [1798204017.536842996] [stability_guard]: limits_source urdf: fixed params until the URDF limits are computed
+[stability_guard.py-15] [INFO] [1798204017.537585112] [stability_guard]: limit_frame body (lean_kappa 0.3, steer_envelope True, limit_offset_deg 0.0; ground limits until the body table is computed)
+[motor_model.py-16] [INFO] [1798204017.603366221] [motor_model]: gravity load: attitude auto, contact plane on
+[motor_model.py-16] [INFO] [1798204017.607279484] [motor_model]: motor model variant gm37_555pm_12v_250rpm_enc enabled=True: {"R_ohm": 1.462, "Kt_motor": 0.02341, "Ko_out": 0.4449, "eta": 0.516, "ratio": 19.0, "I0": 0.25, "w0_nom": 26.152, "tau_stall_nom": 1.826, "J_tot": 0.007573, "J_rotor_out": 0.001444, "tau_mech_s": 0.108, "tau_mech_noload_s": 0.023}
+[motor_model.py-16] [INFO] [1798204017.666653504] [motor_model]: contact plane: wheel corners from robot_description (14 chain joints)
+[motor_model.py-16] [INFO] [1798204017.668435814] [motor_model]: vehicle mass from robot_description: 16.31 kg -> J_tot 0.00811
+[stability_guard.py-15] [INFO] [1798204018.345807666] [stability_guard]: URDF limits: mass 16.307 kg, CoG (-0.2, -3.7, 170.2) mm (width 0, lift 0), sprung=True; tip deg at lift 0 / max lift, narrow / home / wide: +x 36.1/30.7 36.1/30.7 36.1/30.7; -x 36.0/30.6 36.0/30.6 36.0/30.6; +y 30.0/24.9 52.7/47.6 62.5/58.2; -y 28.3/23.3 51.9/46.7 62.0/57.7
+[spawner-7] [INFO] [1798204018.632153990] [spawner_steering_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_mapfix/controllers.yaml']" for steering_controller
+[spawner-7] [INFO] [1798204018.749127250] [spawner_steering_controller]: Loaded steering_controller
+[spawner-7] [INFO] [1798204018.807195579] [spawner_steering_controller]: Configured and activated steering_controller
+[spawner-6] [INFO] [1798204018.989450425] [spawner_width_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-7]: process has finished cleanly [pid 21641]
+[spawner-6] [INFO] [1798204019.341054568] [spawner_width_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_mapfix/controllers.yaml']" for width_controller
+[spawner-6] [INFO] [1798204019.392775351] [spawner_width_controller]: Loaded width_controller
+[spawner-6] [INFO] [1798204019.445117729] [spawner_width_controller]: Configured and activated width_controller
+[spawner-8] [INFO] [1798204019.697668990] [spawner_follower_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-6]: process has finished cleanly [pid 21640]
+[spawner-8] [INFO] [1798204019.780135004] [spawner_follower_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_mapfix/controllers.yaml']" for follower_controller
+[spawner-8] [INFO] [1798204019.839170181] [spawner_follower_controller]: Loaded follower_controller
+[spawner-8] [INFO] [1798204019.915189127] [spawner_follower_controller]: Configured and activated follower_controller
+[spawner-10] [INFO] [1798204020.181803497] [spawner_wheel_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-8]: process has finished cleanly [pid 21642]
+[spawner-10] [INFO] [1798204020.244475373] [spawner_wheel_controller]: Setting controller param "node_options_args" to "['-r', '/wheel_controller/commands:=/wheel_controller/motor']" for wheel_controller
+[spawner-10] [INFO] [1798204020.250916149] [spawner_wheel_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_mapfix/controllers.yaml']" for wheel_controller
+[spawner-10] [INFO] [1798204020.325663146] [spawner_wheel_controller]: Loaded wheel_controller
+[spawner-10] [INFO] [1798204020.381630325] [spawner_wheel_controller]: Configured and activated wheel_controller
+[spawner-9] [INFO] [1798204020.580873950] [spawner_lift_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-10]: process has finished cleanly [pid 21644]
+[spawner-9] [INFO] [1798204020.837996991] [spawner_lift_controller]: Setting controller param "node_options_args" to "['-r', '/lift_controller/commands:=/lift_controller/slewed']" for lift_controller
+[spawner-9] [INFO] [1798204020.845925856] [spawner_lift_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_mapfix/controllers.yaml']" for lift_controller
+[spawner-9] [INFO] [1798204020.912894256] [spawner_lift_controller]: Loaded lift_controller
+[spawner-9] [INFO] [1798204021.051315674] [spawner_lift_controller]: Configured and activated lift_controller
+[INFO] [spawner-9]: process has finished cleanly [pid 21643]
+[stability_guard.py-15] [INFO] [1798204027.790155885] [stability_guard]: body-frame limits ready (9.4 s): body tilt deg at tip, uniform lift 0 / max, narrow / home / wide: +x 39.4/34.1 39.4/34.1 39.4/34.1; -x 39.3/34.0 39.3/34.0 39.3/34.0; +y 35.0/29.9 54.9/50.0 63.6/59.5; -y 33.3/28.3 54.1/49.2 63.2/59.0

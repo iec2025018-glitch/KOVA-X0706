@@ -1,0 +1,16 @@
+rl_yosemite_trial steps_handover_fixtip: section steps, npz /home/asus_kash/swerve_metrics/rl_runs/mt_fixtip/best_policy.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
+start 18:32:29 load 11.32 mem_avail 11116
+robot up after 30 s: 18:32:59 robot up: 6/6 controllers
+PASS=0  max u 25.993 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 2 ok 0 fail 1 | other extraction events 8 | driver watchdog fallbacks 1
+mission_failed: mission_failed: extraction_exhausted
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'axle_in_ditch', 'params': {'axis_yaw': 0.00043331936033920134}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': 0.00043331936033920134}}
+world: lines 541, tracebacks 0, died 0
+spawn: lines 90, tracebacks 0, died 0
+stack: lines 97, tracebacks 0, died 0
+laps: lines 2, tracebacks 0, died 0
+rlrunner: lines 4, tracebacks 0, died 0
+leftover after cleanup: 0
+RESULT steps_handover_fixtip pass=0

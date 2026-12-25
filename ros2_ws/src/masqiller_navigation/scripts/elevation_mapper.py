@@ -33,6 +33,9 @@ Freshness contract (25 Dec, change_reasons/23): /elevation_map/cells (and /heigh
   on the timer as before, so a frozen camera / lidar / IMU shows as a map whose stamp stops advancing: consumers judge
   age = now - header.stamp (reconfig_policy map_stale_s). Inputs that never arrived or went silent are logged
   (throttled warning, input_warn_s).
+  /elevation_map/input_status  std_msgs/String (JSON, 1 Hz, mapfix 25 Dec, change_reasons/36): input_status_msg():
+                         {t, warn_s, primary (the depth topic), primary_silent, silent: [{name, age_s (null = never)}],
+                         input_age_s}; reconfig_policy caps the speed (blind_cam_speed) while the primary is silent.
   /elevation_map/vegetation  std_msgs/String (JSON, veg_enabled): vegetation layer state, learned rolling resistance,
                          last proprioceptive event (setup_vegetation / vegetation_layer.py)
 Vegetation (veg_enabled, default on): z / slope / step / rough / grad are computed on the SUPPORT surface (the ground
@@ -89,6 +92,14 @@ def silent_inputs(now, last_seen, t_start, warn_s):
         elif now - t > warn_s:
             out.append((name, round(now - t, 2)))
     return out
+
+
+def input_status_msg(now, silent, primary, warn_s, ages=None):
+    """/elevation_map/input_status payload (mapfix, change_reasons/36) from silent_inputs() output: which inputs are
+    silent (age_s None = never arrived), and whether the primary depth camera is one of them."""
+    sl = [dict(name=n, age_s=a) for n, a in silent]
+    return dict(t=round(now, 2), warn_s=warn_s, primary=primary, primary_silent=any(e['name'] == primary for e in sl),
+                silent=sl, input_age_s=ages or {})
 
 
 def quat_to_R(x, y, z, w):
@@ -216,6 +227,7 @@ class ElevationMapper(Node):
         self.pub_cells = self.create_publisher(PointCloud2, '/elevation_map/cells', 2)
         self.pub_grid = self.create_publisher(OccupancyGrid, '/elevation_map/height', 2)
         self.pub_stats = self.create_publisher(String, '/elevation_map/stats', 2)
+        self.pub_inputs = self.create_publisher(String, '/elevation_map/input_status', 2)
         self.create_timer(1.0 / self.pub_rate, self.publish)
         self.create_timer(1.0, self.check_inputs)
         self.setup_clouds()                  # extra 3D inputs (lidar), see setup_clouds
@@ -247,7 +259,13 @@ class ElevationMapper(Node):
             self.stats['input_age_s']['imu'] = None if self.t_imu is None else round(now - self.t_imu, 2)
         td = self.data_time()
         self.stats['map_age_s'] = None if td is None else round(now - td, 2)
-        for name, age in silent_inputs(now, self.in_seen, self.t_start, self.input_warn_s):
+        silent = silent_inputs(now, self.in_seen, self.t_start, self.input_warn_s)
+        try:   # mapfix (change_reasons/36): the speed logic gets the silent-input list, not only the log
+            self.pub_inputs.publish(String(data=json.dumps(input_status_msg(
+                now, silent, self.depth_topic, self.input_warn_s, self.stats.get('input_age_s')))))
+        except Exception as e:  # noqa: BLE001
+            self.get_logger().warning(f'input_status not published ({e})', throttle_duration_sec=30.0)
+        for name, age in silent:
             if age is None:
                 self.get_logger().warning(f'input {name}: no message since start ({now - self.t_start:.0f} s); '
                                           f'{"depth camera missing? the map comes from the other inputs only" if name == self.depth_topic else "sensor missing?"}',
