@@ -25,9 +25,9 @@ Success out of 100 episodes per cell (seed 777, robot tilt limit off):
 
 1. **The "steps" score is not a kerb score.** The final report gives 72-76 % on "steps / kerbs", but that task mixes in
    loose rocks and Yosemite ground. On a plain full-width kerb the same policy manages 58 % at 20 mm and 1 % at 40 mm.
-2. **MuJoCo and the Gazebo reports do not fully agree.** `recordings/yosemite_rl/RUNS.md` and the 07:14 log entry have
-   `mt` crossing the 40 and 60 mm kerbs in Gazebo; the 19:01 log entry has all runs it lists stopping at the 40 mm
-   kerb. MuJoCo sides with the second. The Gazebo contact settings and kerb shape are worth checking.
+2. **MuJoCo and the full Gazebo stack disagree about `mt`.** In the full Gazebo runs `mt` climbed the 40 and 60 mm kerbs in
+   4 of 4 runs (`docs/FINAL_REPORT_20261225.md`, corrected 20:55); here it manages 1 of 100 at 40 mm. `mt_fixtip` and the scripted
+   controller stop at 40 mm in both. The kerb shape, the start (rest or moving) and the contact settings are worth comparing.
 
 ## What it does not show
 
