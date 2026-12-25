@@ -4,4 +4,4 @@
 export XA_OVERRIDE="leveler:=false drop_sensors:=lidar_2d,imu_a,imu_b,imu_c,tof sensor_rates:=d435i:10,camera_rear:5 sensor_res:=camera_rear:320x240 max_wheel_speed:=19.0"
 export STACK_LAUNCH=$HOME/swerve_metrics/masqiller_tests/risk_suite/stack_mapperparam.launch.py
 export MAPPER_PARAMS='{"veg_rear_colour": true}'
-exec $HOME/swerve_metrics/masqiller_tests/grassfix/yos/rec_y2b.sh ${1:-Y2b_meadow_lean_v9}
+exec $HOME/swerve_metrics/masqiller_tests/grassfix/yos/rec_y2b_v9.sh ${1:-Y2b_meadow_lean_v9}

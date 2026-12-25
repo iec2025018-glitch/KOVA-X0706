@@ -2648,3 +2648,14 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - GPU policy (trained on stuck + ditch only): u 27.6, RL ok 0/5 — as expected out of its training.
 - Videos + table: recordings/yosemite_rl/RUNS.md.
 - GPU RL update 4860 best 1.001 (composite score); CPU fix-tip retrain best 0.526.
+
+## 07:19 25 Dec — integration install
+- LIVE 07:17-07:18: grass v8, code fixes (11 files), grass v9 (rear colour OFF by default). Tests after install: slip_odometry PASS, safety 21/21, board 520 42/42, board 555 48/48, rear-colour + mapper-rear ALL OK, mapper/passage/RL 19/19. Rocks-sigma NOT installed.
+- Note: v8's install.sh has no --check, so a --check call installed it (guards + backups ran; no overlap with the code fixes). The codefix installer's test section did not run; tests run by hand instead.
+- Fixed before the grass run: rec_y2b.sh reused $REC for a PID (would disable the video) and T_SIM 200 was too short -> rec_y2b_v9.sh (T_SIM 320, REC=1).
+- Scheduled 07:30: Y9_all_fixes (combined out-and-back, 16.31 kg, cropped world, recorded) then Y2b_meadow_lean_v9 (rear colour ON, recorded). Stale-sensor/BMS fixes from the test helper go in when ready.
+
+## 07:24 25 Dec — stale-sensor + pack-cut fixes LIVE
+- Installed 07:24 (results/final_staged/fixes, backups *.pre_stalecut): elevation_mapper (map stamp = sensor data time, input-silence warnings, shutdown pattern), reconfig_policy (map_stale_s 1.0 s -> stop + warning; I asked for 1.0 instead of 0.5 because of Yosemite mapper lag), mission_bt (BatteryState DEAD -> safety hold, no recovery), lift_actuator + swerve_driver (DEAD -> hold, wheels 0). Docs change_reasons/23-25.
+- Tests after install: navigation + reconfig pytest 62/62 + ALL OK; py_compile OK. The installer's own test step crashed on 'set -u' + ROS setup (AMENT_TRACE_SETUP_FILES unbound) -> ran by hand.
+- Y9_all_fixes started 07:24 (everything together, recorded); helper's F2b/G3b/R13 reruns follow when memory allows.

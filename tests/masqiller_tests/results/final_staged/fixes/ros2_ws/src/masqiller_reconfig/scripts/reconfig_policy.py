@@ -96,7 +96,7 @@ class ReconfigPolicy(Node):
         self.map_timeout = self.declare_parameter('map_timeout_s', 2.0).value
         # 25 Dec (change_reasons/23): map data age limit (header stamp = sensor data time) and the speed cap while the
         # map is missing or stale (0 = stop; before this no_map only set a flag and the robot drove on)
-        self.map_stale = self.declare_parameter('map_stale_s', 0.5).value
+        self.map_stale = self.declare_parameter('map_stale_s', 1.0).value
         self.stale_v = self.declare_parameter('stale_speed', 0.0).value
         self.t_cells_stamp = None; self.stale_why = ''
         self.steer_gate = self.declare_parameter('swing_gate_rad', 0.3).value

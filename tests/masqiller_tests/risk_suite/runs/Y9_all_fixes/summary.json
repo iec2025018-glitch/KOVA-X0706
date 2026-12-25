@@ -1,0 +1,214 @@
+{
+ "run": "Y9_all_fixes",
+ "world": "yosemite_reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PASS",
+  "no_stall": "PASS",
+  "no_false_stop": "PASS",
+  "reconfig": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "d29fe54",
+  "commit_time": "2026-12-25 07:18",
+  "src_sha": "ffba2f7a28fe",
+  "src_eq_commit": false,
+  "demo_sha": "def38d883cc4",
+  "changed_since_commit": "swerve_sim_env/launch/spawn_masqiller.launch.py swerve_sim_env/scripts/roboterrain/lift_actuator.py masqiller_navigation/test/test_map_freshness.py masqiller_navigation/scripts/elevation_mapper.py masqiller_navigation/scripts/vegetation_layer.py masqiller_description/scripts/swerve_driver.py masqiller_reconfig/test/test_pack_cut.py masqiller_reconfig/scripts/mission_bt.py masqiller_reconfig/scripts/reconfig_policy.py",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 07:24:36"
+ },
+ "end": {
+  "reason": "legs",
+  "leg": 2,
+  "kind": "end",
+  "t_sim": 169.8,
+  "t_wall": 308.7
+ },
+ "injections": [],
+ "sim_s": 163.2,
+ "wall_s": 304.4,
+ "rtf": 0.536,
+ "legs": 2,
+ "laps": 1.0,
+ "dist_m": 48.4,
+ "x_max": 24.37,
+ "first_move_sim_s": 2.4,
+ "stalls": [],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 12.23,
+   "t0": 128.4,
+   "dur_s": 0.0,
+   "reasons": "ditch|rough|side_slope|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 8.54,
+   "t0": 141.6,
+   "dur_s": 0.0,
+   "reasons": "ditch|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 4.53,
+   "t0": 156.0,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 0.33,
+   "t0": 169.8,
+   "dur_s": 0.0,
+   "reasons": "ditch"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate"
+ ],
+ "trace_rows": 1645,
+ "zones": {
+  "logs_gap": {
+   "reached": true,
+   "rows": 84,
+   "width_min": 250.0,
+   "width_max": 350.0,
+   "lift_mean_max": 45.8,
+   "lean_max_mm": 15.0,
+   "width_before": 350.0,
+   "roll_max_deg": 2.0,
+   "margin_min": 29.5,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 106,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 55.5,
+   "lean_max_mm": 24.0,
+   "width_before": 476.0,
+   "roll_max_deg": 1.8,
+   "margin_min": 32.9,
+   "ok": true
+  },
+  "bank": {
+   "reached": true,
+   "rows": 995,
+   "width_min": 476.0,
+   "width_max": 676.0,
+   "lift_mean_max": 40.0,
+   "lean_max_mm": 78.0,
+   "width_before": 476.0,
+   "roll_max_deg": 9.2,
+   "margin_min": 33.6,
+   "ok": true
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.01,
+  "yaw_rate_max": 0.05,
+  "v_max": 0.748,
+  "margin_min_deg": 30.35,
+  "yaw_dev_max_deg": 0.9,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 8.33,
+  "i_p99_a": 1.14,
+  "i_mean_a": 0.36,
+  "limited_frac": 0.004,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89926,
+  "soc_end": 0.86546,
+  "drain_pct_per_sim_min": 1.243,
+  "bms_cut": false,
+  "v_min": 10.773
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "sim_rec.py",
+   "rss_mb_end": 410.9,
+   "growth_mb": 24.6,
+   "mb_per_sim_min": 18.34
+  },
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 199.4,
+   "growth_mb": 15.3,
+   "mb_per_sim_min": 11.38
+  },
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 323.8,
+   "growth_mb": 13.9,
+   "mb_per_sim_min": 10.39
+  },
+  {
+   "name": "mission_bt.py",
+   "rss_mb_end": 135.2,
+   "growth_mb": 10.8,
+   "mb_per_sim_min": 8.05
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 128.4,
+   "growth_mb": 10.3,
+   "mb_per_sim_min": 7.7
+  },
+  {
+   "name": "lift_arbiter.py",
+   "rss_mb_end": 121.4,
+   "growth_mb": 9.9,
+   "mb_per_sim_min": 7.37
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 154.0,
+   "growth_mb": 9.9,
+   "mb_per_sim_min": 7.35
+  },
+  {
+   "name": "terrain_proprioception.py",
+   "rss_mb_end": 134.6,
+   "growth_mb": 9.8,
+   "mb_per_sim_min": 7.33
+  }
+ ],
+ "rss_total_mb_end": 7673.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 64,
+   "warn": 7
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 4,
+ "segv_or_abort_logs": []
+}

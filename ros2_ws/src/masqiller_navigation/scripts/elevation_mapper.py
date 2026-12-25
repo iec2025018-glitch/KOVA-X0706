@@ -26,7 +26,13 @@ Output
   /elevation_map/cells   sensor_msgs/PointCloud2, one point per known cell: x y z(height) variance slope_deg
                          step_m rough_m grad_x grad_y (frame odom); consumed by masqiller_terrain_layer
   /elevation_map/height  nav_msgs/OccupancyGrid, height for RViz (0..100 = height_vis_min..max)
-  /elevation_map/stats   std_msgs/String (JSON): timing, cells, base z
+  /elevation_map/stats   std_msgs/String (JSON): timing, cells, base z, input_age_s (per input, s of sim time)
+Freshness contract (25 Dec, change_reasons/23): /elevation_map/cells (and /height) carry header.stamp = the DATA time
+  of the map (map_data_stamp(): the newest sensor input received, but never more than fuse_gap_s past the newest input
+  actually fused, and never past the attitude IMU + imu_gap_s when use_attitude), NOT now(). The map is re-published
+  on the timer as before, so a frozen camera / lidar / IMU shows as a map whose stamp stops advancing: consumers judge
+  age = now - header.stamp (reconfig_policy map_stale_s). Inputs that never arrived or went silent are logged
+  (throttled warning, input_warn_s).
   /elevation_map/vegetation  std_msgs/String (JSON, veg_enabled): vegetation layer state, learned rolling resistance,
                          last proprioceptive event (setup_vegetation / vegetation_layer.py)
 Vegetation (veg_enabled, default on): z / slope / step / rough / grad are computed on the SUPPORT surface (the ground
@@ -45,6 +51,7 @@ import numpy as np
 import rclpy
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rclpy.duration import Duration
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
@@ -56,6 +63,32 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import vegetation_layer as VL  # noqa: E402
 
 FIELDS = ('x', 'y', 'z', 'variance', 'slope_deg', 'step_m', 'rough_m', 'grad_x', 'grad_y')
+
+
+def map_data_stamp(newest_in, newest_fused, fuse_gap_s, imu_t=None, imu_gap_s=0.5):
+    """Data time of the map (s, sensor clock) or None. newest_in: newest depth / cloud header stamp received (the
+    sensor is alive; throttled frames count); newest_fused: newest input actually fused (TF ok). The stamp never runs
+    ahead of the fused data by more than fuse_gap_s (a frozen TF / failing fusion ages the map), and with an attitude
+    IMU (imu_t not None) never more than imu_gap_s past the last IMU message (a frozen IMU ages the map too)."""
+    if newest_in is None or newest_fused is None:
+        return None
+    t = min(newest_in, newest_fused + fuse_gap_s)
+    if imu_t is not None:
+        t = min(t, imu_t + imu_gap_s)
+    return t
+
+
+def silent_inputs(now, last_seen, t_start, warn_s):
+    """Inputs (name -> last header stamp or None) silent for more than warn_s: [(name, age_s or None = never)].
+    An input that never arrived is reported only once warn_s has passed since t_start (start-up grace)."""
+    out = []
+    for name, t in sorted(last_seen.items()):
+        if t is None:
+            if now - t_start > warn_s:
+                out.append((name, None))
+        elif now - t > warn_s:
+            out.append((name, round(now - t, 2)))
+    return out
 
 
 def quat_to_R(x, y, z, w):
@@ -151,6 +184,15 @@ class ElevationMapper(Node):
         info_topic = P('info_topic', '/camera/depth/camera_info')
         att_topic = P('attitude_topic', '/imu/data')
         odom_topic = P('odom_topic', '/odometry/filtered')
+        # freshness (25 Dec, change_reasons/23): see the module doc and map_data_stamp()
+        self.fuse_gap_s = P('fuse_gap_s', 0.5)
+        self.imu_gap_s = P('imu_gap_s', 0.5)
+        self.input_warn_s = P('input_warn_s', 2.0)
+        self.depth_topic = depth_topic
+        self.in_seen = {depth_topic: None}   # header stamp (s) of the newest message per input; None = never
+        self.t_fused = None                  # header stamp (s) of the newest input actually fused
+        self.t_imu = None
+        self.t_start = None
 
         self.N = int(round(self.size / self.res))
         self.h = np.full((self.N, self.N), np.nan)
@@ -175,9 +217,44 @@ class ElevationMapper(Node):
         self.pub_grid = self.create_publisher(OccupancyGrid, '/elevation_map/height', 2)
         self.pub_stats = self.create_publisher(String, '/elevation_map/stats', 2)
         self.create_timer(1.0 / self.pub_rate, self.publish)
+        self.create_timer(1.0, self.check_inputs)
         self.setup_clouds()                  # extra 3D inputs (lidar), see setup_clouds
         self.setup_vegetation()              # vegetation-aware support surface, see setup_vegetation
         self.get_logger().info(f'elevation map {self.N}x{self.N} @ {self.res} m in {self.map_frame}, depth {depth_topic}')
+
+    # ------------------------------------------------------------------ freshness (25 Dec, change_reasons/23)
+    def mark_seen(self, name, t):
+        old = self.in_seen.get(name)
+        self.in_seen[name] = t if old is None or t > old or t < old - 1.0 else old   # (clock jump back: take it)
+
+    def mark_fused(self, t):
+        self.t_fused = t if self.t_fused is None or t > self.t_fused or t < self.t_fused - 1.0 else self.t_fused
+
+    def data_time(self):
+        seen = [t for t in self.in_seen.values() if t is not None]
+        return map_data_stamp(max(seen) if seen else None, self.t_fused, self.fuse_gap_s,
+                              self.t_imu if self.use_att else None, self.imu_gap_s)
+
+    def check_inputs(self):
+        now = self.get_clock().now().nanoseconds * 1e-9
+        if now <= 0.0:
+            return                           # sim clock not running yet
+        if self.t_start is None:
+            self.t_start = now
+            return
+        self.stats['input_age_s'] = {k: (None if t is None else round(now - t, 2)) for k, t in self.in_seen.items()}
+        if self.use_att:
+            self.stats['input_age_s']['imu'] = None if self.t_imu is None else round(now - self.t_imu, 2)
+        td = self.data_time()
+        self.stats['map_age_s'] = None if td is None else round(now - td, 2)
+        for name, age in silent_inputs(now, self.in_seen, self.t_start, self.input_warn_s):
+            if age is None:
+                self.get_logger().warning(f'input {name}: no message since start ({now - self.t_start:.0f} s); '
+                                          f'{"depth camera missing? the map comes from the other inputs only" if name == self.depth_topic else "sensor missing?"}',
+                                          throttle_duration_sec=10.0)
+            else:
+                self.get_logger().warning(f'input {name}: silent for {age:.1f} s (frozen or dropped sensor); '
+                                          f'map data age {self.stats["map_age_s"]} s', throttle_duration_sec=5.0)
 
     # ------------------------------------------------------------------ inputs
     def on_info(self, m):
@@ -196,6 +273,7 @@ class ElevationMapper(Node):
         q = m.orientation
         if q.x == 0 and q.y == 0 and q.z == 0 and q.w == 0:
             return
+        self.t_imu = Time.from_msg(m.header.stamp).nanoseconds * 1e-9
         self.rp = (math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)),
                    math.asin(max(-1.0, min(1.0, 2 * (q.w * q.y - q.z * q.x)))))
 
@@ -262,6 +340,7 @@ class ElevationMapper(Node):
     def on_depth(self, m):
         # throttle on the image stamp (sim time in simulation): the map must not depend on the real-time factor
         now = Time.from_msg(m.header.stamp).nanoseconds * 1e-9
+        self.mark_seen(self.depth_topic, now)
         if now < self.last_fuse - 1.0:
             self.last_fuse = -1e9                 # clock jumped back (sim reset)
         if self.rays is None or now - self.last_fuse < 1.0 / self.max_rate - 1e-3:
@@ -343,6 +422,7 @@ class ElevationMapper(Node):
         vn = np.where(reset, vm, v0 * vm / (v0 + vm))
         hf[cells], vf[cells] = hn, vn
         self.stats['frames'] += 1
+        self.mark_fused(stamp.nanoseconds * 1e-9)
         self.stats['points'] = int(len(z))
         self.stats['cells_updated'] = int(len(cells))
         self.stats['cells_reset'] = int(reset.sum() - new.sum())
@@ -418,6 +498,7 @@ class ElevationMapper(Node):
             from sensor_msgs.msg import JointState
             self.create_subscription(JointState, '/joint_states', self.on_cloud_js, 10)
         for t in topics:
+            self.in_seen.setdefault(t, None)   # freshness: an input that never arrives is reported
             self.create_subscription(PointCloud2, t, lambda m, t=t: self.on_cloud(t, m), qos_profile_sensor_data)
         if topics:
             self.get_logger().info(f'extra clouds fused at <= {self.cloud_rate} Hz: {topics}')
@@ -469,6 +550,7 @@ class ElevationMapper(Node):
         # throttle on the cloud stamp (sim time in simulation), as on_depth: at RTF < 1 a wall-clock throttle fused
         # every frame of a 10 Hz lidar, so the map (and the cost) depended on the real-time factor
         now = Time.from_msg(m.header.stamp).nanoseconds * 1e-9
+        self.mark_seen(topic, now)
         if now < self.cloud_last.get(topic, -1e9) - 1.0:
             self.cloud_last[topic] = -1e9          # clock jumped back (sim reset)
         if now - self.cloud_last.get(topic, -1e9) < 1.0 / self.cloud_rate - 1e-3:
@@ -520,6 +602,7 @@ class ElevationMapper(Node):
         if self.cloud_zalign and len(pw):
             self.apply_zalign(pw)
         n_cells = self.fuse_world(pw, var, stamp.nanoseconds * 1e-9)
+        self.mark_fused(stamp.nanoseconds * 1e-9)
         if self.veg is not None and self.veg_clouds:
             self.veg_observe(rpy_to_R(r, p, yaw) @ ts + tw, pw, d, var, np.full(len(d), self.cloud_sigma),
                              stamp.nanoseconds * 1e-9, cloud=True, col=rcol, rear=rcol is not None)
@@ -884,7 +967,10 @@ class ElevationMapper(Node):
         self.grad = (gxm, gym, support, step, self.ox, self.oy)
         iy, ix = np.nonzero(known)
         n = len(iy)
-        stamp = self.get_clock().now().to_msg()
+        td = self.data_time()
+        if td is None:
+            return                           # nothing fused yet: no map rather than a map without a data time
+        stamp = Time(nanoseconds=int(td * 1e9), clock_type=self.get_clock().clock_type).to_msg()
         arr = np.zeros((n, len(FIELDS)), dtype=np.float32)
         arr[:, 0] = self.ox + (ix + 0.5) * self.res
         arr[:, 1] = self.oy + (iy + 0.5) * self.res
@@ -922,12 +1008,19 @@ def main():
     n = ElevationMapper()
     try:
         rclpy.spin(n)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
-    finally:
-        n.destroy_node()
+    except Exception:
+        # SIGINT shuts the context down while a publish timer is mid-call: rclpy then raises RCLError ('publisher's
+        # context is invalid') instead of ExternalShutdownException (F5 run 25 Dec; same pattern as change_reasons/09)
         if rclpy.ok():
-            rclpy.shutdown()
+            raise                      # a real error while running: keep the traceback
+    finally:
+        try:
+            n.destroy_node()
+        except Exception:  # noqa: BLE001
+            pass
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':

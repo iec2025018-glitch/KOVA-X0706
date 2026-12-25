@@ -11,6 +11,8 @@ sys.path.append(os.path.expanduser('~/ros2_ws/src/masqiller_reconfig/scripts')) 
 import elevation_mapper as em  # noqa: E402
 import reconfig_policy as rp  # noqa: E402
 
+STALE = 1.0          # reconfig_policy map_stale_s default (25 Dec 07:25: 1.0 s, Yosemite mapper lag)
+
 
 def run(freeze_from=None, freeze_to=None, t_end=12.0, dt=0.05, depth_hz=10.0, imu_hz=100.0, freeze_imu=True):
     """simulate inputs (depth 10 Hz, fused at <= 6 Hz like max_update_rate, IMU 100 Hz) and a map published at 4 Hz;
@@ -28,7 +30,7 @@ def run(freeze_from=None, freeze_to=None, t_end=12.0, dt=0.05, depth_hz=10.0, im
             nxt_pub += 0.25
             st = em.map_data_stamp(seen, fused, 0.5, imu, 0.5)
             if st is not None:
-                fresh, why = rp.map_fresh(t + 0.02, t + 0.02, st, 2.0, 0.5)
+                fresh, why = rp.map_fresh(t + 0.02, t + 0.02, st, 2.0, STALE)
                 out.append((round(t, 2), fresh, why))
         t = round(t + dt, 6)
     return out
@@ -43,8 +45,8 @@ def test_frozen_sensors_go_stale_within_one_second_and_recover():
     res = run(freeze_from=5.0, freeze_to=8.0)
     stale = [t for t, f, _ in res if not f]
     assert stale, 'a 3 s freeze was never reported'
-    assert min(stale) <= 5.0 + 0.5 + 0.25 + 0.05, min(stale)          # stale_s + one publish period
-    assert all(5.0 < t < 8.3 for t in stale), stale                     # only during the freeze (+ one period)
+    assert min(stale) <= 5.0 + STALE + 0.25 + 0.05, min(stale)        # stale_s + one publish period
+    assert all(5.0 + STALE - 0.1 < t < 8.3 for t in stale), stale        # only during the freeze (+ one period)
     assert all(f for t, f, _ in res if t >= 8.5)                        # recovers once data flows again
     assert any('map_stale' in w for _, f, w in res if not f)
 
@@ -58,6 +60,16 @@ def test_frozen_imu_alone_ages_the_map():
 def test_failing_fusion_ages_the_map():
     # camera alive (frames received) but nothing fused since 6.0 (e.g. TF lookups failing)
     assert em.map_data_stamp(10.0, 6.0, 0.5) == 6.5
+
+
+def test_short_freeze_below_threshold_is_tolerated():
+    res = run(freeze_from=5.0, freeze_to=5.6)          # 0.6 s hiccup < map_stale_s 1.0: no stop
+    assert all(f for _, f, _ in res)
+
+
+def test_default_param_is_one_second():
+    import inspect
+    assert "'map_stale_s', 1.0" in inspect.getsource(rp.ReconfigPolicy.__init__)
 
 
 def test_old_contract_map_with_now_stamp_would_pass():

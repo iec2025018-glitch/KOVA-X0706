@@ -30,7 +30,7 @@ back, for 125 s, until the run ended.
    - No map is published until something has been fused.
    - `/elevation_map/stats` gains `input_age_s` (per input) and `map_age_s`.
 2. **Policy:** `map_fresh()` returns not fresh when no map has arrived within `map_timeout_s`, **or when
-   `now - header.stamp > map_stale_s` (new param, 0.5 s; 0 turns the check off)**. When the map is missing or stale:
+   `now - header.stamp > map_stale_s` (new param, default **1.0 s**; 0 turns the check off)**. When the map is missing or stale:
    - flags `no_map` (+ `map_stale`), reason `map_stale` / `no_map`;
    - speed limit capped at `stale_speed` (new param, default **0.0 = stop**);
    - a warning every 2 s with the age and the cause.
@@ -45,18 +45,21 @@ back, for 125 s, until the run ended.
 - Stop rather than creep: with the map and the IMU both frozen, even `v_blind` 0.08 m/s is driving blind on a slope.
 
 ## Evidence
-- `test_map_freshness.py`, 6 tests: frozen-input simulation with 10 Hz depth, 6 Hz fusion, 100 Hz IMU and 4 Hz map. It
-  stays fresh in normal flow; it goes stale ≤ 0.8 s after the freeze and recovers ≤ 0.5 s after it ends; IMU-only and
+- `test_map_freshness.py`, 8 tests: frozen-input simulation with 10 Hz depth, 6 Hz fusion, 100 Hz IMU and 4 Hz map. It
+  stays fresh in normal flow; it goes stale ≤ 1.3 s after the freeze and recovers ≤ 0.5 s after it ends; a 0.6 s
+  hiccup does not stop the robot; the default is 1.0 s; IMU-only and
   fusion-only freezes age the map; the old now() contract passes a frozen map; missing and silent inputs are reported.
 - Existing tests unchanged on an overlay of live + v9 + these files: navigation 10/10, reconfig 50/50 +
   test_reconfig_core ALL OK, description 7/7.
 - Sim before/after: F2 rerun after install (pending, ~07:30–08:15).
 
 ## Risks
-- **0.5 s is tight.** Data age at the policy is about 0.1–0.4 s in normal flow: input period + fusion throttle + a
-  0.25 s publish period + transport. A heavily loaded machine, or a slow sensor profile (timing:=stress), could cross
-  0.5 s and give stop-go. Watch for `map_stale` flags in the regression lap. Raise `map_stale_s` (e.g. 1.0) if they
-  appear. Never set it below 0.3.
+- **Why 1.0 s, not 0.5 s (main, 07:25).** Data age at the policy is about 0.1–0.4 s in normal flow: input period +
+  fusion throttle + a 0.25 s publish period + transport. The combined Yosemite run (RTF about 0.45, heavy clouds) can
+  push the mapper lag toward 0.5 s of sim time, so 0.5 s would give stop-go. At 1.0 s a freeze is still caught within
+  about 1.3 s. At <= 0.35 m/s that is <= 0.45 m of blind travel, against 5.5 m before the fix. The obstacle stop
+  margin is 0.2 m, so a freeze right in front of an obstacle can still use some of that margin. Lower the value only
+  after the lag is measured (stats map_age_s); never below 0.3 s.
 - The robot no longer drives before the first map (speed 0 until fresh). That is intended.
 
 ## Rollback

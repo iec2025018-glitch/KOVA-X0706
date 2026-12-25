@@ -41,7 +41,7 @@ written for the project owner and for reviewers who were not there.
 | [20](20_other_backups_24_25dec.md) | 24 Dec 19:43 → 25 Dec | many | index of the other 24–25 Dec backups with recorded reasons | – | live unless noted | see file |
 | [21](21_grass_v8_v9_rear_colour.md) | 25 Dec 04:43 | vegetation_layer / elevation_mapper / spawn | grass v8 memory fixes + v9 rear-camera colour (opt-in) | reverse-leg grass is lidar-only and looks solid | staged | live Y2b_v9 run ~07:45 |
 | [22](22_mujoco_false_tip_at_start.md) | 05:01 | fastsim/mujoco tasks_env `_reset` (Yosemite patches) | spawn tilted onto the terrain plane, no penetration, same 1 s braked settle; re-draw a start only if the parked robot already fails the tip test | robot spawned level dropped 0.14–0.35 m onto its uphill wheels and tumbled during the settle: 46 % slope / 11 % side patch starts (final eval 60 % / 17 %) were 'tipped at 0.05 s' for every controller | live (new processes only) | test_yos_spawn 10/10; fastsim/rl/falsetip_fix_20261225.md |
-| [23](23_stale_sensor_detection.md) | 25 Dec 06:55 | elevation_mapper (on v9) / reconfig_policy | map stamp = sensor data time; policy stops when map data > map_stale_s 0.5 s old (no_map now caps speed) | F2: frozen camera+lidar+IMU looked fresh, robot drove 5.5 m blind | staged (final_staged/fixes) | test_map_freshness 6/6; F2 rerun pending |
+| [23](23_stale_sensor_detection.md) | 25 Dec 06:55 | elevation_mapper (on v9) / reconfig_policy | map stamp = sensor data time; policy stops when map data > map_stale_s 1.0 s old (no_map now caps speed) | F2: frozen camera+lidar+IMU looked fresh, robot drove 5.5 m blind | staged (final_staged/fixes) | test_map_freshness 8/8; F2 rerun pending |
 | [24](24_bms_cut_all_actuators.md) | 25 Dec 06:55 | lift_actuator / swerve_driver / mission_bt | BatteryState DEAD -> lifts, steering, width hold, wheels 0; BT safety hold, no recovery | G3: after the BMS cut the lifts rose to 80 mm, width narrowed, BT kept recovering | staged | test_pack_cut 5/5; G3 rerun pending |
 | [25](25_f1_warning_and_mapper_shutdown.md) | 25 Dec 06:55 | elevation_mapper | missing / silent input warnings + fix-09 shutdown pattern | F1: missing depth camera silent; F5: mapper shutdown traceback | staged | unit test; reruns pending |
 | [31](31_rl_v2_action_split.md) | 04:31 | rl_skill_core `MTObsV2` | add the missing `action_split` (written by the RL-bridge agent, not by this pass) | contract-v2 policies crashed at their first step, so the 04:20 policy trials are invalid as RL results | live | per that file: unit 9/9; Yosemite RL trials from 04:47 |
@@ -97,3 +97,14 @@ These are the rules the agents followed tonight, as seen in the install scripts 
    alters default behaviour, its file says so: 12 (mass +4 %), 16 (passive physics), 17 (`obstacle_noise_k` default 1.0).
 9. **Machine safety.** At most 2 Gazebo sims at once, a 2.5 GB memory reserve and gz in MemoryMax scopes (after the 22:59
    OOM). Laptop 2 is not a dedicated test machine: capped load, own folders only, never its owner's files.
+
+## Install log — 25 Dec 2026 07:17–07:18 (after the Yosemite RL trials ended)
+
+| Order | Package | Result | Tests after install |
+|---|---|---|---|
+| 1 | grass v8 (`grassfix/staged_v8/install.sh`) — entries 02/21 | LIVE 07:17:07 (vegetation_layer 604fe6f2, elevation_mapper 236fb3af). Note: this installer has no `--check` mode, so a `--check` call installed it directly; its md5 guards and backups still ran, and it touches no file of the code fixes, so the order did not matter | covered by the v9 tests below |
+| 2 | code fixes (`results/codefix_staged/install.sh`) — entries 12–16 | LIVE ~07:17: 11 files (spawn launch, slip_odometry, grip_presets, start_demo.sh, make_yosemite_reconf.py, test_board_mode_555.py, motor_model.py, safety_core.py, teensy_sim.py, safety_supervisor.py, test_motor_profiles.py). The installer's own test section did not run; the same tests were run by hand | slip_odometry selftest PASS; safety pytest 21/21; board 520 42/42; board 555 48/48; py_compile + bash -n OK |
+| 3 | grass v9 (`grassfix/staged_v9/install.sh`) — entry 21 | LIVE 07:18:03 (vegetation_layer 94bbd7f9, elevation_mapper 49114cf4, spawn launch 35385486). Rear-camera colour stays OFF by default (`veg_rear_colour`) | test_rear_colour ALL OK, test_mapper_rear ALL OK; test_cloud_zalign + test_passage_exit + RL skill tests 19/19 |
+| — | rocks sigma (entry 17) | NOT installed (never tested live; a plain install would switch it on) | — |
+
+First runs on the installed stack: the combined Yosemite out-and-back (all fixes, correct 16.31 kg mass, cropped world, recorded) and the Y2b meadow run with rear-camera colour ON.

@@ -66,6 +66,15 @@ SIGNS = ((1, 1), (1, -1), (-1, 1), (-1, -1))
 NAN = float('nan')
 
 
+def battery_dead(m):
+    """BatteryState -> True when the pack is cut (power_supply_health DEAD). 25 Dec, change_reasons/24."""
+    try:
+        from sensor_msgs.msg import BatteryState
+        return int(m.power_supply_health) == BatteryState.POWER_SUPPLY_HEALTH_DEAD
+    except (AttributeError, ImportError, TypeError, ValueError):
+        return False
+
+
 # ====================================================================== leaves
 class Leaf(bt.Action):
     def __init__(self, name, n):
@@ -615,6 +624,14 @@ class MissionBT(Node):
         self.create_subscription(Imu, P('imu_topic', '/imu/data'), self.on_imu, 20)
         self.create_subscription(JointState, '/joint_states', self.on_js, 20)
         self.safety_topic = P('safety_topic', '/safety/state')
+        # 25 Dec (change_reasons/24): pack cut (BMS / LV latch). sensor_msgs/BatteryState power_supply_health DEAD (the
+        # sim motor_model sets it when its BMS latches) -> the safety branch: zero velocity, /hard_stop, policy hold,
+        # no recovery attempts against motors that have no power. '' = off.
+        self.power_cut = False
+        bat_topic = P('battery_topic', '/battery_state')
+        if bat_topic:
+            from sensor_msgs.msg import BatteryState
+            self.create_subscription(BatteryState, bat_topic, self.on_battery, 10)
         self.safety_sub = None
         self.create_timer(1.0, self.attach_safety)
         if self.backend == 'nav2':
@@ -658,7 +675,8 @@ class MissionBT(Node):
                 Impassable('impassable_stop', self)]),
             C('clear', lambda bb: True)])
         return bt.ReactiveFallback('root', [
-            bt.ReactiveSequence('safety', [C('estop_active', lambda bb: self.estop), EStopHold('estop_hold', self)]),
+            bt.ReactiveSequence('safety', [C('estop_active', lambda bb: self.estop or self.power_cut),
+                                           EStopHold('estop_hold', self)]),
             bt.ReactiveSequence('margin_critical', [C('margin_low', lambda bb: self.margin_check()),
                                                     StopAndLower('stop_and_lower', self)]),
             bt.ReactiveSequence('failed', [C('mission_failed', lambda bb: bool(bb.get('failed'))), Hold('hold', self)]),
@@ -950,6 +968,16 @@ class MissionBT(Node):
             return
         self.safety_sub = self.create_subscription(T, self.safety_topic, self.on_safety, 10)
         self.get_logger().info(f'safety input {self.safety_topic} [{types[0]}]')
+
+    def on_battery(self, m):
+        cut = battery_dead(m)
+        if cut and not self.power_cut:
+            self.get_logger().warning(f'battery: pack cut (power_supply_health DEAD, {m.voltage:.2f} V, '
+                                      f'{100.0 * m.percentage:.1f} %): holding, no recovery')
+            self.safety_state = dict(state='POWER_CUT', voltage=round(float(m.voltage), 2))
+        elif self.power_cut and not cut:
+            self.get_logger().warning('battery: power back (health no longer DEAD)')
+        self.power_cut = cut
 
     def on_safety(self, m):
         val = None

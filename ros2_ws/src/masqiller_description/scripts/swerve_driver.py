@@ -77,7 +77,7 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
-from sensor_msgs.msg import JointState
+from sensor_msgs.msg import BatteryState, JointState
 from std_msgs.msg import Bool, Float64, Float64MultiArray, String
 try:
     from nav2_msgs.msg import CollisionMonitorState
@@ -87,6 +87,25 @@ except ImportError:                              # no Nav2 installed: only /hard
 NAMES = ['front_left', 'front_right', 'rear_left', 'rear_right']
 SIGNS = [(1, 1), (1, -1), (-1, 1), (-1, -1)]   # (x sign, y sign)
 LIM = math.pi / 2                               # steering stops (URDF / hardware.yaml mech_min / mech_max)
+
+
+def cut_command(data, hold):
+    """Pack cut gate (25 Dec, change_reasons/24): hold is None (powered: the command passes) or the values the
+    unpowered actuator stays at (steering / width: positions at the cut; wheels: 0)."""
+    return list(data) if hold is None else list(hold)
+
+
+class _CutGate:
+    """Publisher wrapper: while the pack is cut every command on it is replaced by the hold values."""
+    def __init__(self, pub, hold_fn):
+        self.pub, self.hold_fn = pub, hold_fn
+
+    def publish(self, msg):
+        h = self.hold_fn()
+        self.pub.publish(msg if h is None else Float64MultiArray(data=cut_command(msg.data, h)))
+
+    def __getattr__(self, k):
+        return getattr(self.pub, k)
 
 
 def pick_solution(a, v, ref, window, lim=LIM):
@@ -234,6 +253,16 @@ class SwerveDriver(Node):
         self.pub_w = self.create_publisher(Float64MultiArray, '/wheel_controller/commands', 10)
         self.pub_l = self.create_publisher(Float64MultiArray, '/lift_controller/commands', 10)
         self.pub_t = self.create_publisher(Float64MultiArray, '/width_controller/commands', 10)
+        # pack cut (25 Dec, change_reasons/24): BatteryState power_supply_health DEAD (the sim motor_model's BMS latch)
+        # -> steering and width hold where they are and the wheels get 0, as on a robot whose pack is cut (the sim's
+        # ros2_control servos would otherwise keep tracking their targets). Lifts: lift_actuator.py holds them.
+        self.cut_hold = None                      # None = powered, else dict kind -> hold values
+        self.pub_s = _CutGate(self.pub_s, lambda: None if self.cut_hold is None else self.cut_hold['steer'])
+        self.pub_w = _CutGate(self.pub_w, lambda: None if self.cut_hold is None else self.cut_hold['wheel'])
+        self.pub_t = _CutGate(self.pub_t, lambda: None if self.cut_hold is None else self.cut_hold['width'])
+        bt = self.declare_parameter('battery_topic', '/battery_state').value
+        if bt:
+            self.create_subscription(BatteryState, bt, self.on_battery, 10)
         self.create_subscription(Twist, '/cmd_vel', self.on_cmd, 10)
         self.create_subscription(JointState, '/joint_states', self.on_js, 10)
         self.create_subscription(Float64, '/ride_height', self.on_height, 10)
@@ -523,6 +552,16 @@ class SwerveDriver(Node):
         # collision monitor STOP (1) / APPROACH (3) with a zero output = the monitor is stopping the robot
         return (self.monitor_action in (1, 3) and max(abs(tx), abs(ty), abs(tw)) < 1e-3
                 and self.get_parameter('monitor_hard_stop').value)
+
+    def on_battery(self, m):
+        cut = int(m.power_supply_health) == BatteryState.POWER_SUPPLY_HEALTH_DEAD
+        if cut and self.cut_hold is None and self.steer_pos is not None:
+            self.cut_hold = dict(steer=[p - o for p, o in zip(self.steer_pos, self.soff)], wheel=[0.0] * 4,
+                                 width=list(self.widths))
+            self.get_logger().warning('pack cut (battery health DEAD): steering / width hold, wheels 0')
+        elif not cut and self.cut_hold is not None:
+            self.cut_hold = None
+            self.get_logger().warning('pack power back: commands pass again')
 
     def on_js(self, m):
         if 'width_left_joint' in m.name:

@@ -1,7 +1,7 @@
 #!/bin/bash
 # queue_after_fix.sh: after final_staged/fixes is installed (live md5 == STAGED.md5), rerun F2 (sensor freeze), G3 (BMS
 # cut, 3 % SoC) and one plain reconf lap (regression), sequentially via sim_gate, DOM 47, all done by 08:15.
-# Main's rule (06:47): start a sim only while `free -m` available >= 8000 MB.
+# Main's rule (06:47): start a sim only while `free -m` available >= 8000 MB (also enforced inside sim_gate: MEM_MIN 5500 + reserve 2500).
 RS=$HOME/swerve_metrics/masqiller_tests/risk_suite; cd $RS
 FX=$HOME/swerve_metrics/masqiller_tests/results/final_staged/fixes
 END=$(date -d "08:15" +%s); ST=runs/after_fix_done.txt
@@ -16,7 +16,7 @@ r() { local tag=$1 t=$2 need=$3; shift 3
   local left=$((END - $(date +%s))); [ $left -lt $need ] && { log "$tag SKIPPED (left ${left}s < ${need}s)"; return 1; }
   local tw=$((left - 300)); [ $tw -gt 1500 ] && tw=1500
   log "$tag start T_SIM=$t T_WALL=$tw $*"
-  env REMOTE_SLOT=final ROS_DOMAIN_ID=47 GZ_PARTITION=rs_final MEM_MIN=3000 PROFILE=lean T_SIM=$t T_WALL=$tw "$@" \
+  env REMOTE_SLOT=final ROS_DOMAIN_ID=47 GZ_PARTITION=rs_final MEM_MIN=5500 PROFILE=lean T_SIM=$t T_WALL=$tw "$@" \
     ./rs_run.sh $tag reconf > runs/$tag.out 2>&1
   python3 rs_analyze.py runs/$tag > runs/$tag.analyze.txt 2>&1; python3 p_eval.py runs/$tag > runs/$tag.peval.txt 2>&1
   log "$tag $(tail -n 1 runs/$tag.analyze.txt)"; }

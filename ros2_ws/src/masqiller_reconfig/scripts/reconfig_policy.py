@@ -68,6 +68,19 @@ def cloud_to_cells(m):
     return {k: arr[:, off[k]].astype(np.float64) for k in FIELDS if k in off}
 
 
+def map_fresh(now_s, recv_s, stamp_s, timeout_s, stale_s):
+    """Map freshness (25 Dec, change_reasons/23) -> (fresh, why). recv_s: arrival of the last map (this node's clock),
+    stamp_s: its header stamp = the mapper's DATA time (newest sensor input it fused). A map that keeps arriving with a
+    stamp that stops advancing is a frozen sensor, not a fresh map. stale_s <= 0: data-time check off (old behaviour)."""
+    if recv_s is None:
+        return False, 'no_map'
+    if now_s - recv_s >= timeout_s:
+        return False, f'no_map (last map {now_s - recv_s:.1f} s ago)'
+    if stale_s > 0 and stamp_s is not None and stamp_s > 0 and now_s - stamp_s > stale_s:
+        return False, f'map_stale (data {now_s - stamp_s:.2f} s old > {stale_s:.2f} s: frozen sensor?)'
+    return True, ''
+
+
 class ReconfigPolicy(Node):
     def __init__(self):
         super().__init__('reconfig_policy')
@@ -81,6 +94,11 @@ class ReconfigPolicy(Node):
         travel_topic = self.declare_parameter('travel_topic', '/cmd_vel').value
         self.mu_timeout = self.declare_parameter('mu_timeout_s', 1.0).value
         self.map_timeout = self.declare_parameter('map_timeout_s', 2.0).value
+        # 25 Dec (change_reasons/23): map data age limit (header stamp = sensor data time) and the speed cap while the
+        # map is missing or stale (0 = stop; before this no_map only set a flag and the robot drove on)
+        self.map_stale = self.declare_parameter('map_stale_s', 1.0).value
+        self.stale_v = self.declare_parameter('stale_speed', 0.0).value
+        self.t_cells_stamp = None; self.stale_why = ''
         self.steer_gate = self.declare_parameter('swing_gate_rad', 0.3).value
         self.frame_map = self.declare_parameter('map_frame', 'odom').value
         self.frame_base = self.declare_parameter('base_frame', 'base_footprint').value
@@ -231,6 +249,7 @@ class ReconfigPolicy(Node):
         if c is not None:
             self.cells = c
             self.t_cells = self.get_clock().now()
+            self.t_cells_stamp = Time.from_msg(m.header.stamp).nanoseconds * 1e-9
 
     def on_js(self, m):
         for i, n in enumerate(m.name):
@@ -326,7 +345,9 @@ class ReconfigPolicy(Node):
         veg = None
         pose = self.pose()
         heading = None
-        fresh = self.cells is not None and (now - self.t_cells).nanoseconds * 1e-9 < self.map_timeout
+        fresh, self.stale_why = map_fresh(now.nanoseconds * 1e-9,
+                                          None if self.cells is None else self.t_cells.nanoseconds * 1e-9,
+                                          self.t_cells_stamp, self.map_timeout, self.map_stale)
         if self.P['mode'] != 'fixed' and fresh and pose is not None:
             if self.heading_hint is not None and self.cmd.get('heading') is not None:
                 heading = self.heading_hint
@@ -371,6 +392,13 @@ class ReconfigPolicy(Node):
         flags = set(out['flags'])
         if not fresh and self.P['mode'] != 'fixed':
             flags.add('no_map')
+            if self.stale_why.startswith('map_stale'):
+                flags.add('map_stale')
+            # 25 Dec: no (fresh) map = no terrain information: cap the speed (stale_speed, default stop) and say why
+            out['speed_limit'] = min(out['speed_limit'], self.stale_v)
+            out['reasons'] = list(out['reasons']) + ['map_stale' if 'map_stale' in flags else 'no_map']
+            self.get_logger().warning(f'{self.stale_why}: speed limit {self.stale_v:.2f} m/s until the map is fresh',
+                                      throttle_duration_sec=2.0)
         if self.ahead and self.ahead[0] in self.no_go and self.ahead[1] > 0.5:
             flags.add('no_go_ahead')
         w, h = out['width'], out['height']
