@@ -1,0 +1,526 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-25-19-54-03-643514-asus-tuf-104317
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [elevation_mapper.py-1]: process started with pid [104390]
+[INFO] [terrain_proprioception.py-2]: process started with pid [104391]
+[INFO] [reconfig_policy.py-3]: process started with pid [104392]
+[INFO] [corner_leveler.py-4]: process started with pid [104393]
+[INFO] [lift_arbiter.py-5]: process started with pid [104394]
+[INFO] [mission_bt.py-6]: process started with pid [104395]
+[mission_bt.py-6] [INFO] [1798208645.383637320] [mission_bt]: mission_bt: backend follow, 0 waypoints
+[reconfig_policy.py-3] [INFO] [1798208645.417554646] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 67.84 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 14.96, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 67.84, "stall_tau_nm": 1.6847, "hold_deg": 90.0, "curve": {"0.00": 90.0, "0.10": 67.839, "0.20": 54.993, "0.30": 45.4, "0.40": 37.228, "0.50": 29.863, "0.60": 23.01, "0.70": 16.49}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 64.44}})
+[elevation_mapper.py-1] [INFO] [1798208645.632819770] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[reconfig_policy.py-3] [INFO] [1798208645.647960602] [reconfig_policy]: reconfig_policy mode fixed, lookahead 0.45 m
+[terrain_proprioception.py-2] [INFO] [1798208645.662758397] [terrain_proprioception]: terrain_proprioception: imu /imu/data, torque_source auto
+[elevation_mapper.py-1] [INFO] [1798208645.672259955] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[elevation_mapper.py-1] [INFO] [1798208645.697782677] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[elevation_mapper.py-1] [INFO] [1798208645.698300151] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[reconfig_policy.py-3] [INFO] [1798208645.706499222] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 58.17 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 16.31, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 58.17, "stall_tau_nm": 1.6847, "hold_deg": 71.41, "curve": {"0.00": 71.41, "0.10": 58.171, "0.20": 48.713, "0.30": 40.784, "0.40": 33.711, "0.50": 27.181, "0.60": 21.014, "0.70": 15.093}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 55.84}})
+[elevation_mapper.py-1] [INFO] [1798208645.805148139] [elevation_mapper]: depth intrinsics 640x480 fx 337.2: 19200 rays per frame
+[reconfig_policy.py-3] [INFO] [1798208647.025370271] [reconfig_policy]: tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: 28.3 / 51.9 / 62.0 deg
+[mission_bt.py-6] [INFO] [1798208647.220739590] [mission_bt]: goal: {'n': 49}
+[terrain_proprioception.py-2] [WARN] [1798208654.779860118] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208654.780251043] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208654.780793070] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208655.247067348] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208655.247405892] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208656.122700300] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208656.124144696] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208657.591097996] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208657.591485394] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208657.688309294] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208657.688649780] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208660.015363586] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 2.2, 'moved': 0.29}
+[mission_bt.py-6] [INFO] [1798208660.016119111] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208664.647248128] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208664.647464141] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208664.771179948] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208665.112175625] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208665.112510209] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208665.910649051] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208665.911878056] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208665.961407992] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208665.961814340] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208666.030785055] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208666.031206113] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208668.902548117] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.295}
+[mission_bt.py-6] [INFO] [1798208668.903248203] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208673.693999466] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208673.694406464] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208673.728059781] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208674.074738813] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208674.075075557] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208674.842959259] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208674.843317748] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208674.951012899] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208674.951483167] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208675.016147085] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208675.017604428] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208678.076331956] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.295}
+[mission_bt.py-6] [INFO] [1798208678.076892322] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208682.695940882] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208682.696341156] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208682.697709176] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208683.248892493] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208683.249243161] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208683.851548611] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208683.851935142] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208683.906371624] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208683.906682732] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208683.991855240] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208683.993354086] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208687.047974611] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.294}
+[mission_bt.py-6] [INFO] [1798208687.048705816] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208691.710511038] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208691.710865762] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208691.877199756] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208692.200763024] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208692.201182474] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208692.974861409] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208692.977029843] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208693.021895464] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208693.022123952] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208693.082819266] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208693.083167111] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208695.968892907] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.292}
+[mission_bt.py-6] [INFO] [1798208695.969507147] [mission_bt]: mission_failed: too_many_recoveries
+[mission_bt.py-6] [INFO] [1798208695.969890505] [mission_bt]: resume: {'cautious_s': 8.0}
+[mission_bt.py-6] [INFO] [1798208696.150585217] [mission_bt]: goal: {'n': 46}
+[terrain_proprioception.py-2] [WARN] [1798208699.116520987] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208699.116819856] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208699.176026709] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208699.563590678] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208699.563890643] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208700.312459515] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208700.312972617] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208702.006845115] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208702.007068561] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208702.096013290] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208702.096317771] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208704.596495405] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 2.4, 'moved': 0.305}
+[mission_bt.py-6] [INFO] [1798208704.597298122] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208709.411065251] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208709.411308534] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208709.442488208] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208709.848065343] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208709.848417515] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208710.581650667] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208710.581918622] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208710.672260815] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208710.672623347] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208710.739788180] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208710.740466677] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208713.814683087] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.294}
+[mission_bt.py-6] [INFO] [1798208713.815633928] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208718.603562942] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208718.603925062] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208718.713569263] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208718.998362627] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208718.998557819] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208719.885626567] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208719.886123903] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208719.921043419] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208719.921405237] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208719.993258543] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208719.993600712] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208723.178607486] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.8, 'moved': 0.315}
+[mission_bt.py-6] [INFO] [1798208723.179355040] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208728.143931766] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208728.144274200] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208728.362339815] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208728.678363081] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208728.678713366] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208729.677652151] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208729.681015069] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208729.719289719] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208729.719766902] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208729.758660480] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208729.758947038] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208733.234016222] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.292}
+[mission_bt.py-6] [INFO] [1798208733.234613831] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208736.273960610] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208736.274142431] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208736.335617879] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208736.489717351] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208736.489910200] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208737.050589858] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208737.051122815] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208737.075885700] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208737.076284941] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208737.124826343] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208737.125221632] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208739.110849737] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.295}
+[mission_bt.py-6] [INFO] [1798208739.111508516] [mission_bt]: mission_failed: too_many_recoveries
+[mission_bt.py-6] [INFO] [1798208739.111927670] [mission_bt]: resume: {'cautious_s': 8.0}
+[mission_bt.py-6] [INFO] [1798208739.335836744] [mission_bt]: goal: {'n': 46}
+[terrain_proprioception.py-2] [WARN] [1798208741.101818394] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208741.102161297] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208741.162322315] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208741.345822166] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208741.346171740] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208741.987892758] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208741.988457290] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208742.921313547] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208742.921587396] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208743.030657552] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208743.030982983] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208744.552999234] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 2.2, 'moved': 0.282}
+[mission_bt.py-6] [INFO] [1798208744.553815928] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208747.535842203] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208747.536066749] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208747.556618809] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208747.752250846] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208747.752677327] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208748.325655559] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208748.325839438] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208748.373094128] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208748.373486575] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208748.420381222] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208748.420937871] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208750.370247789] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.291}
+[mission_bt.py-6] [INFO] [1798208750.370982906] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208753.403425871] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208753.403831008] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208753.516310027] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208753.660226600] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208753.660626873] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208754.211866908] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208754.212512381] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208754.247791789] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208754.248211659] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208754.297377188] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208754.297763221] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208756.157824457] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.293}
+[mission_bt.py-6] [INFO] [1798208756.158418859] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208759.199272145] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208759.199520102] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208759.320162671] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208759.444415002] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208759.444775283] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208760.010480428] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208760.011380751] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208760.040640023] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208760.040995187] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208760.091957814] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208760.092314437] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208761.934858261] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.293}
+[mission_bt.py-6] [INFO] [1798208761.935585275] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208764.916032775] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208764.916306618] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208765.005872814] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208765.157638603] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208765.157829449] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208765.735902335] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208765.736322224] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208765.781175518] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208765.781529953] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208765.824683843] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208765.825261432] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208767.887551402] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.8, 'moved': 0.314}
+[mission_bt.py-6] [INFO] [1798208767.888072550] [mission_bt]: mission_failed: too_many_recoveries
+[mission_bt.py-6] [INFO] [1798208767.888448304] [mission_bt]: resume: {'cautious_s': 8.0}
+[mission_bt.py-6] [INFO] [1798208768.111829714] [mission_bt]: goal: {'n': 46}
+[terrain_proprioception.py-2] [WARN] [1798208769.959477211] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208769.959826264] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208770.074665600] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208770.164003212] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208770.164324297] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208770.756802319] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208770.757369154] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208771.824796017] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208771.824974348] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208771.891289695] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208771.891477176] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208773.518163147] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 2.4, 'moved': 0.304}
+[mission_bt.py-6] [INFO] [1798208773.518520253] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208776.565304749] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208776.565513438] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208776.588828081] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208776.754497978] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208776.754745276] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208777.318697020] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208777.319030117] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208777.365200406] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208777.365540162] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208777.407622044] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208777.408284102] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208779.346231080] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.292}
+[mission_bt.py-6] [INFO] [1798208779.346902687] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208782.293792991] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208782.294145482] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208782.294271773] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208782.557413785] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208782.557900045] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208783.017439432] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208783.017631687] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208783.064872905] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208783.065125501] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208783.106323646] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208783.107245424] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208785.046084925] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.296}
+[mission_bt.py-6] [INFO] [1798208785.046809002] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208788.052756938] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208788.053150916] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208788.118143704] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208788.231343394] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208788.231766087] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208788.808190236] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208788.809020562] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208788.833252874] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208788.833536024] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208788.885751243] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208788.885974060] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208790.771494583] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.291}
+[mission_bt.py-6] [INFO] [1798208790.772195834] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208793.768095837] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208793.768269161] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208793.830753037] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208793.925536072] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208793.925799912] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208794.525805042] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208794.526645615] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208794.562821369] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208794.563191144] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208794.608869325] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208794.609099902] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208796.495085282] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.295}
+[mission_bt.py-6] [INFO] [1798208796.495621511] [mission_bt]: mission_failed: too_many_recoveries
+[mission_bt.py-6] [INFO] [1798208796.495915014] [mission_bt]: resume: {'cautious_s': 8.0}
+[mission_bt.py-6] [INFO] [1798208796.725333354] [mission_bt]: goal: {'n': 46}
+[terrain_proprioception.py-2] [WARN] [1798208798.467426277] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208798.467626338] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208798.563705168] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208798.711732281] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208798.712217832] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208799.384991290] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208799.385591228] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208800.434010695] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208800.434318130] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208800.487288429] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208800.487576487] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208802.116524223] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 2.3, 'moved': 0.305}
+[mission_bt.py-6] [INFO] [1798208802.117243586] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208805.189459667] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208805.189848995] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208805.210738485] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208805.393506916] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208805.393703183] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208805.975002422] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208805.975800565] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208806.001171741] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208806.001538878] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208806.063873535] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208806.064496442] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208808.100025308] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.8, 'moved': 0.315}
+[mission_bt.py-6] [INFO] [1798208808.100676857] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208811.217640111] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208811.217894871] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208811.330190268] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208811.452651373] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208811.452989436] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208812.055410675] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208812.055829012] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208812.100750852] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208812.101010151] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208812.142546050] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208812.142875341] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208814.173563280] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.8, 'moved': 0.317}
+[mission_bt.py-6] [INFO] [1798208814.174395059] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208817.236894762] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208817.237253714] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208817.353564726] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208817.490441266] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208817.490811575] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208818.106452715] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208818.106709360] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208818.150004152] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208818.150265956] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208818.192051861] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208818.192823854] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208820.249977995] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.8, 'moved': 0.311}
+[mission_bt.py-6] [INFO] [1798208820.250795934] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208823.355542758] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208823.355732448] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208823.430202355] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208823.549385888] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208823.549735752] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208824.144245522] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208824.144537151] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208824.193539764] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208824.194357941] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208824.240276341] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208824.240957413] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208826.164217275] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.293}
+[mission_bt.py-6] [INFO] [1798208826.164666600] [mission_bt]: mission_failed: too_many_recoveries
+[mission_bt.py-6] [INFO] [1798208826.164946798] [mission_bt]: resume: {'cautious_s': 8.0}
+[mission_bt.py-6] [INFO] [1798208826.393570412] [mission_bt]: goal: {'n': 46}
+[terrain_proprioception.py-2] [WARN] [1798208828.118873598] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208828.119277452] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208828.209745207] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208828.318835041] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208828.319171298] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208829.015984504] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208829.016545640] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208829.962731624] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208829.963087047] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208830.034114590] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208830.034460435] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208831.649347031] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 2.3, 'moved': 0.299}
+[mission_bt.py-6] [INFO] [1798208831.650088917] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208834.710013305] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208834.710178575] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208834.730927845] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208834.883518025] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208834.883834034] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208835.474904533] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208835.475142895] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208835.518878209] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208835.519178827] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208835.561186908] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208835.561828143] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208837.492894324] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.294}
+[mission_bt.py-6] [INFO] [1798208837.493403711] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208840.428644785] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208840.428973177] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208840.553551950] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208840.647513828] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208840.647843854] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208841.285805338] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208841.286229256] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208841.334629374] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208841.335053197] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208841.377766572] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208841.378244618] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208843.309884314] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.294}
+[mission_bt.py-6] [INFO] [1798208843.310532679] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208846.252789531] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208846.253139687] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208846.368071950] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208846.463935183] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208846.464236059] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208847.071389572] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208847.072019454] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208847.101686878] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208847.102322585] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208847.142310233] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208847.142703680] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208848.971090470] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.291}
+[mission_bt.py-6] [INFO] [1798208848.971856457] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208851.984272607] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208851.984612790] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208852.044192648] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208852.167335176] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208852.167718206] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208852.754005707] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[terrain_proprioception.py-2] [INFO] [1798208852.754200598] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208852.754529686] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[mission_bt.py-6] [INFO] [1798208852.754770598] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208852.822512130] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208852.822847525] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208854.678870664] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.293}
+[mission_bt.py-6] [INFO] [1798208854.679617927] [mission_bt]: mission_failed: too_many_recoveries
+[mission_bt.py-6] [INFO] [1798208854.680027789] [mission_bt]: resume: {'cautious_s': 8.0}
+[mission_bt.py-6] [INFO] [1798208854.899155498] [mission_bt]: goal: {'n': 46}
+[terrain_proprioception.py-2] [WARN] [1798208856.858128521] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208856.858558936] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208856.949894295] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208856.950303179] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208857.067576996] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'BLOCKED', 'BLOCKED']}
+[mission_bt.py-6] [INFO] [1798208857.886362317] [mission_bt]: classify: {'cls': 'stuck_corner', 'corners': ['front_left', 'front_right', 'rear_left', 'rear_right'], 'states': ['STUCK', 'STUCK', 'BLOCKED', 'BLOCKED'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208857.886931638] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208858.827523839] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208858.827750830] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208858.894022595] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208858.894335172] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208860.394022927] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 2.2, 'moved': 0.281}
+[mission_bt.py-6] [INFO] [1798208860.394729301] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208863.363727624] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208863.364062913] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208863.473855104] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208863.499337979] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208863.499702301] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208864.169913322] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208864.170528949] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208864.194595843] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208864.195460098] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208864.241713430] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208864.242071302] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208866.089716054] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.291}
+[mission_bt.py-6] [INFO] [1798208866.090384547] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208868.988883342] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208868.989224949] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208869.098292638] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208869.174596046] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208869.174951922] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208869.775579527] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208869.775898973] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208869.802318700] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208869.802792108] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208869.851584184] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208869.851826338] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208871.699224621] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.289}
+[mission_bt.py-6] [INFO] [1798208871.699852120] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208874.641002600] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208874.641189251] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208874.700606844] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208874.798685145] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208874.798904525] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208875.374217537] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208875.374674345] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208875.397664423] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208875.398042621] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208875.441240643] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208875.441594757] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208877.284528698] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.297}
+[mission_bt.py-6] [INFO] [1798208877.285172595] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208880.226196894] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208880.226385679] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208880.341826795] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208880.440613121] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208880.440777418] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208881.015380915] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208881.016196676] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208881.041168310] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208881.041761770] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208881.095372929] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208881.095621788] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208882.933925460] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.292}
+[mission_bt.py-6] [INFO] [1798208882.934448269] [mission_bt]: mission_failed: too_many_recoveries
+[mission_bt.py-6] [INFO] [1798208882.934819390] [mission_bt]: resume: {'cautious_s': 8.0}
+[mission_bt.py-6] [INFO] [1798208883.160884628] [mission_bt]: goal: {'n': 46}
+[terrain_proprioception.py-2] [WARN] [1798208884.849211636] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208884.849566162] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208884.964832233] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208885.053524355] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208885.053755207] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208885.760029343] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208885.760760312] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208886.707099159] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208886.707568895] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208886.773872402] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208886.774202785] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208888.366745755] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 2.3, 'moved': 0.307}
+[mission_bt.py-6] [INFO] [1798208888.367441187] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208891.392968252] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208891.393149613] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208891.414279141] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208891.542295773] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208891.542672866] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[terrain_proprioception.py-2] [INFO] [1798208892.164762152] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208892.165055519] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208892.210314139] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208892.210525800] [terrain_proprioception]: front_right: STUCK -> OK
+[mission_bt.py-6] [INFO] [1798208892.252152739] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208892.252775649] [mission_bt]: extract_start: reverse
+[mission_bt.py-6] [INFO] [1798208894.160850952] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.29}
+[mission_bt.py-6] [INFO] [1798208894.161418017] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [WARN] [1798208897.238492144] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208897.238776709] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208897.371839892] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208897.453631522] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208897.453814839] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 104394]
+[INFO] [elevation_mapper.py-1]: process has finished cleanly [pid 104390]
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 104393]
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 104391]
+[INFO] [reconfig_policy.py-3]: process has finished cleanly [pid 104392]
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 104395]

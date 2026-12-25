@@ -1,6 +1,6 @@
 # Masqiller swerve rover: night run report, 24–25 Dec 2026
 
-**Period:** 24 Dec evening to 25 Dec 09:00.
+**Period:** 24 Dec evening to 25 Dec 09:00, plus the evening block 25 Dec 14:30–21:30 (section 8, which supersedes open items 1, 4, 5 and 6 of section 6).
 **Machines:**
 - **Main laptop:** RTX 3050, 12 threads.
 - **Laptop 2:** Windows plus WSL, used with a capped load and only in its own folders.
@@ -199,3 +199,60 @@ Several matrix jobs were killed at their 3.3 GB memory cap after 25–46 trials.
 - **Combined course:** `REC=1 SDF=<cropped world> masqiller_tests/risk_suite/rs_run.sh <tag> yosemite_reconf`.
 - **Grass with rear colour:** `masqiller_tests/grassfix/staged_v9/live_v9.sh <tag>`.
 - **Rollback of any change:** the backup paths are in each change page (`masqiller_tests/results/*.pre_*`).
+
+---
+
+## 8. Evening block, 25 Dec 14:30–21:30 (main laptop only; RL handed to the partner)
+
+**Setup:** one laptop; laptop 2 was cleaned at 09:05 and not used again. Your partner owns RL from tonight. Her 3-hour plan is
+`partner/PARTNER_TONIGHT_3H.pdf` and her backlog is `partner/PARTNER_TODO.md` (items A1–A9, B1–B8). Both were emailed to her
+with the repo links.
+
+### 8a. Changes installed tonight (pages in `docs/change_reasons/`)
+
+| NN | What | Evidence |
+|---|---|---|
+| 34 | RL hand-over: runner no longer crashes after its first skill; recovery cap per obstacle (4) and total (12); a block after an RL success goes back to RL | tests 10/10; Yosemite trial: 0 tracebacks, 2nd RL request served |
+| 35 | Obstacle stop only when 2 of the last 3 maps agree, plus a sigma-discounted stop test | offline, 100 mm rock at map noise 10 mm: 36 → 2 false stops in 60 maps (figure `docs/research/paper_figs/fig_false_stop.png`) |
+| 36 | 0.08 m/s speed cap while the depth camera is silent > 2 s | F2b camera freeze: cap from +2.3 s to the resume; 2.3 m driven blind instead of 5.3 m at full speed |
+| 37 | L2 lidar on its own bridge (opt-in) + scored full-freeze test | **F2c full freeze: FREEZE PASS** (below) |
+| 38 | Grass cells the wheels already drove through are never treated as hidden rocks | replay: false stops 17 → 4 (return leg 13 → 0); live: the x 11.3 block is gone |
+| 39 | No bug in the RL obs bridge (160 obs elements = MuJoCo to 5e-8); trial harness switch `CLASS_MAP` | new test test_rl_bridge_path.py |
+| 40 | Side-slope lift cap yields to a nearby rock-clearance lift (**opt-in, off by default**) | unit test; grass Y2b_meadow_v12_yield2 ALL PASS; combined-course check Y11_yield (below) |
+
+### 8b. Sim results tonight (one run each unless noted)
+
+| Run | Result |
+|---|---|
+| **Y11_final**: combined cropped Yosemite course, every fix installed | **ALL PASS**: no regression from tonight's changes |
+| **F2c_full_freeze**: camera + L2 lidar frozen t 50–80 s | **FREEZE PASS**: stale map seen at +1.4 s; full stop (0.38 m travel in 30 s); moving again 1.4 s after the resume; 39 m driven after. First live proof of the stale-map stop |
+| F2b camera freeze (camera only) | PASS on the blind cap; lap not finished in 200 s (the 28 s crawl cost time) |
+| F3 depth noise ×2 | FAIL, but better: stops at x 7.5 instead of x 2.7. At double noise the 90 mm rocks read above the lift limit in most maps; 2-of-3 confirmation cannot filter a constant doubled noise |
+| Grass Y2b v10 (change 38 on) | return leg passes x 11.3 (old block), stops at x 9.05 on the 90 mm rocks: the side-slope rule kept the lift at 0 until the robot was on them (change 40) |
+| Grass Y2b v11 (change 40 v1 on) | no effect: same stop at x 9.0. v1 relaxed the cap before the requirement memory, whose older 'lift 0' sightings won |
+| Y11_yield / R_reconf_yield: combined Yosemite and reconf course with change 40 on | **ALL PASS** on both; min tip margin 29.7 / 25.8 deg (30.6 / 25.9 without it). Change 40 has now passed on all 3 harness worlds, one run each |
+| **Grass Y2b v12 (change 40 v2 on)** | **ALL PASS**: lift rose to 28–55 mm before the rocks; the robot crossed them backwards and finished at x 0.4. This is the first grass run with no false stop (v9 finished but paused 40 s + 18 s) |
+| RL kerb trials, Yosemite steps section | PASS 0 of 2. RL now works for getting unstuck in Gazebo (2 of 5 skill calls succeeded; every earlier Gazebo attempt failed). **Every** run, scripted (3) or RL (2), stops at the first 40 mm kerb: 40 mm = the wheel radius, beyond what a rolling wheel can climb |
+
+**Reconfiguration ablation (reconf course out-and-back, T_SIM 200, all fixes live; `docs/research/paper_figs/`):**
+
+| Mode | Out-and-back completed | Time to finish (s) | Energy (Wh/m), mean (range) | Min tip margin (deg) |
+|---|---|---|---|---|
+| Anticipatory (plans 2.5 m ahead; the default) | **3 of 3** | 134 / 150 / 168 | **0.015** (0.013–0.016) | 25.8–26.0 |
+| Reactive (0.45 m reach) | 1 of 3 (twice stuck at the 560 mm passage on the way back) | 150 | 0.024 (0.021–0.028) | 31.8–32.9 |
+| Fixed (home width + lift) | 0 of 3 (never past the 620 mm passage at x 2.3) | – | 0.092 (0.084–0.098) | 34.2–34.6 |
+
+Figure: `docs/research/paper_figs/fig_ablation_progress.png` (position vs time, all 9 runs); numbers: `ablation_summary.json`.
+The Wh/m of the stuck runs counts their back-and-forth bumping, not useful travel. The fixed robot has the biggest tip
+margin because it never reaches the slopes.
+
+Caveats: the course was built to need reconfiguration; "fixed" also switches off the terrain speed limits; n = 3 on one course.
+
+### 8c. What is still open after tonight
+
+1. **Kerbs ≥ 40 mm** need a corner-lift step gait (lift one corner, roll it up, repeat). No controller, scripted or RL, can do it today. Partner task A6 checks MuJoCo at 40–80 mm.
+2. **Depth noise ×2**: needs map fusion over time (a time-averaged height per cell), not just a confirmation.
+3. **Change 40** stays opt-in until it has run on the side-slope and bank suites.
+4. **RL kerb skill**: it climbs rear-first and only from rest. Partner task A9: start states at the kerb plus an optional heading term.
+5. **Hardware**: motor bench test, then 3 terrains on the real robot. Waits until you are back with the robot.
+6. **Statistics**: the ablation needs about 10 runs per mode on 2 courses for the paper (about 4–5 h of sim, overnight).

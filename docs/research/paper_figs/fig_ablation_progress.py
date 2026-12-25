@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """fig_ablation_progress.py (25 Dec 19:20): position along the reconf course (x, m) vs sim time for the reconfiguration
-ablation (risk_suite runs ABL_<mode> and ABL_<mode>_r2, n = 2 each, all fixes 34-38 live).
+ablation (risk_suite runs ABL_<mode>, _r2 and _r3, n = 3 each, all fixes 34-38 live).
 Out-and-back: out to x ~24 m, back to 0. Fixed = home width + lift, no terrain-driven reconfiguration (and no terrain
 speed limits)."""
 import csv, os, math
@@ -11,7 +11,9 @@ runs = [('ABL_anticipatory', 'anticipatory (plans ahead)', '#1f5fbf', '-'),
         ('ABL_reactive', 'reactive (short reach)', '#d17a00', '-'),
         ('ABL_fixed', 'fixed width + lift', '#7a7a7a', '-'),
         ('ABL_anticipatory_r2', None, '#1f5fbf', ':'), ('ABL_reactive_r2', None, '#d17a00', ':'),
-        ('ABL_fixed_r2', None, '#7a7a7a', ':')]
+        ('ABL_fixed_r2', None, '#7a7a7a', ':'),
+        ('ABL_anticipatory_r3', None, '#1f5fbf', '--'), ('ABL_reactive_r3', None, '#d17a00', '--'),
+        ('ABL_fixed_r3', None, '#7a7a7a', '--')]
 fig, ax = plt.subplots(figsize=(6.4, 3.8), dpi=150)
 for tag, lab, c, ls in runs:
     t, x = [], []
@@ -28,8 +30,8 @@ for tag, lab, c, ls in runs:
 ax.axhline(24.3, color='#cccccc', lw=0.8); ax.text(2, 24.8, 'far end of the course', fontsize=8, color='#666666')
 ax.set_xlim(0, 225); ax.set_ylim(-1, 27)
 ax.set_xlabel('sim time (s)'); ax.set_ylabel('position along the course (m)')
-ax.set_title('Reconfiguration ablation, reconf course out-and-back (n = 2 per mode; dotted = repeat)', fontsize=10)
+ax.set_title('Reconfiguration ablation, reconf course out-and-back, n = 3 per mode', fontsize=10)
 for s in ('top', 'right'): ax.spines[s].set_visible(False)
 ax.grid(axis='y', color='#e6e6e6', lw=0.8); ax.set_axisbelow(True)
-ax.legend(frameon=False, fontsize=8, loc='upper left', bbox_to_anchor=(0.0, 0.93))
+ax.legend(frameon=False, fontsize=8, loc='upper left', bbox_to_anchor=(0.53, 0.82), title='solid = run 1, dotted / dashed = repeats', title_fontsize=7, alignment='left')
 fig.tight_layout(); fig.savefig('fig_ablation_progress.png'); print('fig_ablation_progress.png')
