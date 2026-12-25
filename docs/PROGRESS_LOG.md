@@ -2666,3 +2666,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - F2b camera freeze (after fix): mapper warns "/camera/depth silent 2.1..30.1 s"; map stays fresh from the L2 lidar (correct, so no stale stop); 5 s pause at passage 2, then 2 legs done. Correction: in F2 only camera + /scan froze, the L2 + IMU stayed live. Stale-map stop itself unit-tested only (8/8). Open: no speed cap while camera-blind (proposal v_blind).
 - 0 tracebacks in F2b/G3b (mapper shutdown fixed). R13 dropped for time.
 - Y2b_meadow_lean_v9 (grass, rear colour ON, recorded) started 07:42 (slot was free from 07:30).
+
+## 07:44 25 Dec — status
+- GPU policy (deploy_0445) in the CPU MuJoCo env, fixed spawn, n=200, seed 4242 (Windows): stuck 1.00 vs scripted 0.65; ditch 0.91 vs 0.00 (0.035 tipped); slope 0.325 vs 0.56, side 0.25 vs 0.81, steps 0.455 vs 0.53 (untrained tasks). The stuck/ditch skill transfers across simulators (MJX/Warp -> MuJoCo CPU). Results fastsim/second_laptop/rl/gpu_in_cpu_env_final/.
+- Windows last job: same eval with seed 777 (repeatability), ends ~08:20.
+- GPU RL update 5255 held-out 0.983 (best 1.001); supervisor 8 h budget ends ~07:50.
+- Y2b_meadow_lean_v9 grass run in progress (robot up 07:42).
