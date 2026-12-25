@@ -59,10 +59,10 @@ Each item gives the change, the check, and the time it takes.
 6. **Is 80 mm climbable at all?** (2 h)
    - Run the scripted controller on kerbs of 60–80 mm (copy `tasks_env.py`, change the height range).
    - If nothing ever climbs 80 mm, RL training for 80 mm is pointless. Say so and stop there.
-   - New 25 Dec 19:00: in the full Gazebo sim **nothing gets past the first 40 mm kerb** (Yosemite steps section,
-     kerbs 40/60/80 mm): scripted 3 of 3 runs and RL 2 of 2 stop at u 25.7, the 40 mm kerb. 40 mm = the wheel radius;
-     a rolling wheel cannot climb a step as tall as its radius. Include 40 and 50 mm in your sweep. If MuJoCo climbs
-     40 mm and Gazebo does not, note the contact settings of each (friction, soft contact); that gap is a finding.
+   - New 25 Dec (corrected 20:55): in the full Gazebo sim (Yosemite steps section, kerbs 40/60/80 mm) the scripted
+     controller (3 of 3) and the retrained policy `mt_fixtip` (2 of 2) stop at the 40 mm kerb, while the OLDER policy
+     `rl_runs/mt` climbed 40 and 60 mm in 4 of 4 runs (once onto 80 mm). So 40 mm is climbable; the retrain lost the
+     skill. Compare mt vs mt_fixtip on 40/50/60 mm kerbs in MuJoCo (n = 200) and find what changed in the retrain.
 7. **Training runs** (overnight each; start one at a time):
    - a. `run.sh train mt_seed1 8 1`: second training seed of the multi-task policy (paper: is it luck?).
    - b. The same with items 1 + 4 switched on (`mt_tilt28`): the version meant for the robot.

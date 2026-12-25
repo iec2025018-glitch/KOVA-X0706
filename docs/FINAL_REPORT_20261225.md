@@ -233,7 +233,7 @@ with the repo links.
 | Y11_yield / R_reconf_yield ×3: combined Yosemite and reconf course with change 40 on | **ALL PASS** on all 4 runs; min tip margin 29.7 / 25.8 deg (30.6 / 25.9 without it) |
 | **Grass Y2b v12 (change 40 v2 on)** | **ALL PASS**: lift rose to 28–55 mm before the rocks; the robot crossed them backwards and finished at x 0.4. This is the first grass run with no false stop (v9 finished but paused 40 s + 18 s) |
 | Grass Y2b v12 repeat 2 (same settings) | FAIL: return leg stopped at x 11.47, the old tuft area, at lift 40–72 mm (step_too_high + obstacle under side slope and grass). **Grass with change 40, 3 runs: 1 ALL PASS, 1 finished with pauses (11 s + 23 s), 1 stuck at x 11.47** |
-| RL kerb trials, Yosemite steps section | PASS 0 of 2. RL now works for getting unstuck in Gazebo (2 of 5 skill calls succeeded; every earlier Gazebo attempt failed). **Every** run, scripted (3) or RL (2), stops at the first 40 mm kerb: 40 mm = the wheel radius, beyond what a rolling wheel can climb |
+| RL kerb trials tonight, Yosemite steps section (retrained CPU policy mt_fixtip) | PASS 0 of 2. RL now frees the robot in Gazebo (2 of 5 skill calls succeeded). Both runs stopped at the first 40 mm kerb, like the scripted controller (3 of 3). **Correction (20:55):** this is about this policy, not the kerb: the older CPU policy (rl_runs/mt) climbed the 40 and 60 mm kerbs in 4 of 4 morning runs (max u 28.1–31.3, once onto the 80 mm kerb), and the GPU policies the 40 mm kerb. The retrained mt_fixtip lost that skill |
 
 **Reconfiguration ablation (reconf course out-and-back, T_SIM 200, all fixes live; `docs/research/paper_figs/`):**
 
@@ -255,7 +255,7 @@ ordering as on the reconf course.
 
 ### 8c. What is still open after tonight
 
-1. **Kerbs ≥ 40 mm** need a corner-lift step gait (lift one corner, roll it up, repeat). No controller, scripted or RL, can do it today. Partner task A6 checks MuJoCo at 40–80 mm.
+1. **Kerbs:** the scripted controller and the retrained mt_fixtip policy stop at the 40 mm kerb; the older CPU policy climbs 40 and 60 mm (once onto 80 mm) but never passed all three. Next: find why the retrain lost the skill (partner A6/A9), and a corner-lift step gait for 80 mm.
 2. **Depth noise ×2**: needs map fusion over time (a time-averaged height per cell), not just a confirmation.
 3. **Change 40** stays opt-in: 4 of 4 passes on the reconf and combined courses, but grass 1 clean of 3 (2 of 3 finish the out-and-back). The grass return leg still stops or pauses in the tuft area in some runs.
 4. **RL kerb skill**: it climbs rear-first and only from rest. Partner task A9: start states at the kerb plus an optional heading term.

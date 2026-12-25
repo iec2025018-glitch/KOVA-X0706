@@ -1,0 +1,5 @@
+policy /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
+kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.4: 41 / 40 mm
+kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
+kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
+mission_bt rl_skills True | section steps

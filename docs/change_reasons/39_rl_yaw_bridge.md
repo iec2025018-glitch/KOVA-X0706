@@ -120,3 +120,9 @@ only start in front of a kerb.
 - Test `test_rl_bridge_path.py` installed (fix6h/rlyaw/install.sh).
 - Options (b) heading term and (c) kerb start states handed to the RL owner: `partner/PARTNER_TODO.md` item A9.
 - First trial with the switch: `rlbridge/runs/steps_classmap_fixtip` (result in PROGRESS_LOG).
+
+## Correction 25 Dec 20:55
+The follow-up claim "every steps-section run stops at the 40 mm kerb, 40 mm = wheel radius" was wrong. It is true for the
+scripted controller and the retrained `mt_fixtip` policy only. The older `rl_runs/mt` policy climbed the 40 and 60 mm
+kerbs in 4 of 4 runs (max u 28.1–31.3), and the GPU policies passed the 40 mm kerb. The retrain lost the kerb skill;
+partner item A6 compares the two.
