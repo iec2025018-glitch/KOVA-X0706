@@ -218,7 +218,7 @@ with the repo links.
 | 37 | L2 lidar on its own bridge (opt-in) + scored full-freeze test | **F2c full freeze: FREEZE PASS** (below) |
 | 38 | Grass cells the wheels already drove through are never treated as hidden rocks | replay: false stops 17 → 4 (return leg 13 → 0); live: the x 11.3 block is gone |
 | 39 | No bug in the RL obs bridge (160 obs elements = MuJoCo to 5e-8); trial harness switch `CLASS_MAP` | new test test_rl_bridge_path.py |
-| 40 | Side-slope lift cap yields to a nearby rock-clearance lift (**opt-in, off by default**) | unit test; grass Y2b_meadow_v12_yield2 ALL PASS; combined-course check Y11_yield (below) |
+| 40 | Side-slope lift cap yields to a nearby rock-clearance lift (**opt-in, off by default**) | unit test; grass ALL PASS in 1 of 3 runs (2 of 3 finish); combined + reconf courses 4 of 4 ALL PASS (below) |
 
 ### 8b. Sim results tonight (one run each unless noted)
 
@@ -232,7 +232,7 @@ with the repo links.
 | Grass Y2b v11 (change 40 v1 on) | no effect: same stop at x 9.0. v1 relaxed the cap before the requirement memory, whose older 'lift 0' sightings won |
 | Y11_yield / R_reconf_yield ×3: combined Yosemite and reconf course with change 40 on | **ALL PASS** on all 4 runs; min tip margin 29.7 / 25.8 deg (30.6 / 25.9 without it) |
 | **Grass Y2b v12 (change 40 v2 on)** | **ALL PASS**: lift rose to 28–55 mm before the rocks; the robot crossed them backwards and finished at x 0.4. This is the first grass run with no false stop (v9 finished but paused 40 s + 18 s) |
-| Grass Y2b v12 repeat 2 (same settings) | FAIL: return leg stopped at x 11.47, the old tuft area, at lift 40–72 mm (step_too_high + obstacle under side slope and grass). **Grass with change 40: 1 of 2 so far** (repeat 3: see PROGRESS_LOG) |
+| Grass Y2b v12 repeat 2 (same settings) | FAIL: return leg stopped at x 11.47, the old tuft area, at lift 40–72 mm (step_too_high + obstacle under side slope and grass). **Grass with change 40, 3 runs: 1 ALL PASS, 1 finished with pauses (11 s + 23 s), 1 stuck at x 11.47** |
 | RL kerb trials, Yosemite steps section | PASS 0 of 2. RL now works for getting unstuck in Gazebo (2 of 5 skill calls succeeded; every earlier Gazebo attempt failed). **Every** run, scripted (3) or RL (2), stops at the first 40 mm kerb: 40 mm = the wheel radius, beyond what a rolling wheel can climb |
 
 **Reconfiguration ablation (reconf course out-and-back, T_SIM 200, all fixes live; `docs/research/paper_figs/`):**
@@ -257,7 +257,7 @@ ordering as on the reconf course.
 
 1. **Kerbs ≥ 40 mm** need a corner-lift step gait (lift one corner, roll it up, repeat). No controller, scripted or RL, can do it today. Partner task A6 checks MuJoCo at 40–80 mm.
 2. **Depth noise ×2**: needs map fusion over time (a time-averaged height per cell), not just a confirmation.
-3. **Change 40** stays opt-in: 4 of 4 passes on the reconf and combined courses, but grass 1 of 2. The grass return leg still stops in the tuft area at x 11.3–11.5 m in some runs.
+3. **Change 40** stays opt-in: 4 of 4 passes on the reconf and combined courses, but grass 1 clean of 3 (2 of 3 finish the out-and-back). The grass return leg still stops or pauses in the tuft area in some runs.
 4. **RL kerb skill**: it climbs rear-first and only from rest. Partner task A9: start states at the kerb plus an optional heading term.
 5. **Hardware**: motor bench test, then 3 terrains on the real robot. Waits until you are back with the robot.
 6. **Statistics**: the ablation needs about 10 runs per mode on 2 courses for the paper (about 4–5 h of sim, overnight).

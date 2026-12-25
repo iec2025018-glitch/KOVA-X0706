@@ -48,7 +48,7 @@ model still finds a width for that slope at that lift (`width_for_side(phi, need
   |---|---|
   | Grass Y2b_meadow_v12_yield2 | **ALL PASS**: lift 28–55 mm from x 10.85; first grass run with no false stop |
   | Grass Y2b_meadow_v12_rep2 | FAIL: return leg path_blocked at x 11.47 (tuft area) at lift 40–72 mm |
-  | Grass Y2b_meadow_v12_rep3 | see PROGRESS_LOG |
+  | Grass Y2b_meadow_v12_rep3 | progress PASS (both legs), no_false_stop FAIL: pauses 11 s at x 13.6 and 23 s at x 5.4 |
   | Combined Yosemite Y11_yield | ALL PASS, min margin 29.7 deg (30.6 without) |
   | Reconf R_reconf_yield, _r2, _r3 | ALL PASS 3/3, min margin 25.8 deg (25.9 without) |
 
