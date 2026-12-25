@@ -1,0 +1,22 @@
+How to run the simulation tests in this folder
+
+Folders needed next to partner_work/ (not in the repo, too big):
+  dev_kit/   a copy of the partner training kit, with fastsim/mujoco/tasks_env.py replaced by partner_work/tilt28/tasks_env.py
+  venv/      a Python environment with mujoco, numpy and pyyaml
+  tools/mm/  micromamba, only for Gazebo and CAD (no admin rights needed):
+               micromamba create -r tools/mm/root -n gz  -c conda-forge python=3.12 gz-sim=10 gz-math-python numpy
+               micromamba create -r tools/mm/root -n cad -c conda-forge python=3.12 cadquery
+
+Then, from partner_work/:
+  sensor_climb/run.sh 40 50 2026                                   climb a 40 mm kerb with sensors only: kerb mm, robots, seed
+  LIFT_MM=160 LIFT_SPEED=20 sensor_climb/run.sh 80 50 2026         the same with the 160 mm lift and an 80 mm kerb
+  sensor_climb/run.sh 40 15 2026 2                                 two steps
+  gazebo/batch.sh                                                  all Gazebo climbs
+  gazebo/batch_fault_grip.sh                                       broken wheel and grip in Gazebo
+  gazebo/run_camera.sh 40 80 100                                   kerb finder on pictures rendered by Gazebo
+  ./run_all.sh climb v3all 60 100 2026                             the first climb, with true positions instead of sensors
+  ./run_all.sh grip | repair                                       grip sensing | driving with a broken wheel (told which one)
+  HOME=$PWD/../dev_kit ../venv/bin/python faults_and_grip/auto_fault.py ../dev_kit faults_and_grip/results 60     the rover finds the fault itself
+  HOME=$PWD/../dev_kit ../venv/bin/python faults_and_grip/grip_width.py ../dev_kit faults_and_grip/results        choose the width from the measured grip
+  ../tools/mm/root/envs/cad/bin/python long_lift_cad/long_lift.py long_lift_cad/parts 160                         CAD files and strength checks
+Each folder has a NOTES.md with the results.
