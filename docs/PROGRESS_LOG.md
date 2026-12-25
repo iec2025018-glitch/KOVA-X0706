@@ -2624,3 +2624,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Recorded Yosemite kerb runs: CPU policy reached u 31.25 (scripted 25.7 x3: crossed the 40 + 60 mm kerbs) but 5/5 RL attempts 'timeout 30 s'; GPU policy u 27.7, 5 timeouts.
 - Cause: MTObsV2 used the v1 success test (within 0.10 m of a goal POINT); training succeeds on crossing the goal LINE (tasks_env l.443, gpu_env l.312). The policy drove past the point, turned back (yaw -6.37 rad), timed out. Fixed to the training rule + runner shutdown traceback fixed; 11/11 tests. Doc change_reasons/32.
 - Queued recorded re-runs with the fix: steps_cpu_fix_rec, steps_gpu_fix_rec, steps_cpu_fix_rec2, steps_base_rec3.
+
+## 05:57 25 Dec — MuJoCo false-tip fixed
+- Cause: Yosemite-patch spawn placed the robot level with downhill wheels 0.14-0.35 m in the air; it tumbled during the 1 s settle (seed 4 pitch -88 deg at t 0). 46/100 slope, 11 side, 1 steps starts affected (final eval: 60/17/3 of 100 Yosemite episodes). Fixed: spawn tilted onto the ground plane, contact-checked; 10/10 tests; non-Yosemite bit-identical. Doc change_reasons/22.
+- Re-measured (Yosemite only, old -> fixed): scripted slope 29->51 %, side 61->75 %; CPU PPO slope 23->29 %, side 51->50 %. RL vs scripted gap on slopes is WIDER than the eval showed.
+- Consequence for the report: the CPU policy trained on this buggy spawn (most Yosemite slope starts were lost causes) -> retrain slope/side on the fixed env is a follow-up. GPU env not affected (no Yosemite patches).
+- Open (noted): side seed 15 starts 4 mm from the -0.5 m catch plane, tips at 0.15 s for every controller.

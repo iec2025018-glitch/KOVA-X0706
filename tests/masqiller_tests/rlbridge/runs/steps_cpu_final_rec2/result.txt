@@ -1,2 +1,25 @@
 rl_yosemite_trial steps_cpu_final_rec2: section steps, npz /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
 start 05:38:49 load 16.41 mem_avail 9303
+robot up after 536 s: 05:47:44 robot up: 6/6 controllers
+PASS=0  max u 29.82 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 5 ok 2 fail 3 | other extraction events 6 | driver watchdog fallbacks 3
+mission_failed: mission_failed: too_many_recoveries
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'axle_in_ditch', 'params': {'axis_yaw': 0.0004436324827709373}}
+rl_skill_ok: {'skill': 'steps_cross', 'reason': 'crossed the goal line (x 1.90 >= 1.90)', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.17859098403698648}}
+rl_skill_ok: {'skill': 'steps_cross', 'reason': 'crossed the goal line (x 1.91 >= 1.90)', 'elapsed': 13.25}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'no_progress', 'params': {'axis_yaw': -2.1298127712922517}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'bt_timeout', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.04697799850158369}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'no_runner_status', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.049143956333365955}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'no_runner_status', 'elapsed': None}
+world: lines 639, tracebacks 0, died 0
+spawn: lines 93, tracebacks 0, died 0
+stack: lines 207, tracebacks 0, died 0
+laps: lines 2, tracebacks 0, died 0
+rlrunner: lines 44, tracebacks 1, died 0
+video: 05:53:11 sim_rec: done {"out": "/home/asus_kash/swerve_metrics/masqiller_tests/rlbridge/runs/steps_cpu_final_rec2/video.mp4", "tag": "steps_cpu_final_rec2", "frames": 1432, "filled": 0, "dropped": 0, "size_mb": 25.38, "size": [960, 540], "fps": 10.0, "sim_s": 141.1, "wall_s": 323.9, "rtf_frames": 0.436, "rtf_stats_mean": 0.434, "status": "FAIL  max u 29.82 (pass at 31.8)  t_pass never  mission_fai
+rtf (lap lines): rtf 0.456  (sim 4.0 s / wall 8.8 s, u 24.60 -> 25.31, 2 lap lines)   whole run: rtf 0.437 (sim 141.1 s / wall 322.7 s)
+leftover after cleanup: 0
+RESULT steps_cpu_final_rec2 pass=0

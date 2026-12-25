@@ -101,8 +101,15 @@ episode random stream, observation/action contract, rewards.
   pre-fix env: same draws and rng state, same qpos after reset and after 1 s.
 - 300-start scan after the fix: **0** starts tipped by t = 0.1 s (before: 58). Largest tilt at t = 0 is 34.5°.
   6 re-draws, 7 extra settles.
-- Before/after success rates, 100 seeds per task, scripted and both RL policies:
-  `fastsim/rl/falsetip_fix_20261225.md`.
+- Before/after success, Yosemite-patch episodes (full tables in `fastsim/rl/falsetip_fix_20261225.md`). After the
+  fix, no episode tipped at t ≤ 0.1 s in any run.
+  - Final-eval layout (n = 200 per task, seed 4242, 100 Yosemite slots each), old → fixed env: slope scripted
+    29 → 51 %, PPO 23 → 29 %; side scripted 61 → 75 %, PPO 51 → 50 %; steps 89 → 91 % and 88 → 90 %.
+  - Video-helper seeds 0–99: slope scripted 42 → 64 %, RL CPU 39 → 50 %, RL GPU 29 → 33 %; side 61 → 68 %,
+    61 → 59 %, 12 → 13 %; steps 94 → 94 %, 94 → 95 %.
+  - The GPU policy was trained on stuck + ditch only, so its numbers here are out of distribution.
+  - **Takeaway:** the false tips hid part of the RL-vs-scripted gap on Yosemite patches. RL now tips for real on
+    many of the starts that used to be instant tips.
 
 ## Side effects / risks
 
@@ -119,6 +126,12 @@ episode random stream, observation/action contract, rewards.
 - **Training.** Processes already running (final eval workers, GPU trainer) kept the old module. Any **new** CPU
   training run (`ppo_mt.py`) gets the fixed starts: steep patches stop giving free −10 tip penalties at t = 0, so its
   reward curve is not comparable with runs before 05:01.
+- **Residual env edge case (found, not fixed).** Side seed 15 (patch #74) slides 0.65 m during the braked settle
+  and starts 4 mm above the step() "fall" line (z < −0.45 m where the patch is below −0.3 m). All three controllers
+  are flagged at 0.15 s. Root: patches that drop below −0.5 m inside the 6 × 6 m area are replaced there by the
+  `under` catch plane, and `heights()` clamps at −0.5. Follow-up: lower the catch plane / clamp below each patch's
+  minimum, or require starts ≥ 5 cm inside the fall limit. Not done, so this change stays minimal and the
+  re-measure stays consistent.
 - **Reset cost.** Not timed on its own. The 300-start scan took 31 s both before and after the fix. Up to 1 s extra
   settle on ~2 % of starts.
 - **GPU env** (`fastsim/gpu_rl/gpu_env.py`, not edited). It has the same tip test (line 504) and the same 1 s braked
@@ -138,4 +151,6 @@ Remove `test_yos_spawn.py` too, or it will fail against the old env. No other fi
 
 ## Status
 
-Live since 25 Dec 05:01 (new processes only). Tests pass. Before/after measured: see the results file.
+Live since 25 Dec 05:01 (new processes only). `test_yos_spawn.py` 10/10 PASS. Before/after re-measured 05:01–05:58
+(results file). Recommended: quote Yosemite numbers from the fixed-env final-eval layout (results file, section 2),
+not from `mt_final_summary.json` of 04:58. Open: the catch-plane / fall-line edge case above.
