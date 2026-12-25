@@ -83,3 +83,25 @@
 [spawner-9] [INFO] [1798204021.051315674] [spawner_lift_controller]: Configured and activated lift_controller
 [INFO] [spawner-9]: process has finished cleanly [pid 21643]
 [stability_guard.py-15] [INFO] [1798204027.790155885] [stability_guard]: body-frame limits ready (9.4 s): body tilt deg at tip, uniform lift 0 / max, narrow / home / wide: +x 39.4/34.1 39.4/34.1 39.4/34.1; -x 39.3/34.0 39.3/34.0 39.3/34.0; +y 35.0/29.9 54.9/50.0 63.6/59.5; -y 33.3/28.3 54.1/49.2 63.2/59.0
+[parameter_bridge-3] [INFO] [1798204787.613229865] [rclcpp]: signal_handler(signum=2)
+[robot_state_publisher-1] [INFO] [1798204787.614182590] [rclcpp]: signal_handler(signum=2)
+[motor_model.py-16] [FATAL] [1798204787.683142985] [motor_model]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[motor_model.py-16] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[motor_model.py-16] [WARN] [1798204787.699547165] [motor_model]: Error occurred at:
+[motor_model.py-16]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/motor_model.py", line 1045, in step
+[motor_model.py-16]     self.pub.publish(Float64MultiArray(data=out))
+[motor_model.py-16]     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[motor_model.py-16]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[motor_model.py-16]     self.__publisher.publish(msg)
+[motor_model.py-16]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[motor_model.py-16] 
+[motor_model.py-16] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 21434]
+[INFO] [parameter_bridge-3]: process has finished cleanly [pid 21436]
+[INFO] [motor_model.py-16]: process has finished cleanly [pid 21650]
+[INFO] [swerve_odometry.py-13]: process has finished cleanly [pid 21647]
+[INFO] [swerve_driver.py-12]: process has finished cleanly [pid 21646]
+[INFO] [mimic_follower.py-14]: process has finished cleanly [pid 21648]
+[INFO] [lift_actuator.py-11]: process has finished cleanly [pid 21645]
+[INFO] [imu_cov_fill.py-5]: process has finished cleanly [pid 21438]
+[INFO] [stability_guard.py-15]: process has finished cleanly [pid 21649]
