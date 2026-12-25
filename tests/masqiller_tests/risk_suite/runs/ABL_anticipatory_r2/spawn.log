@@ -83,3 +83,36 @@
 [spawner-10] [INFO] [1798206532.110057592] [spawner_wheel_controller]: Configured and activated wheel_controller
 [INFO] [spawner-10]: process has finished cleanly [pid 65132]
 [stability_guard.py-15] [INFO] [1798206537.975785865] [stability_guard]: body-frame limits ready (7.5 s): body tilt deg at tip, uniform lift 0 / max, narrow / home / wide: +x 39.4/34.1 39.4/34.1 39.4/34.1; -x 39.3/34.0 39.3/34.0 39.3/34.0; +y 35.0/29.9 54.9/50.0 63.6/59.5; -y 33.3/28.3 54.1/49.2 63.2/59.0
+[robot_state_publisher-1] [INFO] [1798206878.207985252] [rclcpp]: signal_handler(signum=2)
+[parameter_bridge-3] [INFO] [1798206878.210483862] [rclcpp]: signal_handler(signum=2)
+[mimic_follower.py-14] [FATAL] [1798206878.212575435] [mimic_follower]: Exception in 'subscriptions' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[mimic_follower.py-14] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[mimic_follower.py-14] [WARN] [1798206878.215417187] [mimic_follower]: Error occurred at:
+[mimic_follower.py-14]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/mimic_follower.py", line 36, in on_js
+[mimic_follower.py-14]     self.pub.publish(Float64MultiArray(data=[k * pos.get(master, 0.0) + off for _, master, k, off in self.rules]))
+[mimic_follower.py-14]     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[mimic_follower.py-14]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[mimic_follower.py-14]     self.__publisher.publish(msg)
+[mimic_follower.py-14]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[mimic_follower.py-14] 
+[mimic_follower.py-14] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_odometry.py-13] [FATAL] [1798206878.267065877] [swerve_odometry]: Exception in 'subscriptions' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_odometry.py-13] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_odometry.py-13] [WARN] [1798206878.303322156] [swerve_odometry]: Error occurred at:
+[swerve_odometry.py-13]   File "/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/swerve_odometry.py", line 157, in on_js
+[swerve_odometry.py-13]     self.pub.publish(o)
+[swerve_odometry.py-13]     ~~~~~~~~~~~~~~~~^^^
+[swerve_odometry.py-13]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[swerve_odometry.py-13]     self.__publisher.publish(msg)
+[swerve_odometry.py-13]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[swerve_odometry.py-13] 
+[swerve_odometry.py-13] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 64963]
+[INFO] [parameter_bridge-3]: process has finished cleanly [pid 64965]
+[INFO] [mimic_follower.py-14]: process has finished cleanly [pid 65136]
+[INFO] [motor_model.py-16]: process has finished cleanly [pid 65138]
+[INFO] [swerve_odometry.py-13]: process has finished cleanly [pid 65135]
+[INFO] [swerve_driver.py-12]: process has finished cleanly [pid 65134]
+[INFO] [imu_cov_fill.py-5]: process has finished cleanly [pid 64967]
+[INFO] [lift_actuator.py-11]: process has finished cleanly [pid 65133]
+[INFO] [stability_guard.py-15]: process has finished cleanly [pid 65137]

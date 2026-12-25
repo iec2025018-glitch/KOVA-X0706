@@ -123,6 +123,7 @@ DEFAULTS = dict(
     corridor=0.40,                    # m half width of the terrain corridor (widest wheel 0.346 + tyre)
     gap_search=0.80,                  # m half width searched for passage walls
     obstacle_h=0.10,                  # m above ground = wall / obstacle (not drivable)
+    slope_cap_yield_m=0.0,            # change 40: side-slope lift cap yields to a clearance lift within this many m (0 = off)
     min_cells=6,
     edge_grad=0.70,
     map_res=0.05,                     # elevation map cell size, m                   # |gradient| above this (35 deg) is an edge cell, not a slope
@@ -851,6 +852,20 @@ class Policy:
                     r['flag'] = 'gap_too_narrow'
                     r['w_max'] = W_MIN
                 R.append(r)
+        # change 40 (25 Dec): opt-in. The side-slope 'lift to 0' cap is a preference (lean room for the leveler), so it
+        # yields to a belly-clearance lift needed within slope_cap_yield_m, if the tip model still finds a width for
+        # that slope at that lift. Y2b_meadow_v10 return leg: 3 deg slope bins nearer than the 90 mm granite rocks held
+        # the lift at 0 until the rear edge was on the rocks -> path_blocked to the end. 0 = off (old behaviour).
+        y = P.get('slope_cap_yield_m', 0.0)
+        if y > 0:
+            need = max((r['h_min'] for r in R if r['u'] <= y and r.get('h_min', H_MIN) > H_MIN
+                        and r['kind'] in ('step_up', 'step_down', 'rough', 'ditch')), default=H_MIN)
+            if need > H_MIN:
+                for r in R:
+                    if r['kind'] == 'side_slope' and r.get('h_max') == H_MIN and r.get('flag') != 'grip_limited' and \
+                            self.tip.width_for_side(abs(r['val']), need, P['tip_reserve_deg']) is not None:
+                        r['h_max'] = need
+                        r['yield'] = round(need, 3)
         return R
 
     def decide(self, bins, st):
