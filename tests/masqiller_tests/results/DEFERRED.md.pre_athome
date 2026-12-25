@@ -1,0 +1,55 @@
+# Deferred items: skipped for now with the user's OK (11 Dec 2026), to revisit later
+
+Remind the user of this list at the end of group 3 and before RL starts. Also remind them whenever a test result looks affected by one of these items.
+
+| # | Skipped item | Why skipped | Could cause a problem if… | Revisit when |
+|---|---|---|---|---|
+| 1 | Spring-load patch part 1: soil_contact.py load correction | Part 3, the explicit-spring model fix applied after group 3, removes the error at its source, so part 1 becomes redundant | Part 3 fails validation. Until then, the spring-derived wheel load in the soil runs reads 17–35 % high, which makes soil A–C drawbar pull and sinkage-vs-load figures biased | After part 3 is validated; soil A–C re-run then |
+| 2 | Spring-load patch part 2: corner_leveler.py `sim_spring_beta` | Same as 1 | Part 3 fails. The leveler's load mode then sees ~17–35 % extra load in sim; the real robot is unaffected | Same as 1 |
+| 3 | 16 of the 22 Gazebo RTF profiling runs (full list: masqiller_tests/rtf_opt/listX_full.txt) | RL trains in fastsim, not Gazebo; only the Yosemite world-fix decision needs RTF numbers | Gazebo validation runs are too slow later, or we want per-sensor cost to pick sensor rates | If any later campaign is limited by sim speed |
+| 4 | Yosemite meadow Nav2 route (gate_yosemite_gentle) re-runs | Fails because the depth camera sees tall grass and cattails as obstacles; needs vegetation-aware perception (a traversable-grass class) | **Real world:** the robot may refuse to cross tall-grass areas (it boxes itself in) | When perception work starts (vegetation class) |
+| 5 | Yosemite steep route (gate_yosemite1) re-runs | Slopes of 10–38° are beyond the JGB37-520 (hold limit ~4–8.5° depending on η) | Missions that assume steep climbs; the motor-aware slope limit will now plan around them | Only if the drivetrain changes (user's decision) |
+| 6 | `ekf_time_align` option in terrain_proprioception.py (off by default, code kept) | Harmless dead code | Nothing expected | Code cleanup |
+| 7 | All Gazebo sim-speed runs: the 6 left in rtf_opt/listX.txt, the 9 rtf_*/var_* runs in yospen/queue2_full.txt, and the 2nd debug run | Only decides the Yosemite world speed-up; RL uses fastsim. The runs took the whole machine for up to ~4 h | Yosemite stays at RTF ~0.06 (7475 trunk collision shapes): any later Yosemite campaign is very slow | Before any new Yosemite campaign |
+| 8 | Gravity-feedforward slope run (masqiller_tests/slope_gff_full.sh; slope_gff.sh is now a stub) | The gravity-feedforward decision was already deferred | Holding on slopes in sim is slightly pessimistic without it | With the gravity-feedforward decision |
+| 9 | 3 of the 4 Gazebo sysid runs (susp_grip k120/k080, motor slope bench_fit) | In sim it only recovers the values we typed in; the tooling check (sysid_truth) passed, 38/38 within 2σ | Nothing until bench data exists | When the user's bench motor data arrives |
+| 10 | Calibration: 3 steer-zero rows off by 0.4–0.6° (tolerance 0.3°) | The remainder comes from the sim's rigid Coulomb wheel contact (no slip compliance). Fixing it means changing wheel contact in masqiller_gazebo.xacro for every sim. The solver's rolling model suits real compliant tyres. My decision: don't change the contact model mid-campaign | The sim steer-zero numbers stay 0.5° off. On the real robot the solver should do better. Confirm on hardware | First real-robot calibration; or if a wheel-contact compliance model is added |
+| 11 | Calibration: lidar z −6.2 mm (tolerance 5 mm) | The gz gpu_lidar scan has a ~0.1° downward cone that the tilt states can't identify well | Lidar height estimate ~6 mm low in sim | Real robot: tape-measure the scan-plane height once and set it directly |
+
+Also noted for later, not blocking:
+- **DONE 12 Dec**: `analyze.py` reports the wrong homing figure for C_closed3 (t=0 rows dropped; boot homing peak 2.16°, within 1° after 0.3 s, steady ≤0.50°).
+- Elevation scoring does not score slopes or ditch floors as objects.
+- The gravity-feedforward decision.
+
+- **DONE 12 Dec** (masqiller_slope_planner; Rubicon real motor 1→3/10, eta06 4→5/10; follow-up running): (11 Dec night) Direction-aware global planner (16-heading search on /elevation_map/cells, along-track climb check): needed for the eta0.297 motor to manage Rubicon-type terrain by switchbacks (critic gate 0/10 analysis). Needs a build; ~2-3 h.
+- **DONE 12 Dec** (score_slow_segments, test 10/10; BackUp 8 s): (11 Dec night) masqiller_slope_critic code: score slow segments against the hold limit (param fix min_speed 0.005 is the stop-gap); fail-fast BT BackUp time_allowance 4 -> 8 s (motor time constant 2.1 s).
+- **DONE 12 Dec** (calib_imu_level.py + calib_merge --imu-level + bringup imu_filter:=true; hardware run pending, see CALIBRATION.md 1c): (11 Dec night) Real robot: imu_complementary has no route for acc_bias from calibration_params.yaml (only imu_fusion reads it): pass the one-time calibration by hand or add the route.
+- **DONE 12 Dec** (GOAL json guard_not_ok_s + guard_states; offline-checked, first live use at the next gate): (11 Dec night) nav_test.py: log per-goal time with /stability/state != ok (direct guard evidence in gates).
+
+## User actions, OK to do later (user asked 11 Dec)
+| Action | Blocks the sim campaign? | What waits on it |
+|---|---|---|
+| Motor efficiency bench test (sysid/PROCEDURES.md §1, templates in sysid/templates/) | No. Results are reported as a band, η 0.297–0.6 | The real slope limit (2.9° vs 6.7° hold); which Nav2 slope overlay to use; RL motor parameters (otherwise train across the band) |
+| Teensy toolchain (BRINGUP.md §2) | No | The first firmware compile (catches build errors early); everything on real hardware |
+| Real LiPo capacity | No: best case 5000 mAh is used | Run-time / battery-sag accuracy |
+| Revoke the pasted GitHub token, change the password | No | Security |
+| Gearbox back-drive bench test (hang a weight on a wheel: terminals open / shorted / full duty) | No: mesh efficiency 0.6 assumed | The real slope hold / roll-back limit (14.7 deg at mesh 0.6, 10.5 at 0.7, 7.7 at 0.8) and the downhill max |
+| IMU tilt-offset calibration run on the robot (CALIBRATION.md §1c: calib_imu_level.py on /imu/data_raw, 2 or 4 headings, then imu_filter:=true attitude_source:=filtered) | No | Real-robot attitude for the stability guard / leveller when the filtered attitude is used (otherwise BNO055 on-chip orientation) |
+
+- [ ] (12 Dec) Driver steer_hysteresis (wheel-flip fix) is opt-in: bench-check hold + twist projection on the real modules, then decide default ON. Offline tuning hint: flip_margin 60-80°, steer_gate_soft 45-60° looked slightly better than 40°/35°.
+
+- [ ] (12 Dec) Blind driving: front-only depth camera, robot often moves sideways/backwards (RT island, Rubicon heading lock drives into unseen 4-7° climbs). Idea: rotate to face the leg only on flat ground (< ~2°) before slopes, or penalise motion into unseen cells. Trade-off with heading lock (motor cannot turn on 5°+).
+- [ ] (12 Dec) Real-motor Rubicon goals 4/6 are at the physical limit of the fixed JGB37 motor (MOTOR_AWARE_NAV_12DEC.md); expect ≤4/10 there whatever the tuning.
+- [ ] (12 Dec) Fused localisation + VO slip gate is opt-in (LOC_ARGS); decide default for RT gates / real robot after checking /odom_slip/info gate thresholds vs real D435i noise. VO wrong in maze (visual_odometry.py). Driver could publish per-wheel effort-limit flags for slip detection without VO.
+
+## 24 Dec 2026: from the switch to the 555 motor (GM37-555PM 1:19, unbenched)
+- [ ] Real robot: masqiller_bringup/config/hardware.yaml + firmware COUNTS_PER_REV need ratio 19 and the real encoder PPR (sim enc_cpr 827 vs 836 for 11 PPR × 4 × 19).
+- [ ] Real robot: firmware current limit ~6.5 A per motor (keeps the gearbox under its 15 kg·cm momentary limit); LiPo ≥ 20C, 30 A slow-blow fuse, 12 AWG main leads.
+- [ ] Bench one GM37-555 (no-load current, stall torque/current, efficiency) with a5/fit_motor.py; retail "555" motors may not match the TT datasheet.
+- [ ] The motor thermal model is still the 520 placeholder (pessimistic: ~9° continuous-climb grade).
+- [x] **DONE 25 Dec 07:17** (test_board_mode_555.py, 48/48; the 520 file stays pinned to the 520, 42/42): safety/test_board_mode.py scenarios are sized for the 520; a 555 version was needed for use as a gate.
+- [ ] terrain_proprioception a_body_max / current_* still use 330 rpm numbers (real-robot current sensing only).
+
+## 25 Dec 04:30 — 555 board/thermal values assumed (code-fix staged in masqiller_tests/results/codefix_staged, installed with the 07:17 integration if its gates pass)
+- [ ] GM37-555 channel limits ASSUMED, need a 555 bench test: i_peak 7.0 A, i_cont 3.5 A, i2t_max 30 A²s, motor R 1.41 Ω, firmware limit ~6.5 A (measure stall current, winding resistance, current at 25° hold).
+- [ ] 555 thermal constants (rth/cth) are 520 placeholders, ASSUMED, need a 555 bench test: a hold longer than ~2 min may trip overtemp in the sim (measure case temperature rise at 3 A for 5 min).
