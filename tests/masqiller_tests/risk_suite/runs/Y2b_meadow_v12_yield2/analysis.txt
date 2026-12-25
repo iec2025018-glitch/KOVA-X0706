@@ -1,0 +1,219 @@
+{
+ "run": "Y2b_meadow_v12_yield2",
+ "world": "yosemite_meadow",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PASS",
+  "no_stall": "PASS",
+  "no_false_stop": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "7fec4a2",
+  "commit_time": "2026-12-25 19:27",
+  "src_sha": "cbc42f9bc355",
+  "src_eq_commit": false,
+  "demo_sha": "def38d883cc4",
+  "changed_since_commit": "masqiller_reconfig/test/test_slope_cap_yield.py masqiller_reconfig/scripts/reconfig_core.py",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 19:36:12"
+ },
+ "end": {
+  "reason": "legs",
+  "leg": 2,
+  "kind": "end",
+  "t_sim": 210.7,
+  "t_wall": 319.2
+ },
+ "injections": [],
+ "sim_s": 202.7,
+ "wall_s": 317.0,
+ "rtf": 0.639,
+ "legs": 2,
+ "laps": 1.0,
+ "dist_m": 29.2,
+ "x_max": 14.79,
+ "first_move_sim_s": 1.7,
+ "stalls": [],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 0.85,
+   "t0": 11.4,
+   "dur_s": 0.0,
+   "reasons": "rough|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 2.56,
+   "t0": 24.0,
+   "dur_s": 0.0,
+   "reasons": "gap|obstacle|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 9.62,
+   "t0": 63.0,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|rough|side_slope|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 10.06,
+   "t0": 73.2,
+   "dur_s": 0.0,
+   "reasons": "gap|obstacle|rough|side_slope|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 13.68,
+   "t0": 120.6,
+   "dur_s": 1.8,
+   "reasons": "obstacle|rough|side_slope|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 11.99,
+   "t0": 136.2,
+   "dur_s": 0.0,
+   "reasons": "obstacle|rough|side_slope|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 10.39,
+   "t0": 148.8,
+   "dur_s": 0.0,
+   "reasons": "rough|side_slope|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 7.76,
+   "t0": 162.0,
+   "dur_s": 0.0,
+   "reasons": "rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 4.99,
+   "t0": 177.6,
+   "dur_s": 0.0,
+   "reasons": "rough|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 2.12,
+   "t0": 201.0,
+   "dur_s": 0.0,
+   "reasons": "ditch|rough|vegetation"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate",
+  "path_blocked"
+ ],
+ "trace_rows": 2025,
+ "zones": {},
+ "wild": {
+  "lat_max_m": 0.01,
+  "yaw_rate_max": 0.1,
+  "v_max": 0.746,
+  "margin_min_deg": 33.26,
+  "yaw_dev_max_deg": 1.7,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 1.15,
+  "i_p99_a": 1.07,
+  "i_mean_a": 0.29,
+  "limited_frac": 0.0,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89929,
+  "soc_end": 0.86131,
+  "drain_pct_per_sim_min": 1.124,
+  "bms_cut": false,
+  "v_min": 11.987
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 195.4,
+   "growth_mb": 27.6,
+   "mb_per_sim_min": 16.43
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 159.5,
+   "growth_mb": 15.9,
+   "mb_per_sim_min": 9.49
+  },
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 325.3,
+   "growth_mb": 12.5,
+   "mb_per_sim_min": 7.42
+  },
+  {
+   "name": "mission_bt.py",
+   "rss_mb_end": 133.7,
+   "growth_mb": 11.3,
+   "mb_per_sim_min": 6.72
+  },
+  {
+   "name": "terrain_proprioception.py",
+   "rss_mb_end": 134.9,
+   "growth_mb": 10.9,
+   "mb_per_sim_min": 6.49
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 128.0,
+   "growth_mb": 10.6,
+   "mb_per_sim_min": 6.32
+  },
+  {
+   "name": "lift_arbiter.py",
+   "rss_mb_end": 122.1,
+   "growth_mb": 9.9,
+   "mb_per_sim_min": 5.89
+  },
+  {
+   "name": "explain_window.py",
+   "rss_mb_end": 289.8,
+   "growth_mb": 8.2,
+   "mb_per_sim_min": 4.91
+  }
+ ],
+ "rss_total_mb_end": 8407.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 34,
+   "warn": 8
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 10,
+ "segv_or_abort_logs": []
+}
+VERDICT Y2b_meadow_v12_yield2 started=PASS progress=PASS no_stall=PASS no_false_stop=PASS no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=PASS
