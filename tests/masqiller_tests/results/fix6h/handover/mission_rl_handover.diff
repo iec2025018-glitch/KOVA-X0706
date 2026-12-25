@@ -1,0 +1,440 @@
+--- a/masqiller_reconfig/scripts/mission_bt.py
++++ b/masqiller_reconfig/scripts/mission_bt.py
+@@ -32,6 +32,11 @@
+          path_blocked -> BlockedStop: the policy's swept-corridor check (along the ACTUAL travel direction: reversing
+                         and sideways too) sees a never-drivable obstacle obstacle_stop_m ahead: stop, no attempt;
+                         mission failed 'path_blocked' after blocked_wait_s (obstacle_guard:=false: old behaviour)
++                        rl_blocked_recover (default true, only with rl_skills; 25 Dec change_reasons/34): a block on a
++                        NEW obstacle after a successful extraction (the next kerb after an RL steps_cross) starts a
++                        recovery instead (trigger 'path_blocked', class blocked_front -> steps_cross); retried on that
++                        obstacle within max_recoveries. Budget: max_recoveries is per obstacle (new_obstacle_m),
++                        max_recoveries_total per mission (new_obstacle_m 0 = one mission-wide count, the old rule)
+          impassable  -> Impassable: stop, re-check, then one cautious attempt (stuck detection is the backstop)
+          clear       -> SUCCESS
+       Navigate      backend 'follow' (pure pursuit on waypoints in odom; used in the sim evaluation) or 'nav2'
+@@ -159,7 +164,9 @@
+         hanging = [i for i, s in enumerate(snap) if s == 'HANGING']
+         blocked = [i for i, s in enumerate(snap) if s == 'BLOCKED']
+         front = all(i in (0, 1) for i in idx) and idx
+-        if not idx:
++        if not idx and bb.get('stuck_trigger') == 'path_blocked':
++            cls = 'blocked_front'           # rl_blocked_recover: the policy's block ahead (the next kerb), wheels OK
++        elif not idx:
+             cls = 'no_progress'
+         elif len(hanging) == 1 and len(idx) <= 2:
+             cls = 'corner_in_hole'
+@@ -172,6 +179,8 @@
+         order = self.n.strategy_table.get(cls, self.n.strategy_table['default'])
+         bb.update(stuck_class=cls, stuck_corners=idx or [0], strategies=list(order),
+                   recover_count=bb.get('recover_count', 0) + 1)
++        if hasattr(self.n, 'obstacle_count'):
++            self.n.obstacle_count(bb)       # per-obstacle budget (change_reasons/34)
+         self.n.event('classify', dict(cls=cls, corners=[CORNERS[i] for i in idx], states=snap, strategies=order))
+         return bt.SUCCESS
+ 
+@@ -411,9 +420,14 @@
+         bb['cautious_until'] = self.now() + self.n.cautious_s
+         n = self.n
+         n.prog = []    # the extraction's reverse samples must not enter the no-progress window (see nav_resume)
+-        if bb.get('recover_count', 0) > n.max_recoveries:
++        bb['recover_ok'] = True        # this recovery succeeded (the next one's new-obstacle test, change_reasons/34)
++        # max_recoveries per obstacle (obstacle_n; without the per-obstacle count: the mission-wide recover_count)
++        if bb.get('obstacle_n', bb.get('recover_count', 0)) > n.max_recoveries:
+             bb['failed'] = 'too_many_recoveries'
+             n.event('mission_failed', bb['failed'])
++        elif bb.get('recover_count', 0) > getattr(n, 'max_recoveries_total', float('inf')):
++            bb['failed'] = 'too_many_recoveries_total'
++            n.event('mission_failed', bb['failed'])
+         n.policy({'mode': 'auto'})
+         n.event('resume', dict(cautious_s=n.cautious_s))
+         return bt.SUCCESS
+@@ -574,7 +588,14 @@
+         self.clear_s = P('extract_clear_s', 0.8)
+         self.cautious_s = P('cautious_s', 8.0)
+         self.v_cautious = P('v_cautious', 0.10)
+-        self.max_recoveries = P('max_recoveries', 4)
++        self.max_recoveries = P('max_recoveries', 4)             # per obstacle (see new_obstacle_m)
++        # 25 Dec (change_reasons/34, Yosemite kerbs 40/60/80 mm): every recovery, RL successes included, counted in one
++        # mission-wide recover_count, so crossing kerb 1 and 2 used the budget kerb 3 needed. A recovery that starts
++        # >= new_obstacle_m ahead (along the previous recovery's travel direction) of where the previous, successful,
++        # one began is on a NEW obstacle: its count restarts. max_recoveries_total caps the whole mission.
++        # new_obstacle_m <= 0: one mission-wide count (the old rule).
++        self.new_obstacle_m = P('new_obstacle_m', 0.5)
++        self.max_recoveries_total = P('max_recoveries_total', 12)
+         self.impassable_wait = P('impassable_wait_s', 2.0)
+         self.attempt_s = P('attempt_s', 12.0)
+         self.max_wait = P('max_wait_s', 30.0)
+@@ -750,8 +771,12 @@
+         policy's climb_limited flag. Needs rl_skill_runner running."""
+         self.rl_skills = P('rl_skills', False)
+         self.rl_status = None
++        self.rl_blocked_recover = False
+         if not self.rl_skills:
+             return
++        # 25 Dec (change_reasons/34): path_blocked on a new obstacle after a successful extraction -> recovery
++        # (blocked_front -> steps_cross) instead of BlockedStop -> mission_failed 'path_blocked' 20 s later
++        self.rl_blocked_recover = P('rl_blocked_recover', True)
+         self.rl_slope_deg = P('rl_slope_deg', 8.0)
+         self.rl_max_s = P('rl_max_s', 50.0)
+         self.rl_cooldown_s = P('rl_cooldown_s', 10.0)
+@@ -818,6 +843,8 @@
+             if old and all(p[3] > 0.05 for p in self.prog if t - p[0] <= self.no_progress_s) and \
+                     math.dist(old[-1][1:3], self.prog[-1][1:3]) < self.no_progress_m:
+                 trig = trig or 'no_progress'
++        if not trig and getattr(self, 'rl_blocked_recover', False) and self.blocked_recover_check(bb):
++            trig = 'path_blocked'           # the next kerb after a successful extraction (change_reasons/34)
+         if trig:
+             bb['recovering'] = True
+             bb['stuck_snapshot'] = list(states)
+@@ -827,6 +854,48 @@
+             return True
+         return False
+ 
++    # ------------------------------------------------------------------ per-obstacle budget (change_reasons/34)
++    def obstacle_progress(self, bb):
++        """m travelled along the previous recovery's travel direction since it began (None: none yet / no pose)."""
++        p0, d0, p = bb.get('recover_xy'), bb.get('recover_dir'), self.xy()
++        if p0 is None or d0 is None or p is None:
++            return None
++        return (p[0] - p0[0]) * math.cos(d0) + (p[1] - p0[1]) * math.sin(d0)
++
++    def new_obstacle(self, bb):
++        """True: the previous recovery succeeded and the robot is >= new_obstacle_m ahead of where it began (a reverse
++        extraction followed by the drive back to the same kerb stays the same obstacle)."""
++        if self.new_obstacle_m <= 0 or not bb.get('recover_ok'):
++            return False
++        d = self.obstacle_progress(bb)
++        return d is not None and d >= self.new_obstacle_m
++
++    def obstacle_count(self, bb):
++        """Classify: count this recovery on its obstacle (bb obstacle_n; a new obstacle restarts it at 1) and record
++        where / along which direction it began."""
++        if 'obstacle_n' not in bb or self.new_obstacle(bb):
++            if 'obstacle_n' in bb:
++                self.event('new_obstacle', dict(id=bb.get('obstacle_id', 0) + 1, trigger=bb.get('stuck_trigger'),
++                                                progress=round(self.obstacle_progress(bb), 2),
++                                                total=bb.get('recover_count')))
++            bb['obstacle_id'] = bb.get('obstacle_id', 0) + 1
++            bb['obstacle_n'] = 0
++            bb['obstacle_by_block'] = bb.get('stuck_trigger') == 'path_blocked'
++        bb['obstacle_n'] += 1
++        bb['recover_xy'], bb['recover_dir'], bb['recover_ok'] = self.xy(), self.last_dir, False
++
++    def blocked_recover_check(self, bb):
++        """rl_blocked_recover: the policy's path_blocked along the path starts a recovery instead of BlockedStop when
++        it is a new obstacle after a successful extraction, or a retry on an obstacle such a block opened, within
++        max_recoveries (that obstacle) and max_recoveries_total. Anything else: BlockedStop as before."""
++        if not self.blocked_toward(self.path_heading()) or self.goal_reached():
++            return False
++        if not bb.get('recover_ok') or bb.get('recover_count', 0) >= self.max_recoveries_total:
++            return False
++        if self.new_obstacle(bb):
++            return True
++        return bool(bb.get('obstacle_by_block')) and bb.get('obstacle_n', 0) < self.max_recoveries
++
+     def goal_reached(self):
+         if self.backend == 'nav2':
+             return self.bb.get('nav2_done', False)
+--- a/masqiller_reconfig/scripts/rl_skill_runner.py
++++ b/masqiller_reconfig/scripts/rl_skill_runner.py
+@@ -255,8 +255,15 @@
+             self.pub_ovr.publish(Float64MultiArray(data=[NAN] * 4))
+         self.status = dict(state=state, skill=a['name'] if a else None, reason=reason)
+         extra = dict(elapsed=round(self.t() - a['t0'], 2), steps=a['k'], progress=a['obs'].progress()) if a else None
+-        (self.get_logger().info if state == 'succeeded' else self.get_logger().warning)(
+-            f'skill {self.status["skill"]} {state}: {reason} {extra}')
++        # one call site per severity (25 Dec, change_reasons/34): rclpy keys its logger context on the call site and
++        # raises 'Logger severity cannot be changed between calls' when one site logs INFO and then WARN -> the runner
++        # died at the first success-after-failure / failure-after-success (Yosemite steps runs: bt_timeout, then
++        # no_runner_status for every later RL attempt)
++        msg = f'skill {self.status["skill"]} {state}: {reason} {extra}'
++        if state == 'succeeded':
++            self.get_logger().info(msg)
++        else:
++            self.get_logger().warning(msg)
+         self.publish_status(extra)
+ 
+     # ------------------------------------------------------------------ control step
+--- a/masqiller_reconfig/test/test_mission_rl_handover.py
++++ b/masqiller_reconfig/test/test_mission_rl_handover.py
+@@ -0,0 +1,280 @@
++"""mission_bt: a new block after a successful RL extraction starts a fresh recovery (25 Dec, change_reasons/34).
++No ROS graph, no sim: python3 -m pytest -q test_mission_rl_handover.py
++
++Replay of the Yosemite kerb trials (rlbridge/runs/steps_*): kerbs 40 / 60 / 80 mm 2.2 m apart. Kerb 1 stalls the
++wheels (detector trigger), RL steps_cross crosses it (+1.92 m); the policy then flags kerb 2 'path_blocked'
++(steps_cpufixtip_rec: 0.1 s after rl_skill_ok) and the old tree waited in BlockedStop -> mission_failed path_blocked.
++The subtree is the real one (MissionBT.build order): failed > recovery(stuck_check, Stop/Classify/Extract/Resume) >
++path_blocked(BlockedStop) > drive. The node methods under test are MissionBT's own, bound to a stub plant.
++"""
++import json
++import math
++import os
++import sys
++
++HERE = os.path.dirname(os.path.realpath(__file__))
++sys.path.insert(0, os.path.join(HERE, '..', 'scripts'))
++import bt_lite as bt  # noqa: E402
++import mission_bt as M  # noqa: E402
++
++DT = 0.1
++STRATS = ('reverse', 'push_pull', 'unload_reverse', 'traction_vector', 'lift_forward')
++
++
++class Pub:
++    def __init__(self):
++        self.msgs = []
++
++    def publish(self, m):
++        self.msgs.append(json.loads(m.data))
++
++
++class Kerbs:
++    """stub MissionBT + plant: faces at x (odom, lane along +x); 'stuck' = wheels stall there (detector), 'block' =
++    the policy flags path_blocked there (wheels OK). RL outcomes are scripted per request."""
++    def __init__(self, faces=((0.0, 'stuck'), (2.2, 'block'), (4.4, 'block')), rl=('ok', 'ok', 'ok'), **kw):
++        self.faces = list(faces); self.rl_plan = list(rl)
++        self.clock = 0.0; self.p = [-0.5, 0.0]; self.last_dir = 0.0; self.cmd = (0.0, 0.0, 0.0)
++        self.bb = {}; self.events = []; self.prog = []; self.nav_active = False; self.t_blocked = None
++        self.no_progress_s = 4.0; self.no_progress_m = 0.04; self.blocked_s = 0.6
++        self.v_extract = 0.2; self.min_move = 0.12; self.clear_s = 0.8; self.cautious_s = 8.0
++        self.max_recoveries = 4; self.max_recoveries_total = 12; self.new_obstacle_m = 0.5
++        self.obstacle_guard = True; self.blocked_tol = 0.6; self.blocked_wait = 20.0
++        self.heading_guard_on = False; self.escape_lane_width = 0.0; self.rp = (0.0, 0.0)
++        self.strategy_table = {'corner_in_hole': list(STRATS), 'stuck_corner': list(STRATS),
++                               'axle_in_ditch': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward'],
++                               'blocked_front': ['reverse'], 'no_progress': ['reverse', 'push_pull'],
++                               'default': ['reverse', 'push_pull', 'unload_reverse']}
++        self.rl_skills = True; self.rl_blocked_recover = True
++        self.rl_slope_deg = 90.0; self.rl_max_s = 50.0; self.rl_cooldown_s = 10.0; self.rl_params = {}
++        self.rl_skill_for_class = {k: 'steps_cross' for k in list(self.strategy_table)}
++        self.rl_status = None; self.pub_rl = Pub(); self.rl_seen = 0; self.rl_due = None
++        for k, v in kw.items():
++            setattr(self, k, v)
++
++    # MissionBT's own logic
++    stuck_check = M.MissionBT.stuck_check
++    obstacle_progress = M.MissionBT.obstacle_progress
++    new_obstacle = M.MissionBT.new_obstacle
++    obstacle_count = M.MissionBT.obstacle_count
++    blocked_recover_check = M.MissionBT.blocked_recover_check
++    blocked_toward = M.MissionBT.blocked_toward
++    drive_dir = M.MissionBT.drive_dir
++    extract_heading_guard = M.MissionBT.extract_heading_guard
++    extract_skip_reason = M.MissionBT.extract_skip_reason
++
++    # plant
++    def face(self):
++        """the next face not crossed yet, if the robot stands at it."""
++        for f, kind in self.faces:
++            if self.p[0] < f + 0.02:
++                return (f, kind) if self.p[0] >= f - 0.05 else None
++        return None
++
++    @property
++    def rstatus(self):
++        fc = self.face()
++        return dict(flags=['path_blocked'] if fc and fc[1] == 'block' else [], heading=0.0,
++                    clear=dict(clear_m=0.0, v_cap=0.0) if fc and fc[1] == 'block' else {})
++
++    def wheel_states(self):
++        fc = self.face()
++        return ['STUCK', 'STUCK', 'BLOCKED', 'BLOCKED'] if fc and fc[1] == 'stuck' else ['OK'] * 4
++
++    def t(self): return self.clock
++    def xy(self): return tuple(self.p)
++    def yaw(self): return 0.0
++    def lift(self, i): return 0.0
++    def pitch_deg(self): return 0.0
++    def path_heading(self): return 0.0
++    def goal_reached(self): return False
++    def nav_pause(self): pass
++    def policy(self, c): pass
++    def override(self, l): pass
++    def send(self, vx, vy, wz): self.cmd = (vx, vy, wz)
++    def stop(self): self.send(0.0, 0.0, 0.0)
++    def event(self, k, d=None): self.events.append((round(self.clock, 1), k, d))
++
++    def step(self):
++        """one 0.1 s plant step: integrate the last command; the fake rl_skill_runner answers 1 s after a request."""
++        vx, vy, _ = self.cmd
++        self.p[0] += vx * DT; self.p[1] += vy * DT
++        reqs = [m for m in self.pub_rl.msgs if 'skill' in m]
++        if len(reqs) > self.rl_seen:
++            self.rl_seen = len(reqs); self.rl_due = self.clock + 1.0
++            self.rl_status = dict(state='running', skill=reqs[-1]['skill'], t=self.clock)
++        if self.rl_due is not None and self.clock >= self.rl_due:
++            self.rl_due = None
++            out = self.rl_plan.pop(0) if self.rl_plan else 'fail'
++            if out == 'ok':
++                self.p[0] += 1.92                                   # 'crossed the goal line (x 1.92 >= 1.90)'
++            self.rl_status = dict(state='succeeded' if out == 'ok' else 'failed', skill=reqs[-1]['skill'],
++                                  reason='crossed the goal line' if out == 'ok' else 'timeout 30 s', t=self.clock)
++        self.clock += DT
++
++
++class Drive(bt.Action):
++    """Navigate stand-in: 0.2 m/s along +x; held at a face (the policy's speed cap 0 there)."""
++    def __init__(self, n):
++        super().__init__('navigate'); self.n = n
++
++    def update(self):
++        self.n.send(0.0 if self.n.face() else 0.2, 0.0, 0.0)
++        return bt.RUNNING
++
++
++def tree_of(n):
++    C = bt.Condition
++    recovery = bt.Sequence('recover', [
++        M.StopRobot('stop', n), M.Classify('classify', n),
++        bt.Fallback('extract', [M.RLSkill('rl_skill', n)] + [M.Extract('extract_' + s, n, s) for s in STRATS]
++                    + [M.RecoveryFailed('extraction_exhausted', n)]),
++        M.Resume('resume', n)])
++    root = bt.ReactiveFallback('root', [
++        bt.ReactiveSequence('failed', [C('mission_failed', lambda bb: bool(bb.get('failed'))), M.Hold('hold', n)]),
++        bt.ReactiveSequence('recovery', [C('stuck', lambda bb: n.stuck_check()), recovery]),
++        bt.ReactiveSequence('path_blocked', [C('blocked_ahead', lambda bb: n.blocked_toward(n.path_heading())),
++                                             M.BlockedStop('blocked_stop', n)]),
++        Drive(n)])
++    return bt.Tree(root, n.bb)
++
++
++def run(n, secs=200.0, until=None):
++    tree = tree_of(n)
++    for _ in range(int(secs / DT)):
++        tree.tick(); n.step()
++        if n.bb.get('failed') or (until and until(n)):
++            break
++    return n
++
++
++def kinds(n, k):
++    return [e for e in n.events if e[1] == k]
++
++
++def test_three_kerbs_each_rl_success_then_fresh_extraction():
++    """the fix: kerb 2 and 3 'path_blocked' right after an RL success -> a new recovery (class blocked_front,
++    steps_cross), each on a new obstacle with its own count; no mission_failed; past the last kerb."""
++    n = run(Kerbs(), secs=120.0, until=lambda n: n.p[0] > 6.4)
++    assert not n.bb.get('failed'), n.events[-6:]
++    assert len(kinds(n, 'rl_skill_ok')) == 3 and n.p[0] > 6.3
++    trig = [e[2]['trigger'] for e in kinds(n, 'stuck')]
++    assert trig == ['detector', 'path_blocked', 'path_blocked']
++    cls = [e[2]['cls'] for e in kinds(n, 'classify')]
++    assert cls == ['stuck_corner', 'blocked_front', 'blocked_front']
++    assert all(e[2]['skill'] == 'steps_cross' for e in kinds(n, 'rl_skill_start'))
++    assert [e[2]['id'] for e in kinds(n, 'new_obstacle')] == [2, 3]
++    assert n.bb['obstacle_id'] == 3 and n.bb['obstacle_n'] == 1 and n.bb['recover_count'] == 3
++
++
++def test_old_behaviour_reproduced_when_off():
++    """rl_blocked_recover false: the bug as in steps_cpufixtip_rec (rl_skill_ok, then path_blocked -> 20 s ->
++    mission_failed path_blocked, no second extraction)."""
++    n = run(Kerbs(rl_blocked_recover=False), secs=80.0)
++    assert n.bb.get('failed') == 'path_blocked'
++    assert len(kinds(n, 'rl_skill_ok')) == 1 and len(kinds(n, 'rl_skill_start')) == 1
++    t_ok, t_fail = kinds(n, 'rl_skill_ok')[0][0], kinds(n, 'mission_failed')[0][0]
++    assert 20.0 <= t_fail - t_ok <= 23.0
++
++
++def test_block_without_a_previous_success_stays_blockedstop():
++    """a never-drivable block before any extraction: BlockedStop as before (no attempt, mission_failed 20 s later)."""
++    n = run(Kerbs(faces=((0.0, 'block'),)), secs=40.0)
++    assert n.bb.get('failed') == 'path_blocked' and not kinds(n, 'stuck') and not kinds(n, 'rl_skill_start')
++
++
++def test_same_obstacle_after_reverse_is_not_new():
++    """RL fails on kerb 1, the scripted reverse succeeds (0.3 m back), the drive returns to the same face: same
++    obstacle (progress < new_obstacle_m); a detector-opened obstacle that then reads 'path_blocked' keeps
++    BlockedStop (existing behaviour)."""
++    n = Kerbs(faces=((0.0, 'stuck'),), rl=('fail',))
++    run(n, secs=12.0, until=lambda n: bool(kinds(n, 'resume')))
++    assert kinds(n, 'extract_ok') and n.bb['obstacle_n'] == 1
++    assert n.new_obstacle(n.bb) is False                          # 0.3 m behind where the recovery began
++    n.faces = [(0.0, 'block')]                                    # same place, now flagged by the policy
++    run(n, secs=40.0)
++    assert n.bb.get('failed') == 'path_blocked' and len(kinds(n, 'stuck')) == 1 and not kinds(n, 'new_obstacle')
++
++
++def test_per_obstacle_cap_on_a_block_opened_obstacle():
++    """kerb 2 (block-opened, new obstacle) where RL always fails: reverse, return, retry ... at most max_recoveries
++    recoveries on that obstacle, then BlockedStop -> mission_failed path_blocked (it cannot loop)."""
++    n = run(Kerbs(faces=((0.0, 'stuck'), (2.2, 'block')), rl=('ok',) + ('fail',) * 10), secs=300.0)
++    on2 = [e for e in kinds(n, 'stuck') if e[2]['trigger'] == 'path_blocked']
++    assert len(on2) == n.max_recoveries and n.bb['obstacle_id'] == 2 and n.bb['obstacle_n'] == n.max_recoveries
++    assert n.bb.get('failed') == 'path_blocked'
++    assert n.bb['recover_count'] == 1 + n.max_recoveries
++
++
++def test_total_cap():
++    """max_recoveries_total stops a new-obstacle recovery: 2 allowed -> kerb 3's block is BlockedStop."""
++    n = run(Kerbs(max_recoveries_total=2), secs=120.0)
++    assert len(kinds(n, 'rl_skill_ok')) == 2 and n.bb['recover_count'] == 2
++    assert n.bb.get('failed') == 'path_blocked'
++
++
++def test_total_cap_in_resume():
++    """detector stalls on four kerbs, each crossed by RL: per-obstacle counts stay 1, the total cap ends it."""
++    faces = tuple((2.2 * i, 'stuck') for i in range(4))
++    n = run(Kerbs(faces=faces, rl=('ok',) * 4, max_recoveries_total=3), secs=120.0)
++    assert n.bb.get('failed') == 'too_many_recoveries_total' and n.bb['recover_count'] == 4
++    assert n.bb['obstacle_n'] == 1
++
++
++def test_new_obstacle_m_zero_is_the_old_mission_wide_count():
++    """new_obstacle_m 0: one count over the mission (old rule): 5 stalls on 5 kerbs, all crossed -> the 5th
++    recovery ends with too_many_recoveries, as before."""
++    faces = tuple((2.2 * i, 'stuck') for i in range(5))
++    n = run(Kerbs(faces=faces, rl=('ok',) * 5, new_obstacle_m=0.0, rl_blocked_recover=False), secs=150.0)
++    assert n.bb.get('failed') == 'too_many_recoveries' and n.bb['recover_count'] == 5 and n.bb['obstacle_n'] == 5
++    # with the per-obstacle count the same course passes
++    n2 = run(Kerbs(faces=faces, rl=('ok',) * 5), secs=150.0, until=lambda n: n.p[0] > 2.2 * 4 + 1.9)
++    assert not n2.bb.get('failed') and len(kinds(n2, 'rl_skill_ok')) == 5 and n2.bb['obstacle_n'] == 1
++
++
++def test_resume_without_obstacle_count_uses_recover_count():
++    """stubs / callers without the per-obstacle bookkeeping: Resume falls back to recover_count (old rule)."""
++    class S:
++        cautious_s = 8.0; max_recoveries = 4; prog = []
++        def __init__(self): self.ev = []
++        def t(self): return 0.0
++        def policy(self, c): pass
++        def event(self, k, d=None): self.ev.append(k)
++    s = S(); r = M.Resume('resume', s); r.bb = dict(recover_count=5)
++    r.update()
++    assert r.bb['failed'] == 'too_many_recoveries'
++
++
++def test_runner_finish_logs_success_and_failure_without_raising():
++    """rl_skill_runner.finish: INFO for succeeded and WARN for failed from two call sites. The old one-line
++    (info if ok else warning)(...) raised 'Logger severity cannot be changed between calls' at the first change
++    (Yosemite runs: the runner died -> bt_timeout, then no_runner_status for every later RL attempt)."""
++    import rclpy.logging
++    import rl_skill_runner as R
++    lg = rclpy.logging.get_logger('test_rl_handover_runner')
++    def with_one_site(ok):                                          # the old finish() call, one call site
++        (lg.info if ok else lg.warning)(
++            'x')
++    with_one_site(True)
++    raised = False
++    try:
++        with_one_site(False)
++    except ValueError:
++        raised = True
++    assert raised                                                   # test power: the old pattern raises
++
++    class Run:
++        active = None; ctl_timer = None; status = {}
++        def get_logger(self): return rclpy.logging.get_logger('test_rl_handover_finish')
++        def send(self, *a): pass
++        def t(self): return 0.0
++        def publish_status(self, extra=None): self.pub = extra
++    r = Run()
++    for st in ('succeeded', 'failed', 'succeeded', 'failed'):
++        R.RLSkillRunner.finish(r, st, 'x')
++        assert r.status['state'] == st
++
++
++if __name__ == '__main__':
++    import pytest
++    sys.exit(pytest.main(['-q', __file__]))

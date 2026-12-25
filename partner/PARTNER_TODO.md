@@ -5,6 +5,7 @@ MuJoCo, which runs on your laptop with no ROS, no Gazebo and no GPU. There is no
 no bench tests for now.
 
 Read first:
+- `partner/PARTNER_TONIGHT_3H.pdf`: tonight's 3-hour plan (start here).
 - `docs/FINAL_REPORT_20261225.md`: what exists, the results, and what is open (section 6).
 - `partner/partner_kit_20261225.zip`: your MuJoCo kit. Its `README_PARTNER.md` has setup and commands.
 
@@ -12,12 +13,14 @@ Read first:
 
 1. Clone this repo. Unzip the kit outside the repo folder.
 2. One branch per piece of work: `partner/<topic>`, for example `partner/tilt28`.
-3. Put results and notes under `partner/results/<topic>/` in your branch:
+3. Put results and notes under `partner_work/<topic>/` in your branch (never inside `partner/`: the main laptop overwrites that folder on every sync):
    - the eval's `mt_final_summary.json`;
    - a short `NOTES.md`: what you changed, why, numbers before and after.
-4. Code changes to the kit go in `partner/kit_changes/<topic>/`: the changed files plus a `.diff` against the kit copy.
-5. Open a pull request. The sim owner reviews it, then runs it in the full Yosemite sim.
-6. Never change the four trained policies in `rl_runs/`. Save new ones under a new name.
+4. Code changes to the kit go in `partner_work/<topic>/`: the changed files plus a `.diff` against the kit copy.
+5. Keep `partner_work/STATUS.md` up to date: one line per item (status, branch, result).
+6. Open a pull request. The sim owner reviews it, then runs it in the full Yosemite sim.
+7. Use only this repo (KOVA-X0706). Never push to `main`.
+8. Never change the four trained policies in `rl_runs/`. Save new ones under a new name.
 
 ## Setup (15 min)
 

@@ -1,0 +1,215 @@
+{
+ "run": "Y10_speed_profile",
+ "world": "yosemite_reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PASS",
+  "no_stall": "PASS",
+  "no_false_stop": "PASS",
+  "reconfig": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "7cd830a",
+  "commit_time": "2026-12-25 14:33",
+  "src_sha": "ffba2f7a28fe",
+  "src_eq_commit": true,
+  "demo_sha": "def38d883cc4",
+  "changed_since_commit": "",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 14:36:27"
+ },
+ "end": {
+  "reason": "legs",
+  "leg": 2,
+  "kind": "end",
+  "t_sim": 170.9,
+  "t_wall": 185.4
+ },
+ "injections": [],
+ "sim_s": 160.8,
+ "wall_s": 183.0,
+ "rtf": 0.879,
+ "legs": 2,
+ "laps": 1.0,
+ "dist_m": 48.3,
+ "x_max": 24.38,
+ "first_move_sim_s": 2.4,
+ "stalls": [],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 12.33,
+   "t0": 130.3,
+   "dur_s": 0.0,
+   "reasons": "ditch|lean_settle|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 8.46,
+   "t0": 144.1,
+   "dur_s": 0.0,
+   "reasons": "ditch|grade|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 4.73,
+   "t0": 156.7,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap"
+  },
+  {
+   "branch": "impassable",
+   "x": 0.44,
+   "t0": 170.5,
+   "dur_s": 0.0,
+   "reasons": "ditch"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate"
+ ],
+ "trace_rows": 1607,
+ "zones": {
+  "logs_gap": {
+   "reached": true,
+   "rows": 85,
+   "width_min": 250.0,
+   "width_max": 350.0,
+   "lift_mean_max": 62.8,
+   "lean_max_mm": 14.0,
+   "width_before": 350.0,
+   "roll_max_deg": 2.3,
+   "margin_min": 29.1,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 103,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 54.5,
+   "lean_max_mm": 15.0,
+   "width_before": 476.0,
+   "roll_max_deg": 1.5,
+   "margin_min": 33.1,
+   "ok": true
+  },
+  "bank": {
+   "reached": true,
+   "rows": 988,
+   "width_min": 476.0,
+   "width_max": 684.0,
+   "lift_mean_max": 40.0,
+   "lean_max_mm": 78.0,
+   "width_before": 476.0,
+   "roll_max_deg": 9.0,
+   "margin_min": 33.6,
+   "ok": true
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.009,
+  "yaw_rate_max": 0.08,
+  "v_max": 0.749,
+  "margin_min_deg": 29.01,
+  "yaw_dev_max_deg": 0.7,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 6.61,
+  "i_p99_a": 0.79,
+  "i_mean_a": 0.34,
+  "limited_frac": 0.004,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89944,
+  "soc_end": 0.86606,
+  "drain_pct_per_sim_min": 1.246,
+  "bms_cut": false,
+  "v_min": 11.073
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 185.5,
+   "growth_mb": 27.4,
+   "mb_per_sim_min": 20.79
+  },
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 324.9,
+   "growth_mb": 24.8,
+   "mb_per_sim_min": 18.81
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 157.4,
+   "growth_mb": 20.2,
+   "mb_per_sim_min": 15.28
+  },
+  {
+   "name": "explain_window.py",
+   "rss_mb_end": 287.4,
+   "growth_mb": 19.1,
+   "mb_per_sim_min": 14.48
+  },
+  {
+   "name": "terrain_proprioception.py",
+   "rss_mb_end": 135.1,
+   "growth_mb": 16.5,
+   "mb_per_sim_min": 12.52
+  },
+  {
+   "name": "mission_bt.py",
+   "rss_mb_end": 133.5,
+   "growth_mb": 14.2,
+   "mb_per_sim_min": 10.74
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 127.2,
+   "growth_mb": 13.1,
+   "mb_per_sim_min": 9.95
+  },
+  {
+   "name": "lift_arbiter.py",
+   "rss_mb_end": 121.4,
+   "growth_mb": 12.7,
+   "mb_per_sim_min": 9.62
+  }
+ ],
+ "rss_total_mb_end": 7526.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 52,
+   "warn": 7
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 4,
+ "segv_or_abort_logs": []
+}
+VERDICT Y10_speed_profile started=PASS progress=PASS no_stall=PASS no_false_stop=PASS reconfig=PASS no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=PASS

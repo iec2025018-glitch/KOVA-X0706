@@ -1,0 +1,61 @@
+--- /home/asus_kash/ros2_ws/src/swerve_sim_env/launch/spawn_masqiller.launch.py	2026-12-25 07:18:03.217096932 +0530
++++ src/swerve_sim_env/launch/spawn_masqiller.launch.py	2026-12-25 14:38:14.004782684 +0530
+@@ -40,6 +40,7 @@
+ 
+ PKG = 'masqiller_description'
+ ATT_TOPICS = {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}
++L2_GZ_TOPICS = ('/lidar/points',)   # Unitree L2 (sensor lidar_l2, gz <topic>lidar</topic>): split_l2_bridge
+ # 24 Dec 2026: generated controllers/bridge/URDF go to a per-GZ_PARTITION subfolder, so parallel sims on this
+ # machine (different partitions/domains, different sensor sets) no longer overwrite each other's files mid-launch.
+ OUT = pathlib.Path.home() / '.ros' / 'masqiller_sim' / (os.environ.get('GZ_PARTITION') or 'default')
+@@ -419,6 +420,22 @@
+             if b.get('ros_topic_name') in ('/imu/data', TRUE + '/imu/data'):
+                 cov_topics.append(b['ros_topic_name'])
+                 b['ros_topic_name'] += '_gz'
++    # split_l2_bridge (opt-in, default false = one bridge for every robot topic, as before): the Unitree L2 topics
++    # (gz /lidar/points) get their own parameter_bridge, node name bridge_l2, so a test can SIGSTOP the L2 alone
++    # (risk suite F2c full sensor freeze: INJECT sigstop=__node:=bridge_l2). /clock is on neither bridge (dropped
++    # above; the world launch / rs_run.sh bridge or throttle it), so ROS time keeps running during such a freeze.
++    l2_src = []
++    if arg('split_l2_bridge') == 'true':
++        l2_src = [b for b in bridge_src if b.get('gz_topic_name') in L2_GZ_TOPICS]
++        bridge_src = [b for b in bridge_src if b.get('gz_topic_name') not in L2_GZ_TOPICS]
++        # own files per launch (as the timing one): another launch in the same OUT folder keeps its full bridge.yaml
++        bridge = OUT / f'bridge_main_{os.getpid()}.yaml'
++        bridge_l2 = OUT / f'bridge_l2_{os.getpid()}.yaml'
++        if l2_src:
++            bridge_l2.write_text(yaml.safe_dump(l2_src, sort_keys=False))
++            notes.append('split_l2_bridge: ' + ', '.join(b['ros_topic_name'] for b in l2_src) + ' via node bridge_l2')
++        else:
++            notes.append('split_l2_bridge: no L2 topic in the bridge config, single bridge')
+     bridge.write_text(yaml.safe_dump(bridge_src, sort_keys=False))
+     if followers:
+         cy = yaml.safe_load(ctrl.read_text())
+@@ -440,6 +457,8 @@
+                             '-x', arg('x'), '-y', arg('y'), '-z', arg('z'), '-Y', arg('yaw')])
+     br = Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
+               parameters=[{'config_file': str(bridge)}, sim])
++    br_l2 = [Node(package='ros_gz_bridge', executable='parameter_bridge', name='bridge_l2', output='screen',
++                  parameters=[{'config_file': str(bridge_l2)}, sim])] if l2_src else []
+     cov_fill = [Node(package='swerve_sim_env', executable='imu_cov_fill.py', output='screen',
+                      parameters=[sim, {'in_topic': t + '_gz', 'out_topic': t}]) for t in cov_topics]
+ 
+@@ -587,7 +606,7 @@
+     elif want('sensor_delay') and present and sd:
+         extras.append(Node(package='swerve_sim_env', executable='sensor_delay.py', output='screen', parameters=[sim, sd]))
+         msg += f"; sensor_delay.py: {len(sd['topics'])} topics -> *{sd['suffix']}"
+-    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + cov_fill + timing_nodes + tof_relay + extras + [
++    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + br_l2 + cov_fill + timing_nodes + tof_relay + extras + [
+             RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + motor + stepper + faults))] \
+         + safety_nodes(arg, sim, motor_on) + soil_nodes(arg, sim, js_true)
+ 
+@@ -776,6 +795,9 @@
+                               description='timing layer (config/masqiller_models/timing_model.yaml): off | realistic | '
+                                           'passthrough | stress: Teensy link, encoder windows, IMU batching, command '
+                                           'latency (teensy_emulator.py), lidar scan skew + camera latency (timing_relay.py)'),
++        DeclareLaunchArgument('split_l2_bridge', default_value='false',
++                              description='true: the Unitree L2 topics (/lidar/points) go through their own '
++                                          'parameter_bridge node bridge_l2 (sensor-freeze tests); false: one bridge as before'),
+         DeclareLaunchArgument('timing_overrides', default_value='',
+                               description='with timing: JSON merged over the profile, e.g. {"link": {"drop_up": 0.05}}'),
+         DeclareLaunchArgument('soil_model', default_value='false',

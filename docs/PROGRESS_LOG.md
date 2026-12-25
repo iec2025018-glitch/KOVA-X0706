@@ -2708,3 +2708,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 
 ## 25 Dec 09:05: laptop 2 cleaned
 - At the user's request everything of ours was removed from the father's laptop: 16 scheduled tasks, the WSL distro masqsim (18 GB), masq_rl, camfix and .wslconfig. Verified gone; C: 92.9 GB free. Backup in ~/swerve_metrics/lap2_backup_20261225 (not synced to GitHub: 650 MB).
+
+## 25 Dec 14:41: 6-hour fix block started
+- Partner to-do list + MuJoCo kit on GitHub (partner/PARTNER_TODO.md, commit 7cd830a); RL work handed to the partner.
+- 3 fix helpers staging: mission RL hand-over; 2-of-3 map confirm + rocks sigma + camera-blind cap; split L2 bridge + full freeze test + grass turn-round analysis.
+- Y10_speed_profile (combined Yosemite course, idle machine, no video): ALL PASS, RTF 0.879 vs Y9 0.536 under load. Load is the speed limit, not the stack. Profile: results/fix6h/speed_profile_Y10.md.
+- 18:28 Partner 3-hour plan PDF (partner/PARTNER_TONIGHT_3H.pdf) written; PARTNER_TODO.md now points her work to partner_work/<topic>/ on her own branches (our sync overwrites partner/).

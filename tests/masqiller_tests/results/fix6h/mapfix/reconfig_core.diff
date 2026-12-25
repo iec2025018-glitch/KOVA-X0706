@@ -1,0 +1,39 @@
+--- /home/asus_kash/ros2_ws/src/masqiller_reconfig/scripts/reconfig_core.py	2026-12-25 03:46:57.826405277 +0530
++++ ros2_ws/src/masqiller_reconfig/scripts/reconfig_core.py	2026-12-25 14:38:44.541889303 +0530
+@@ -183,6 +183,13 @@
+                                       # one-sided; walls on BOTH sides (a passage) are the gap logic's (narrow /
+                                       # gap_too_narrow): a 560 mm passage leaves 35 mm a side, under one 5 cm cell
+     obstacle_min_cells=2,
++    # mapfix (change_reasons/35, with 17): the stop test is discounted by the map sigma like the lift plan (step by
++    # sqrt(2) k sigma, height above the plane by k sigma); 0 = the old undiscounted test
++    obstacle_noise_k=1.0,
++    # ... and confirmed over maps (reconfig_policy.ObstacleConfirm): a NEW obstacle stop / path_blocked counts only when
++    # path_clearance sees it in obstacle_confirm_n of the last obstacle_confirm_m maps (within
++    # obstacle_confirm_window_s, same travel heading); n <= 1 = off (every single map acts, the old behaviour)
++    obstacle_confirm_n=2, obstacle_confirm_m=3, obstacle_confirm_window_s=1.0,
+     obstacle_gain=0.8,                # 1/s: speed cap = gain x (clear - stop) (stops smoothly)
+     blind_check_m=0.6,                # m beyond the footprint edge where the map must have cells
+     blind_min_seen=0.3,               # share of the swept corridor cells that must be known
+@@ -513,6 +520,13 @@
+     if near.sum() < 10:
+         near = (d2 < 4.0) & smooth
+     st = np.nan_to_num(cells['step_m'][win])
++    # rocks margin (change_reasons/17 + 35): discount the stop test by the map sigma like features() does for the lift
++    # plan (step: difference of 2 cells -> sqrt(2) sigma; above: 1 cell -> sigma), so a rock the lift can clear
++    # (<= belly + H_MAX - clearance = 111 mm) is not stopped for depth noise; obstacle_noise_k 0 = the old test.
++    # Paired with the n-of-m map confirm in reconfig_policy (ObstacleConfirm).
++    kq = P.get('obstacle_noise_k', 1.0)
++    sgw = kq * np.sqrt(np.clip(np.nan_to_num(cells['variance'][win]), 0.0, None)) if 'variance' in cells else np.zeros_like(st)
++    st = np.maximum(st - math.sqrt(2.0) * sgw, 0.0)
+     tol = P.get('obstacle_step_tol', 0.0)
+     obst = st >= P['obstacle_stop_h'] + tol
+     stp = st >= P['obstacle_stop_h']          # ... or step >= stop_h and also stop_h above the plane (below)
+@@ -537,7 +551,7 @@
+                     break
+                 sol = np.linalg.lstsq(A[m], z[m], rcond=None)[0]
+             z0, g0, g1 = (float(q) for q in sol)
+-        above = z[win] - (z0 + g0 * dx[win] + g1 * dy[win])
++        above = z[win] - (z0 + g0 * dx[win] + g1 * dy[win]) - sgw
+         gw = np.hypot(gx[win], gy[win])
+         steep = ~np.isfinite(gw) | (gw > P['edge_grad'])
+         # a high cell the ground does not reach continuously: an unknown gap before it (its foot is in the body's /
