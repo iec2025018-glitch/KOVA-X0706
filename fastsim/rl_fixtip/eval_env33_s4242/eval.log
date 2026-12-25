@@ -1,1 +1,102 @@
 final eval: 10 jobs (('stuck', 'ditch', 'slope', 'side', 'steps') x ['baseline', 'ppo']), 200 episodes each, seed 4242, code dbcb2f929a
+08:31:50  side   baseline success 0.815  (173 s)
+08:33:02  slope  baseline success 0.565  (245 s)
+08:33:18  slope  ppo      success 0.390  (261 s)
+08:33:33  side   ppo      success 0.630  (276 s)
+08:33:39  stuck  ppo      success 0.145  (282 s)
+08:33:45  stuck  baseline success 0.650  (288 s)
+08:34:24  ditch  ppo      success 0.045  (327 s)
+08:35:21  ditch  baseline success 0.000  (384 s)
+08:35:45  steps  ppo      success 0.760  (408 s)
+08:35:50  steps  baseline success 0.535  (413 s)
+{
+ "code": "dbcb2f929a",
+ "seed": 4242,
+ "n": 200,
+ "policy": "/home/asus_kash/swerve_metrics/rl_runs/mt_fixtip/best_policy.npz",
+ "created": "2026-12-25 08:35:51",
+ "stuck_baseline": {
+  "success": 0.65,
+  "tipped": 0.0,
+  "succ_m555": 0.6791044776119403,
+  "succ_m330": 0.5151515151515151,
+  "succ_m107enc": 0.6666666666666666
+ },
+ "stuck_ppo": {
+  "success": 0.145,
+  "tipped": 0.01,
+  "succ_m555": 0.0,
+  "succ_m330": 0.42424242424242425,
+  "succ_m107enc": 0.45454545454545453
+ },
+ "ditch_baseline": {
+  "success": 0.0,
+  "tipped": 0.0,
+  "succ_m555": 0.0,
+  "succ_m330": 0.0,
+  "succ_m107enc": 0.0,
+  "widest_crossed_mm_m555": 0.0
+ },
+ "ditch_ppo": {
+  "success": 0.045,
+  "tipped": 0.065,
+  "succ_m555": 0.06716417910447761,
+  "succ_m330": 0.0,
+  "succ_m107enc": 0.0,
+  "widest_crossed_mm_m555": 224.1
+ },
+ "slope_baseline": {
+  "success": 0.565,
+  "tipped": 0.025,
+  "succ_m555": 0.7761194029850746,
+  "succ_m330": 0.0,
+  "succ_m107enc": 0.2727272727272727,
+  "succ_yosemite": 0.52,
+  "succ_synthetic": 0.61
+ },
+ "slope_ppo": {
+  "success": 0.39,
+  "tipped": 0.16,
+  "succ_m555": 0.5671641791044776,
+  "succ_m330": 0.0,
+  "succ_m107enc": 0.06060606060606061,
+  "succ_yosemite": 0.28,
+  "succ_synthetic": 0.5
+ },
+ "side_baseline": {
+  "success": 0.815,
+  "tipped": 0.075,
+  "succ_m555": 0.7761194029850746,
+  "succ_m330": 0.9393939393939394,
+  "succ_m107enc": 0.8484848484848485,
+  "succ_yosemite": 0.76,
+  "succ_synthetic": 0.87
+ },
+ "side_ppo": {
+  "success": 0.63,
+  "tipped": 0.24,
+  "succ_m555": 0.746268656716418,
+  "succ_m330": 0.3333333333333333,
+  "succ_m107enc": 0.45454545454545453,
+  "succ_yosemite": 0.58,
+  "succ_synthetic": 0.68
+ },
+ "steps_baseline": {
+  "success": 0.535,
+  "tipped": 0.005,
+  "succ_m555": 0.5671641791044776,
+  "succ_m330": 0.030303030303030304,
+  "succ_m107enc": 0.9090909090909091,
+  "succ_yosemite": 0.91,
+  "succ_synthetic": 0.16
+ },
+ "steps_ppo": {
+  "success": 0.76,
+  "tipped": 0.03,
+  "succ_m555": 0.8731343283582089,
+  "succ_m330": 0.24242424242424243,
+  "succ_m107enc": 0.8181818181818182,
+  "succ_yosemite": 0.91,
+  "succ_synthetic": 0.61
+ }
+}

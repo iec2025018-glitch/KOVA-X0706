@@ -236,6 +236,10 @@ class MultiTaskEnv:
         self.goal[i] = (1.7, 0.0, 0.0)
         return -0.8
 
+    # start-pose margin above the step() fall line (fix 25 Dec 08:30, change_reasons/33): a start that settled within
+    # 5 cm of 'fallen' (side seed 15: 4 mm) is flagged at the first step -> treat it as infeasible, take the next patch
+    START_FALL_MARGIN = 0.05
+
     def _start_ok(self, i):
         """the step() tip / fall / out-of-area test for env i on its settled start pose (Yosemite: gravity = -z), and the
         body not rotating (|body rate| < 0.3 rad/s): not caught mid-tumble. Sliding (linear speed) is allowed: a braked
@@ -243,7 +247,7 @@ class MultiTaskEnv:
         s = self.sim; q = s.qpos[i]; w, x, y = q[3], q[4], q[5]; v = s.qvel[i]
         upg = 1.0 - 2.0 * (x * x + y * y)                                            # body z . world z
         zg = float(self.heights(s.qpos[:, 0:1], s.qpos[:, 1:2])[i, 0])
-        return bool(np.isfinite(q).all() and upg >= math.cos(math.radians(35)) and q[2] - max(zg, -0.3) >= -0.15
+        return bool(np.isfinite(q).all() and upg >= math.cos(math.radians(35)) and q[2] - max(zg, -0.3) >= -0.15 + self.START_FALL_MARGIN
                     and abs(q[0]) <= 3.8 and abs(q[1]) <= 3.8 and np.linalg.norm(v[3:6]) < 0.3)
 
     # ------------------------------------------------------------------------------------------------ reset
