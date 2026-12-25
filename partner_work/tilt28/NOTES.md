@@ -35,4 +35,16 @@
 - 19 % of the side-slope scenarios start past 28 deg, so no controller can pass them with the limit on.
 - On side slopes the RL policies pass 28 deg in 43 to 48 % of episodes, the scripted controller in 21 %.
 
-**Training:** `mt_tilt28` (8 h, seed 1, option and redraw on) started 25 Dec 2026, about 19:46. Not evaluated yet.
+**Training:** `mt_tilt28` (8 h, 90 million steps, seed 1, option and redraw on), finished 26 Dec. Policy: `mt_tilt28_policy.npz`; full numbers: `mt_tilt28_eval_777.json`.
+Success with the 28 deg limit, 100 per task, seed 777:
+
+| Task | Scripted | `mt` | `mt_tilt28` |
+|---|---|---|---|
+| stuck | 62 | 4 | 53 |
+| ditch | 0 | 1 | 1 |
+| slope | 55 | 45 | 53 |
+| side | 66 | 44 | 73 |
+| steps | 55 | 73 | 79 |
+| average | 48 | 33 | 52 |
+
+It tips more than the scripted controller on ditches (25 % against 1 %) and slopes (21 % against 6 %). A second seed is training, so how much of this is luck is not known yet.

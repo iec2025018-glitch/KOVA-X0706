@@ -19,7 +19,9 @@ Average over the five tasks if each goes to the proposed controller: 75 %. Scrip
 - The task was known in this test. On the robot, `Classify` has to recognise the situation first. A stuck wheel read as `blocked_front` still goes to `mt`.
 - It was not run in Gazebo with the full ROS 2 stack.
 - For high kerbs, `../sensor_climb/` works better than `mt` here, but it still has to be connected (`../ros2_climb/`).
-- `mt_tilt28` is still training. If it clearly beats these numbers on a task, only one line in the settings changes.
+- **The new `mt_tilt28` (8 h, 28 degree limit) on the same situations:** stuck 58, ditch 7, slope 54, side 73, steps 77. On another 100 per task (seed 777): 53, 1, 53, 73, 79.
+  It beats the proposed choice by about 7 to 9 points on side slopes (scripted) and on steps (`mt`) both times. That is close to what luck can do with 100 situations, and it tips
+  more often, so the settings are unchanged. It is in `../tilt28/mt_tilt28_policy.npz` if you want to try it for those two.
 
 **To try it:** copy the keys from `switch_settings.yaml` into the launch parameters, check the two file paths, and run the C8 pit and ditch worlds.
 
