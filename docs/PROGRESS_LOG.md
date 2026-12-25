@@ -2705,3 +2705,6 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 ## 25 Dec 08:48: final entry
 - Laptop 2 last job done: old CPU policy on the fixed env, seed 777, n 200: steps 0.715 (scripted 0.57), side 0.565, slope 0.425, stuck 0.105, ditch 0.07. It stays the kerb policy. Laptop 2 now has 0 python.exe and no sims; WSL idle.
 - Stopping our helpers after this push: autosync loop and the lap2 status feed. Session ends.
+
+## 25 Dec 09:05: laptop 2 cleaned
+- At the user's request everything of ours was removed from the father's laptop: 16 scheduled tasks, the WSL distro masqsim (18 GB), masq_rl, camfix and .wslconfig. Verified gone; C: 92.9 GB free. Backup in ~/swerve_metrics/lap2_backup_20261225 (not synced to GitHub: 650 MB).
