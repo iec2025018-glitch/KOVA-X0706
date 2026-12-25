@@ -1,0 +1,170 @@
+# Masqiller swerve rover: night run report, 24–25 Dec 2026
+
+**Period:** 24 Dec evening to 25 Dec 09:00.
+**Machines:**
+- **Main laptop:** RTX 3050, 12 threads.
+- **Laptop 2:** Windows plus WSL, used with a capped load and only in its own folders.
+
+**Simulators:**
+- ROS 2 Lyrical + Gazebo Sim 10, running the full robot software;
+- MuJoCo, on the CPU, used for RL;
+- MuJoCo Warp / MJX, on the GPU, used for RL.
+
+**Robot:** GM37-555 250 rpm motors, 16.31 kg, wheel radius 40 mm.
+
+Everything below has a run directory, a log or a test behind it. Where a claim rests on a single run or is assumed, the text says so.
+
+---
+
+## 1. Headline results
+
+| What | Result |
+|---|---|
+| **Full Yosemite out-and-back with every fix live** (Y9_all_fixes, correct 16.31 kg mass, cropped world) | **ALL PASS**: 2 legs, 163 sim s. It narrowed before the log gap (250–350 mm), lifted over the rocks and crossed the bank. Stability margin ≥ 29.5°, 0 stalls, 0 crashes, RTF 0.54. Video: `recordings/sims/Y9_all_fixes_combined_yosemite.mp4` |
+| **Tall-grass meadow, out and back** (Y2b_meadow_lean_v9, rear-camera colour on) | **First time both legs finished** (29.1 m). Before tonight the reverse leg always stopped for good (at x 5.3 m). It still pauses 40 s + 18 s at the far-end turn-round and 5 s once more, so the analyzer gives no_false_stop FAIL. Video: `recordings/sims/Y2b_meadow_grass_v9_rear_colour.mp4` |
+| **GPU RL policy, stuck wheel + ditch** | MJX training eval: stuck 100 %, ditch 95–96 %, best score 1.001. **In a different simulator** (MuJoCo CPU, n = 200, seed 4242): stuck **100 %** (scripted 65 %), ditch **91 %** (scripted 0 %). Pothole paper test (n = 200 per depth): **100 % at 30, 45 and 60 mm**, about 3 s, 0 tipped. Lift-escape baseline: 81.5 / 70 / 52.5 % |
+| **CPU RL policy on kerbs, inside the full ROS 2 stack in Yosemite** | The scripted controller is stuck at the first 40 mm kerb in 4 of 4 runs. **The RL policy climbed the 40 and 60 mm kerbs** in 2 of 2 runs (RL skill "crossed the goal line" in 10.7 / 15.8 s). It stops at the 80 mm kerb (2× wheel radius; training used kerbs ≤ 30 mm). Videos: `recordings/yosemite_rl/` |
+| **Safety fixes, checked in sim** | Battery cut: every actuator now holds within 50 ms. Before, the lifts and width kept moving and recovery kept running for 180 s. Camera freeze/missing: a clear warning now, then the robot continues on the lidar |
+| **Yosemite sim speed** | Cropped world 0.465 vs full 0.424 (+10 %) under full machine load. The ROS Python nodes use more CPU than Gazebo (4.6 vs 3.5 CPU-s per sim-s), so they are the next speed target |
+
+## 2. Bugs found and fixed tonight
+
+The reasoning for each one (symptom, root cause, why this fix, evidence, rollback) is in `docs/change_reasons/`. Index: `docs/change_reasons/README.md`.
+
+**Robot software (ROS 2 stack)**
+- **Map ignored the body lift height:** blocked at the rocks. Fixed by lift compensation (03).
+- **Rocks / ground-plane step tolerance** (04).
+- **Map height drift / phantom step:** cloud z-align anchor plus base gain, later with a deadband (05, 06, 21).
+- **Passage exit widened too early, wedging the robot:** gap memory / trailing-edge rule (07).
+- **Grass stored as passage walls** (08).
+- **Grass seen as solid on the way back:** vegetation v4 → v8 memory fixes, then v9 rear-camera colour (02, 21).
+- **Shutdown tracebacks:** reconfig_policy, stability_guard, imu_cov_fill, RL runner, mapper (09, 25, 32).
+- **Frozen or missing sensors looked fresh:** the map is now stamped with the sensor data time; the robot stops when the map is more than 1.0 s old (unit-tested); a warning appears when an input goes silent (23, 25).
+- **Battery cut stopped only the wheels:** lifts, steering and width now hold too, and mission_bt stops recovery (24).
+
+**RL bridge (policy → robot): three bugs, all unknown before tonight**
+- RL had never been run inside Yosemite before tonight.
+- **v2 policies crashed at the first step:** `action_split` was missing, so the policy never drove (31).
+- **v2 success test ≠ training:** deploy used "within 0.10 m of a goal point", training uses "cross the goal line". The policy drove over the kerbs, passed the point, turned round and timed out (32).
+- **Runner shutdown race** (32).
+
+**Simulation models**
+- **Robot mass:** spawned without the electronics, 15.68 kg instead of 16.31 kg (12).
+- **Stale grip constant:** 36.7 N instead of 40 N in slip odometry (12).
+- **Motor model BRAKE creep wrong:** Coulomb friction sat outside the implicit step (16).
+- **Motor board model still sized for the old JGB37-520 motor:** added a 555 profile; I2t now lets a 25° hold through while still tripping a stall (15).
+- **Battery power bound** (16).
+- **MuJoCo RL env:** on Yosemite patches the robot was spawned level, with wheels up to 0.35 m in the air, and tumbled before t = 0. That affected 46 % of slope starts (22). Scores corrected: scripted Yosemite slope 29 → 51 %, side 61 → 75 %.
+
+**Harness and tools**
+- Headless video recorder: no GUI; cameras inside the sim copy (30).
+- Atomic Yosemite world generation (14).
+- Fault detector made opt-in in the demo (13).
+- Change-reasons docs and recordings added to the GitHub sync (18).
+
+## 3. RL in numbers
+
+| Policy | Trained on | Best at | Weak at |
+|---|---|---|---|
+| **GPU** (MJX/Warp, 8 h, ~260 M steps, `deploy_0445` = best at 04:45) | stuck wheel, ditch | stuck **100 %**, ditch **91–96 %**, potholes **100 %**; transfers to the CPU simulator | slope / side / steps: never trained on them (33 / 25 / 46 % vs scripted 56 / 81 / 53 %) |
+| **CPU** (MuJoCo, 5.6 h) | all tasks | kerbs: 75 % vs scripted 52.5 % (sim); climbs the 40 + 60 mm kerbs in Yosemite | stuck 12.5 % (scripted 65 %), slopes / side below scripted, potholes 0 % |
+| **CPU retrain on the fixed env** (2 h, 06:00–08:00) | all tasks | **FINAL EVAL PENDING** (see 3a) | — |
+| **GPU newest best** (after 07:50) | stuck, ditch | **FINAL EVAL PENDING** (see 3a) | — |
+
+**Recommended deployment:**
+- GPU policy for stuck-wheel / ditch / pothole extraction;
+- CPU policy for kerbs only;
+- scripted controller for slopes and side slopes.
+
+### 3a. Final evals finishing at 08:25
+FINAL_EVALS_PLACEHOLDER
+
+## 4. Paper tests (MuJoCo, n = 200 per cell, Wilson 95 % CIs in the result files)
+
+**Climb ladder (max climbable grade)**
+
+| Motor | Max grade |
+|---|---|
+| GM37 250 rpm | 22–28° |
+| GM37 160 rpm | 24–30° |
+| JGB 107 rpm | 7–14° |
+| JGB 330 rpm | 3–4° |
+
+The model is close for the JGB motors and optimistic for the GM37.
+
+**Pothole, GM37-555**
+
+| Depth | Lift escape | Rolling | GPU RL | CPU RL |
+|---|---|---|---|---|
+| 30 mm | 81.5 % | 97.5 % | **100 %** | 0 % |
+| 45 mm | 70 % | 96 % | **100 %** | 0 % |
+| 60 mm | 52.5 % | — | **100 %** | 0 % |
+
+**Stuck-wheel matrix (Gazebo, laptop 2), trials with `success = 1` / total**
+
+| Set | Result |
+|---|---|
+| gm37 main | 37/60 |
+| gm37 ablation | 19/20 |
+| gm37 ditch | 3/24 |
+| m107 p45 | 11/15 |
+| m330 main | 3/45 |
+| m330 narrow | 10/10 |
+
+The earlier analysis of gm37 main: every trapped case escaped (base / escape / select alike), and P30 never traps.
+
+Several matrix jobs were killed at their 3.3 GB memory cap after 25–46 trials. Memory grows across trials. The per-trial rows are kept, but the matrices are incomplete.
+
+## 5. Robustness tests (reconf course unless noted)
+
+| Test | Result |
+|---|---|
+| f5 command delay | PASS |
+| g1 30 % SoC | PASS. Warning: a lap-end reversal sagged the pack to 9.89 V at 33 A for under 1 s |
+| Soak | PASS: 29.6 sim-min, 21 legs, 0 died, 0 tracebacks; mapper RSS ≤ 0.42 MB/sim-min |
+| Repeatability R11/R12 | PASS on profile: width 14.6 mm (tol 25), lift 8.4 (tol 10). One leg 27 s slower: a lift spread at the 10 mm lean-settle threshold edge |
+| RTF invariance R4/R5 | PASS |
+| f1 camera absent | Safe stop. A warning now exists (after the fix) |
+| f2 camera freeze | After the fix: warning, the robot continues on the lidar and finishes the lap. In this test the L2 lidar stayed live, so the new stale-map stop was not exercised in sim (unit-tested 8/8) |
+| f3 noise ×2 | Safe stop but stuck (phantom steps) |
+| BMS cut | After the fix: every actuator holds within 50 ms on a 20° slope |
+| Rocks margin | Always stops 0.2 m before a rock. With 10 mm map noise, rocks ≥ 100 mm can block. Fix staged, not installed |
+| Exhibition starts | 3/3 PASS. DEMO_TURN fallback PASS |
+
+## 6. What is still open, and why
+
+1. **Grass turn-round pauses** (40 s + 18 s at the far end): the remaining stops, found in 1 run. Next: replay the v9 recording and tune.
+2. **80 mm kerbs:** beyond RL training (≤ 30 mm). Next: curriculum to 80 mm.
+3. **Slopes / side slopes:** scripted beats both RL policies. The CPU policy trained on the buggy spawn. Next: retrain longer on the fixed env.
+4. **Stale-map stop never triggered in a live sim:** it needs a total freeze including the L2. Also, there is no speed cap while camera-blind (proposal: v_blind).
+5. **Rocks margin fix** (change 17) is staged, not installed: never run live. Until it is, keep exhibition rocks ≤ 95 mm and obstacle_stop_h 0.11.
+6. **Noise ×2:** stops safely but gets stuck.
+7. **555 bench test needed** (DEFERRED.md):
+   - i_peak 7 A, i_cont 3.5 A, I2t 30 A²s and R 1.41 Ω are assumed;
+   - the thermal constants are 520 placeholders.
+8. **Not testable here:** RViz (no virtual display; installing one needs admin rights) and rosdep (not installed, needs admin rights).
+9. **Small:**
+   - MuJoCo side seed 15 tips at 0.15 s because of the −0.5 m catch plane;
+   - the stuck-wheel matrix jobs hit the memory cap (restart the runner every N trials);
+   - GPU env stuck success uses `hold_steps`, which the deploy test does not.
+10. **Mistakes made tonight, in the interest of an honest record:**
+    - Windows sat idle 04:32–06:16 because the status feed counted log lines.
+    - The grass v8 installer has no `--check`, so a check call installed it.
+    - Two installers' test steps did not run (one crashed under `set -u`); the tests were run by hand.
+    - Two Yosemite-size sims overlapped once (free memory 1.7 GB); one was stopped cleanly.
+
+## 7. Where everything is (GitHub repo KOVA-X0706)
+
+| Path | Contents |
+|---|---|
+| `docs/change_reasons/` | One page per change, with reasons, evidence and rollback, plus an install log |
+| `docs/PROGRESS_LOG.md` | Timestamped log of the whole night |
+| `recordings/` | `rl_mujoco/` (16 clips + 2 side-by-side), `yosemite_rl/` (RUNS.md table), `sims/` (combined run, grass run) |
+| `results/` | `risk_suite_20261224.md` (every sim test row), RL and paper-test JSON/CSV |
+| `tests/masqiller_tests/` | Harness: rs_run.sh, rl_yosemite_trial.sh (REC=1 records), sim_gate |
+
+**How to rerun the key tests:**
+- **RL in Yosemite:** `REC=1 masqiller_tests/rlbridge/rl_yosemite_trial.sh <policy.npz> steps|rocks`. Add `BASELINE=1` for the scripted controller.
+- **Combined course:** `REC=1 SDF=<cropped world> masqiller_tests/risk_suite/rs_run.sh <tag> yosemite_reconf`.
+- **Grass with rear colour:** `masqiller_tests/grassfix/staged_v9/live_v9.sh <tag>`.
+- **Rollback of any change:** the backup paths are in each change page (`masqiller_tests/results/*.pre_*`).
