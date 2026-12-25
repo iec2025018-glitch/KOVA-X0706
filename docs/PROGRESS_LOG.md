@@ -2635,3 +2635,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - PROBLEM: Windows (laptop 2 native) idle 04:32-06:16 — the pothole paper test had FINISHED at 04:32 but the status feed counted log lines and kept showing "18 cells". Fixed the feed (now checks for running python), and started the planned pothole RL-rows rerun with the FINAL policies (CPU best md5 61526fce, GPU deploy_0445 md5 8134fa7c; paper_tests_mj.py --ctrls ppo_cpu,ppo_gpu, new option; out fastsim/rl/paper_pothole_rl_final).
 - Yosemite: steps_cpu_final_rec2 (pre-fix rule) u 29.82, RL ok 2/5; rocks_gpu_final_rec PASS (no RL needed). Fixed-rule kerb runs running (steps_cpu_fix_rec first).
 - GPU RL update 4140 held-out 0.968 (best 0.991). CPU fix-tip retrain: held-out 0.53 vs scripted 0.47 at update 1140.
+
+## 06:46 25 Dec — status
+- POTHOLE paper test, RL rows with FINAL policies (Windows, n=200/depth, seed 4242, 06:34): GPU policy 100 % at 30/45/60 mm (Wilson95 0.981-1.0), median 2.75/3.25/3.45 s, 0 tipped; CPU policy 0 % (3-8 % tipped). Earlier scripted rows: lift escape 81.5/70/52.5 %, rolling 97.5/96 %. Results fastsim/second_laptop/rl/paper_pothole_rl_final/.
+- Windows next job: GPU policy final eval in the CPU MuJoCo env (fixed spawn), 10 jobs x 200 (gpu_in_cpu_env_final).
+- Yosemite kerb fix-run waited 42 min at sim_gate (test helper's soak holding memory: 5.9 of 7.5 GB needed); asked the helper to end the soak at 20 sim-min. Not lowering the reserve (GPU RL OOM risk).
+- GPU RL update 4530 held-out 0.978, new best 0.993. CPU fix-tip retrain held-out 0.50 (best 0.526).
