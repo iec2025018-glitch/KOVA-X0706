@@ -1,0 +1,200 @@
+{
+ "run": "Y11_ABL_reactive",
+ "world": "yosemite_reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "FAIL",
+  "no_stall": "FAIL",
+  "no_false_stop": "FAIL",
+  "reconfig": "PARTIAL",
+  "no_wild_motion": "FAIL",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "90de656",
+  "commit_time": "2026-12-25 19:59",
+  "src_sha": "cbc42f9bc355",
+  "src_eq_commit": true,
+  "demo_sha": "def38d883cc4",
+  "changed_since_commit": "",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 20:08:27"
+ },
+ "end": {
+  "reason": "t_sim",
+  "leg": 0,
+  "kind": "end",
+  "t_sim": 200.0,
+  "t_wall": 290.5
+ },
+ "injections": [],
+ "sim_s": 190.8,
+ "wall_s": 288.2,
+ "rtf": 0.662,
+ "legs": 0,
+ "laps": 0.0,
+ "dist_m": 3.2,
+ "x_max": 2.78,
+ "first_move_sim_s": 2.4,
+ "stalls": [
+  {
+   "x": 2.61,
+   "t0": 14.9,
+   "dur_s": 184.8,
+   "ended": false,
+   "branch": "path_blocked",
+   "reasons": "gap|gap_memory|lift_memory|obstacle",
+   "flags": "path_blocked|width_hold_still",
+   "speed_limit": "0.0"
+  }
+ ],
+ "bt_episodes": [
+  {
+   "branch": "path_blocked",
+   "x": 2.64,
+   "t0": 16.1,
+   "dur_s": 19.2,
+   "reasons": "gap|gap_memory|obstacle"
+  },
+  {
+   "branch": "recovery",
+   "x": 2.72,
+   "t0": 41.3,
+   "dur_s": 0.0,
+   "reasons": "hold|gap|gap_memory|lift_memory"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 2.44,
+   "t0": 52.7,
+   "dur_s": 147.0,
+   "reasons": "gap|gap_memory|lift_memory|obstacle"
+  }
+ ],
+ "branches": [
+  "navigate",
+  "path_blocked",
+  "recovery"
+ ],
+ "trace_rows": 1905,
+ "zones": {
+  "logs_gap": {
+   "reached": true,
+   "rows": 342,
+   "width_min": 251.0,
+   "width_max": 476.0,
+   "lift_mean_max": 4.2,
+   "lean_max_mm": 10.0,
+   "width_before": 251.0,
+   "roll_max_deg": 1.6,
+   "margin_min": 33.5,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": false
+  },
+  "bank": {
+   "reached": false
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.045,
+  "yaw_rate_max": 0.36,
+  "v_max": 0.749,
+  "margin_min_deg": 28.62,
+  "yaw_dev_max_deg": 38.7,
+  "ok": false
+ },
+ "motor": {
+  "i_peak_a": 7.48,
+  "i_p99_a": 6.61,
+  "i_mean_a": 0.34,
+  "limited_frac": 0.034,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89952,
+  "soc_end": 0.8608,
+  "drain_pct_per_sim_min": 1.218,
+  "bms_cut": false,
+  "v_min": 10.794
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 157.1,
+   "growth_mb": 14.2,
+   "mb_per_sim_min": 9.04
+  },
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 323.0,
+   "growth_mb": 13.1,
+   "mb_per_sim_min": 8.3
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 128.1,
+   "growth_mb": 11.4,
+   "mb_per_sim_min": 7.24
+  },
+  {
+   "name": "terrain_proprioception.py",
+   "rss_mb_end": 135.7,
+   "growth_mb": 11.3,
+   "mb_per_sim_min": 7.16
+  },
+  {
+   "name": "mission_bt.py",
+   "rss_mb_end": 133.0,
+   "growth_mb": 11.1,
+   "mb_per_sim_min": 7.07
+  },
+  {
+   "name": "lift_arbiter.py",
+   "rss_mb_end": 121.5,
+   "growth_mb": 9.6,
+   "mb_per_sim_min": 6.09
+  },
+  {
+   "name": "explain_window.py",
+   "rss_mb_end": 289.9,
+   "growth_mb": 9.4,
+   "mb_per_sim_min": 6.0
+  },
+  {
+   "name": "demo_reconf.py",
+   "rss_mb_end": 142.6,
+   "growth_mb": 7.6,
+   "mb_per_sim_min": 4.86
+  }
+ ],
+ "rss_total_mb_end": 7555.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 18,
+   "warn": 7
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 1,
+ "segv_or_abort_logs": []
+}

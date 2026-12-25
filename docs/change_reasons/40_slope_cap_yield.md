@@ -42,7 +42,15 @@ model still finds a width for that slope at that lift (`width_for_side(phi, need
   - v1 relaxed the slope cap in the raw per-tick list, before the requirement memory (`remember()`).
   - The memory keeps each side-slope cell as the median of its last sightings, so the older 'lift 0' sightings won.
   - v2 moves the yield after `remember()`, so it acts on the confirmed (and veg-damped) requirements the plan uses.
-- Live v2: `risk_suite/runs/Y2b_meadow_v12_yield2` (result in PROGRESS_LOG).
+- Live v2 (`slope_cap_yield_m` 1.5), one row per run:
+
+  | Run | Result |
+  |---|---|
+  | Grass Y2b_meadow_v12_yield2 | **ALL PASS**: lift 28–55 mm from x 10.85; first grass run with no false stop |
+  | Grass Y2b_meadow_v12_rep2 | FAIL: return leg path_blocked at x 11.47 (tuft area) at lift 40–72 mm |
+  | Grass Y2b_meadow_v12_rep3 | see PROGRESS_LOG |
+  | Combined Yosemite Y11_yield | ALL PASS, min margin 29.7 deg (30.6 without) |
+  | Reconf R_reconf_yield, _r2, _r3 | ALL PASS 3/3, min margin 25.8 deg (25.9 without) |
 
 ## Risk
 Less lean room for the leveler on a side slope where rocks are near. The tip model and the live-margin requirement still
