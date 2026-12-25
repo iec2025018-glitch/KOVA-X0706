@@ -1,0 +1,227 @@
+{
+ "run": "ABL_anticipatory_r3",
+ "world": "reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PASS",
+  "no_stall": "PASS",
+  "no_false_stop": "PASS",
+  "reconfig": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "8ae8e43",
+  "commit_time": "2026-12-25 19:40",
+  "src_sha": "cbc42f9bc355",
+  "src_eq_commit": true,
+  "demo_sha": "def38d883cc4",
+  "changed_since_commit": "",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 19:42:22"
+ },
+ "end": {
+  "reason": "t_sim",
+  "leg": 2,
+  "kind": "end",
+  "t_sim": 200.0,
+  "t_wall": 308.5
+ },
+ "injections": [],
+ "sim_s": 189.5,
+ "wall_s": 306.2,
+ "rtf": 0.619,
+ "legs": 2,
+ "laps": 1.0,
+ "dist_m": 61.8,
+ "x_max": 24.31,
+ "first_move_sim_s": 4.5,
+ "stalls": [],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 22.91,
+   "t0": 79.1,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 11.19,
+   "t0": 119.1,
+   "dur_s": 0.0,
+   "reasons": "ditch|lean_settle|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 6.16,
+   "t0": 152.6,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 0.94,
+   "t0": 167.6,
+   "dur_s": 0.0,
+   "reasons": "ditch"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate"
+ ],
+ "trace_rows": 1868,
+ "zones": {
+  "passage1": {
+   "reached": true,
+   "rows": 113,
+   "width_min": 250.0,
+   "width_max": 350.0,
+   "lift_mean_max": 11.5,
+   "lean_max_mm": 14.0,
+   "width_before": 348.0,
+   "roll_max_deg": 1.0,
+   "margin_min": 34.5,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 236,
+   "width_min": 476.0,
+   "width_max": 484.0,
+   "lift_mean_max": 60.2,
+   "lean_max_mm": 15.0,
+   "width_before": 476.0,
+   "roll_max_deg": 0.9,
+   "margin_min": 33.7,
+   "ok": true
+  },
+  "slope": {
+   "reached": true,
+   "rows": 512,
+   "width_min": 484.0,
+   "width_max": 692.0,
+   "lift_mean_max": 44.8,
+   "lean_max_mm": 80.0,
+   "width_before": 675.0,
+   "roll_max_deg": 16.8,
+   "margin_min": 28.6,
+   "ok": true
+  },
+  "passage2": {
+   "reached": true,
+   "rows": 84,
+   "width_min": 249.0,
+   "width_max": 250.0,
+   "lift_mean_max": 51.5,
+   "lean_max_mm": 20.0,
+   "width_before": 250.0,
+   "roll_max_deg": 0.0,
+   "margin_min": 31.6,
+   "ok": true,
+   "narrowed_before_entry": true
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.023,
+  "yaw_rate_max": 0.07,
+  "v_max": 0.756,
+  "margin_min_deg": 25.82,
+  "yaw_dev_max_deg": 1.4,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 1.29,
+  "i_p99_a": 1.2,
+  "i_mean_a": 0.32,
+  "limited_frac": 0.0,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89954,
+  "soc_end": 0.85169,
+  "drain_pct_per_sim_min": 1.515,
+  "bms_cut": false,
+  "v_min": 11.83
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 325.3,
+   "growth_mb": 13.3,
+   "mb_per_sim_min": 8.58
+  },
+  {
+   "name": "explain_window.py",
+   "rss_mb_end": 289.8,
+   "growth_mb": 10.4,
+   "mb_per_sim_min": 6.73
+  },
+  {
+   "name": "demo_reconf.py",
+   "rss_mb_end": 142.9,
+   "growth_mb": 7.8,
+   "mb_per_sim_min": 5.05
+  },
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 182.8,
+   "growth_mb": 4.0,
+   "mb_per_sim_min": 2.73
+  },
+  {
+   "name": "stability_guard.py",
+   "rss_mb_end": 213.4,
+   "growth_mb": 4.0,
+   "mb_per_sim_min": 2.57
+  },
+  {
+   "name": "gz-sim-main",
+   "rss_mb_end": 1169.2,
+   "growth_mb": 1.2,
+   "mb_per_sim_min": 0.8
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 153.1,
+   "growth_mb": 0.8,
+   "mb_per_sim_min": 0.54
+  },
+  {
+   "name": "imu_cov_fill.py",
+   "rss_mb_end": 127.0,
+   "growth_mb": 0.8,
+   "mb_per_sim_min": 0.5
+  }
+ ],
+ "rss_total_mb_end": 4216.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 92,
+   "warn": 7
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 4,
+ "segv_or_abort_logs": []
+}

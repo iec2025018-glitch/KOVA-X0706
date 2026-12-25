@@ -1,0 +1,223 @@
+{
+ "run": "Y11_yield",
+ "world": "yosemite_reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PASS",
+  "no_stall": "PASS",
+  "no_false_stop": "PASS",
+  "reconfig": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "4d051c3",
+  "commit_time": "2026-12-25 19:42",
+  "src_sha": "cbc42f9bc355",
+  "src_eq_commit": true,
+  "demo_sha": "def38d883cc4",
+  "changed_since_commit": "",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 19:43:53"
+ },
+ "end": {
+  "reason": "legs",
+  "leg": 2,
+  "kind": "end",
+  "t_sim": 174.2,
+  "t_wall": 261.0
+ },
+ "injections": [],
+ "sim_s": 164.4,
+ "wall_s": 257.3,
+ "rtf": 0.639,
+ "legs": 2,
+ "laps": 1.0,
+ "dist_m": 48.2,
+ "x_max": 24.36,
+ "first_move_sim_s": 1.8,
+ "stalls": [],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 12.24,
+   "t0": 134.1,
+   "dur_s": 0.0,
+   "reasons": "ditch|lean_settle|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 8.95,
+   "t0": 146.7,
+   "dur_s": 0.0,
+   "reasons": "ditch|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 5.1,
+   "t0": 159.9,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap"
+  },
+  {
+   "branch": "impassable",
+   "x": 0.48,
+   "t0": 173.7,
+   "dur_s": 0.0,
+   "reasons": "ditch|grade"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate"
+ ],
+ "trace_rows": 1647,
+ "zones": {
+  "logs_gap": {
+   "reached": true,
+   "rows": 84,
+   "width_min": 250.0,
+   "width_max": 350.0,
+   "lift_mean_max": 44.0,
+   "lean_max_mm": 13.0,
+   "width_before": 350.0,
+   "roll_max_deg": 2.3,
+   "margin_min": 29.3,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 114,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 53.0,
+   "lean_max_mm": 10.0,
+   "width_before": 476.0,
+   "roll_max_deg": 1.4,
+   "margin_min": 34.1,
+   "ok": true
+  },
+  "bank": {
+   "reached": true,
+   "rows": 1034,
+   "width_min": 476.0,
+   "width_max": 692.0,
+   "lift_mean_max": 45.5,
+   "lean_max_mm": 79.0,
+   "width_before": 476.0,
+   "roll_max_deg": 9.2,
+   "margin_min": 33.4,
+   "ok": true
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.013,
+  "yaw_rate_max": 0.1,
+  "v_max": 0.749,
+  "margin_min_deg": 29.69,
+  "yaw_dev_max_deg": 1.8,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 0.88,
+  "i_p99_a": 0.7,
+  "i_mean_a": 0.31,
+  "limited_frac": 0.0,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.8995,
+  "soc_end": 0.86508,
+  "drain_pct_per_sim_min": 1.256,
+  "bms_cut": false,
+  "v_min": 11.961
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 156.9,
+   "growth_mb": 19.4,
+   "mb_per_sim_min": 14.26
+  },
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 183.5,
+   "growth_mb": 17.5,
+   "mb_per_sim_min": 12.91
+  },
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 323.3,
+   "growth_mb": 14.3,
+   "mb_per_sim_min": 10.53
+  },
+  {
+   "name": "terrain_proprioception.py",
+   "rss_mb_end": 135.3,
+   "growth_mb": 14.0,
+   "mb_per_sim_min": 10.34
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 129.1,
+   "growth_mb": 13.3,
+   "mb_per_sim_min": 9.8
+  },
+  {
+   "name": "explain_window.py",
+   "rss_mb_end": 289.1,
+   "growth_mb": 10.5,
+   "mb_per_sim_min": 7.72
+  },
+  {
+   "name": "demo_reconf.py",
+   "rss_mb_end": 142.7,
+   "growth_mb": 8.3,
+   "mb_per_sim_min": 6.12
+  },
+  {
+   "name": "stability_guard.py",
+   "rss_mb_end": 213.3,
+   "growth_mb": 5.4,
+   "mb_per_sim_min": 3.99
+  }
+ ],
+ "rss_total_mb_end": 7560.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 64,
+   "warn": 7
+  },
+  "laps.log": {
+   "traceback": 0,
+   "shutdown_tb": 1,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 0,
+   "warn": 1
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 4,
+ "segv_or_abort_logs": []
+}

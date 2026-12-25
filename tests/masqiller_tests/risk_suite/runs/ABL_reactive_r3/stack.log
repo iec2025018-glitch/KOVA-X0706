@@ -1,0 +1,47 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-25-19-48-23-518228-asus-tuf-95778
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [elevation_mapper.py-1]: process started with pid [95865]
+[INFO] [terrain_proprioception.py-2]: process started with pid [95866]
+[INFO] [reconfig_policy.py-3]: process started with pid [95867]
+[INFO] [corner_leveler.py-4]: process started with pid [95868]
+[INFO] [lift_arbiter.py-5]: process started with pid [95869]
+[INFO] [mission_bt.py-6]: process started with pid [95870]
+[elevation_mapper.py-1] [INFO] [1798208305.204137094] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[elevation_mapper.py-1] [INFO] [1798208305.239334679] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[elevation_mapper.py-1] [INFO] [1798208305.296454625] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[elevation_mapper.py-1] [INFO] [1798208305.298551945] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[elevation_mapper.py-1] [INFO] [1798208305.389585530] [elevation_mapper]: depth intrinsics 640x480 fx 337.2: 19200 rays per frame
+[reconfig_policy.py-3] [INFO] [1798208305.389967297] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 67.84 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 14.96, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 67.84, "stall_tau_nm": 1.6847, "hold_deg": 90.0, "curve": {"0.00": 90.0, "0.10": 67.839, "0.20": 54.993, "0.30": 45.4, "0.40": 37.228, "0.50": 29.863, "0.60": 23.01, "0.70": 16.49}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 64.44}})
+[reconfig_policy.py-3] [INFO] [1798208305.541567504] [reconfig_policy]: reconfig_policy mode reactive, lookahead 0.45 m
+[terrain_proprioception.py-2] [INFO] [1798208305.557086674] [terrain_proprioception]: terrain_proprioception: imu /imu/data, torque_source auto
+[reconfig_policy.py-3] [INFO] [1798208305.615907777] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 58.17 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 16.31, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 58.17, "stall_tau_nm": 1.6847, "hold_deg": 71.41, "curve": {"0.00": 71.41, "0.10": 58.171, "0.20": 48.713, "0.30": 40.784, "0.40": 33.711, "0.50": 27.181, "0.60": 21.014, "0.70": 15.093}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 55.84}})
+[mission_bt.py-6] [INFO] [1798208305.691762486] [mission_bt]: mission_bt: backend follow, 0 waypoints
+[reconfig_policy.py-3] [INFO] [1798208307.002633110] [reconfig_policy]: tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: 28.3 / 51.9 / 62.0 deg
+[reconfig_policy.py-3] [WARN] [1798208307.575215524] [reconfig_policy]: no_map: speed limit 0.00 m/s until the map is fresh
+[mission_bt.py-6] [INFO] [1798208307.575976865] [mission_bt]: goal_reached: None
+[mission_bt.py-6] [INFO] [1798208308.190916887] [mission_bt]: goal: {'n': 49}
+[mission_bt.py-6] [INFO] [1798208315.316754498] [mission_bt]: path_blocked: {'clear_m': 0.151, 'seen': 1.0, 'along': 0.24, 'across': 0.353, 'travel_body': -0.0, 'ground_z': 0.011, 'passage_cells': 32, 'v_cap': 0.0, 'confirm': '2/3'}
+[terrain_proprioception.py-2] [INFO] [1798208316.464406071] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798208316.464606669] [terrain_proprioception]: front_right: OK -> SLIPPING
+[mission_bt.py-6] [INFO] [1798208316.944035023] [mission_bt]: path_blocked: {'clear_m': 0.0, 'seen': 1.0, 'along': 0.24, 'across': 0.34, 'travel_body': 0.0, 'ground_z': 0.011, 'passage_cells': 29, 'v_cap': 0.0, 'confirm': '3/3'}
+[terrain_proprioception.py-2] [INFO] [1798208318.426243240] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798208318.426625129] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798208319.117271680] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798208319.117619231] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798208319.364837270] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798208319.439738714] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [WARN] [1798208333.380479377] [terrain_proprioception]: front_left: OK -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798208333.380666234] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798208333.401744741] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['STUCK', 'STUCK', 'OK', 'OK']}
+[terrain_proprioception.py-2] [WARN] [1798208333.470626318] [terrain_proprioception]: rear_left: OK -> BLOCKED
+[terrain_proprioception.py-2] [WARN] [1798208333.471005603] [terrain_proprioception]: rear_right: OK -> BLOCKED
+[mission_bt.py-6] [INFO] [1798208334.080401670] [mission_bt]: classify: {'cls': 'axle_in_ditch', 'corners': ['front_left', 'front_right'], 'states': ['STUCK', 'STUCK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798208334.087203630] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [INFO] [1798208334.768061480] [terrain_proprioception]: rear_left: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208334.768378221] [terrain_proprioception]: rear_right: BLOCKED -> OK
+[terrain_proprioception.py-2] [INFO] [1798208334.837240770] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798208334.837447034] [terrain_proprioception]: front_right: STUCK -> OK
+[reconfig_policy.py-3] [WARN] [1798208336.049521197] [reconfig_policy]: map_stale (data 1.00 s old > 1.00 s: frozen sensor?): speed limit 0.00 m/s until the map is fresh
+[mission_bt.py-6] [INFO] [1798208337.025941150] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 2.5, 'moved': 0.303}
+[mission_bt.py-6] [INFO] [1798208337.026306782] [mission_bt]: resume: {'cautious_s': 8.0}
+[reconfig_policy.py-3] [WARN] [1798208349.855337149] [reconfig_policy]: map_stale (data 1.00 s old > 1.00 s: frozen sensor?): speed limit 0.00 m/s until the map is fresh

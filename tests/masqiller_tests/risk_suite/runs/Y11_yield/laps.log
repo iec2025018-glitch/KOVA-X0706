@@ -1,0 +1,41 @@
+[INFO] [1798208064.912650147] [demo_reconf]: x 0.00: Lap 1: fallen logs, 620 mm gap ahead
+[INFO] [1798208071.713407637] [demo_reconf]: x 2.58: Lap 1: fallen logs, 620 mm gap under the robot
+[INFO] [1798208075.587371001] [demo_reconf]: x 4.34: Lap 1: clear ground
+[INFO] [1798208079.061489474] [demo_reconf]: x 5.82: Lap 1: granite rocks, 90 mm high ahead
+[INFO] [1798208085.814231156] [demo_reconf]: x 8.31: Lap 1: granite rocks, 90 mm high under the robot
+[INFO] [1798208092.340213128] [demo_reconf]: x 10.33: Lap 1: earth bank, tilts 15 deg ahead
+[INFO] [1798208098.057042276] [demo_reconf]: x 12.35: Lap 1: earth bank, tilts 15 deg under the robot
+[INFO] [1798208263.890017866] [demo_reconf]: x 12.26: Lap 1: granite rocks, 90 mm high ahead
+[INFO] [1798208276.759410032] [demo_reconf]: x 10.29: Lap 1: granite rocks, 90 mm high under the robot
+[INFO] [1798208285.029311767] [demo_reconf]: x 8.28: Lap 1: clear ground
+[INFO] [1798208290.903516851] [demo_reconf]: x 6.79: Lap 1: fallen logs, 620 mm gap ahead
+[INFO] [1798208302.516375774] [demo_reconf]: x 4.29: Lap 1: fallen logs, 620 mm gap under the robot
+[INFO] [1798208313.797163864] [demo_reconf]: x 2.50: Lap 1: clear ground
+[INFO] [1798208322.712559269] [demo_reconf]: x 0.29: Lap 2: fallen logs, 620 mm gap ahead
+[FATAL] [1798208325.901796848] [demo_reconf]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[WARN] [1798208325.929276989] [demo_reconf]: Error occurred at:
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/Y11_yield/drv/demo_reconf.py", line 125, in odom
+    s.po.publish(o)
+    ~~~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+
+Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/Y11_yield/drv/demo_reconf.py", line 206, in <module>
+    rclpy.spin(n)
+    ~~~~~~~~~~^^^
+  File "/home/asus_kash/ros2_ws/install/masqiller_sim_perf/share/masqiller_sim_perf/fastpy/sitecustomize.py", line 81, in wrapper
+    return fn(*a, **k)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+    executor.spin_once()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/Y11_yield/drv/demo_reconf.py", line 125, in odom
+    s.po.publish(o)
+    ~~~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+    self.__publisher.publish(msg)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
