@@ -29,3 +29,27 @@
 [mission_bt.py-6] [INFO] [1798156604.160959281] [mission_bt]: attempt: ['ditch_wide']
 [mission_bt.py-6] [INFO] [1798156654.723404543] [mission_bt]: impassable: ['ditch_wide']
 [mission_bt.py-6] [INFO] [1798156655.497201859] [mission_bt]: attempt: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798156710.741083287] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798156711.529213064] [mission_bt]: attempt: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798156732.935553157] [mission_bt]: goal_reached: None
+[mission_bt.py-6] [INFO] [1798156733.055585460] [mission_bt]: goal: {'n': 49}
+[mission_bt.py-6] [INFO] [1798156733.179416656] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798156744.896661362] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798156745.709355803] [mission_bt]: attempt: ['ditch_wide']
+[reconfig_policy.py-3] [FATAL] [1798156773.310072134] [reconfig_policy]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[reconfig_policy.py-3] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[reconfig_policy.py-3] [WARN] [1798156773.334215337] [reconfig_policy]: Error occurred at:
+[reconfig_policy.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/reconfig_policy.py", line 400, in tick
+[reconfig_policy.py-3]     self.pub_w.publish(Float64(data=float(w)))
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+[reconfig_policy.py-3]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[reconfig_policy.py-3]     self.__publisher.publish(msg)
+[reconfig_policy.py-3]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[reconfig_policy.py-3] 
+[reconfig_policy.py-3] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 471135]
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 471136]
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 471134]
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 471132]
+[INFO] [elevation_mapper.py-1]: process has finished cleanly [pid 471131]
+[INFO] [reconfig_policy.py-3]: process has finished cleanly [pid 471133]

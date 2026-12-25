@@ -1,2 +1,25 @@
 rl_yosemite_trial steps_gpu_final_rec: section steps, npz /home/asus_kash/rl_runs/gpu/deploy_0445.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
 start 05:24:41 load 18.75 mem_avail 10003
+robot up after 331 s: 05:30:11 robot up: 6/6 controllers
+PASS=0  max u 27.689 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 5 ok 0 fail 5 | other extraction events 16 | driver watchdog fallbacks 5
+mission_failed: mission_failed: too_many_recoveries
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'axle_in_ditch', 'params': {'axis_yaw': 0.0006056700475926056}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'no_progress', 'params': {'axis_yaw': 0.5154575840175851}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': 0.5795810433763596}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': 0.009647048771746037}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.26033501668372777}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+world: lines 889, tracebacks 0, died 0
+spawn: lines 99, tracebacks 0, died 0
+stack: lines 339, tracebacks 0, died 0
+laps: lines 2, tracebacks 0, died 0
+rlrunner: lines 11, tracebacks 0, died 0
+video: 05:38:39 sim_rec: done {"out": "/home/asus_kash/swerve_metrics/masqiller_tests/rlbridge/runs/steps_gpu_final_rec/video.mp4", "tag": "steps_gpu_final_rec", "frames": 2192, "filled": 0, "dropped": 0, "size_mb": 33.89, "size": [960, 540], "fps": 10.0, "sim_s": 217.1, "wall_s": 504.7, "rtf_frames": 0.43, "rtf_stats_mean": 0.432, "status": "FAIL  max u 27.689 (pass at 31.8)  t_pass never  mission_faile
+rtf (lap lines): rtf 0.456  (sim 4.1 s / wall 9.0 s, u 24.60 -> 25.31, 2 lap lines)   whole run: rtf 0.430 (sim 217.6 s / wall 505.5 s)
+leftover after cleanup: 0
+RESULT steps_gpu_final_rec pass=0
