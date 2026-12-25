@@ -1,0 +1,214 @@
+{
+ "run": "G3b_bms_cut03_fix",
+ "world": "reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PARTIAL",
+  "no_stall": "FAIL",
+  "no_false_stop": "PASS",
+  "reconfig": "PARTIAL",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "WARN"
+ },
+ "notes": [],
+ "version": {
+  "commit": "4906773",
+  "commit_time": "2026-12-25 07:34",
+  "src_sha": "ffba2f7a28fe",
+  "src_eq_commit": true,
+  "demo_sha": "def38d883cc4",
+  "changed_since_commit": "",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 07:36:02"
+ },
+ "end": null,
+ "injections": [],
+ "sim_s": 139.5,
+ "wall_s": 205.5,
+ "rtf": 0.679,
+ "legs": 0,
+ "laps": 0.0,
+ "dist_m": 13.7,
+ "x_max": 13.67,
+ "first_move_sim_s": 4.5,
+ "stalls": [
+  {
+   "x": 13.58,
+   "t0": 50.5,
+   "dur_s": 102.0,
+   "ended": false,
+   "branch": "safety",
+   "reasons": "hold|gap|gap_memory|obstacle|roll|side_slope|step_up",
+   "flags": "height_conflict|path_blocked|tip_limited",
+   "speed_limit": "0.0"
+  }
+ ],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 0.02,
+   "t0": 15.0,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|slip|step_up"
+  },
+  {
+   "branch": "safety",
+   "x": 13.67,
+   "t0": 51.5,
+   "dur_s": 101.0,
+   "reasons": "hold|roll|side_slope"
+  }
+ ],
+ "branches": [
+  "impassable",
+  "navigate",
+  "safety"
+ ],
+ "trace_rows": 1394,
+ "zones": {
+  "passage1": {
+   "reached": true,
+   "rows": 49,
+   "width_min": 300.0,
+   "width_max": 347.0,
+   "lift_mean_max": 0.0,
+   "lean_max_mm": 0.0,
+   "width_before": 307.0,
+   "roll_max_deg": 0.0,
+   "margin_min": 38.3,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 42,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 54.0,
+   "lean_max_mm": 0.0,
+   "width_before": 476.0,
+   "roll_max_deg": 0.0,
+   "margin_min": 35.3,
+   "ok": true
+  },
+  "slope": {
+   "reached": true,
+   "rows": 1094,
+   "width_min": 692.0,
+   "width_max": 692.0,
+   "lift_mean_max": 30.2,
+   "lean_max_mm": 54.0,
+   "width_before": 683.0,
+   "roll_max_deg": 12.7,
+   "margin_min": 35.4,
+   "ok": true
+  },
+  "passage2": {
+   "reached": false
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.011,
+  "yaw_rate_max": 0.1,
+  "v_max": 0.752,
+  "margin_min_deg": 34.9,
+  "yaw_dev_max_deg": 0.4,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 1.32,
+  "i_p99_a": 0.56,
+  "i_mean_a": 0.08,
+  "limited_frac": 0.0,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.02916,
+  "soc_end": 0.0173,
+  "drain_pct_per_sim_min": 0.51,
+  "bms_cut": true,
+  "v_min": 9.781
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 176.1,
+   "growth_mb": 28.3,
+   "mb_per_sim_min": 25.63
+  },
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 325.4,
+   "growth_mb": 20.8,
+   "mb_per_sim_min": 18.83
+  },
+  {
+   "name": "terrain_proprioception.py",
+   "rss_mb_end": 134.6,
+   "growth_mb": 18.2,
+   "mb_per_sim_min": 16.48
+  },
+  {
+   "name": "explain_window.py",
+   "rss_mb_end": 288.1,
+   "growth_mb": 14.1,
+   "mb_per_sim_min": 12.76
+  },
+  {
+   "name": "demo_reconf.py",
+   "rss_mb_end": 141.7,
+   "growth_mb": 11.8,
+   "mb_per_sim_min": 10.64
+  },
+  {
+   "name": "stability_guard.py",
+   "rss_mb_end": 212.4,
+   "growth_mb": 7.0,
+   "mb_per_sim_min": 6.35
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 155.5,
+   "growth_mb": 3.4,
+   "mb_per_sim_min": 3.33
+  },
+  {
+   "name": "parameter_bridge",
+   "rss_mb_end": 107.6,
+   "growth_mb": 2.6,
+   "mb_per_sim_min": 2.31
+  }
+ ],
+ "rss_total_mb_end": 4192.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 65,
+   "warn": 7
+  }
+ },
+ "log_spam": [
+  {
+   "log": "world.log",
+   "lines": 532,
+   "lines_per_sim_min": 229
+  }
+ ],
+ "bt_blips": 1,
+ "segv_or_abort_logs": []
+}

@@ -2659,3 +2659,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Installed 07:24 (results/final_staged/fixes, backups *.pre_stalecut): elevation_mapper (map stamp = sensor data time, input-silence warnings, shutdown pattern), reconfig_policy (map_stale_s 1.0 s -> stop + warning; I asked for 1.0 instead of 0.5 because of Yosemite mapper lag), mission_bt (BatteryState DEAD -> safety hold, no recovery), lift_actuator + swerve_driver (DEAD -> hold, wheels 0). Docs change_reasons/23-25.
 - Tests after install: navigation + reconfig pytest 62/62 + ALL OK; py_compile OK. The installer's own test step crashed on 'set -u' + ROS setup (AMENT_TRACE_SETUP_FILES unbound) -> ran by hand.
 - Y9_all_fixes started 07:24 (everything together, recorded); helper's F2b/G3b/R13 reruns follow when memory allows.
+
+## 07:42 25 Dec — combined run + safety reruns
+- Y9_all_fixes (ALL fixes live, 16.31 kg, cropped Yosemite, recorded): **ALL PASS** — 2 legs out-and-back, 163 sim s, RTF 0.536, logs gap narrowed before entry (250-350 mm), rocks + bank ok, margin >= 29.5 deg, 0 stalls, 0 crashes. Video recordings/sims/Y9_all_fixes_combined_yosemite.mp4.
+- G3b BMS cut (after fix): cut at 51 s on the 20 deg side slope; lift/driver/BT hold within 50 ms; 95 s frozen (lifts, width 692 mm, x, roll 12.6 deg), zero cmd_vel. FIXED.
+- F2b camera freeze (after fix): mapper warns "/camera/depth silent 2.1..30.1 s"; map stays fresh from the L2 lidar (correct, so no stale stop); 5 s pause at passage 2, then 2 legs done. Correction: in F2 only camera + /scan froze, the L2 + IMU stayed live. Stale-map stop itself unit-tested only (8/8). Open: no speed cap while camera-blind (proposal v_blind).
+- 0 tracebacks in F2b/G3b (mapper shutdown fixed). R13 dropped for time.
+- Y2b_meadow_lean_v9 (grass, rear colour ON, recorded) started 07:42 (slot was free from 07:30).

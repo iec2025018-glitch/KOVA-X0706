@@ -1,6 +1,6 @@
 # 24 — BMS / LV pack cut: every actuator loses power, and the stack holds
 
-**When:** 25 Dec 2026, staged 06:55 (test lead). **Status:** STAGED in `results/final_staged/fixes/` (`install.sh`).
+**When:** 25 Dec 2026, staged 06:55 (test lead). **Status:** INSTALLED by main 25 Dec 07:24:28 (`results/final_staged/fixes/install.sh`).
 **Files:** `swerve_sim_env/scripts/roboterrain/lift_actuator.py` (base a8411c65), `masqiller_description/scripts/swerve_driver.py`
 (base 6890dbb0), `masqiller_reconfig/scripts/mission_bt.py` (base 110f5e31). **motor_model.py: unchanged**, so it
 does not conflict with codefix. **Test:** new `masqiller_reconfig/test/test_pack_cut.py`. **Backups:** `results/*.pre_stalecut`.
@@ -40,7 +40,9 @@ The signal is the **existing** `sensor_msgs/BatteryState` `/battery_state`. moto
   `battery_dead`; an in-process LiftActuator moves, then holds after DEAD, ignores new targets and makes no jump at
   power-back; an in-process SwerveDriver captures the steering / width at the cut and releases it.
 - Existing description tests 7/7; reconfig tests 50/50.
-- Sim: G3 rerun after install (pending).
+- Sim after install: G3b (`runs/G3b_bms_cut03_fix`). Cut at t 51.05 s on the 20° side slope. Within 50 ms, all three
+  nodes logged the hold. For 95 s: lifts frozen at 0/54/20/47 mm, width frozen at 692 mm, x constant, BT in the safety
+  branch, 0 non-zero cmd_vel. G3 before: lifts → 80 mm, width 393 → 249 mm, recovery cycling for 180 s.
 
 ## Risks
 - A real battery driver that reports DEAD for a sensor glitch would now stop the robot. That is the conservative choice.

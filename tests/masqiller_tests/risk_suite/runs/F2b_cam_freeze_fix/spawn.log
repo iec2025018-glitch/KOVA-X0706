@@ -89,3 +89,27 @@
 [spawner-10] [INFO] [1798164049.155307462] [spawner_follower_controller]: Configured and activated follower_controller
 [INFO] [spawner-10]: process has finished cleanly [pid 557704]
 [stability_guard.py-17] [INFO] [1798164050.727846796] [stability_guard]: body-frame limits ready (5.1 s): body tilt deg at tip, uniform lift 0 / max, narrow / home / wide: +x 39.4/34.1 39.4/34.1 39.4/34.1; -x 39.3/34.0 39.3/34.0 39.3/34.0; +y 35.0/29.9 54.9/50.0 63.6/59.5; -y 33.3/28.3 54.1/49.2 63.2/59.0
+[robot_state_publisher-1] [INFO] [1798164352.770798020] [rclcpp]: signal_handler(signum=2)
+[parameter_bridge-3] [INFO] [1798164352.770933305] [rclcpp]: signal_handler(signum=2)
+[imu_cov_fill.py-5] [FATAL] [1798164352.830338571] [imu_cov_fill]: Exception in 'subscriptions' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[imu_cov_fill.py-5] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[imu_cov_fill.py-5] [WARN] [1798164352.842150855] [imu_cov_fill]: Error occurred at:
+[imu_cov_fill.py-5]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/imu_cov_fill.py", line 45, in on_imu
+[imu_cov_fill.py-5]     self.pub.publish(m)
+[imu_cov_fill.py-5]     ~~~~~~~~~~~~~~~~^^^
+[imu_cov_fill.py-5]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[imu_cov_fill.py-5]     self.__publisher.publish(msg)
+[imu_cov_fill.py-5]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[imu_cov_fill.py-5] 
+[imu_cov_fill.py-5] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [parameter_bridge-3]: process has finished cleanly [pid 557481]
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 557479]
+[INFO] [imu_cov_fill.py-5]: process has finished cleanly [pid 557483]
+[INFO] [lift_actuator.py-13]: process has finished cleanly [pid 557707]
+[INFO] [motor_model.py-18]: process has finished cleanly [pid 557712]
+[INFO] [swerve_odometry.py-15]: process has finished cleanly [pid 557709]
+[INFO] [mimic_follower.py-16]: process has finished cleanly [pid 557710]
+[INFO] [swerve_driver.py-14]: process has finished cleanly [pid 557708]
+[INFO] [timing_relay.py-7]: process has finished cleanly [pid 557485]
+[INFO] [teensy_emulator.py-6]: process has finished cleanly [pid 557484]
+[INFO] [stability_guard.py-17]: process has finished cleanly [pid 557711]

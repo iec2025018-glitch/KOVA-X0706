@@ -1,15 +1,16 @@
 # 23 — Stale sensors: a frozen camera / lidar / IMU must not look like a fresh map
 
-**When:** 25 Dec 2026, staged 06:55 (test lead). **Status:** STAGED in
-`~/swerve_metrics/masqiller_tests/results/final_staged/fixes/` (`install.sh`, md5-guarded). Install it after grassfix v9.
+**When:** 25 Dec 2026, staged 06:55 (test lead). **Status:** INSTALLED by main 25 Dec 07:24:28 (staged in
+`~/swerve_metrics/masqiller_tests/results/final_staged/fixes/` (`install.sh`, md5-guarded, on grassfix v9).
 **Files:** `masqiller_navigation/scripts/elevation_mapper.py` (built on grassfix/staged_v9, base md5 49114cf4),
 `masqiller_reconfig/scripts/reconfig_policy.py` (base d13419fa). **Test:** new `masqiller_navigation/test/test_map_freshness.py`.
 **Backups (made by install.sh):** `results/elevation_mapper.py.pre_stalecut`, `results/reconfig_policy.py.pre_stalecut`.
 
 ## Symptom
-Risk test F2 (`risk_suite/runs/F2_cam_freeze`) froze the sensor relay: depth camera, L2 lidar and IMU, from t 50 to 80 s.
-Odometry stayed live. The freeze hit on the 20° side slope. The stack never noticed. It drove **5.5 m blind at
-0.35 then 0.14 m/s**, down the slope exit and into the passage-2 approach, on a frozen map and a frozen IMU. There was
+Risk test F2 (`risk_suite/runs/F2_cam_freeze`) froze the sensor relay (timing_relay) from t 50 to 80 s: the depth
+camera, rgb, points and /scan. Corrected 07:40: the L2 /lidar/points and the mapper's /imu/data were NOT frozen.
+Odometry stayed live. The freeze hit on the 20° side slope. The stack never noticed. It drove **5.5 m at
+0.35 then 0.14 m/s**, down the slope exit and into the passage-2 approach, on a map fed only by the lidar. There was
 no `no_map` flag and no warning. It then blocked at x 20.83 (clear 0.036 m) and stayed blocked after the sensors came
 back, for 125 s, until the run ended.
 
@@ -51,7 +52,13 @@ back, for 125 s, until the run ended.
   fusion-only freezes age the map; the old now() contract passes a frozen map; missing and silent inputs are reported.
 - Existing tests unchanged on an overlay of live + v9 + these files: navigation 10/10, reconfig 50/50 +
   test_reconfig_core ALL OK, description 7/7.
-- Sim before/after: F2 rerun after install (pending, ~07:30–08:15).
+- Sim after install (07:24): F2b (`runs/F2b_cam_freeze_fix`). The camera freeze is now logged ("silent for 2.1 ... 30.1 s").
+  The map stayed fresh from the live lidar, so it was correctly not stopped; there were 0 map_stale/no_map rows in the
+  whole lap at RTF 0.63, so the 1.0 s gate caused no false stop. The robot recovered at passage 2, 1.9 s after the
+  camera came back (F2: stuck 125 s).
+- NOT yet exercised in sim: a total freeze where the map really goes stale (all inputs, including the L2). Unit-tested only.
+- Open follow-up: while the primary depth camera is silent and the lidar alone feeds the map, add a degraded-mode
+  speed cap (v_blind).
 
 ## Risks
 - **Why 1.0 s, not 0.5 s (main, 07:25).** Data age at the policy is about 0.1–0.4 s in normal flow: input period +

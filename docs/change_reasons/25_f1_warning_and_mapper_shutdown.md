@@ -1,6 +1,6 @@
 # 25 — Missing depth camera warning (F1) + elevation_mapper shutdown traceback
 
-**When:** 25 Dec 2026, staged 06:55. **Status:** STAGED with 23 (same file, same `install.sh`).
+**When:** 25 Dec 2026, staged 06:55. **Status:** INSTALLED 07:24:28 with 23 (same file, same `install.sh`).
 **File:** `masqiller_navigation/scripts/elevation_mapper.py` (on grassfix v9). **Backup:** `results/elevation_mapper.py.pre_stalecut`.
 
 ## Symptom
@@ -29,8 +29,8 @@ staleness stats of change 23. The shutdown pattern is the one already reviewed i
 
 ## Evidence
 `test_map_freshness.py::test_silent_and_missing_inputs_are_reported` (never-arrived after the grace period, silent
-input with its age, no false report). Sim check: the F2 rerun log must show "silent for" during the freeze. The
-regression lap must have 0 tracebacks at the stop.
+input with its age, no false report). Sim: F2b logged "silent for" 8 times during the freeze. F2b and G3b had 0 tracebacks and 0 "process has died" at
+the stop (F5 before: 1).
 
 ## Risks
 Log volume: at most 1 line every 5–10 s, and only when an input is missing.
