@@ -123,7 +123,8 @@ class MultiTaskEnv:
         self.obs_noise = 0.01 if randomize else 0.0; self.ymot = s.ymot; self.start = np.zeros((N, 3))
         self.mass0 = s.base_mass0; self.ep_count = 0
         self.gyos = s.gid('yos'); self.hf = 0; self.yH = np.zeros((N, M.HF_N, M.HF_N), np.float32); self.on_yos = np.zeros(N, bool)
-        self.yos_k = np.full(N, -1)
+        self.yos_k = np.full(N, -1); self.yos_rot = np.zeros(N, int); self.yos_alt = [[] for _ in range(N)]
+        self.yos_muf = np.ones(N); self.spawn_diag = {}; self.n_redraw = 0   # Yosemite spawn fix (change_reasons/22)
         # deployable-observation noise / latency state (per episode): IMU bias, map offset, obs delay 1-2 steps
         self.imu_bias = np.zeros((N, 2)); self.map_off = np.zeros(N); self.odo_scale = np.ones(N)
         self.odelay = np.ones(N, int); self.obuf = None
@@ -154,35 +155,96 @@ class MultiTaskEnv:
               (py[:, :, None] >= b[:, None, :, 2]) & (py[:, :, None] <= b[:, None, :, 3])
         h = np.where(ins, b[:, None, :, 4], -0.5).max(2)
         if self.on_yos.any():
-            res = 2 * M.HF_HALF / (M.HF_N - 1)
             for i in np.flatnonzero(self.on_yos):
-                fx = (px[i] + M.HF_HALF) / res; fy = (py[i] + M.HF_HALF) / res
-                inb = (fx >= 0) & (fx <= M.HF_N - 1) & (fy >= 0) & (fy <= M.HF_N - 1)
-                x0 = np.clip(np.floor(fx).astype(int), 0, M.HF_N - 2); y0 = np.clip(np.floor(fy).astype(int), 0, M.HF_N - 2)
-                ax = np.clip(fx - x0, 0, 1); ay = np.clip(fy - y0, 0, 1); H = self.yH[i]
-                v = (H[x0, y0] * (1 - ax) * (1 - ay) + H[x0 + 1, y0] * ax * (1 - ay) + H[x0, y0 + 1] * (1 - ax) * ay
-                     + H[x0 + 1, y0 + 1] * ax * ay)
-                h[i] = np.maximum(h[i], np.where(inb, v, -0.5))
+                h[i] = np.maximum(h[i], self._yos_h(i, px[i], py[i]))
         return h
 
-    def _setup_yos(self, i, task, hard):
+    def _yos_h(self, i, px, py):
+        """Yosemite patch height (bilinear on the 5 cm posts) of env i at world points px, py; -0.5 off the patch."""
+        res = 2 * M.HF_HALF / (M.HF_N - 1)
+        fx = (px + M.HF_HALF) / res; fy = (py + M.HF_HALF) / res
+        inb = (fx >= 0) & (fx <= M.HF_N - 1) & (fy >= 0) & (fy <= M.HF_N - 1)
+        x0 = np.clip(np.floor(fx).astype(int), 0, M.HF_N - 2); y0 = np.clip(np.floor(fy).astype(int), 0, M.HF_N - 2)
+        ax = np.clip(fx - x0, 0, 1); ay = np.clip(fy - y0, 0, 1); H = self.yH[i]
+        v = (H[x0, y0] * (1 - ax) * (1 - ay) + H[x0 + 1, y0] * ax * (1 - ay) + H[x0, y0 + 1] * (1 - ax) * ay
+             + H[x0 + 1, y0 + 1] * ax * ay)
+        return np.where(inb, v, -0.5)
+
+    def _place_on_terrain(self, i, settle=1.0, clear=0.002, max_iter=10):
+        """Yosemite spawn (fix 25 Dec 2026, change_reasons/22_mujoco_false_tip_at_start.md). The old spawn put the body
+        LEVEL with the wheels at max(terrain on a +-0.35 m grid) + 1 cm: on a 12-25 deg patch the downhill wheels
+        hung 0.1-0.2 m above the ground, the robot dropped onto its uphill wheels during the 1 s settle and tumbled, so
+        it started the episode already on its back (tipped at the first check, t = 0.05 s). Now: tilt the body onto the
+        least-squares terrain plane under the 4 wheels (heading kept), lower it until the lowest wheel is `clear` above
+        the ground, raise it while MuJoCo reports any robot-terrain penetration, then the same 1 s braked settle as
+        MasqMJ.reset. Uses no random numbers (episode draws unchanged). -> dict of spawn diagnostics."""
+        s = self.sim; mm, d = s.models[i], s.datas[i]; mj = M.mujoco; r = float(s.r); hw = 0.5 * float(s.ww)
+        mj.mj_kinematics(mm, d)
+        qw, qz = float(d.qpos[3]), float(d.qpos[6]); yaw = 2.0 * math.atan2(qz, qw)      # level yaw-only pose from reset
+        off = np.array([(dx, dy) for dx in (-r, 0.0, r) for dy in (-hw, 0.0, hw)])
+        pts = (d.xpos[s.b_wheel][:, None, :2] + off[None]).reshape(-1, 2)            # 9 points around each wheel
+        hz = self._yos_h(i, pts[:, 0], pts[:, 1])
+        A = np.stack([np.ones(len(pts)), pts[:, 0], pts[:, 1]], 1)
+        _, gx, gy = np.linalg.lstsq(A, hz, rcond=None)[0]                           # z = a + gx x + gy y
+        n = np.array([-gx, -gy, 1.0]); n /= np.linalg.norm(n)
+        hd = np.array([math.cos(yaw), math.sin(yaw), 0.0]); xb = hd - hd.dot(n) * n; xb /= np.linalg.norm(xb)
+        R = np.stack([xb, np.cross(n, xb), n], 1)                                     # body axes as columns
+        q = np.zeros(4); mj.mju_mat2Quat(q, R.ravel()); d.qpos[3:7] = q
+        mj.mj_kinematics(mm, d)
+        bot = d.xpos[s.b_wheel] - r * n                                              # wheel bottoms (normal direction)
+        d.qpos[2] += float((self._yos_h(i, bot[:, 0], bot[:, 1]) - bot[:, 2]).max()) + clear
+        pen = 0.0
+        for _ in range(max_iter):                                                    # exact: MuJoCo's own collision
+            mj.mj_forward(mm, d)
+            dist = [d.contact[j].dist for j in range(d.ncon)]
+            pen = min(dist) if dist else 0.0
+            if pen >= -1e-4: break
+            d.qpos[2] += -pen + clear
+        tilt0 = math.degrees(math.acos(min(1.0, n[2]))); z0 = float(d.qpos[2])
+        extra = 0.0
+        if settle > 0:
+            mm.dof_frictionloss[s.v_wheel] = 2.0                                     # brakes on while settling
+            mj.mj_step(mm, d, nstep=int(round(settle / mm.opt.timestep)))
+            while np.linalg.norm(d.qvel[3:6]) >= 0.3 and extra < 1.0 - 1e-9:        # still rocking: settle up to 1 s more
+                mj.mj_step(mm, d, nstep=int(round(0.25 / mm.opt.timestep))); extra += 0.25
+        mj.mj_forward(mm, d); s._read(i); s.drv.steer_cmd[i] = s.qpos[i, s.q_steer]
+        return dict(plane_tilt_deg=tilt0, pen_m=pen, z_spawn=z0, extra_settle_s=extra)
+
+    def _setup_yos(self, i, task, hard, pick=None):
         """real Yosemite ground patch (6 x 6 m around the origin) instead of the synthetic floor / tilted gravity.
         slope: uphill along +x, grade ~ 3 + 22 hard; side: the same patches turned 90 deg (grade 5 + 25 hard across the
-        path); steps (rough ground): any patch up to ~15 deg, turned 0 / +-90 deg (never straight downhill)."""
+        path); steps (rough ground): any patch up to ~15 deg, turned 0 / +-90 deg (never straight downhill).
+        pick = (k, rot): re-draw after an infeasible start (see _reset): the next candidate of the same nearest-grade
+        list, no random numbers drawn (the grip factor of the first draw is kept), so the episode stream is unchanged."""
         rng = self.rng; g = YOS['grade']
-        if task == 'slope': tgt, rots = 3.0 + 22.0 * hard, [0]
-        elif task == 'side': tgt, rots = 5.0 + 25.0 * hard, [1, 3]
-        else: tgt, rots = rng.uniform(0.0, 4.0 + 11.0 * hard), [0, 1, 3]
-        near = np.argsort(np.abs(g - tgt))[:6]; k = int(rng.choice(near)); rot = int(rng.choice(rots))
+        if pick is None:
+            if task == 'slope': tgt, rots = 3.0 + 22.0 * hard, [0]
+            elif task == 'side': tgt, rots = 5.0 + 25.0 * hard, [1, 3]
+            else: tgt, rots = rng.uniform(0.0, 4.0 + 11.0 * hard), [0, 1, 3]
+            near = np.argsort(np.abs(g - tgt))[:6]; k = int(rng.choice(near)); rot = int(rng.choice(rots))
+            self.yos_alt[i] = [(int(kk), r_) for kk in near for r_ in rots if (int(kk), r_) != (k, rot)]
+            self.yos_muf[i] = rng.uniform(0.9, 1.1) if self.randomize else 1.0
+        else:
+            k, rot = pick
         H = np.rot90(YOS['h'][k], rot).astype(np.float32)        # H[ix, iy], 0 at the patch centre
         self._clear(i); m = self.sim.models[i]
         hmin = float(H.min())
         m.hfield_data[:] = np.clip((H - hmin) / M.HF_ZR, 0.0, 1.0).T.ravel()   # MuJoCo rows = y, columns = x
         m.geom_pos[self.gyos] = (0.0, 0.0, hmin); self.yH[i] = H; self.on_yos[i] = True; self.yos_k[i] = k; self.hf += 1
         M.set_gravity(self.sim, i, 0.0, 0.0)
-        self.sim.set_mu(i, float(YOS['mu'][k]) * (rng.uniform(0.9, 1.1) if self.randomize else 1.0))
+        self.sim.set_mu(i, float(YOS['mu'][k]) * self.yos_muf[i]); self.yos_rot[i] = rot
         self.goal[i] = (1.7, 0.0, 0.0)
         return -0.8
+
+    def _start_ok(self, i):
+        """the step() tip / fall / out-of-area test for env i on its settled start pose (Yosemite: gravity = -z), and the
+        body not rotating (|body rate| < 0.3 rad/s): not caught mid-tumble. Sliding (linear speed) is allowed: a braked
+        robot creeping down a steep, low-grip patch is a real start the controller has to handle."""
+        s = self.sim; q = s.qpos[i]; w, x, y = q[3], q[4], q[5]; v = s.qvel[i]
+        upg = 1.0 - 2.0 * (x * x + y * y)                                            # body z . world z
+        zg = float(self.heights(s.qpos[:, 0:1], s.qpos[:, 1:2])[i, 0])
+        return bool(np.isfinite(q).all() and upg >= math.cos(math.radians(35)) and q[2] - max(zg, -0.3) >= -0.15
+                    and abs(q[0]) <= 3.8 and abs(q[1]) <= 3.8 and np.linalg.norm(v[3:6]) < 0.3)
 
     # ------------------------------------------------------------------------------------------------ reset
     def reset(self, seed=None):
@@ -211,13 +273,9 @@ class MultiTaskEnv:
             yaw = rng.uniform(-0.2, 0.2) if self.randomize else 0.0; x = y = 0.0
             self.goal[i] = (2.5, 0.0, 0.0); self.corner[i] = -1; self.depth[i] = 0.0
             getattr(self, '_setup_' + task)(i, hard, mu)
-            zst = None
             if YOS is not None and task in YOS_TASKS and (
                     (i % 2 == 1) if self.fixed is not None else (rng.random() < YOS_TASKS[task])):
-                x = self._setup_yos(i, task, hard)
-                pts = np.array([[x + dx_, dy_] for dx_ in (-0.35, 0.0, 0.35) for dy_ in (-0.35, 0.0, 0.35)])
-                zst = float(self.heights(np.tile(pts[:, 0], (self.N, 1)), np.tile(pts[:, 1], (self.N, 1)))[i].max()) + 0.01
-            ZS[i] = 0.0 if zst is None else zst
+                x = self._setup_yos(i, task, hard)       # spawn pose / height: _place_on_terrain after s.reset below
             if task == 'stuck':
                 x, y, yaw, wd = self._place_stuck(i, yaw, wd)
             elif task == 'slip':
@@ -239,8 +297,29 @@ class MultiTaskEnv:
             self.map_off[i] = rng.normal(0, 0.01) if self.randomize else 0.0
             self.odo_scale[i] = rng.uniform(0.95, 1.05) if self.randomize else 1.0
             self.i_gain[i] = rng.uniform(0.9, 1.1) if self.randomize else 1.0
-        s.reset(mask=m, x=X, y=Y, z=ZS, yaw=YAW, lift=L, width=Wd, soc=SOC, settle=1.0,
-                vel=np.where(setvel[:, None], vel, 0.0) if setvel[m].any() else None)
+        # synthetic terrain (flat floor, boxes, tilted gravity): unchanged, level spawn + 1 s braked settle in MasqMJ.reset.
+        # Yosemite patches: reset without settle, then _place_on_terrain (tilt onto the ground plane, no penetration) and
+        # the same 1 s braked settle (fix 25 Dec, change_reasons/22). Masks are disjoint, so results equal one call.
+        yos_m = m & self.on_yos; flat_m = m & ~yos_m
+        if flat_m.any():
+            s.reset(mask=flat_m, x=X, y=Y, z=ZS, yaw=YAW, lift=L, width=Wd, soc=SOC, settle=1.0,
+                    vel=np.where(setvel[:, None], vel, 0.0) if setvel[flat_m].any() else None)
+        if yos_m.any():
+            s.reset(mask=yos_m, x=X, y=Y, z=ZS, yaw=YAW, lift=L, width=Wd, soc=SOC, settle=0.0)
+            for i in np.flatnonzero(yos_m):
+                k0 = (int(self.yos_k[i]), int(self.yos_rot[i])); dg = self._place_on_terrain(i, settle=1.0); bad = []
+                # infeasible start: the parked, braked robot already fails the step() tip test before the controller
+                # acts (e.g. a 'side' patch turned 90 deg that is 33-35 deg NOSE-DOWN at the start point: the short
+                # 0.28 m wheelbase tips forward). Not a controller result -> next candidate patch (deterministic).
+                while not self._start_ok(i) and self.yos_alt[i]:
+                    bad.append((int(self.yos_k[i]), int(self.yos_rot[i]), round(dg['plane_tilt_deg'], 1)))
+                    X[i] = self._setup_yos(i, TASKS[self.task[i]], self.hard[i], pick=self.yos_alt[i].pop(0))
+                    one = np.zeros(N, bool); one[i] = True
+                    s.reset(mask=one, x=X, y=Y, z=ZS, yaw=YAW, lift=L, width=Wd, soc=SOC, settle=0.0)
+                    dg = self._place_on_terrain(i, settle=1.0)
+                dg.update(first=k0, rejected=bad, start_ok=self._start_ok(i)); self.spawn_diag[i] = dg
+                self.n_redraw += len(bad)
+            s._state()
         if setvel[m].any():
             for i in np.flatnonzero(m & setvel):
                 c, sn = math.cos(s.yaw[i]), math.sin(s.yaw[i]); s.drv.v_ramp[i] = (c * vel[i, 0] + sn * vel[i, 1], -sn * vel[i, 0] + c * vel[i, 1], vel[i, 2])

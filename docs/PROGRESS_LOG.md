@@ -2630,3 +2630,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Re-measured (Yosemite only, old -> fixed): scripted slope 29->51 %, side 61->75 %; CPU PPO slope 23->29 %, side 51->50 %. RL vs scripted gap on slopes is WIDER than the eval showed.
 - Consequence for the report: the CPU policy trained on this buggy spawn (most Yosemite slope starts were lost causes) -> retrain slope/side on the fixed env is a follow-up. GPU env not affected (no Yosemite patches).
 - Open (noted): side seed 15 starts 4 mm from the -0.5 m catch plane, tips at 0.15 s for every controller.
+
+## 06:17 25 Dec — status
+- PROBLEM: Windows (laptop 2 native) idle 04:32-06:16 — the pothole paper test had FINISHED at 04:32 but the status feed counted log lines and kept showing "18 cells". Fixed the feed (now checks for running python), and started the planned pothole RL-rows rerun with the FINAL policies (CPU best md5 61526fce, GPU deploy_0445 md5 8134fa7c; paper_tests_mj.py --ctrls ppo_cpu,ppo_gpu, new option; out fastsim/rl/paper_pothole_rl_final).
+- Yosemite: steps_cpu_final_rec2 (pre-fix rule) u 29.82, RL ok 2/5; rocks_gpu_final_rec PASS (no RL needed). Fixed-rule kerb runs running (steps_cpu_fix_rec first).
+- GPU RL update 4140 held-out 0.968 (best 0.991). CPU fix-tip retrain: held-out 0.53 vs scripted 0.47 at update 1140.

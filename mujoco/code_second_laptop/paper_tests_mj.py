@@ -174,6 +174,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--procs', type=int, default=2); ap.add_argument('--n', type=int, default=200)
     ap.add_argument('--seed', type=int, default=4242); ap.add_argument('--only', default='')
     ap.add_argument('--out', default=os.path.join(FS, 'rl'))
+    ap.add_argument('--ctrls', default='', help='comma list of pothole controllers to run (default all), e.g. ppo_cpu,ppo_gpu')
     a = ap.parse_args(); code = code_hash(); pp = policy_paths()
     jobs = []
     if a.only in ('', 'climb'): jobs += [('climb', (v,)) for v in CLIMB_MOTORS]
@@ -182,6 +183,7 @@ def main():
             for dep in DEPTHS:
                 for ctrl in ctrls:
                     if ctrl.startswith('ppo') and not pp[ctrl]: continue
+                    if a.ctrls and ctrl not in a.ctrls.split(','): continue
                     jobs.append(('pothole', (ctrl, dep, a.n, a.seed, pp.get(ctrl), motor)))
     print('paper tests: %d jobs on %d processes, code %s, policies %s' % (len(jobs), a.procs, code, pp), flush=True)
     t0 = time.time(); climb, pot = [], []
