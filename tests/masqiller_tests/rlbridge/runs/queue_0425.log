@@ -322,3 +322,52 @@ kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.
 kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
 kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
 mission_bt rl_skills True | section steps
+./rl_yosemite_trial.sh: line 189: 535421 Segmentation fault         (core dumped) ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST setsid /usr/bin/python3 $RECD/sim_rec.py --world $(grep -o '<world name="[^"]*' $H/yw/$WF | head -1 | cut -d'"' -f2) --out $H/video.mp4 --tag "$TAG" --trace $TR --status $H/rec/status.txt > $H/rec/rec.log 2>&1 < /dev/null
+rl_yosemite_trial steps_cpu_fix_rec2: section steps, npz /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
+start 06:58:43 load 20.48 mem_avail 9959
+robot up after 30 s: 06:59:08 robot up: 6/6 controllers
+PASS=0  max u 28.383 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 5 ok 2 fail 3 | other extraction events 8 | driver watchdog fallbacks 3
+mission_failed: mission_failed: too_many_recoveries
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': 0.00021591594551388153}}
+rl_skill_ok: {'skill': 'steps_cross', 'reason': 'crossed the goal line (x 1.91 >= 1.90)', 'elapsed': 8.9}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -1.8336255793825282}}
+rl_skill_ok: {'skill': 'steps_cross', 'reason': 'crossed the goal line (x 1.90 >= 1.90)', 'elapsed': 11.0}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'no_progress', 'params': {'axis_yaw': 0.22212821788071396}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'bt_timeout', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.960814067188834}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'no_runner_status', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.9471674889990012}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'no_runner_status', 'elapsed': None}
+world: lines 668, tracebacks 0, died 0
+spawn: lines 92, tracebacks 0, died 0
+stack: lines 233, tracebacks 0, died 0
+laps: lines 2, tracebacks 0, died 0
+rlrunner: lines 44, tracebacks 1, died 0
+video: 07:04:49 sim_rec: done {"out": "/home/asus_kash/swerve_metrics/masqiller_tests/rlbridge/runs/steps_cpu_fix_rec2/video.mp4", "tag": "steps_cpu_fix_rec2", "frames": 1417, "filled": 0, "dropped": 0, "size_mb": 25.23, "size": [960, 540], "fps": 10.0, "sim_s": 139.6, "wall_s": 333.9, "rtf_frames": 0.418, "rtf_stats_mean": 0.42, "status": "FAIL  max u 28.383 (pass at 31.8)  t_pass never  mission_failed:
+rtf (lap lines): rtf 0.417  (sim 4.0 s / wall 9.6 s, u 24.60 -> 25.31, 2 lap lines)   whole run: rtf 0.418 (sim 141.1 s / wall 337.5 s)
+leftover after cleanup: 0
+RESULT steps_cpu_fix_rec2 pass=0
+07:04:57 [fix] end rc=0 ./rl_yosemite_trial.sh /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz steps steps_cpu_fix_rec2
+07:04:57 [fix] start env BASELINE=1 ./rl_yosemite_trial.sh none steps steps_base_rec3
+kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.4: 41 / 40 mm
+kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
+kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
+mission_bt rl_skills False | section steps
+./rl_yosemite_trial.sh: line 189: 539243 Segmentation fault         (core dumped) ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST setsid /usr/bin/python3 $RECD/sim_rec.py --world $(grep -o '<world name="[^"]*' $H/yw/$WF | head -1 | cut -d'"' -f2) --out $H/video.mp4 --tag "$TAG" --trace $TR --status $H/rec/status.txt > $H/rec/rec.log 2>&1 < /dev/null
+rl_yosemite_trial steps_base_rec3: section steps, npz none, baseline 1, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
+start 07:04:58 load 16.51 mem_avail 9917
+robot up after 35 s: 07:05:30 robot up: 6/6 controllers
+PASS=0  max u 25.699 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 0 ok 0 fail 0 | other extraction events 11 | driver watchdog fallbacks 0
+mission_failed: mission_failed: too_many_recoveries
+world: lines 471, tracebacks 0, died 0
+spawn: lines 85, tracebacks 0, died 0
+stack: lines 111, tracebacks 0, died 0
+laps: lines 5, tracebacks 0, died 0
+video: 07:06:58 sim_rec: done {"out": "/home/asus_kash/swerve_metrics/masqiller_tests/rlbridge/runs/steps_base_rec3/video.mp4", "tag": "steps_base_rec3", "frames": 391, "filled": 0, "dropped": 0, "size_mb": 7.14, "size": [960, 540], "fps": 10.0, "sim_s": 37.0, "wall_s": 82.5, "rtf_frames": 0.448, "rtf_stats_mean": 0.443, "status": "FAIL  max u 25.699 (pass at 31.8)  t_pass never  mission_failed: too_many
+rtf (lap lines): rtf 0.049  (sim 4.0 s / wall 82.3 s, u 24.60 -> 25.30, 5 lap lines)   whole run: rtf 0.448 (sim 37.7 s / wall 84.1 s)
+leftover after cleanup: 0
+RESULT steps_base_rec3 pass=0
+07:07:07 [fix] end rc=0 env BASELINE=1 ./rl_yosemite_trial.sh none steps steps_base_rec3
+07:07:07 [fix] fix queue done

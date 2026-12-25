@@ -2641,3 +2641,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Windows next job: GPU policy final eval in the CPU MuJoCo env (fixed spawn), 10 jobs x 200 (gpu_in_cpu_env_final).
 - Yosemite kerb fix-run waited 42 min at sim_gate (test helper's soak holding memory: 5.9 of 7.5 GB needed); asked the helper to end the soak at 20 sim-min. Not lowering the reserve (GPU RL OOM risk).
 - GPU RL update 4530 held-out 0.978, new best 0.993. CPU fix-tip retrain held-out 0.50 (best 0.526).
+
+## 07:14 25 Dec — Yosemite RL kerb results (fixed bridge, recorded)
+- Scripted baseline: u 25.70 in 4/4 runs (stuck at the 40 mm kerb, too_many_recoveries).
+- CPU policy (trained on steps): RL ok 2/3 and 2/5 — each run CROSSED the 40 mm and 60 mm kerbs by RL (success 'crossed the goal line' in 10.7 / 15.8 s); max u 28.1 / 28.4; stopped at the 80 mm kerb (2x wheel radius, beyond the 30 mm training kerbs). Section PASS 0/2 (needs all three kerbs).
+- GPU policy (trained on stuck + ditch only): u 27.6, RL ok 0/5 — as expected out of its training.
+- Videos + table: recordings/yosemite_rl/RUNS.md.
+- GPU RL update 4860 best 1.001 (composite score); CPU fix-tip retrain best 0.526.
