@@ -7,9 +7,7 @@ Scenes and the observe() loop come from grassfix/staged_v9/test_rear_colour.py (
   test_patch_rule_after_exempt      all but one rock cell confirmed: the lone cell fails the 3-cell patch rule
   test_param_off_is_v9              veg_solid_ok_exempt=False with confirmed cells == the live (v9) layer bit for bit
   test_no_confirmed_is_v9           no confirmed cells: staged == live bit for bit on 4 scenes
-  test_ok_cap_holds_wheel_support   confirmed tuft cells with s_ok 0.0: support never above s_ok + veg_ok_cap
-  test_ok_cap_not_on_solids         a bare grey rock (not vegetation) marked confirmed keeps its top (cap only on vegetation)
-  test_on_wheels_records_s_ok       on_wheels 'confirmed' stores the support of the cells it confirms
+  test_on_wheels_then_exempt        on_wheels 'confirmed' over the rock's cells (as the live robot did) -> exempt
 Run: python3 test_solid_ok_exempt.py [staged dir] [live dir]"""
 import importlib.util, os, sys
 import numpy as np
@@ -32,7 +30,7 @@ T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T); sys.argv 
 ROCK = dict(rock=True, tuft=False, cover=True)
 
 
-def run(mod, scene_kw, params=None, state_mask=None, seed=0, s_ok=None, rear=False):
+def run(mod, scene_kw, params=None, state_mask=None, seed=0, rear=False):
     T.VL = mod
     pw, c = T.scene(np.random.default_rng(seed), **scene_kw)
     v, h, s, ex = T.run(pw, c, rear=rear)
@@ -40,8 +38,6 @@ def run(mod, scene_kw, params=None, state_mask=None, seed=0, s_ok=None, rear=Fal
         v.P.update(params)
     if state_mask is not None:
         v.state[state_mask] = mod.STATE_OK
-        if s_ok is not None:
-            v.s_ok[state_mask] = s_ok
         s, ex = v.support(h)
     return v, h, s, ex
 
@@ -96,7 +92,7 @@ def same(a, b):
 
 def test_param_off_is_v9():
     conf = T.box(-1.6, -0.45, 0.2, 0.2)
-    _, _, s1, e1 = run(VS, ROCK, params=dict(veg_solid_ok_exempt=False, veg_ok_cap=-1), state_mask=conf, s_ok=0.0)
+    _, _, s1, e1 = run(VS, ROCK, params=dict(veg_solid_ok_exempt=False), state_mask=conf)
     _, _, s0, e0 = run(VLV, ROCK, state_mask=conf)
     assert same(s1, s0) and same(e1['veg'], e0['veg']), np.nanmax(np.abs(s1 - s0))
     print('PASS test_param_off_is_v9 (confirmed cells, param off: identical to live)')
@@ -110,43 +106,20 @@ def test_no_confirmed_is_v9():
     print('PASS test_no_confirmed_is_v9 (4 scenes, no confirmed cells: identical to live)')
 
 
-def test_ok_cap_holds_wheel_support():
-    conf = T.cells(-1.2, 0.35, 0.3)
-    v0, h0, s0, _ = run(VS, dict(), rear=True)
-    v, h, s, _ = run(VS, dict(), state_mask=conf, s_ok=0.0, params=dict(veg_solid_ok_exempt=False), rear=True)
-    m = conf & np.isfinite(h) & v.porous
-    assert m.sum() > 10 and np.all(s[m] <= 0.02 + 1e-9), (np.nanmax(s[m]), v.stats)
-    print(f'PASS test_ok_cap_holds_wheel_support ({m.sum()} tuft cells, support max {s[m].max():.3f} m (uncapped '
-          f'{np.nanmax(s0[m]):.3f}), capped {v.stats["ok_cap"]})')
-
-
-def test_ok_cap_not_on_solids():
-    kw = dict(rock=True, tuft=False)
-    v0, h0, s0, _ = run(VS, kw)
-    conf = T.box(-1.6, -0.45, 0.2, 0.2)
-    v, h, s, _ = run(VS, kw, state_mask=conf, s_ok=0.0)
-    m = rockm(h) & ~v.porous
-    assert m.sum() > 10 and same(s[m], s0[m]), (m.sum(), v.stats)
-    print(f'PASS test_ok_cap_not_on_solids ({m.sum()} rock cells keep their top, capped {v.stats["ok_cap"]})')
-
-
-def test_on_wheels_records_s_ok():
-    v, h, s, _ = run(VS, dict(), rear=True)
-    x, y = -1.2, 0.35
+def test_on_wheels_then_exempt():
+    v, h, s0, _ = run(VS, ROCK)
+    m = rockm(h) & (s0 > 0.10)
     ws = dict(wheels=[dict(cmd_v=0.15, load=0.3, torque=0.02, torque_saturated=False)] * 4, body=dict(vx=0.15, pitch=0.0))
-    v.porous[:] = True                                  # in_veg >= veg_in_frac
-    ev = v.on_wheels(1.0, (x, y, 0.0), ws)
-    fp = v.footprint(x, y, 0.0)
-    st, so, sl_ = v.state.reshape(-1)[fp], v.s_ok.reshape(-1)[fp], v.s_last.reshape(-1)[fp]
-    assert ev and ev['kind'] == 'confirmed' and np.all(st == VS.STATE_OK), ev
-    k = np.isfinite(sl_)
-    assert k.sum() > 10 and np.allclose(so[k], sl_[k]), (so[k][:5], sl_[k][:5])
-    print(f'PASS test_on_wheels_records_s_ok ({k.sum()} confirmed cells carry s_ok = their support)')
+    v.porous[:] = True                                  # in_veg >= veg_in_frac (the cells under the body were vegetation)
+    ev = v.on_wheels(1.0, (-1.6, -0.45, 0.0), ws)
+    s, _ = v.support(h)
+    assert ev and ev['kind'] == 'confirmed' and np.all(s[m] <= 0.06), (ev, s[m])
+    print(f'PASS test_on_wheels_then_exempt (on_wheels confirmed {ev["cells"]} cells; {m.sum()} kept rock cells -> support max {s[m].max():.3f} m)')
 
 
 if __name__ == '__main__':
     for t in (test_rock_unconfirmed_kept, test_confirmed_rock_cells_exempt, test_partial_confirm,
               test_patch_rule_after_exempt, test_param_off_is_v9, test_no_confirmed_is_v9,
-              test_ok_cap_holds_wheel_support, test_ok_cap_not_on_solids, test_on_wheels_records_s_ok):
+              test_on_wheels_then_exempt):
         t()
     print('ALL OK')

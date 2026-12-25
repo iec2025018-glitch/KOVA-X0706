@@ -148,8 +148,6 @@ DEFAULTS = dict(
     half_length=0.24, half_width=0.36,
     veg_solid_ok_exempt=True,   # 38 (25 Dec): a cell the wheels confirmed (state 2: the body drove over it at >= half the
                                 # commanded speed with low wheel load) is never a hidden solid. False = the v9 behaviour
-    veg_ok_cap=0.02,            # 38: ... and while it is still vegetation its support never rises more than this (m) above
-                                # the support it had when the wheels confirmed it (s_ok). < 0 = off (the v9 behaviour)
 )
 
 
@@ -214,7 +212,6 @@ class VegetationLayer:
         self.mem = {}                            # zlo the low-layer colour counts belong to
         self.state = np.zeros((N, N), np.uint8)       # proprioceptive: 0 / STATE_OK / STATE_BLOCK
         self.crr_cell = f()                            # measured under the wheels
-        self.s_ok = f()                                # support when the wheels confirmed the cell (38)
         self.porous = np.zeros((N, N), bool)           # last classification (full map)
         self.veg_h = np.zeros((N, N))
         nb = len(self.P['veg_crr_bins'])
@@ -239,7 +236,7 @@ class VegetationLayer:
             self._mem_store(sx, sy)
         for name in ('zlo', 'zfree', 'vhit', 'nlow', 'npass', 'ntot', 'ntop', 'nlo', 'state', 'crr_cell', 'porous', 'veg_h',
                      'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol', 'nt_hi', 'nr_hi', 'nc_r', 'nv_r', 's_last', 'top_last', 'mem_s', 'mem_top', 'por_last',
-                     'vm_s', 'vm_top', 'vm_cc', 'mem_cc', 'mem_solid', 'solid_last', 's_ok'):
+                     'vm_s', 'vm_top', 'vm_cc', 'mem_cc', 'mem_solid', 'solid_last'):
             a = getattr(self, name)
             fill = np.nan if a.dtype.kind == 'f' and name not in ('nlow', 'npass', 'ntot', 'ntop', 'nlo', 'veg_h', 'nc_hi', 'nv_hi',
                                                                   'nc_lo', 'nv_lo', 'nt_hi', 'nr_hi', 'nc_r', 'nv_r') else 0
@@ -693,14 +690,6 @@ class VegetationLayer:
             solid_in_veg &= _box_sum(solid_in_veg, 3) >= 3                    # a patch, not one cell
             s = np.where(por, np.fmin(G, hw), hw)
             s = np.where(solid_in_veg, np.fmin(zlo, hw), s)
-            # 38: the same creep also lifts the local ground G of a large tuft (all cells of its 7 x 7 window crept up,
-            # Y2b v9 replay x 11.72: s 0.05 -> 0.16 m in one frame). Wheel-confirmed vegetation keeps the support the
-            # wheels rolled on: s <= s_ok + veg_ok_cap (only while it is still vegetation: a vetoed / new object is not)
-            ok_cap = np.zeros_like(por)
-            if P['veg_ok_cap'] >= 0:
-                so = self.s_ok[sl]
-                ok_cap = por & (self.state[sl] == STATE_OK) & np.isfinite(so) & (s > so + P['veg_ok_cap'])
-                s = np.where(ok_cap, so + P['veg_ok_cap'], s)
         veg_h = np.where(por, np.maximum(hw - s, 0.0), 0.0)
         self.porous[:] = False
         self.porous[sl] = por
@@ -730,7 +719,7 @@ class VegetationLayer:
         crr = np.where(veg > 0, self.crr_for(veg_h), np.nan)
         crr = np.where(np.isfinite(self.crr_cell[sl]) & (veg > 0), self.crr_cell[sl], crr)
         self.stats.update(porous=int(por.sum()), kept_solid=int(solid_in_veg.sum()), solid_colour=int(solid_col.sum()),
-                          solid_ok_exempt=int(ok_ex.sum()), ok_cap=int(ok_cap.sum()),
+                          solid_ok_exempt=int(ok_ex.sum()),
                           colour_veto=int(vetoed.sum()), colour_conf=int(por_c.sum()), memory=int(memv.sum()),
                           mem_cells=len(self.mem))
         return s, dict(top_z=hw, veg_h=veg_h, veg=veg, crr=crr)
@@ -837,8 +826,6 @@ class VegetationLayer:
                 stt = self.state.reshape(-1)
                 sel = fp[por & (stt[fp] != STATE_BLOCK)]
                 stt[sel] = STATE_OK
-                so = self.s_ok.reshape(-1)
-                so[sel] = np.fmin(so[sel], self.s_last.reshape(-1)[sel])   # 38: the support the wheels rolled on
                 if self.prop['state'] != 'confirmed':
                     ev = dict(kind='confirmed', reason=f'driving in grass at {vx:.2f} m/s, mean wheel load {load:.2f} '
                               f'< {P["veg_confirm_load"]}, crr {self.crr_tab[b]:.3f}', cells=int(len(sel)))

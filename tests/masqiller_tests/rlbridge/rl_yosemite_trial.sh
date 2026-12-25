@@ -14,6 +14,9 @@
 #   ROS_DOMAIN_ID $DOM (56) / GZ_PARTITION rlbridge_<tag>, logs + copies of demo_reconf / launch / yaml / world
 #   generator in runs/<tag>, stop_demo.sh NOT called (the user's demo is untouched), sim_gate.sh decides when to start.
 # Env: DOM=56  T_MAX=900 (wall s after the robot is up)  START_U=6.5|24.6  PASS_U=11.0|31.8  MEM_MIN=5000
+#      CLASS_MAP=bt_default  steps: keep mission_bt's stuck-class -> skill map (axle_in_ditch -> ditch_cross,
+#                  stuck_corner/no_progress -> stuck_escape, blocked_front -> steps_cross); default all_steps = every class
+#                  -> steps_cross as before. The steps policy is trained only from rest before a kerb (change 39).
 #      BASELINE=1  same drive with the scripted controller only (rl_skills false, no runner, no passthrough) = the
 #                  number the policy has to beat
 #      SHOW=1      Gazebo window + RViz + panels on the user's screen (default headless: GUI=0, no RViz/panels)
@@ -82,7 +85,7 @@ fi
 
 # ---- mission_bt / runner parameters
 python3 - $D/reconf_demo.yaml $H/drv/reconf_demo.yaml $H/drv/rl_runner.yaml "$NPZ" $SEC $BASELINE ${RL_SLOPE:-0} <<'PY' || exit 2
-import sys, json, yaml
+import os, sys, json, yaml
 src, dst, run, npz, sec, base, slope = sys.argv[1:]
 p = yaml.safe_load(open(src)); b = p['mission_bt']['ros__parameters']
 if base != '1':
@@ -90,7 +93,7 @@ if base != '1':
     b['rl_terrain_slope'] = slope == '1'
     if slope != '1':
         b['rl_slope_deg'] = 90.0                    # pitch on the rocks must not pick the lite slope_climb skill
-    if sec == 'steps':
+    if sec == 'steps' and os.environ.get('CLASS_MAP', 'all_steps') != 'bt_default':   # CLASS_MAP=bt_default (25 Dec 19:00, change 39): mission_bt's own map
         b['rl_skill_for_class'] = json.dumps({k: 'steps_cross' for k in
             ('corner_in_hole', 'stuck_corner', 'no_progress', 'axle_in_ditch', 'blocked_front', 'default')})
 yaml.safe_dump(p, open(dst, 'w'), sort_keys=False)

@@ -72,6 +72,16 @@ Each item gives the change, the check, and the time it takes.
      width and kerb height.
    - Write down where each policy fails. This picks the next training target.
 
+9. **Kerb skill: start states and rear-first climbing** (new 25 Dec 19:00, from `docs/change_reasons/39_rl_yaw_bridge.md`).
+   - Found: the kerb policy always turns about 180° in 2.5–3 s and climbs rear-first, in MuJoCo and in Gazebo. The
+     steps reward is only `-2*dist` plus the goal line (`tasks_env.py:440-446`), so rear-first costs nothing.
+   - Found: steps episodes start only at rest, 0.45–0.7 m before the kerb (`tasks_env.py:408-418`). In Gazebo the
+     skill is also called with the front axle already wedged at the kerb, and there it times out (2.5 cm/s for 25 s).
+   - a. Add start states at the kerb: front wheels touching or on the kerb edge, speed 0–0.2 m/s (20 % of episodes).
+     Eval: success from those starts, n = 200, before vs after.
+   - b. Optional: a small heading term (e.g. `-0.1*(1-cos(yaw_rel))`) so it climbs front-first. Report success and
+     time to cross with and without it. Front-first matters on the robot: the depth camera faces forward.
+
 The GPU trainer (MJX) needs the other laptop's GPU. If a change should go into GPU training, describe it in your
 pull request and the sim owner will run it.
 
