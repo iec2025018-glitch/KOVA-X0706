@@ -24,3 +24,27 @@ def test_v1_and_v2_split_identical():
         a = rng.uniform(-1, 1, 14)
         for x, y in zip(C.MTObs.action_split(a), C.MTObsV2.action_split(a)):
             assert np.allclose(x, y)
+
+
+def _v2(task):
+    spec = dict(C.SKILLS['steps_cross']); spec['task'] = task
+    return C.MTObsV2(spec, {'goal': [1.0, 0.0, 0.0]})
+
+
+def test_v2_line_tasks_succeed_past_the_goal_point():
+    """training (tasks_env / gpu_env): steps/ditch/slope/side/narrow succeed on crossing x >= goal_x - 0.1."""
+    for task in ('steps', 'ditch', 'slope', 'side', 'narrow'):
+        ob = _v2(task)
+        ob.pos = np.array([4.22, -1.25]); ob.yaw_rel = -6.37        # the 25 Dec Yosemite kerb run: well past the point
+        assert ob.outcome()[0] == 'succeeded', task
+        ob.pos = np.array([0.85, 0.0])                               # short of the line
+        assert ob.outcome()[0] is None, task
+        ob.pos = np.array([0.91, 0.5])                               # on the line, off-axis: still a success (as trained)
+        assert ob.outcome()[0] == 'succeeded', task
+
+
+def test_v2_point_tasks_keep_their_tolerances():
+    ob = _v2('slip'); ob.pos = np.array([1.1, 0.1]); ob.yaw_rel = 0.1
+    assert ob.outcome()[0] == 'succeeded'
+    ob.yaw_rel = 0.5
+    assert ob.outcome()[0] is None

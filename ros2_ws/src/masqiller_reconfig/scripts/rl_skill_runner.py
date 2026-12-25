@@ -332,12 +332,19 @@ def main():
         rclpy.spin(n)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
-    finally:
-        if n.active:
-            n.send(0.0, 0.0, 0.0)
-        n.destroy_node()
+    except Exception:
+        # SIGINT shuts the context down while a control timer is mid-publish: rclpy raises RCLError ("publisher's
+        # context is invalid") instead of ExternalShutdownException (same fix as reconfig_policy, 25 Dec)
         if rclpy.ok():
-            rclpy.shutdown()
+            raise                      # a real error while running: keep the traceback
+    finally:
+        try:
+            if n.active and rclpy.ok():
+                n.send(0.0, 0.0, 0.0)
+            n.destroy_node()
+        except Exception:
+            pass
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':

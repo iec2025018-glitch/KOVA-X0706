@@ -2619,3 +2619,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Yosemite: rocks_gpu_final PASS, rocks_cpu_final PASS (no RL start needed on rocks). Recorded kerb runs (CPU, GPU, CPU repeat) running.
 - Done: MuJoCo RL videos (16 + 2 side-by-side, pushed), headless Gazebo recorder (REC=1, no measurable RTF cost).
 - Main laptop RAM tight (2 GB avail, swap 3.4 GB) with Yosemite + GPU RL + test helper; within the sim_gate reserve.
+
+## 05:46 25 Dec — RL bridge bug 2 found + fixed
+- Recorded Yosemite kerb runs: CPU policy reached u 31.25 (scripted 25.7 x3: crossed the 40 + 60 mm kerbs) but 5/5 RL attempts 'timeout 30 s'; GPU policy u 27.7, 5 timeouts.
+- Cause: MTObsV2 used the v1 success test (within 0.10 m of a goal POINT); training succeeds on crossing the goal LINE (tasks_env l.443, gpu_env l.312). The policy drove past the point, turned back (yaw -6.37 rad), timed out. Fixed to the training rule + runner shutdown traceback fixed; 11/11 tests. Doc change_reasons/32.
+- Queued recorded re-runs with the fix: steps_cpu_fix_rec, steps_gpu_fix_rec, steps_cpu_fix_rec2, steps_base_rec3.

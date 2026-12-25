@@ -447,4 +447,27 @@ class MTObsV2(LiteObs):
     def margin(self, st):
         return self.tip_margin(st, st.horizontal_velocity())[0]
 
-    outcome = MTObs.outcome
+    LINE_TASKS = ('slope', 'side', 'steps', 'narrow', 'ditch')
+
+    def outcome(self):
+        """success exactly as in training (tasks_env.MultiTaskEnv.step 'succ', gpu_env succ_g): slope/side/steps/narrow/
+        ditch = crossed the goal LINE (x >= goal_x - 0.1, skill frame); omni = within 0.12 m, |heading err| < 0.15 rad,
+        speed < 0.1 m/s; slip = within 0.25 m, |heading err| < 0.2; others within 0.2 m. stuck keeps the v1 corner-on-
+        plane test. (25 Dec: v2 used the v1 "within 0.10 m of the goal POINT" test, so a policy that drove over the kerbs
+        past the point never succeeded, turned back towards the point and timed out after 30 s.)"""
+        if self.mt_task == 'stuck':
+            return MTObs.outcome(self)
+        x, y = self.pos
+        d = math.hypot(self.goal[0] - x, self.goal[1] - y)
+        herr = abs(math.atan2(math.sin(self.yaw_rel - self.goal[2]), math.cos(self.yaw_rel - self.goal[2])))
+        if self.mt_task in self.LINE_TASKS:
+            ok, why = x >= self.goal[0] - 0.1, f'crossed the goal line (x {x:.2f} >= {self.goal[0] - 0.1:.2f})'
+        elif self.mt_task == 'omni':
+            st = getattr(self, 'last_st', None)
+            sp = math.hypot(*st.horizontal_velocity()[:2]) if st is not None else 0.0
+            ok, why = d < 0.12 and herr < 0.15 and sp < 0.1, f'at goal ({d:.2f} m, {herr:.2f} rad)'
+        elif self.mt_task == 'slip':
+            ok, why = d < 0.25 and herr < 0.2, f'at goal ({d:.2f} m, {herr:.2f} rad)'
+        else:
+            ok, why = d < 0.2, f'goal reached ({d:.2f} m)'
+        return ('succeeded', why) if ok else (None, None)
