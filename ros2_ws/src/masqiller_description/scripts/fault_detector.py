@@ -54,7 +54,7 @@ class FaultDetector(Node):
         self.js = self.req = self.scmd = None
         self.cur = None; self.t_cur = -1e9
         self.terrain = None; self.t_terrain = -1e9
-        self.timers = {}                              # (idx, mode) -> onset time
+        self.onset = {}                              # (idx, mode) -> onset time
         self.found = {}                               # idx -> (mode, angle)
         self.pub = self.create_publisher(String, '/fault/failed_wheels', 10)
         self.pub_ev = self.create_publisher(String, '/fault_detector/events', 10)
@@ -106,22 +106,22 @@ class FaultDetector(Node):
             pass
 
     def on_reset(self, _m):
-        self.found, self.timers = {}, {}
+        self.found, self.onset = {}, {}
         self.get_logger().info('reset: no failed wheels')
         self.publish()
 
     def on_enable(self, m):
         self.enabled = bool(m.data)
-        self.timers = {}
+        self.onset = {}
         self.get_logger().info(f'enabled={self.enabled}')
         self.publish(force=True)
 
     # ---------------- detection
     def hold(self, key, cond, t, need):
         if not cond:
-            self.timers.pop(key, None)
+            self.onset.pop(key, None)
             return False
-        t0 = self.timers.setdefault(key, t)
+        t0 = self.onset.setdefault(key, t)
         return t - t0 >= need
 
     def tick(self):
@@ -164,12 +164,12 @@ class FaultDetector(Node):
 
     def declare(self, i, mode, ang, t, info):
         self.found[i] = (mode, ang)
-        onset = min(v for (k, _), v in self.timers.items() if k == i) if any(k == i for k, _ in self.timers) else t
+        onset = min(v for (k, _), v in self.onset.items() if k == i) if any(k == i for k, _ in self.onset) else t
         ev = dict(t=round(t, 4), onset=round(onset, 4), wheel=NAMES[i], mode=mode,
                   angle=None if ang is None else round(ang, 4), **info)
         self.get_logger().warning(f'FAULT DETECTED t={t:.3f}: {NAMES[i]} {mode} {json.dumps(info)}')
         self.pub_ev.publish(String(data=json.dumps(ev)))
-        self.timers = {k: v for k, v in self.timers.items() if k[0] != i}
+        self.onset = {k: v for k, v in self.onset.items() if k[0] != i}
         self.publish()
 
     def publish(self, force=False):

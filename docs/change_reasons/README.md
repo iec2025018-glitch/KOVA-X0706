@@ -116,3 +116,4 @@ These are the rules the agents followed tonight, as seen in the install scripts 
 | — | rocks sigma (entry 17) | NOT installed (never tested live; a plain install would switch it on) | — |
 
 First runs on the installed stack: the combined Yosemite out-and-back (all fixes, correct 16.31 kg mass, cropped world, recorded) and the Y2b meadow run with rear-camera colour ON.
+| 41 | [Night check: fork plate switch, fault detector crash](41_night_check_fork_and_detector.md) |

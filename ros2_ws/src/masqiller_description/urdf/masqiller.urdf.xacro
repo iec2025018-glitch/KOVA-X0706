@@ -4,6 +4,8 @@
      Do not hand-edit link inertials: regenerate with tools/gen.py after changing the CAD. -->
 <robot name="masqiller" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="sim" default="false"/>
+  <!-- 26 Dec (opt-in): solid fork side plate, 13 mm above ground, taken from the carrier meshes. Default false = as before. -->
+  <xacro:arg name="fork_collision" default="$(optenv MASQILLER_FORK_COLLISION false)"/>
   <xacro:arg name="rigid_suspension" default="false"/>
   <!-- Mount-study options (MOUNT_STUDY.md). Default = the recommended v2 mount. Launches that do not pass these args
        can set the environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG, MASQILLER_CAMERA_REAR,
@@ -718,6 +720,7 @@
     </visual>
   </link>
   <link name="front_left_wheel_carrier">
+    <xacro:if value="$(arg fork_collision)"><collision name="front_left_fork_plate"><origin xyz="0.042 0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
     <inertial>
       <origin xyz="0.0518715 0.0163435 0.00776409" rpy="0 0 0"/>
       <mass value="0.318536"/>
@@ -858,6 +861,7 @@
     </visual>
   </link>
   <link name="front_right_wheel_carrier">
+    <xacro:if value="$(arg fork_collision)"><collision name="front_right_fork_plate"><origin xyz="0.042 0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
     <inertial>
       <origin xyz="0.0518715 0.0163435 0.00776409" rpy="0 0 0"/>
       <mass value="0.318536"/>
@@ -998,6 +1002,7 @@
     </visual>
   </link>
   <link name="rear_left_wheel_carrier">
+    <xacro:if value="$(arg fork_collision)"><collision name="rear_left_fork_plate"><origin xyz="-0.042 -0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
     <inertial>
       <origin xyz="-0.0518715 -0.0163435 0.00776409" rpy="0 0 0"/>
       <mass value="0.318536"/>
@@ -1138,6 +1143,7 @@
     </visual>
   </link>
   <link name="rear_right_wheel_carrier">
+    <xacro:if value="$(arg fork_collision)"><collision name="rear_right_fork_plate"><origin xyz="-0.042 -0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
     <inertial>
       <origin xyz="-0.0518715 -0.0163435 0.00776409" rpy="0 0 0"/>
       <mass value="0.318536"/>

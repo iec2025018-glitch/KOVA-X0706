@@ -23,7 +23,7 @@ Everything below has a run directory, a log or a test behind it. Where a claim r
 | **Full Yosemite out-and-back with every fix live** (Y9_all_fixes, correct 16.31 kg mass, cropped world) | **ALL PASS**: 2 legs, 163 sim s. It narrowed before the log gap (250–350 mm), lifted over the rocks and crossed the bank. Stability margin ≥ 29.5°, 0 stalls, 0 crashes, RTF 0.54. Video: `recordings/sims/Y9_all_fixes_combined_yosemite.mp4` |
 | **Tall-grass meadow, out and back** (Y2b_meadow_lean_v9, rear-camera colour on) | **First time both legs finished** (29.1 m). Before tonight the reverse leg always stopped for good (at x 5.3 m). It still pauses 40 s + 18 s at the far-end turn-round and 5 s once more, so the analyzer gives no_false_stop FAIL. Video: `recordings/sims/Y2b_meadow_grass_v9_rear_colour.mp4` |
 | **GPU RL policy, stuck wheel + ditch** | MJX training eval: stuck 100 %, ditch 95–96 %, best score 1.001. **In a different simulator** (MuJoCo CPU, n = 200, seed 4242): stuck **100 %** (scripted 65 %), ditch **91 %** (scripted 0 %). Pothole paper test (n = 200 per depth): **100 % at 30, 45 and 60 mm**, about 3 s, 0 tipped. Lift-escape baseline: 81.5 / 70 / 52.5 % |
-| **CPU RL policy on kerbs, inside the full ROS 2 stack in Yosemite** | The scripted controller is stuck at the first 40 mm kerb in 4 of 4 runs. **The RL policy climbed the 40 and 60 mm kerbs** in 2 of 2 runs (RL skill "crossed the goal line" in 10.7 / 15.8 s). It stops at the 80 mm kerb (2× wheel radius; training used kerbs ≤ 30 mm). Videos: `recordings/yosemite_rl/` |
+| **CPU RL policy on kerbs, inside the full ROS 2 stack in Yosemite** | The scripted controller is stuck at the first 40 mm kerb in 4 of 4 runs. **The RL policy climbed the 40 and 60 mm kerbs** in 2 of 2 runs (RL skill "crossed the goal line" in 10.7 / 15.8 s). It stops at the 80 mm kerb (2× wheel radius; training kerbs went up to 60 mm; corrected 25 Dec 23:50, the earlier "≤ 30 mm" was wrong). Videos: `recordings/yosemite_rl/` |
 | **Safety fixes, checked in sim** | Battery cut: every actuator now holds within 50 ms. Before, the lifts and width kept moving and recovery kept running for 180 s. Camera freeze/missing: a clear warning now, then the robot continues on the lidar |
 | **Yosemite sim speed** | Cropped world 0.465 vs full 0.424 (+10 %) under full machine load. The ROS Python nodes use more CPU than Gazebo (4.6 vs 3.5 CPU-s per sim-s), so they are the next speed target |
 
@@ -165,7 +165,7 @@ Several matrix jobs were killed at their 3.3 GB memory cap after 25–46 trials.
 ## 6. What is still open, and why
 
 1. **Grass turn-round pauses** (40 s + 18 s at the far end): the remaining stops, found in 1 run. Next: replay the v9 recording and tune.
-2. **80 mm kerbs:** beyond RL training (≤ 30 mm). Next: curriculum to 80 mm.
+2. **80 mm kerbs:** beyond RL training (20–60 mm). Next: curriculum to 80 mm.
 3. **Slopes / side slopes:** scripted beats both RL policies. The CPU policy trained on the buggy spawn. Next: retrain longer on the fixed env.
 4. **Stale-map stop never triggered in a live sim:** it needs a total freeze including the L2. Also, there is no speed cap while camera-blind (proposal: v_blind).
 5. **Rocks margin fix** (change 17) is staged, not installed: never run live. Until it is, keep exhibition rocks ≤ 95 mm and obstacle_stop_h 0.11.
