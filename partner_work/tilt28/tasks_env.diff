@@ -1,0 +1,95 @@
+--- kit/masq_partner_kit/fastsim/mujoco/tasks_env.py	2026-12-25 08:55:29.000000000 +0530
++++ work_kit/fastsim/mujoco/tasks_env.py	2026-12-25 19:30:35.724668170 +0530
+@@ -105,7 +105,15 @@
+ 
+ class MultiTaskEnv:
+     def __init__(self, n_envs=1, seed=0, randomize=True, tasks=None, task_p=None, motor_class='mix', levels=None,
+-                 auto_reset=True, visual=False, control_dt=0.05, fixed=None, nsub=2):
++                 auto_reset=True, visual=False, control_dt=0.05, fixed=None, nsub=2, tilt_fail_deg=None, tilt_redraw=None):
++        # Robot tilt limit (default OFF: old evals unchanged). The robot's rl_skill_runner.py hands back when |roll| or
++        # |pitch| > max_tilt_deg (28), each axis on its own. tilt_fail_deg (or env MASQ_TILT_FAIL_DEG) = the same test here.
++        # tilt_redraw (or MASQ_TILT_REDRAW=1), for TRAINING: Yosemite starts already past the limit are re-drawn and the
++        # synthetic side / slope grade is capped at limit - TILT_CAP_MARGIN. Keep it off in evals (same scenarios off / on).
++        if tilt_fail_deg is None: tilt_fail_deg = float(os.environ.get('MASQ_TILT_FAIL_DEG') or 0.0)
++        if tilt_redraw is None: tilt_redraw = os.environ.get('MASQ_TILT_REDRAW') == '1'
++        self.tilt_fail = math.radians(tilt_fail_deg) if tilt_fail_deg > 0 else None
++        self.tilt_redraw = bool(tilt_redraw and self.tilt_fail is not None)
+         self.N = N = n_envs; self.rng = np.random.default_rng(seed); self.randomize = randomize
+         self.tasks = list(tasks or TASKS); p = np.array(task_p or [TASK_P[TASKS.index(t)] for t in self.tasks], float)
+         self.task_p = p / p.sum(); self.motor_class = motor_class; self.auto_reset = auto_reset
+@@ -129,6 +137,7 @@
+         self.imu_bias = np.zeros((N, 2)); self.map_off = np.zeros(N); self.odo_scale = np.ones(N)
+         self.odelay = np.ones(N, int); self.obuf = None
+         self.i_gain = np.ones(N); self.i_hold = np.zeros((N, 4)); self.sbuf = None
++        self.max_tilt = np.zeros(N); self.tilt0 = np.zeros(N)     # per episode: max(|roll|, |pitch|), and at the start (rad)
+         self.dr = np.zeros((N, 3))          # dead-reckoned pose (x, y, yaw) from the wheel odometry, as the runner has it
+ 
+     # ------------------------------------------------------------------------------------------------ terrain helpers
+@@ -239,6 +248,11 @@
+     # start-pose margin above the step() fall line (fix 25 Dec 08:30, change_reasons/33): a start that settled within
+     # 5 cm of 'fallen' (side seed 15: 4 mm) is flagged at the first step -> treat it as infeasible, take the next patch
+     START_FALL_MARGIN = 0.05
++    TILT_PEN_FROM = math.radians(20.0); TILT_PEN = 0.01     # option on: up to -0.01 per step (-0.2 / s) from 20 deg to the limit
++    TILT_CAP_MARGIN = 3.0                                   # deg, training only (tilt_redraw): room for the body lean on springs
++
++    def _tilt(self):
++        return np.maximum(np.abs(self.sim.roll), np.abs(self.sim.pitch))
+ 
+     def _start_ok(self, i):
+         """the step() tip / fall / out-of-area test for env i on its settled start pose (Yosemite: gravity = -z), and the
+@@ -246,6 +260,9 @@
+         robot creeping down a steep, low-grip patch is a real start the controller has to handle."""
+         s = self.sim; q = s.qpos[i]; w, x, y = q[3], q[4], q[5]; v = s.qvel[i]
+         upg = 1.0 - 2.0 * (x * x + y * y)                                            # body z . world z
++        if self.tilt_redraw:
++            s._state()
++            if float(self._tilt()[i]) >= self.tilt_fail: return False
+         zg = float(self.heights(s.qpos[:, 0:1], s.qpos[:, 1:2])[i, 0])
+         return bool(np.isfinite(q).all() and upg >= math.cos(math.radians(35)) and q[2] - max(zg, -0.3) >= -0.15 + self.START_FALL_MARGIN
+                     and abs(q[0]) <= 3.8 and abs(q[1]) <= 3.8 and np.linalg.norm(v[3:6]) < 0.3)
+@@ -332,6 +349,7 @@
+         self.abuf[:, m] = 0.0; self.ok_steps[m] = 0; self.ep_ret[m] = 0; self.ep_len[m] = 0
+         s.drv.mod_steer[m] = s.delta[m]; s.drv.mod_speed[m] = 0.0; s.drv.cmd_mode = 'module'
+         self.prev_phi[m] = self._phi()[0][m]
++        self.tilt0[m] = self._tilt()[m]; self.max_tilt[m] = self.tilt0[m]
+         self.i_hold[m] = s.i_motor[m]
+         if self.sbuf is not None: self.sbuf[:, m] = self._scan_now()[m][None]
+         if self.obuf is not None:          # latency buffer: fill with the fresh observation
+@@ -397,12 +415,15 @@
+         self._floor(i, x1=x0); self._box(i, 1, x0, x0 + w, -4.0, 4.0, -depth, col='hole'); self._box(i, 2, x0 + w, 6.0, -4.0, 4.0, 0.0, col='floor')
+         self.ditch_w[i] = w; self.depth[i] = depth; self.goal[i] = (x0 + w + 0.45, 0.0, 0.0)
+ 
++    def _cap(self, deg):
++        return min(deg, math.degrees(self.tilt_fail) - self.TILT_CAP_MARGIN) if self.tilt_redraw else deg
++
+     def _setup_slope(self, i, hard, mu):
+-        self._floor(i); deg = 3.0 + 22.0 * hard
++        self._floor(i); deg = self._cap(3.0 + 22.0 * hard)
+         M.set_gravity(self.sim, i, 0.0, math.radians(deg)); self.goal[i] = (2.5, 0.0, 0.0)
+ 
+     def _setup_side(self, i, hard, mu):
+-        self._floor(i); deg = (5.0 + 25.0 * hard) * self.rng.choice([-1.0, 1.0])
++        self._floor(i); deg = self._cap(5.0 + 25.0 * hard) * self.rng.choice([-1.0, 1.0])
+         M.set_gravity(self.sim, i, math.radians(deg), 0.0); self.goal[i] = (2.5, 0.0, 0.0)
+ 
+     def _setup_steps(self, i, hard, mu):
+@@ -493,6 +514,10 @@
+         zg = self.heights(s.pos[:, 0:1], s.pos[:, 1:2])[:, 0]
+         tip = (s.upg < math.cos(math.radians(35))) | s.tipped | (s.zb - np.maximum(zg, -0.3) < -0.15) | ~np.isfinite(s.qpos).all(1) | \
+               (np.abs(s.pos[:, 0]) > 3.8) | (np.abs(s.pos[:, 1]) > 3.8)
++        tilt = self._tilt(); self.max_tilt = np.fmax(self.max_tilt, tilt); over_tilt = np.zeros(self.N, bool)
++        if self.tilt_fail is not None:
++            over_tilt = (tilt > self.tilt_fail) & ~tip; tip = tip | over_tilt; succ = succ & ~over_tilt
++            rew = rew - self.TILT_PEN * np.clip((tilt - self.TILT_PEN_FROM) / (self.tilt_fail - self.TILT_PEN_FROM), 0.0, 1.0)
+         timeout = s.t >= self.max_t - 1e-9
+         rew = rew + 10.0 * succ - 10.0 * tip
+         done = succ | tip | timeout
+@@ -500,7 +525,7 @@
+         obs = self._obs()
+         info = dict(success=succ.copy(), tipped=tip.copy(), timeout=timeout & ~succ & ~tip, episode_return=self.ep_ret.copy(),
+                     episode_length=self.ep_len.copy(), motor_id=self.motor_id.copy(), task=self.task.copy(), hard=self.hard.copy(),
+-                    ditch_w=self.ditch_w.copy())
++                    ditch_w=self.ditch_w.copy(), max_tilt=self.max_tilt.copy(), tilt0=self.tilt0.copy(), over_tilt=over_tilt)
+         if self.auto_reset and done.any():
+             info['final_obs'] = obs.copy(); self._reset(done); obs = self._obs()
+         return obs, rew.astype(np.float32), done, info
