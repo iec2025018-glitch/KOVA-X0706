@@ -2672,3 +2672,7 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Windows last job: same eval with seed 777 (repeatability), ends ~08:20.
 - GPU RL update 5255 held-out 0.983 (best 1.001); supervisor 8 h budget ends ~07:50.
 - Y2b_meadow_lean_v9 grass run in progress (robot up 07:42).
+
+## 08:02 25 Dec — GRASS: first full out-and-back
+- Y2b_meadow_lean_v9 (grass v9, rear-camera colour ON, all fixes, recorded): legs 2/2 — first time the reverse leg through the tall-grass meadow finished (29.1 m, x_max 14.78, back to x ~0.3), 256 sim s, RTF 0.473, 0 stalls, 0 crashes. Remaining: path_blocked 39.6 s + 18.0 s at the far-end turn-round (x 14.56) and 4.8 s at x 11.72 -> analyzer no_false_stop FAIL. Before (v7g): leg 2 stuck at x 5.31 to the end. Video recordings/sims/Y2b_meadow_grass_v9_rear_colour.mp4.
+- GPU RL training ended ~07:50 (8 h budget); final CPU-env eval of its newest best running. CPU fix-tip retrain at held-out 0.50 (best 0.526).
