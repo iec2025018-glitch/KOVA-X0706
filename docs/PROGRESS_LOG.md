@@ -2689,3 +2689,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Cleanup: stopped our orphaned grass driver drive.py rec3_l2 (PID 70635) and its run.sh (69554), started about 00:14 with no sim left. Checked environ for this session id first.
 - Laptop 2: GPU final (8cc41204) seed-777 eval, n 100, started 08:12 (4 python.exe). Stuck: PPO 1.00 vs scripted 0.65. Should end about 08:22. C: 75.8 GB free; WSL masqsim running idle (no sims).
 - Pushed d4cf099 (report + evals + recordings).
+
+## 25 Dec 08:29: last fixes and final jobs
+- Installed change 33 (MuJoCo start must be 5 cm clear of the fall line): test_yos_spawn ALL PASS on the live file; side seed 15 no longer tips. Backup results/tasks_env.py.pre_startmargin.
+- Not done, with reasons in the report: rocks fix (needs temporal confirm first), camera-blind cap (no input path), full freeze test (L2 shares the clock bridge), 80 mm kerbs, slopes, grass turn-round, noise x2, 555 bench, RViz/rosdep.
+- Yosemite steps, CPU retrain (mt_fixtip): run 1 RL ok at the 40 mm kerb then path_blocked (u 26.8); run 2 tilt abort, pitch -28 (u 25.7). The older CPU policy stays the kerb choice.
+- Seed 777 confirms: CPU retrain steps 0.73, side 0.595, stuck 0.12; GPU final stuck 1.00, ditch 0.94, steps 0.64.
+- Running: laptop 2 EVAL_CPUOLD_FIXENV (old CPU policy on the fixed env, n 200, seed 777, ends about 08:48); main: CPU retrain on the env-33 fix, n 200, seed 4242 (PID 601867).
