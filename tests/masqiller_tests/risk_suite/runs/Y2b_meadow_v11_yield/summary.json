@@ -1,0 +1,221 @@
+{
+ "run": "Y2b_meadow_v11_yield",
+ "world": "yosemite_meadow",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PARTIAL",
+  "no_stall": "FAIL",
+  "no_false_stop": "FAIL",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "5b36650",
+  "commit_time": "2026-12-25 19:23",
+  "src_sha": "04d911f8075a",
+  "src_eq_commit": false,
+  "demo_sha": "def38d883cc4",
+  "changed_since_commit": "masqiller_reconfig/test/test_slope_cap_yield.py masqiller_reconfig/scripts/reconfig_core.py",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2026-12-25 19:26:20"
+ },
+ "end": {
+  "reason": "t_sim",
+  "leg": 1,
+  "kind": "end",
+  "t_sim": 320.0,
+  "t_wall": 450.0
+ },
+ "injections": [],
+ "sim_s": 313.2,
+ "wall_s": 445.9,
+ "rtf": 0.702,
+ "legs": 1,
+ "laps": 0.5,
+ "dist_m": 20.6,
+ "x_max": 14.79,
+ "first_move_sim_s": 3.6,
+ "stalls": [
+  {
+   "x": 8.96,
+   "t0": 177.6,
+   "dur_s": 142.2,
+   "ended": false,
+   "branch": "",
+   "reasons": "obstacle|rough|side_slope|step_up|vegetation",
+   "flags": "path_blocked",
+   "speed_limit": "0.0"
+  }
+ ],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 0.06,
+   "t0": 7.2,
+   "dur_s": 0.6,
+   "reasons": "step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 0.2,
+   "t0": 9.0,
+   "dur_s": 0.0,
+   "reasons": "rough|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 3.35,
+   "t0": 33.0,
+   "dur_s": 0.0,
+   "reasons": "gap|rough|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 6.11,
+   "t0": 49.8,
+   "dur_s": 0.0,
+   "reasons": "rough|step_up|vegetation"
+  },
+  {
+   "branch": "impassable",
+   "x": 6.38,
+   "t0": 52.2,
+   "dur_s": 0.0,
+   "reasons": "rough|side_slope|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 11.73,
+   "t0": 87.6,
+   "dur_s": 0.0,
+   "reasons": "gap|grade|obstacle|rough|side_slope|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 9.27,
+   "t0": 151.8,
+   "dur_s": 1.2,
+   "reasons": "obstacle|rough|side_slope|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 9.02,
+   "t0": 156.6,
+   "dur_s": 19.8,
+   "reasons": "obstacle|rough|side_slope|step_up|vegetation"
+  },
+  {
+   "branch": "path_blocked",
+   "x": 8.96,
+   "t0": 177.6,
+   "dur_s": 141.6,
+   "reasons": "obstacle|rough|side_slope|step_down|step_up|vegetation"
+  }
+ ],
+ "branches": [
+  "impassable",
+  "navigate",
+  "path_blocked"
+ ],
+ "trace_rows": 3136,
+ "zones": {},
+ "wild": {
+  "lat_max_m": 0.07,
+  "yaw_rate_max": 0.08,
+  "v_max": 0.513,
+  "margin_min_deg": 33.77,
+  "yaw_dev_max_deg": 1.8,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 1.37,
+  "i_p99_a": 0.62,
+  "i_mean_a": 0.17,
+  "limited_frac": 0.0,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89954,
+  "soc_end": 0.84618,
+  "drain_pct_per_sim_min": 1.022,
+  "bms_cut": false,
+  "v_min": 12.015
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 204.0,
+   "growth_mb": 22.0,
+   "mb_per_sim_min": 8.63
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 157.9,
+   "growth_mb": 12.1,
+   "mb_per_sim_min": 4.74
+  },
+  {
+   "name": "demo_panel.py",
+   "rss_mb_end": 323.5,
+   "growth_mb": 8.8,
+   "mb_per_sim_min": 3.46
+  },
+  {
+   "name": "terrain_proprioception.py",
+   "rss_mb_end": 135.3,
+   "growth_mb": 7.1,
+   "mb_per_sim_min": 2.8
+  },
+  {
+   "name": "mission_bt.py",
+   "rss_mb_end": 133.2,
+   "growth_mb": 7.0,
+   "mb_per_sim_min": 2.74
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 127.6,
+   "growth_mb": 6.8,
+   "mb_per_sim_min": 2.66
+  },
+  {
+   "name": "lift_arbiter.py",
+   "rss_mb_end": 121.9,
+   "growth_mb": 6.5,
+   "mb_per_sim_min": 2.55
+  },
+  {
+   "name": "explain_window.py",
+   "rss_mb_end": 288.9,
+   "growth_mb": 6.0,
+   "mb_per_sim_min": 2.36
+  }
+ ],
+ "rss_total_mb_end": 8405.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 27,
+   "warn": 8
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 7,
+ "segv_or_abort_logs": []
+}

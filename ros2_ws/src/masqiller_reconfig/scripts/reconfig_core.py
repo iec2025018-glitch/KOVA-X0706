@@ -852,20 +852,27 @@ class Policy:
                     r['flag'] = 'gap_too_narrow'
                     r['w_max'] = W_MIN
                 R.append(r)
-        # change 40 (25 Dec): opt-in. The side-slope 'lift to 0' cap is a preference (lean room for the leveler), so it
-        # yields to a belly-clearance lift needed within slope_cap_yield_m, if the tip model still finds a width for
-        # that slope at that lift. Y2b_meadow_v10 return leg: 3 deg slope bins nearer than the 90 mm granite rocks held
-        # the lift at 0 until the rear edge was on the rocks -> path_blocked to the end. 0 = off (old behaviour).
+        return R
+
+    def slope_yield(self, R):
+        """change 40 (25 Dec), opt-in: the side-slope 'lift to 0' cap is a preference (lean room for the leveler), so it
+        yields to a belly-clearance lift needed within slope_cap_yield_m, if the tip model still finds a width for that
+        slope at that lift. Applied to the REMEMBERED requirements (after remember(): confirmed and veg-damped), in both
+        passes of decide(). Y2b_meadow_v10 return leg: 3 deg slope bins nearer than the 90 mm granite rocks held the
+        lift at 0 until the rear edge was on the rocks -> path_blocked to the end. 0 = off (old behaviour)."""
+        P = self.P
         y = P.get('slope_cap_yield_m', 0.0)
-        if y > 0:
-            need = max((r['h_min'] for r in R if r['u'] <= y and r.get('h_min', H_MIN) > H_MIN
-                        and r['kind'] in ('step_up', 'step_down', 'rough', 'ditch')), default=H_MIN)
-            if need > H_MIN:
-                for r in R:
-                    if r['kind'] == 'side_slope' and r.get('h_max') == H_MIN and r.get('flag') != 'grip_limited' and \
-                            self.tip.width_for_side(abs(r['val']), need, P['tip_reserve_deg']) is not None:
-                        r['h_max'] = need
-                        r['yield'] = round(need, 3)
+        if y <= 0:
+            return R
+        need = max((r['h_min'] for r in R if r['u'] <= y and (r.get('h_min') or H_MIN) > H_MIN
+                    and r['kind'] in ('step_up', 'step_down', 'rough', 'ditch')), default=H_MIN)
+        if need > H_MIN:
+            for r in R:
+                if r['kind'] == 'side_slope' and r.get('h_max') is not None and r['h_max'] < need and \
+                        r.get('flag') != 'grip_limited' and math.isfinite(r.get('val', float('nan'))) and \
+                        self.tip.width_for_side(abs(r['val']), need, P['tip_reserve_deg']) is not None:
+                    r['h_max'] = need
+                    r['yield'] = round(need, 3)
         return R
 
     def decide(self, bins, st):
@@ -885,7 +892,7 @@ class Policy:
         reach = P['lookahead'] if P['mode'] == 'anticipatory' else P['reactive_reach']
         bins = self.anchor_grade([b for b in (bins or []) if b['u'] <= reach], st)
         # pass 1: lift interval (needs only terrain); pass 2: widths with the planned lift
-        R1 = self.remember(self.requirements(bins, mu, P['default_height']), st, False)
+        R1 = self.slope_yield(self.remember(self.requirements(bins, mu, P['default_height']), st, False))
         Hlo, Hhi = H_MIN, H_MAX
         for r in sorted(R1, key=lambda r: r['u']):
             lo, hi = max(Hlo, r.get('h_min', H_MIN)), min(Hhi, r.get('h_max', H_MAX))
@@ -894,7 +901,7 @@ class Policy:
             else:   # conflicting: the nearer feature wins, the farther one waits until it is passed
                 flags.add('height_conflict')
         h = min(max(P['default_height'], Hlo), Hhi)
-        R = self.remember(self.requirements(bins, mu, h), st, True)
+        R = self.slope_yield(self.remember(self.requirements(bins, mu, h), st, True))
         # proprioceptive (both modes): the measured roll is a side slope under the robot
         roll = st.get('roll_deg')
         if roll is not None:

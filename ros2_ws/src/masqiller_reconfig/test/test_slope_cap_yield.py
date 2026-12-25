@@ -34,6 +34,14 @@ def main():
     h3, f3 = lift({'slope_cap_yield_m': 1.5}, side=40.0)  # steep side slope: tip model finds no width -> cap stays
     print(f'yield, 40 deg: lift {h3*1000:.0f} mm flags {sorted(f3)}')
     ok &= h3 < 1e-6
+    # with the requirement memory on (pose / heading / t: remember() confirms over ticks): the yield must act on the
+    # remembered list (Y2b_meadow_v11_yield: applied before remember() it never reached the plan)
+    for yv, want in ((0.0, False), (1.5, True)):
+        pol = rc.Policy({'slope_cap_yield_m': yv})
+        for k in range(8):
+            out = pol.decide(bins(), dict(w=0.0, h=0.0, v=0.15, margin=40.0, t=1.0 + 0.1 * k, pose=(0.0, 0.0), heading=0.0))
+        print(f'memory on, yield {yv}: lift {out["height"]*1000:.0f} mm')
+        ok &= (out['height'] > 0.03) == want
     assert rc.DEFAULTS['slope_cap_yield_m'] == 0.0
     print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)
 

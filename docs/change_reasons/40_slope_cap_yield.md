@@ -5,8 +5,8 @@
 | Component | `masqiller_reconfig/scripts/reconfig_core.py` (`Policy.requirements()` end, new DEFAULTS `slope_cap_yield_m`) |
 | When | 25 Dec 2026 19:35 (sim owner, from the rear_rocks analysis by the freeze_grass helper) |
 | Status | **Live, OFF by default** (`slope_cap_yield_m = 0.0` = old behaviour, byte-identical decisions). Switched on per run with `risk_suite/stack_yield.launch.py` + `RECONF_PARAMS='{"slope_cap_yield_m": 1.5}'` |
-| md5 | before `97d961a9…` is not the base any more: base = the mapfix-installed file (backup `masqiller_tests/results/reconfig_core.py.pre_slopeyield`); after `9b6b0fd6` |
-| Tests | new `masqiller_reconfig/test/test_slope_cap_yield.py` (ALL OK); reconfig pytest 81 passed + 1 xfail; test_reconfig_core ALL OK |
+| md5 | v1 `9b6b0fd6` (19:35, applied inside `requirements()`), v2 `d77fd200` (19:40, `slope_yield()` applied after `remember()` in both passes of `decide()`). Backups `masqiller_tests/results/reconfig_core.py.pre_slopeyield` (mapfix base) and `.pre_slopeyield2` (v1) |
+| Tests | new `masqiller_reconfig/test/test_slope_cap_yield.py` (ALL OK, incl. a memory-on case); reconfig pytest 81 passed + 1 xfail; test_reconfig_core ALL OK |
 | Rollback | `cp masqiller_tests/results/reconfig_core.py.pre_slopeyield ~/ros2_ws/src/masqiller_reconfig/scripts/reconfig_core.py` (symlink install, no build) |
 
 ## Symptom
@@ -38,7 +38,11 @@ model still finds a width for that slope at that lift (`width_for_side(phi, need
   - yield 1.5 m: lift 59 mm, no conflict;
   - yield 0.5 m: no yield;
   - grip-limited slope: no yield.
-- Live: `risk_suite/runs/Y2b_meadow_v11_yield` (result in PROGRESS_LOG).
+- Live v1, `risk_suite/runs/Y2b_meadow_v11_yield`: no effect. Same stop at x 9.0, target lift 0 under height_conflict.
+  - v1 relaxed the slope cap in the raw per-tick list, before the requirement memory (`remember()`).
+  - The memory keeps each side-slope cell as the median of its last sightings, so the older 'lift 0' sightings won.
+  - v2 moves the yield after `remember()`, so it acts on the confirmed (and veg-damped) requirements the plan uses.
+- Live v2: `risk_suite/runs/Y2b_meadow_v12_yield2` (result in PROGRESS_LOG).
 
 ## Risk
 Less lean room for the leveler on a side slope where rocks are near. The tip model and the live-margin requirement still
