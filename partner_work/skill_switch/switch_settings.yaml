@@ -1,0 +1,11 @@
+# Settings for the switch that mission_bt already has. Copy these keys into the launch parameters; no code change is needed.
+# Change from the defaults: stuck_escape and ditch_cross use the GPU policy instead of rl_runs/mt.
+mission_bt:
+  ros__parameters:
+    rl_skills: true
+    rl_terrain_slope: false        # slopes stay with the scripted controller
+    rl_slope_deg: 90.0             # otherwise a pitched, stuck rover is sent to slope_climb instead of stuck_escape
+    rl_skill_for_class: '{"corner_in_hole": "stuck_escape", "stuck_corner": "stuck_escape", "no_progress": "stuck_escape", "axle_in_ditch": "ditch_cross", "blocked_front": "steps_cross", "default": "stuck_escape"}'
+rl_skill_runner:
+  ros__parameters:
+    skills_json: '{"stuck_escape": {"npz": "~/rl_runs/gpu/best_policy.npz"}, "ditch_cross": {"npz": "~/rl_runs/gpu/best_policy.npz"}, "steps_cross": {"npz": "~/rl_runs/mt/best_policy.npz"}}'
