@@ -6,6 +6,10 @@
 # PROFILE=lean (opt-in sim speed-up, rtf_work 24 Dec): /clock decimated to 200 Hz sim (masqiller_sim_perf clock_throttle)
 #   and every Python node on the C++ EventsExecutor (fastpy); same behaviour, ~2.6x less CPU per sim second.
 # GUI=0: no Gazebo window (RViz + panels only; saves the GUI's ~0.6-0.9 core).
+# FAULT_DETECTOR=1 (opt-in, default 0 = unchanged): also start masqiller_description fault_detector.py (spawn arg
+#   fault_detector:=true): free / locked drive motor and stuck steering -> /fault/failed_wheels, which mission_bt
+#   (reconf worlds) turns into the wheel_fault event (stop, freeze width, speed cap). The driver's 3-wheel allocation
+#   additionally needs FAULT_MODE=aware (spawn fault_mode:=aware; default off).
 D=$HOME/swerve_metrics/masqiller_tests/planning/demo; L=$D/logs; mkdir -p $L; cd $D
 export ROS_DOMAIN_ID=39 GZ_PARTITION=plandemo GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST TAG=demo
 export DEMO_WORLD=${1:-maze}; echo $DEMO_WORLD > $L/world
@@ -36,14 +40,16 @@ bg() { n=$1; shift; setsid "$@" > $L/$n.log 2>&1 < /dev/null & }
 say() { echo "$(date +%T) $*"; }
 MV=${MOTOR:-gm37_555pm_12v_250rpm_enc}   # 24 Dec 2026: the sim uses the 555 motor only (was jgb37_520_12v_330rpm)
 if [ "$MV" = ideal ]; then ML=""; NV="motor_variant:=none"; else ML="motor_model:=true motor_variant:=$MV"; NV="motor_variant:=$MV"; fi
-say "world $WN, motor $MV, profile ${PROFILE:-default}"
+FD=""; [ "${FAULT_DETECTOR:-0}" = 1 ] && FD="fault_detector:=true"   # f4 (risk suite): opt-in, default off
+[ -n "${FAULT_MODE:-}" ] && FD="$FD fault_mode:=$FAULT_MODE"
+say "world $WN, motor $MV, profile ${PROFILE:-default}${FD:+, $FD}"
 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json bg world gz sim -r -s --headless-rendering $SDF
 if [ $LEAN = 1 ]; then bg clock ros2 run masqiller_sim_perf clock_throttle --ros-args -p rate:=200.0
 else bg clock ros2 run ros_gz_bridge parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock; fi
 for i in $(seq 200); do timeout 10 gz service -l 2>/dev/null | grep -q "^/world/$WN/create$" && break; sleep 3; done
 say "world up"
 bg spawn ros2 launch swerve_sim_env spawn_masqiller.launch.py world_name:=$WN $POSE \
-  sensors:=true cascade:=stages odom_tf:=false stability_guard:=true $ML ${XA:-}
+  sensors:=true cascade:=stages odom_tf:=false stability_guard:=true $ML ${XA:-} $FD
 for i in $(seq 150); do [ $(grep -c "Configured and activated" $L/spawn.log) -ge 6 ] && break; sleep 2; done
 say "robot up: $(grep -c 'Configured and activated' $L/spawn.log)/6 controllers"
 # Gazebo window in its own memory cap: if it grows too big only the window closes, not the laptop

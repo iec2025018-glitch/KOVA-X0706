@@ -46,7 +46,7 @@ from sensor_msgs.msg import BatteryState
 from std_msgs.msg import Bool, Empty, Float64, String
 from std_srvs.srv import Trigger
 
-from safety_core import CORNERS, DEFAULTS, LEVEL_ERROR, LEVEL_OK, LEVEL_WARN, SafetyCore
+from safety_core import CORNERS, DEFAULTS, LEVEL_ERROR, LEVEL_OK, LEVEL_WARN, MOTOR_PROFILES, SafetyCore, profile_for_variant
 
 
 class SafetySupervisor(Node):
@@ -54,6 +54,15 @@ class SafetySupervisor(Node):
         super().__init__('safety_supervisor')
         P = lambda n, v: self.declare_parameter(n, v).value  # noqa: E731
         cfg = {k: P(k, v) for k, v in DEFAULTS.items()}
+        # motor_variant (25 Dec codefix; '' = default = the configured per-channel values, real-robot behaviour
+        # unchanged): a known variant (spawn_masqiller passes the sim's) replaces i_cont_a / i2t_max / i_peak_a /
+        # i_peak_s / motor_r25_ohm with safety_core.MOTOR_PROFILES of that motor, as teensy_sim's board does
+        mv = str(P('motor_variant', '') or '')
+        prof = profile_for_variant(mv)
+        if prof:
+            cfg.update(MOTOR_PROFILES[prof])
+        elif mv:
+            self.get_logger().warning(f'safety supervisor: no channel profile for motor variant {mv!r}: configured limits')
         self.cmd_topic = P('cmd_topic', '/cmd_vel')
         self.hb_topic = P('heartbeat_topic', '/hardware/heartbeat')
         self.bat_topic = P('battery_topic', '/battery_state')

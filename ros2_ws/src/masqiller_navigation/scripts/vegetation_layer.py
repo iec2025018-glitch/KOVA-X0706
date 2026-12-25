@@ -98,7 +98,32 @@ DEFAULTS = dict(
                                 # moment the cell leaves the map: the max-height cell sank from 0.31 to 0.13 m before leaving,
                                 # the rear lidar re-saw the tuft at 0.22 m > 0.13 + tol -> 'geometry' -> path_blocked
                                 # reversing (Y2b v6 leg 2, x 10.15). A cell that becomes elevated geometry is still forgotten.
+    veg_mem_tol_frac=0.75,      # colour-confirmed memories: a re-observed top may exceed the remembered one by this share of
+                                # the remembered height (at least veg_mem_tol): the rear L2 from 0.58-0.66 m sees a tuft's
+                                # crown that the forward camera saw lower (camera 0.16 -> L2 0.25-0.27 m; Y2b v7g leg 2,
+                                # x 6.41 / 5.31: the tufts read as geometry -> passage walls / path_blocked)
+    veg_mem_hmax=0.40,          # ... but never more than this above the remembered ground (Yosemite tufts <= 0.3 m)
+    veg_mem_ground_min=True,    # the remembered ground of colour-confirmed vegetation is the LOWEST support seen, not the
+                                # last: zlo creeps up to the crowns when only they are seen from afar (0.003 -> 0.112 m,
+                                # Y2b v7z x 9.1: the memory put the support 0.14 m above the robot's ground -> obstacle)
+    veg_mem_zone=True,          # lidar-only elevated cells INSIDE remembered colour-confirmed vegetation (>= veg_mem_zone_min
+                                # remembered cells in 7 x 7) with no camera colour of their own and at most veg_mem_hmax
+                                # above the remembered ground are vegetation on that ground: the L2 sees grass cards the
+                                # camera saw through (leg-1 ground 0.02 m, reverse L2 0.19 m; Y2b v7z x 9.1, v7g x 6.4 / 5.3).
+                                # Never next to a remembered solid (camera non-vegetation colour / coherent body when it
+                                # left the map), never on a coherent body now; colour veto + hidden-solid tests still apply.
+    veg_mem_zone_min=12,
     veg_mem_max=400000,         # remembered cells (oldest dropped; 400k = 1000 m^2 at 5 cm)
+    veg_rear=True,              # use rear-camera colour when the mapper supplies it (observe(..., rear=True); the mapper's
+                                # veg_rear_colour param, default off, decides whether there is any): Y2b v9, 25 Dec. The rear
+                                # L2 sees grass cards the forward camera saw through and, reversing, has no colour of its
+                                # own -> lidar-only tufts read as solid (v7g / v7z leg 2). L2 hits projected into the rear
+                                # IMX219 image get the same colour test as the forward camera's hits, in their own counts
+                                # (nc_r / nv_r): they CONFIRM vegetation like the forward colour (same conf / pooling / body
+                                # guard), and VETO it together with the forward counts (rock, box, kerb colour)
+    veg_rear_occl_px=4,         # occlusion test of the projected hits: image bins of this many pixels ...
+    veg_rear_occl_tol=0.10,     # ... a hit more than this behind the nearest hit in its bin is hidden from the rear camera
+                                # (the L2 sits 0.3 m above it: a rock top the L2 sees between blades is green in the image)
     veg_col_win=3,              # colour / texture shares of the colour path pooled over this window (1: per cell)
     veg_texture=True,           # range-texture cue: inverse-depth planarity residual at each hit (blades are ragged;
                                 # walls, box faces, rock and log surfaces are locally planar, whatever their colour)
@@ -172,11 +197,16 @@ class VegetationLayer:
         self.nc_hi, self.nv_hi = np.zeros((N, N)), np.zeros((N, N))   # coloured / vegetation-coloured hits: elevated part
         self.nc_lo, self.nv_lo = np.zeros((N, N)), np.zeros((N, N))   # ... on the lowest layer
         self.nt_hi, self.nr_hi = np.zeros((N, N)), np.zeros((N, N))   # texture-judged / ragged hits: elevated part
+        self.nc_r, self.nv_r = np.zeros((N, N)), np.zeros((N, N))     # rear-camera coloured / vegetation-coloured (elevated)
         self.zcol = np.full((N, N), np.nan)
         self.s_last, self.top_last = f(), f()                         # last support / top (for the memory)
         self.mem_s, self.mem_top = f(), f()                           # remembered vegetation ground / top in the window
         self.por_last = np.zeros((N, N), bool)
         self.vm_s, self.vm_top = f(), f()                             # vegetation seen here: its ground / highest top
+        self.vm_cc = np.zeros((N, N), bool)                           # ... colour-confirmed
+        self.mem_cc = np.zeros((N, N), bool)                          # remembered cell was colour-confirmed
+        self.mem_solid = np.zeros((N, N), bool)                       # remembered solid (left the map as one)
+        self.solid_last = np.zeros((N, N), bool)                      # elevated non-vegetation with camera evidence
         self.mem = {}                            # zlo the low-layer colour counts belong to
         self.state = np.zeros((N, N), np.uint8)       # proprioceptive: 0 / STATE_OK / STATE_BLOCK
         self.crr_cell = f()                            # measured under the wheels
@@ -203,11 +233,11 @@ class VegetationLayer:
         if self.P['veg_mem']:
             self._mem_store(sx, sy)
         for name in ('zlo', 'zfree', 'vhit', 'nlow', 'npass', 'ntot', 'ntop', 'nlo', 'state', 'crr_cell', 'porous', 'veg_h',
-                     'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol', 'nt_hi', 'nr_hi', 's_last', 'top_last', 'mem_s', 'mem_top', 'por_last',
-                     'vm_s', 'vm_top'):
+                     'nc_hi', 'nv_hi', 'nc_lo', 'nv_lo', 'zcol', 'nt_hi', 'nr_hi', 'nc_r', 'nv_r', 's_last', 'top_last', 'mem_s', 'mem_top', 'por_last',
+                     'vm_s', 'vm_top', 'vm_cc', 'mem_cc', 'mem_solid', 'solid_last'):
             a = getattr(self, name)
             fill = np.nan if a.dtype.kind == 'f' and name not in ('nlow', 'npass', 'ntot', 'ntop', 'nlo', 'veg_h', 'nc_hi', 'nv_hi',
-                                                                  'nc_lo', 'nv_lo', 'nt_hi', 'nr_hi') else 0
+                                                                  'nc_lo', 'nv_lo', 'nt_hi', 'nr_hi', 'nc_r', 'nv_r') else 0
             a[:] = np.roll(a, (-sy, -sx), axis=(0, 1))
             if sy > 0:
                 a[-sy:, :] = fill
@@ -244,18 +274,23 @@ class VegetationLayer:
         keep = self.por_last & np.isfinite(ms_) & np.isfinite(mt_)
         if self.P['veg_mem_peak']:
             pk = np.isfinite(self.vm_s) & np.isfinite(self.vm_top)
-            ms_ = np.where(keep, ms_, self.vm_s)
+            ms_ = np.where(keep, np.fmin(ms_, self.vm_s) if self.P['veg_mem_ground_min'] else ms_, self.vm_s)
             mt_ = np.where(keep, np.fmax(mt_, self.vm_top), self.vm_top)
             keep = keep | pk
         iy, ix = np.nonzero(L & keep)
-        for a, b, s_, t_ in zip(iy.tolist(), ix.tolist(), ms_[iy, ix].tolist(), mt_[iy, ix].tolist()):
+        for a, b, s_, t_, c_ in zip(iy.tolist(), ix.tolist(), ms_[iy, ix].tolist(), mt_[iy, ix].tolist(),
+                                    self.vm_cc[iy, ix].tolist()):
             k = (gx0 + b, gy0 + a)
             self.mem.pop(k, None)
-            self.mem[k] = (s_, t_)
+            self.mem[k] = (s_, t_, bool(c_))
         # a cell that leaves while it is geometry again (classified otherwise since) is forgotten
         iy, ix = np.nonzero(L & ~keep & np.isfinite(self.top_last))
         for a, b in zip(iy.tolist(), ix.tolist()):
             self.mem.pop((gx0 + b, gy0 + a), None)
+        if self.P['veg_mem_zone']:      # remembered solids (guard the vegetation zone rule)
+            iy, ix = np.nonzero(L & ~keep & self.solid_last)
+            for a, b, t_ in zip(iy.tolist(), ix.tolist(), self.top_last[iy, ix].tolist()):
+                self.mem[(gx0 + b, gy0 + a)] = (float('nan'), t_, 'S')
         over = len(self.mem) - int(self.P['veg_mem_max'])
         if over > 0:
             for k in list(self.mem)[:over]:
@@ -268,8 +303,14 @@ class VegetationLayer:
         for a, b in zip(iy.tolist(), ix.tolist()):
             v = self.mem.get((gx0 + b, gy0 + a))
             if v is not None:
-                self.mem_s[a, b], self.mem_top[a, b] = v
-                self.vm_s[a, b], self.vm_top[a, b] = v
+                if len(v) > 2 and v[2] == 'S':
+                    self.mem_solid[a, b] = True
+                    continue
+                self.mem_s[a, b], self.mem_top[a, b] = v[0], v[1]
+                c_ = len(v) > 2 and v[2] is True
+                self.mem_cc[a, b] = c_
+                if c_:
+                    self.vm_s[a, b], self.vm_top[a, b], self.vm_cc[a, b] = v[0], v[1], True
 
     def _flat(self, x, y):
         ix = np.floor((x - self.ox) / self.res).astype(np.int64)
@@ -337,7 +378,31 @@ class VegetationLayer:
         out[inside] = lab
         return out
 
-    def observe(self, h, origin, pw, d, var, sigma_range, tnow, col=None, tex=None, cloud=False):
+    def rear_colour_flags(self, rgb, K, pc):
+        """colour_flags() for hits of ANOTHER sensor (the L2) projected into the rear colour camera, with an occlusion
+        test from the hits themselves: per veg_rear_occl_px image bin, only hits within veg_rear_occl_tol of the nearest
+        hit in that bin are visible to the camera (the others get -1: no colour evidence)."""
+        P = self.P
+        out = self.colour_flags(rgb, K, pc)
+        idx = np.flatnonzero(out >= 0)
+        if len(idx):
+            z = pc[idx, 2]
+            px = max(int(P['veg_rear_occl_px']), 1)
+            u = np.floor((K[0] * pc[idx, 0] / z + K[2]) / px).astype(np.int64)
+            v = np.floor((K[4] * pc[idx, 1] / z + K[5]) / px).astype(np.int64)
+            nu = rgb.shape[1] // px + 2
+            key = np.clip(v, 0, rgb.shape[0] // px + 1) * nu + np.clip(u, 0, nu - 1)
+            zmin = np.full((rgb.shape[0] // px + 2) * nu, np.inf)        # dense bin grid (a few thousand bins)
+            np.minimum.at(zmin, key, z)
+            hidden = z > zmin[key] + P['veg_rear_occl_tol']
+            out[idx[hidden]] = -1
+        return out
+
+    def _col_all(self, sl):
+        """elevated-hit colour counts of both cameras (forward + rear) on the window sl."""
+        return self.nc_hi[sl] + self.nc_r[sl], self.nv_hi[sl] + self.nv_r[sl]
+
+    def observe(self, h, origin, pw, d, var, sigma_range, tnow, col=None, tex=None, cloud=False, rear=False):
         """one fused frame. h: the mapper's height grid (after fusing this frame); origin: sensor position (odom);
         pw (n, 3) hits in odom (already band / self filtered), d (n,) ranges, var (n,) per-hit height variance,
         sigma_range (n,) range sigma (m) for the pass margin, col (n,) colour_flags() or None."""
@@ -398,7 +463,8 @@ class VegetationLayer:
             # colour evidence fades only where the colour camera saw the cell again (its FOV is narrower than the
             # depth camera's: a tuft confirmed further out keeps its colour when it moves into the depth-only near field)
             dkc = np.where(np.bincount(flat, weights=has, minlength=NN)[cells] > 0, dk, 1.0)
-            for arr, w in ((self.nc_hi, hi), (self.nv_hi, hi & (cf == 1)), (self.nc_lo, lo), (self.nv_lo, lo & (cf == 1))):
+            ch, cv = (self.nc_r, self.nv_r) if (rear and P['veg_rear']) else (self.nc_hi, self.nv_hi)
+            for arr, w in ((ch, hi), (cv, hi & (cf == 1)), (self.nc_lo, lo), (self.nv_lo, lo & (cf == 1))):
                 a = arr.reshape(-1)
                 a[cells] = a[cells] * dkc + np.bincount(flat, weights=w, minlength=NN)[cells]
         if tex is not None and self.P['veg_texture']:
@@ -513,7 +579,9 @@ class VegetationLayer:
                 pool = (lambda a: _box_sum(a, wv)) if wv > 1 else (lambda a: a)
                 nch0 = pool(self.nc_hi[sl])
                 colveg = (nch0 >= P['veg_col_hits']) & (pool(self.nv_hi[sl]) >= P['veg_col_conf'] * nch0)
-                colveg &= ~((self.nc_hi[sl] >= P['veg_col_hits']) & (self.nv_hi[sl] < P['veg_col_min'] * self.nc_hi[sl]))
+                nca, nva = self._col_all(sl)              # the veto counts both cameras
+                cveto = (nca >= P['veg_col_hits']) & (nva < P['veg_col_min'] * nca)
+                colveg &= ~cveto
                 # a body top is a surface with nothing seen below it inside the cell (box / rock / log top: the lowest hit
                 # is the top itself); a tuft crown hit again and again at the same height (the 360 deg lidar from a
                 # standing robot: f_top 0.87) still has blade hits down the column (spread) or rays that passed through
@@ -526,6 +594,17 @@ class VegetationLayer:
                 if P['veg_texture'] and P['veg_tex_min'] > 0:
                     nt = pool(self.nt_hi[sl])
                     cc &= (nt >= P['veg_tex_hits']) & (pool(self.nr_hi[sl]) >= P['veg_tex_min'] * nt)
+                if P['veg_rear']:
+                    # rear-camera confirmation (reversing: the L2's hits in the rear image). Same share / pooling / body
+                    # guard / veto as the forward colour; the forward camera's texture test applies where it judged
+                    # the cell (a green box seen by the forward camera stays a box), not where only the rear saw it
+                    ncr0 = pool(self.nc_r[sl])
+                    colr = (ncr0 >= P['veg_col_hits']) & (pool(self.nv_r[sl]) >= P['veg_col_conf'] * ncr0) & ~cveto
+                    ccr = enough & up & colr & ~near_body
+                    if P['veg_texture'] and P['veg_tex_min'] > 0:
+                        ccr &= (nt < P['veg_tex_hits']) | (pool(self.nr_hi[sl]) >= P['veg_tex_min'] * nt)
+                    self.stats['rear_cc'] = int(ccr.sum())
+                    cc = cc | ccr
                 por_c = cc & (_box_sum(cc | por, k) >= P['veg_extent_min'])
                 self.dbg = dict(up=up, colveg=colveg, near_body=near_body, cc=cc, enough=enough,
                                 tex=cc | ~(enough & up & colveg & ~near_body))
@@ -553,14 +632,33 @@ class VegetationLayer:
             memv = np.zeros_like(por)
             if P['veg_mem']:
                 ms, mt = self.mem_s[sl], self.mem_top[sl]
-                memv = known & ~por & np.isfinite(ms) & (hw <= mt + P['veg_mem_tol']) & (hw - ms > thr)
+                mcc = self.mem_cc[sl]
+                tol_m = np.where(mcc, np.maximum(P['veg_mem_tol'], P['veg_mem_tol_frac'] * (mt - ms)), P['veg_mem_tol'])
+                memv = known & ~por & np.isfinite(ms) & (hw <= mt + tol_m) & (hw - ms > thr) & \
+                    (~mcc | (hw - ms <= P['veg_mem_hmax']))
                 if 'near_body' in locals():
                     memv &= ~near_body
                 por = por | memv
                 G = np.where(memv, ms, G)
+            zc = np.zeros_like(por)
+            if P['veg_mem'] and P['veg_mem_zone']:
+                mvalid = np.isfinite(self.mem_s[sl]) & self.mem_cc[sl]
+                zc = known & ~por & (_box_sum(mvalid, 7) >= P['veg_mem_zone_min']) & \
+                    (self._col_all(sl)[0] < P['veg_col_hits']) & ~(_box_sum(self.mem_solid[sl], 3) > 0)
+                if 'near_body' in locals():
+                    zc &= ~near_body
+                if zc.any():
+                    at = np.flatnonzero(zc)
+                    gm = _win_pct(np.where(mvalid, self.mem_s[sl], np.nan), 7, 30.0, at=at)
+                    hz = hw.reshape(-1)[at]; tz = thr.reshape(-1)[at]
+                    ok = np.isfinite(gm) & (hz - gm > tz) & (hz - gm <= P['veg_mem_hmax'])
+                    zc.reshape(-1)[at] = ok
+                    Gf = G.reshape(-1).copy(); Gf[at[ok]] = gm[ok]; G = Gf.reshape(G.shape)
+                    por = por | zc
+            self.stats['mem_zone'] = int(zc.sum())
             # semantic veto: the elevated hits are clearly not vegetation-coloured (grey rock, a box, a kerb top)
-            nch = self.nc_hi[sl]
-            not_veg = (nch >= P['veg_col_hits']) & (self.nv_hi[sl] < P['veg_col_min'] * nch)
+            nch, nvh = self._col_all(sl)
+            not_veg = (nch >= P['veg_col_hits']) & (nvh < P['veg_col_min'] * nch)
             vetoed = por & not_veg
             por = por & ~not_veg
             # an impenetrable surface inside the grass (a rock / log hidden by blades): the cell's lowest layer was hit
@@ -586,6 +684,11 @@ class VegetationLayer:
         self.porous[:] = False
         self.porous[sl] = por
         self.por_last[sl] = por
+        if P['veg_mem_zone']:
+            body_ = near_body if 'near_body' in locals() else np.zeros_like(por)
+            nch_, nvh_ = self._col_all(sl)
+            camsolid = ((nch_ >= P['veg_col_hits']) & (nvh_ < P['veg_col_min'] * nch_)) | body_
+            self.solid_last[sl] = known & ~por & camsolid & (hw - np.where(np.isfinite(G), G, hw) > thr)
         self.s_last[sl] = np.where(known, s, np.nan)
         self.top_last[sl] = np.where(known, hw, np.nan)
         if P['veg_mem_peak']:
@@ -595,8 +698,10 @@ class VegetationLayer:
             pk = por & por_c
             # geometry again: not vegetation now and higher than the vegetation's ground (+thr): forget (a new object)
             geo = known & ~por & ~(np.isfinite(vs) & (hw <= vs + thr))
-            self.vm_s[sl] = np.where(pk, s, np.where(geo, np.nan, vs))
+            s_pk = np.fmin(vs, s) if P['veg_mem_ground_min'] else s
+            self.vm_s[sl] = np.where(pk, s_pk, np.where(geo, np.nan, vs))
             self.vm_top[sl] = np.where(pk, np.fmax(vt, hw), np.where(geo, np.nan, vt))
+            self.vm_cc[sl] = np.where(pk, True, np.where(geo, False, self.vm_cc[sl]))
         self.veg_h[:] = 0.0
         self.veg_h[sl] = veg_h
         st = self.state[sl]

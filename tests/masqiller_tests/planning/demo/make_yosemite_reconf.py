@@ -7,11 +7,16 @@ Opt-in (YR_STEPS=1 or --steps; default off = the world above, byte-identical, in
   kerbs  25 Dec, RL steps_cross test, AFTER the bank: full-width concrete kerbs rising 40 / 60 / 80 mm (wheel r 40 mm,
          lifts 0..80 mm), each a 1.0 m flat top (> 0.28 m wheelbase + a wheel) stepping up at u 25.6 / 27.8 / 30.0 and
          down at 26.6 / 28.8 / 31.0 (1.2 m road between). Belly 66 mm at lift 0 clears the edge while straddling (rise <
-         2 x 66 mm). Written to yosemite_reconf_steps.sdf; kerb rises go to stderr (stdout unchanged for start_demo.sh)."""
-import math, os, sys
+         2 x 66 mm). Written to yosemite_reconf_steps.sdf; kerb rises go to stderr (stdout unchanged for start_demo.sh).
+Write (25 Dec codefix): the world is written to a temp file in the same directory and renamed over the old one
+(atomic: a gz sim that opens it never sees a half-written file), and it is NOT rewritten when its inputs (this
+script, yosemite_demo.sdf, dem_core.npy, the steps flag) and the existing output are unchanged: the SHA-256 of the
+inputs and of the output are kept in .<world>.sha256 next to it. YR_FORCE=1 always regenerates."""
+import hashlib, math, os, sys, tempfile
 import numpy as np
 X0, Y0, HD = 35.0, -29.0, math.radians(242.5); CX, SX = math.cos(HD), math.sin(HD)
-dem = np.load(os.path.expanduser('~/ros2_ws/src/swerve_sim_env/data/yosemite_real/dem_core.npy')).astype(float) - 1203
+DEM = os.path.expanduser('~/ros2_ws/src/swerve_sim_env/data/yosemite_real/dem_core.npy')
+dem = np.load(DEM).astype(float) - 1203
 
 
 def w(u, v):
@@ -61,6 +66,48 @@ if STEPS:
         print(f'kerb {round(h * 1000)} mm: up u {a} (rise {1000 * (top - gz(a, 0)):.0f} mm), down u {b} (drop '
               f'{1000 * (top - gz(b, 0)):.0f} mm), rise across v +-0.4: {1000 * (top - gz(a, .4)):.0f} / {1000 * (top - gz(a, -.4)):.0f} mm',
               file=sys.stderr)
-D = os.path.dirname(os.path.abspath(__file__)); t = open(D + '/yosemite_demo.sdf').read(); assert t.count('</world>') == 1
-open(D + ('/yosemite_reconf_steps.sdf' if STEPS else '/yosemite_reconf.sdf'), 'w').write(t.replace('</world>', '<model name="demo_obstacles"><static>true</static><link name="link">\n' + ''.join(o) + '</link></model>\n</world>'))
+D = os.path.dirname(os.path.abspath(__file__))
+OUT = D + ('/yosemite_reconf_steps.sdf' if STEPS else '/yosemite_reconf.sdf')
+STAMP = os.path.join(D, '.' + os.path.basename(OUT) + '.sha256')
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for blk in iter(lambda: f.read(1 << 20), b''):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def atomic_write(path, data):
+    fd, tmp = tempfile.mkstemp(prefix='.' + os.path.basename(path) + '.', suffix='.tmp', dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, 'w') as f:
+            f.write(data); f.flush(); os.fsync(f.fileno())
+        if os.path.exists(path):
+            os.chmod(tmp, os.stat(path).st_mode & 0o7777)
+        else:
+            os.chmod(tmp, 0o664)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+h_in = hashlib.sha256()
+for part_ in (sha(os.path.abspath(__file__)), sha(D + '/yosemite_demo.sdf'), sha(DEM), f'steps={int(STEPS)}'):
+    h_in.update(part_.encode())
+h_in = h_in.hexdigest()
+try:
+    old_in, old_out = open(STAMP).read().split()[:2]
+except (OSError, ValueError):
+    old_in = old_out = None
+fresh = (os.environ.get('YR_FORCE') != '1' and old_in == h_in and os.path.isfile(OUT) and sha(OUT) == old_out)
+if fresh:
+    print(f'{os.path.basename(OUT)} unchanged (inputs {h_in[:12]}): not rewritten', file=sys.stderr)
+else:
+    t = open(D + '/yosemite_demo.sdf').read(); assert t.count('</world>') == 1
+    atomic_write(OUT, t.replace('</world>', '<model name="demo_obstacles"><static>true</static><link name="link">\n' + ''.join(o) + '</link></model>\n</world>'))
+    atomic_write(STAMP, f'{h_in} {sha(OUT)}\n')
 print('spawn z', round(gz(0, 0) + 0.2, 2), 'lane z', [round(gz(u, 0), 2) for u in range(0, 25, 3)])

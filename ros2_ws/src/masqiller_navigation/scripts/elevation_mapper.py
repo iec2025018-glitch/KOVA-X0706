@@ -385,6 +385,11 @@ class ElevationMapper(Node):
         # 4 cm step_climb_max apart -> step_up / step_too_high at the lap-2 start). cloud_zalign_base_gain of each
         # accepted offset is added to the base z, so the camera frames that follow land on the map level too.
         self.cloud_zalign_base_gain = P('cloud_zalign_base_gain', 1.0)
+        # ... through a deadband: only the part of |dz| beyond cloud_zalign_base_db moves the base z. A pure integrator
+        # of every offset also integrates the L2-vs-map bias in grass (~1 mm a cloud on the Y2b v7z reverse leg: the base z
+        # walked -0.07 m in 40 s, camera cells then landed 4-7 cm below the L2 / older cells); a real base-z drift (R8: tens
+        # of cm) still gets corrected to within the deadband.
+        self.cloud_zalign_base_db = P('cloud_zalign_base_db', 0.01)
         self.cloud_T = {}                                     # frame_id -> (R, t) sensor -> base (static)
         self.cloud_last = {}
         self.stats['clouds'] = {}
@@ -511,12 +516,13 @@ class ElevationMapper(Node):
         pw, d = pw[band], d[band]
         var = self.cloud_sigma ** 2 + (self.att_sigma * d) ** 2
         self.roll_to(tw[0], tw[1])
+        rcol = self.veg_rear_colour(stamp, pw, rpy_to_R(r, p, yaw), tw) if self.veg is not None and self.veg_clouds else None
         if self.cloud_zalign and len(pw):
             self.apply_zalign(pw)
         n_cells = self.fuse_world(pw, var, stamp.nanoseconds * 1e-9)
         if self.veg is not None and self.veg_clouds:
             self.veg_observe(rpy_to_R(r, p, yaw) @ ts + tw, pw, d, var, np.full(len(d), self.cloud_sigma),
-                             stamp.nanoseconds * 1e-9, cloud=True)
+                             stamp.nanoseconds * 1e-9, cloud=True, col=rcol, rear=rcol is not None)
         self.stats['clouds'][topic] = dict(n=self.stats['clouds'].get(topic, {}).get('n', 0) + 1, points=int(len(pw)),
                                            cells=n_cells, ms=round((time.perf_counter() - t0) * 1e3, 2))
 
@@ -526,7 +532,8 @@ class ElevationMapper(Node):
         self.stats['cloud_dz'] = None if dz is None else round(dz, 4)
         if dz is not None:
             pw[:, 2] += dz
-            self.z += getattr(self, 'cloud_zalign_base_gain', 0.0) * dz
+            db = getattr(self, 'cloud_zalign_base_db', 0.0)
+            self.z += getattr(self, 'cloud_zalign_base_gain', 0.0) * math.copysign(max(abs(dz) - db, 0.0), dz)
         return dz
 
     def zalign(self, pw):
@@ -617,6 +624,25 @@ class ElevationMapper(Node):
             self.create_subscription(CameraInfo, P('veg_colour_info_topic', '/camera/camera_info'),
                                      lambda m: setattr(self, 'veg_rgb_K', (m.header.frame_id, list(m.k))),
                                      qos_profile_sensor_data)
+        # rear-camera colour for the lidar hits (Y2b v9, 25 Dec; opt-in, default off): reversing, the rear L2 is the only
+        # sensor on the travel side and gives no colour; its hits projected into the rear IMX219 image (camera_rear,
+        # spawn: not in drop_sensors) get the forward camera's colour test -> vegetation confirmed / solids vetoed there too
+        self.veg_rear_rgb = self.veg_rear_K = None
+        self.veg_rear_T = None                                # base -> rear optical frame (static), looked up once
+        self.veg_rear_on = P('veg_rear_colour', False)
+        self.veg_rear_dt = P('veg_rear_max_dt', 0.3)         # s between the cloud and the rear image (at most; the hits
+        #                                                       are projected with the base pose AT THE IMAGE stamp)
+        self.veg_rear_rmin = P('veg_rear_min_range', 0.5)    # m from the camera (horizontal): closer hits get no colour
+        #   (the bumper / rear wheels / lift legs below the camera can cover them in the image; not in the lidar hits)
+        self.veg_rear_frame = P('veg_rear_frame', 'camera_rear_optical_frame')
+        if self.veg_rear_on:
+            self.create_subscription(Image, P('veg_rear_topic', '/camera_rear/image_raw'),
+                                     lambda m: setattr(self, 'veg_rear_rgb', m) if m.encoding in ('rgb8', 'bgr8') else None,
+                                     qos_profile_sensor_data)
+            self.create_subscription(CameraInfo, P('veg_rear_info_topic', '/camera_rear/camera_info'),
+                                     lambda m: setattr(self, 'veg_rear_K', (m.header.frame_id, list(m.k))),
+                                     qos_profile_sensor_data)
+            self.get_logger().info('vegetation: rear-camera colour for the lidar hits ON')
         self.pub_veg = self.create_publisher(String, '/elevation_map/vegetation', 2)
         self.create_subscription(String, P('veg_wheel_topic', '/terrain/wheel_states'), self.on_wheel_states, 10)
         # per-wheel torque straight from the motor model when it runs (sim): tau_load / tau_avail / limited and the
@@ -663,20 +689,67 @@ class ElevationMapper(Node):
         pc = ((pw - tw) @ Rw - tbc) @ Rbc          # odom -> base -> optical (same optical frame as the depth image)
         return self.veg.colour_flags(rgb, K[1], pc)
 
-    def veg_observe(self, origin, pw, d, var, sigma_range, tnow, cam=None, cloud=False):
+    def veg_rear_colour(self, stamp, pw, Rw, tw):
+        """per-hit rear-camera colour flags (VegetationLayer.rear_colour_flags) for odom hits pw of a cloud taken at
+        stamp with base pose (Rw, tw: lift included), or None (off, no image / intrinsics, too old, no TF)."""
+        if not self.veg_rear_on or self.veg is None or not len(pw):
+            return None
+        m, K = self.veg_rear_rgb, self.veg_rear_K
+        if m is None or K is None:
+            self.stats['veg_rear'] = 'no image'
+            return None
+        if abs((Time.from_msg(m.header.stamp) - stamp).nanoseconds * 1e-9) > self.veg_rear_dt:
+            self.stats['veg_rear'] = 'old image'
+            return None
+        if self.veg_rear_T is None:
+            try:
+                tr = self.tfb.lookup_transform(self.base_frame, m.header.frame_id or self.veg_rear_frame, Time()).transform
+            except Exception as e:  # noqa: BLE001
+                self.get_logger().warning(f'rear colour: no TF to {m.header.frame_id} ({e})', throttle_duration_sec=10.0)
+                return None
+            self.veg_rear_T = (quat_to_R(tr.rotation.x, tr.rotation.y, tr.rotation.z, tr.rotation.w),
+                               np.array([tr.translation.x, tr.translation.y, tr.translation.z]))
+        Rbc, tbc = self.veg_rear_T
+        tbc = self.lift_offset(tbc)          # the camera rides on the lifted body too
+        ist = Time.from_msg(m.header.stamp)
+        if abs((ist - stamp).nanoseconds) > 20_000_000:       # > 20 ms apart: the base pose at the image time
+            try:
+                tb = self.tfb.lookup_transform(self.map_frame, self.base_frame, ist).transform
+                q = tb.rotation
+                yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+                r, p = self.rp if self.use_att else (0.0, 0.0)
+                Rw, tw = rpy_to_R(r, p, yaw), np.array([tb.translation.x, tb.translation.y, self.z + tb.translation.z])
+            except Exception:  # noqa: BLE001   (TF not there yet for the image time: the cloud's pose if close)
+                if abs((ist - stamp).nanoseconds) > 100_000_000:
+                    self.stats['veg_rear'] = 'no pose at image time'
+                    return None
+        rgb = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width * 3].reshape(m.height, m.width, 3)
+        if m.encoding == 'bgr8':
+            rgb = rgb[:, :, ::-1]
+        pb = (pw - tw) @ Rw                  # odom -> base (at the image time)
+        pc = (pb - tbc) @ Rbc                # base -> rear optical
+        col = self.veg.rear_colour_flags(rgb, K[1], pc)
+        col[np.hypot(pb[:, 0] - tbc[0], pb[:, 1] - tbc[1]) < self.veg_rear_rmin] = -1
+        self.stats['veg_rear'] = int((col >= 0).sum())
+        return col
+
+    def veg_observe(self, origin, pw, d, var, sigma_range, tnow, cam=None, cloud=False, col=None, rear=False):
         """porosity evidence of one fused frame (pw odom hits, d ranges, var height variances, origin = sensor;
         cam: depth-frame context for the colour cue)."""
         if self.veg is None or not len(pw):
             return
         t0 = time.perf_counter()
         self.veg.sync(self.ox, self.oy)
-        col = self.veg_colour(cam, pw)
+        if col is None:
+            col = self.veg_colour(cam, pw)
+        else:
+            col = col[:len(pw)] if len(col) >= len(pw) else None
         self.stats['veg_colour'] = col is not None
         tex = None
         if cam is not None and len(cam) > 5 and getattr(self, 'depth_K', None) is not None and self.veg.P['veg_texture']:
             _, Rw, tw, Rbc, tbc, img = cam
             tex = self.veg.texture_resid(img, self.depth_K, ((pw - tw) @ Rw - tbc) @ Rbc)   # scale-free (mm or m)
-        self.veg.observe(self.h, origin, pw, d, var, sigma_range, tnow, col, tex, cloud=cloud)
+        self.veg.observe(self.h, origin, pw, d, var, sigma_range, tnow, col, tex, cloud=cloud, rear=rear)
         self.stats['veg_ms'] = round((time.perf_counter() - t0) * 1e3, 1)
 
     def veg_support(self, r0, r1, c0, c1):

@@ -311,6 +311,7 @@ class Motor:
         self.Jrot = self.rot_in * self.N ** 2
         self.Jtot = self.Jveh + self.Jrot
         self.c = c
+        self.v_pack = None                                    # set by step(): pack voltage for the power bound
         self.Rdrv = c.get('driver_resistance_ohm', 0.0); self.drop = c.get('driver_drop_v', 0.0)
         self.ilim = c.get('current_limit_a', 2.5)
         self.tf = c.get('effort_filter_s', 0.04)
@@ -475,6 +476,14 @@ class Motor:
         # bms audit: the drop was left out, i.e. L298N battery draw ~1.9 V x |I| low; 0 for the vnh5019 preset and the
         # datasheet variants, so the default model is unchanged)
         p = (Ko * w_meas + self.i * R) * self.i + (self.drop + self.vb) * abs(self.i)
+        # 25 Dec codefix (m2 finding 4): the bridge input power is duty x V_pack x i with |duty| <= 1, so it can never
+        # exceed V_pack |i| (|i| <= the current limit). The current clamp in step() already keeps feasible samples
+        # inside it (equality at full duty); a state whose terminal voltage would exceed the pack (gz wheel-speed
+        # spikes, |Ko w| > V + ilim R) must not draw more. Applied only beyond a 1e-9 margin so full-duty samples
+        # keep their exact (rounded) value.
+        vp = self.v_pack
+        if vp is not None and p > vp * abs(self.i) * (1 + 1e-9) + 1e-12:
+            p = vp * abs(self.i)
         eta_d = c.get('driver_efficiency', 0.95)
         self.p_batt = p / eta_d if p > 0 else (p * eta_d if c.get('regen', False) else 0.0)
         self.p_cu = self.i ** 2 * Rm
@@ -487,6 +496,7 @@ class Motor:
         load; None = this wheel's own filtered effort (load_sharing: wheel)."""
         c = self.c
         Rm, R, Ko = self.consts()
+        self.v_pack = V                                       # pack voltage at the bridge (power bound, _power_heat)
         V = max(V - self.drop - self.vb, 0.0)
         if self.w_c is None: self.w_c = self.w_out = w_meas
         w_prev = self.w_c
@@ -582,9 +592,22 @@ class Motor:
         Kb = Ko * self.gbp
         kb = Kb * Ko / R if mode == BRAKE else 0.0
         J = self.Jtot
-        w = (self.w_c - dt * self.tau_L / J) / (1.0 + dt * (kb + Kb * self.cv) / J)
         f = dt * Kb * self.I0 / J                             # Coulomb friction impulse of this step
-        w = 0.0 if abs(w) <= f else w - math.copysign(f, w)
+        d = 1.0 + dt * (kb + Kb * self.cv) / J                # implicit factor of the linear (back-EMF, viscous) part
+        if self.rb_on:
+            # 25 Dec codefix (555 board-mode m2): the friction impulse belongs INSIDE the implicit step,
+            #   J (w' - w) / dt = -tau_L - (kb + Kb cv) w' - Kb I0 sgn  ->  w' = (w - dt tau_L / J -+ f) / d,
+            # with stiction when the friction can cancel the free update (|w - dt tau_L / J| <= f: exactly
+            # |tau_L| <= Kb I0 from rest). The old form subtracted f AFTER the division, i.e. friction x d: with the
+            # 555's d = 1.29 (520: ~1.02) the BRAKE creep speed above the friction was 0.18 instead of 0.41 rad/s
+            # (roll-away under-predicted) and loads up to d x the friction were held. Steady state now = the
+            # continuous hand calc (tau_L - Kb I0) / (kb + Kb cv). rollback: false keeps the pre-rollback passive
+            # path below bit-identical (its regression contract, test_board_mode K).
+            u = self.w_c - dt * self.tau_L / J
+            w = 0.0 if abs(u) <= f else (u - math.copysign(f, u)) / d
+        else:
+            w = (self.w_c - dt * self.tau_L / J) / d
+            w = 0.0 if abs(w) <= f else w - math.copysign(f, w)
         win = self.c.get('track_window', 3.0)
         self.w_c = max(w_meas - win, min(w_meas + win, w))
         self.limited = False

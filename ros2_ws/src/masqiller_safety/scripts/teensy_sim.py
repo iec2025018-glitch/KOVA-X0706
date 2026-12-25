@@ -62,7 +62,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy
 from diagnostic_msgs.msg import DiagnosticStatus, KeyValue
 from std_msgs.msg import Bool, Empty, Float64MultiArray, String
 
-from safety_core import Battery, I2t, Thermal
+from safety_core import MOTOR_PROFILES, Battery, I2t, Thermal, profile_for_variant
 
 WHEELS = ['front_left_wheel_joint', 'front_right_wheel_joint', 'rear_left_wheel_joint', 'rear_right_wheel_joint']
 # protocol.hpp STATUS bits and axis flags
@@ -100,11 +100,27 @@ def fault_names(bits):
     return [n for b, n in FAULT_NAMES.items() if bits & b]
 
 
+def default_motor_variant():
+    """the `variant:` of swerve_sim_env config/masqiller_models/motor_model.yaml (as spawn_masqiller / nav.launch), or ''"""
+    try:
+        import os
+        import yaml
+        from ament_index_python.packages import get_package_share_directory
+        p = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models', 'motor_model.yaml')
+        with open(p) as f:
+            return str(yaml.safe_load(f)['motor_model']['variant'])
+    except Exception:  # noqa: BLE001  (no swerve_sim_env: real-robot install)
+        return ''
+
+
 class BoardModel:
     """SafetyCore::step + the output part of control_tick, one 1 kHz firmware tick per step() call. No ROS."""
 
-    def __init__(self, cfg=None):
-        self.c = c = dict(FW_CFG, **(cfg or {}))
+    def __init__(self, cfg=None, profile=None):
+        # profile: a safety_core.MOTOR_PROFILES key (per-channel I2t / peak / winding R of that motor), None = FW_CFG
+        # as is (the JGB37-520 values); cfg entries win over both
+        self.profile = profile
+        self.c = c = dict(FW_CFG, **(MOTOR_PROFILES[profile] if profile else {}), **(cfg or {}))
         self.bat = Battery(c)
         self.i2t = [I2t(c) for _ in range(4)]
         self.tm = [Thermal(c, 'motor_') for _ in range(4)]
@@ -271,7 +287,16 @@ class TeensySim(Node):
         # host (plugin) view
         self.sw_estop = False; self.clear_frames = 0; self.armed = False
         self.wcmd = None; self.t_wcmd = None; self.t_mute = None
-        self.board = BoardModel(); self.t_board = None; self.k = 0; self.prev_out = None
+        # motor profile of the board's channel limits (25 Dec codefix): parameter motor_variant ('' = the variant of
+        # swerve_sim_env motor_model.yaml, the sim's motor); unknown -> FW_CFG (JGB37-520) with a warning
+        mv = str(self.declare_parameter('motor_variant', '').value or '') or default_motor_variant()
+        prof = profile_for_variant(mv)
+        if prof is None:
+            self.get_logger().warning(f'teensy_sim: no board profile for motor variant {mv!r}: FW_CFG (JGB37-520) limits')
+        self.board = BoardModel(profile=prof); self.t_board = None; self.k = 0; self.prev_out = None
+        bc = self.board.c
+        self.get_logger().info(f'teensy_sim: motor {mv or "?"} -> board profile {prof or "FW_CFG"}: I_cont {bc["i_cont_a"]} A, '
+                               f'I2t {bc["i2t_max"]} A^2s, peak {bc["i_peak_a"]} A')
         self.create_timer(1.0 / self.rate, self.tick)
         self.get_logger().info(f'teensy_sim: heartbeat on {topic} at {self.rate:.0f} Hz; board output stage on '
                                f'/board/output_mode (brake_output {self.brake_output})')

@@ -60,7 +60,7 @@ def resolve(uri, share):
 
 def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload=0.0, payload_xyz=(0.0, 0.0, 0.08),
              preload_shift=0.0, surface='default', sensor_noise='off', notes=None, wheel_collision='cylinder',
-             noise_skip=(), physics_params='', grip_overrides='', sensor_rates=()):
+             noise_skip=(), physics_params='', grip_overrides='', sensor_rates=(), sensor_res=()):
     root = ET.fromstring(xml)
     notes = notes if notes is not None else []
     cfg_dir = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models')
@@ -85,6 +85,14 @@ def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload
             for pre, hz in sensor_rates:
                 if sen.get('name', '').startswith(pre) and sen.find('update_rate') is not None:
                     sen.find('update_rate').text = str(hz)
+                    break
+            # sensor_res: (prefix, W, H) overrides of a camera's <image> size (grassfix v9: the rear colour camera at
+            # 320x240 is enough for the per-hit colour test; fewer pixels to render and to bridge)
+            for pre, w, h in sensor_res:
+                im = sen.find('camera/image')
+                if sen.get('name', '').startswith(pre) and im is not None:
+                    for tag, val in (('width', w), ('height', h)):
+                        (im.find(tag) if im.find(tag) is not None else ET.SubElement(im, tag)).text = str(val)
                     break
     if payload > 0:
         # payload test: a box of `payload` kg (0.25 x 0.18 x 0.06 m) bolted to base_link (merged into it by the
@@ -346,8 +354,14 @@ def setup(context):
     cfg_dir = os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models')
 
     doc = xacro.process_file(os.path.join(share, 'urdf', 'masqiller.urdf.xacro'),
-                             mappings={'sim': 'true', 'rigid_suspension': arg('rigid_suspension')})
+                             mappings={'sim': 'true', 'rigid_suspension': arg('rigid_suspension'),
+                                       'electronics': arg('electronics')})
     notes = []
+    # m3 (risk suite 24 Dec): the xacro default is electronics:=false (CAD + 555 motors = 15.68 kg), but the 555
+    # nav/slope overlays, grip_presets wheel_normal_force 40 N and the slip models assume 16.307 kg (with electronics
+    # + large pack). The sim now spawns that robot by default; electronics:=false (or MASQILLER_ELECTRONICS=false)
+    # restores the pre-fix 15.68 kg robot.
+    notes.append(f"electronics {arg('electronics')}")
     urdf, used, missing, followers = fix_urdf(doc.toxml(), share, ctrl, sensors=arg('sensors') == 'true',
                                               cascade={'true': True, 'false': False}.get(arg('cascade'), arg('cascade')),
                                               drop=tuple(arg('drop_sensors').split(',')),
@@ -359,7 +373,10 @@ def setup(context):
                                               noise_skip=('tof',) if tof_cone else (),
                                               physics_params=arg('physics_params'), grip_overrides=arg('grip_overrides'),
                                               sensor_rates=tuple((kv.split(':')[0], float(kv.split(':')[1]))
-                                                                 for kv in arg('sensor_rates').split(',') if ':' in kv))
+                                                                 for kv in arg('sensor_rates').split(',') if ':' in kv),
+                                              sensor_res=tuple((kv.split(':')[0], int(kv.split(':')[1].split('x')[0]),
+                                                                int(kv.split(':')[1].split('x')[1]))
+                                                               for kv in arg('sensor_res').split(',') if ':' in kv))
     urdf = add_kinematic_imu(urdf, arg('imu_accel_source'), arg('imu_accel_cutoff'), arg('imu_accel_debug_csv'), notes)
     present = {e.get('name') for e in ET.fromstring(urdf).iter('sensor')}
     tofs = sorted(n[len('tof_'):] for n in present if n and n.startswith('tof_'))
@@ -625,10 +642,21 @@ def safety_nodes(arg, sim, motor_on):
         return []
     cfg = os.path.join(get_package_share_directory('masqiller_safety'), 'config', 'safety.yaml')
     over = {} if motor_on else {'current_source': 'none', 'battery_topic': '', 'require_battery': False}
+    # 25 Dec codefix: the board / supervisor channel limits follow the sim's drive motor (safety_core MOTOR_PROFILES;
+    # motor_variant '' = the motor_model.yaml variant, as the motor model itself)
+    mv = arg('motor_variant')
+    if not mv:
+        try:
+            with open(os.path.join(get_package_share_directory('swerve_sim_env'), 'config', 'masqiller_models',
+                                   'motor_model.yaml')) as f:
+                mv = str(yaml.safe_load(f)['motor_model']['variant'])
+        except Exception:  # noqa: BLE001
+            mv = ''
+    prof = {'motor_variant': mv}
     return [Node(package='masqiller_safety', executable='safety_supervisor.py', name='safety_supervisor',
-                 output='screen', parameters=[cfg, sim, over]),
+                 output='screen', parameters=[cfg, sim, over, prof]),
             Node(package='masqiller_safety', executable='teensy_sim.py', name='teensy_sim', output='screen',
-                 parameters=[sim])]
+                 parameters=[sim, prof])]
 
 
 def generate_launch_description():
@@ -680,6 +708,10 @@ def generate_launch_description():
                               description='A8 sensor_delay.py (latency copies <topic>/delayed): auto (on with sensor_noise) | true | false'),
         DeclareLaunchArgument('wheel_collision', default_value='cylinder',
                               description='wheel contact shape: cylinder (CAD) | sphere (robust on heightmaps/meshes)'),
+        DeclareLaunchArgument('electronics', default_value=os.environ.get('MASQILLER_ELECTRONICS') or 'true',
+                              description='xacro electronics: true (default since the m3 fix; env MASQILLER_ELECTRONICS '
+                                          'wins when set) = LiPo + Jetson + Teensy + 2 x VNH5019 reserved masses, '
+                                          '16.307 kg with drive_motor 555 + large pack | false: 15.68 kg (pre-fix spawn)'),
         DeclareLaunchArgument('motor_variant', default_value='',
                               description='with motor_model: JGB37 variant from motor_model.yaml (empty = the yaml default)'),
         DeclareLaunchArgument('safety', default_value='false',
@@ -721,6 +753,9 @@ def generate_launch_description():
         DeclareLaunchArgument('sensor_rates', default_value='',
                               description='test configs: comma list prefix:Hz overriding sensor update rates, '
                                           'e.g. tof:10,d435i:15,camera_rear:10 (empty = the URDF rates)'),
+        DeclareLaunchArgument('sensor_res', default_value='',
+                              description='comma list prefix:WxH overriding camera image sizes, e.g. camera_rear:320x240 '
+                                          '(empty = the URDF sizes)'),
         DeclareLaunchArgument('controller_rate', default_value='',
                               description='controller_manager update rate in Hz (empty = ros2_controllers.yaml, 100)'),
         DeclareLaunchArgument('stepper_model', default_value='false',

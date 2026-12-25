@@ -93,7 +93,7 @@ DEFAULTS = dict(
     k_innov=1.0,                          # sigma added per m/s of innovation above the floor
     c_slip=0.30,                          # expected slip = c_slip * traction demand (linear tyre, soft-ish ground)
     crr=0.05,                             # rolling resistance (demand when no motor torque is known)
-    wheel_fz=36.7,                        # N per wheel (static)
+    wheel_fz=40.0,                        # N per wheel (static): 16.31 kg * 9.81 / 4 (m4 fix 25 Dec; was 36.7 = 14.96 kg)
     motor_timeout=0.5,
     drop_sigma_rel=0.10,                  # extra sigma per dropped wheel, fraction of |v|
     yaw_gate=0.05, yaw_gate_rel=0.15,     # |wz_wheel - wz_gyro| allowed before the yaw variance grows

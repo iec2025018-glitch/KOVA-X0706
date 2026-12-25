@@ -73,6 +73,36 @@ DEFAULTS = dict(
 )
 
 
+# Per-motor channel profiles (25 Dec codefix, risk suite m2). The keys above (i_cont_a .. motor_r25_ohm) are the
+# JGB37-520 values; the sim's motor is the GM37-555PM 1:19 (motor_model variant gm37_555pm_12v_250rpm_enc) since
+# 24 Dec. Selected by motor variant (profile_for_variant); an explicit config value still wins in the callers that say
+# so (teensy_sim BoardModel cfg=, safety_supervisor only when motor_variant is set).
+#   gm37_555 -- ALL ASSUMED, need a 555 bench test (motor on the VNH5019 with the firmware limiter, locked rotor + slope
+#   hold currents, winding temperature rise) before the real firmware uses them:
+#     i_peak_a 7.0      above the ~6.5 A firmware current limit (limiter, not the peak trip, governs a stall); < the
+#                       8.5 A datasheet stall current
+#     i_cont_a 3.5      above a legitimate worst-case hold / climb: 25 deg, 16.31 kg: m g r sin 25 / 4 = 0.676 N m ->
+#                       I0 + tau / (Ko eta) = 3.19 A (model 2.7 A at the yaml's 14.96 kg). 2.5 x the 1.4 A datasheet
+#                       rated current: this I2t is a STALL detector; winding heating is the thermal model's job
+#     i2t_max 30        A^2 s above i_cont^2: a stall at the 6.5 A limit trips in 30 / (6.5^2 - 3.5^2) = 1.0 s; re-arm
+#                       (half) after 15 / 3.5^2 = 1.2 s at 0 A
+#     motor_r25_ohm 1.41  datasheet 12 V / 8.5 A stall (thermal rth / cth stay the 520-can placeholders: pessimistic
+#                       for the larger 555 can; a 25 deg hold at 3.2 A reaches motor_t_stop after ~2 min)
+MOTOR_PROFILES = {
+    'jgb37_520': dict(i_cont_a=0.8, i2t_max=2.0, i_peak_a=5.0, i_peak_s=0.02, motor_r25_ohm=10.0),
+    'gm37_555': dict(i_cont_a=3.5, i2t_max=30.0, i_peak_a=7.0, i_peak_s=0.02, motor_r25_ohm=1.41),
+}
+
+
+def profile_for_variant(variant):
+    """motor_model variant name -> MOTOR_PROFILES key, or None (unknown / empty: keep the configured values)"""
+    v = str(variant or '').strip().lower()
+    for key in MOTOR_PROFILES:
+        if v.startswith(key):
+            return key
+    return None
+
+
 class Battery:
     """Sag-aware staged monitor: v_eff = LP(v + i R) - LP(i) R, i.e. the loaded voltage at the AVERAGE load."""
 
