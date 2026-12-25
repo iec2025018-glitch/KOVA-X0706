@@ -2696,3 +2696,12 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Yosemite steps, CPU retrain (mt_fixtip): run 1 RL ok at the 40 mm kerb then path_blocked (u 26.8); run 2 tilt abort, pitch -28 (u 25.7). The older CPU policy stays the kerb choice.
 - Seed 777 confirms: CPU retrain steps 0.73, side 0.595, stuck 0.12; GPU final stuck 1.00, ditch 0.94, steps 0.64.
 - Running: laptop 2 EVAL_CPUOLD_FIXENV (old CPU policy on the fixed env, n 200, seed 777, ends about 08:48); main: CPU retrain on the env-33 fix, n 200, seed 4242 (PID 601867).
+
+## 25 Dec 08:44: status
+- Main laptop: idle, 9 GB available, no sims, GPU idle. The env-33 eval (CPU retrain, seed 4242, n 200) finished 08:35: steps 0.76, side 0.63, slope 0.39.
+- Laptop 2: old CPU policy on the fixed env, seed 777, n 200, 8/10 rows: stuck 0.105, ditch 0.07, slope 0.425 (scripted 0.53), side 0.565 (0.75). Steps rows due about 08:48. C: 75.8 GB free.
+- Next: steps result into the report, final push, stop autosync + status feed, check both laptops are clear by 08:55.
+
+## 25 Dec 08:48: final entry
+- Laptop 2 last job done: old CPU policy on the fixed env, seed 777, n 200: steps 0.715 (scripted 0.57), side 0.565, slope 0.425, stuck 0.105, ditch 0.07. It stays the kerb policy. Laptop 2 now has 0 python.exe and no sims; WSL idle.
+- Stopping our helpers after this push: autosync loop and the lap2 status feed. Session ends.
