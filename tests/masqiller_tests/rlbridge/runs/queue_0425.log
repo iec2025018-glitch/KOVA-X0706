@@ -235,3 +235,27 @@ RESULT steps_cpu_final_rec2 pass=0
 05:53:48 [rec] start ./rl_yosemite_trial.sh /home/asus_kash/rl_runs/gpu/deploy_0445.npz rocks rocks_gpu_final_rec
 policy /home/asus_kash/rl_runs/gpu/deploy_0445.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
 mission_bt rl_skills True | section rocks
+./rl_yosemite_trial.sh: line 189: 507526 Segmentation fault         (core dumped) ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST setsid /usr/bin/python3 $RECD/sim_rec.py --world $(grep -o '<world name="[^"]*' $H/yw/$WF | head -1 | cut -d'"' -f2) --out $H/video.mp4 --tag "$TAG" --trace $TR --status $H/rec/status.txt > $H/rec/rec.log 2>&1 < /dev/null
+rl_yosemite_trial rocks_gpu_final_rec: section rocks, npz /home/asus_kash/rl_runs/gpu/deploy_0445.npz, baseline 0, start u 6.5 (x:=31.999 y:=-34.766 z:=4.91 yaw:=4.2324), pass u >= 11.0
+start 05:53:49 load 15.62 mem_avail 5841
+robot up after 446 s: 06:01:11 robot up: 6/6 controllers
+PASS=1  max u 12.13 (pass at 11.0), sim s from start to pass: 10.2
+rl_skill: start 0 ok 0 fail 0 | other extraction events 0 | driver watchdog fallbacks 0
+mission_failed: none
+world: lines 466, tracebacks 0, died 0
+spawn: lines 85, tracebacks 0, died 0
+stack: lines 22, tracebacks 0, died 0
+laps: lines 4, tracebacks 0, died 0
+rlrunner: lines 1, tracebacks 0, died 0
+video: 06:01:50 sim_rec: done {"out": "/home/asus_kash/swerve_metrics/masqiller_tests/rlbridge/runs/rocks_gpu_final_rec/video.mp4", "tag": "rocks_gpu_final_rec", "frames": 162, "filled": 0, "dropped": 0, "size_mb": 3.76, "size": [960, 540], "fps": 10.0, "sim_s": 14.1, "wall_s": 32.5, "rtf_frames": 0.434, "rtf_stats_mean": 0.436, "status": "PASS  max u 12.13 (pass at 11.0)  t_pass 10.2", "note": "", "set_
+rtf (lap lines): rtf 0.442  (sim 12.6 s / wall 28.5 s, u 6.50 -> 12.31, 4 lap lines)   whole run: rtf 0.433 (sim 14.8 s / wall 34.2 s)
+leftover after cleanup: 0
+RESULT rocks_gpu_final_rec pass=1
+06:02:21 [rec] end rc=0 ./rl_yosemite_trial.sh /home/asus_kash/rl_runs/gpu/deploy_0445.npz rocks rocks_gpu_final_rec
+06:02:21 [rec] rec queue done
+06:02:22 [fix] start ./rl_yosemite_trial.sh /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz steps steps_cpu_fix_rec
+policy /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz: in 334 out 14 -> obs 160, contract v2, layout 'input [obs_t(160), obs_t-1(160), a_t-1(14)] -> clip((x-mean)/sqrt(var+1e-8),-10,10) -> pi_0 tanh pi_2 tanh pi_4 -> clip(-1,1) -> tasks_env action (steer x pi/2, wheel x 10 rad/s, lift 0.04+0.04a, width 0.006+0.114a)'
+kerb 40 mm: up u 25.6 (rise 40 mm), down u 26.6 (drop 50 mm), rise across v +-0.4: 41 / 40 mm
+kerb 60 mm: up u 27.8 (rise 60 mm), down u 28.8 (drop 46 mm), rise across v +-0.4: 62 / 57 mm
+kerb 80 mm: up u 30.0 (rise 80 mm), down u 31.0 (drop 84 mm), rise across v +-0.4: 85 / 77 mm
+mission_bt rl_skills True | section steps
