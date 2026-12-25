@@ -1,2 +1,21 @@
 rl_yosemite_trial steps_cpu_fix_rec: section steps, npz /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
 start 06:02:23 load 12.82 mem_avail 9013
+robot up after 2694 s: 06:47:14 robot up: 6/6 controllers
+PASS=0  max u 28.12 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 3 ok 2 fail 1 | other extraction events 4 | driver watchdog fallbacks 3
+mission_failed: mission_failed: extraction_exhausted
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': 7.095993814932753e-05}}
+rl_skill_ok: {'skill': 'steps_cross', 'reason': 'crossed the goal line (x 1.92 >= 1.90)', 'elapsed': 10.7}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -1.322454629221697}}
+rl_skill_ok: {'skill': 'steps_cross', 'reason': 'crossed the goal line (x 1.90 >= 1.90)', 'elapsed': 15.8}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'no_progress', 'params': {'axis_yaw': 0.1533497366884515}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'bt_timeout', 'elapsed': None}
+world: lines 641, tracebacks 0, died 0
+spawn: lines 94, tracebacks 0, died 0
+stack: lines 151, tracebacks 0, died 0
+laps: lines 2, tracebacks 0, died 0
+rlrunner: lines 44, tracebacks 1, died 0
+video: 06:51:43 sim_rec: done {"out": "/home/asus_kash/swerve_metrics/masqiller_tests/rlbridge/runs/steps_cpu_fix_rec/video.mp4", "tag": "steps_cpu_fix_rec", "frames": 1107, "filled": 0, "dropped": 0, "size_mb": 17.57, "size": [960, 540], "fps": 10.0, "sim_s": 108.6, "wall_s": 263.7, "rtf_frames": 0.412, "rtf_stats_mean": 0.413, "status": "FAIL  max u 28.12 (pass at 31.8)  t_pass never  mission_failed: e
+rtf (lap lines): rtf 0.428  (sim 4.1 s / wall 9.6 s, u 24.60 -> 25.32, 2 lap lines)   whole run: rtf 0.411 (sim 109.9 s / wall 267.2 s)
+leftover after cleanup: 0
+RESULT steps_cpu_fix_rec pass=0
