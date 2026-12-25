@@ -111,7 +111,7 @@ robot turns about ±π in 2.5–3 s, then climbs rear-first. A success shows `ya
 Started from axle_in_ditch or stuck_corner, it will keep timing out until (a) is applied. With (a), steps_cross should
 only start in front of a kerb.
 
-## Follow-up applied 25 Dec 19:00 (sim owner)
+## Follow-up applied 25 Dec 18:47 (sim owner)
 - Option (a) applied as an opt-in harness switch: `rlbridge/rl_yosemite_trial.sh` reads `CLASS_MAP` (default
   `all_steps` = old behaviour, so old trials stay comparable). `CLASS_MAP=bt_default` keeps mission_bt's own map:
   axle_in_ditch -> ditch_cross, stuck_corner/no_progress -> stuck_escape, blocked_front -> steps_cross. All skills use

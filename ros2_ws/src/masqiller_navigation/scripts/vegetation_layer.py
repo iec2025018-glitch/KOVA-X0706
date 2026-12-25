@@ -146,6 +146,8 @@ DEFAULTS = dict(
     veg_crr_bins=[0.05, 0.15, 0.30, 0.50],   # veg_h class edges (m) for the learned resistance
     veg_crr_alpha=0.1,          # EMA weight of one measurement
     half_length=0.24, half_width=0.36,
+    veg_solid_ok_exempt=True,   # 38 (25 Dec): a cell the wheels confirmed (state 2: the body drove over it at >= half the
+                                # commanded speed with low wheel load) is never a hidden solid. False = the v9 behaviour
 )
 
 
@@ -677,6 +679,14 @@ class VegetationLayer:
             solid_col = por & spread & ~passed_below & (ncl >= P['veg_col_hits']) & \
                 (self.nv_lo[sl] < P['veg_col_min'] * ncl) & (zlo > G + np.maximum(P['veg_solid_margin'], 0.5 * thr))
             solid_in_veg = solid_in_veg | solid_col
+            # 38 (Y2b v9, 25 Dec): standing still at the lane end, the L2 sees a dense tuft core from above at 0.4 m
+            # again and again: no ray passes below it, zlo creeps up (veg_up_rate_cloud) from the ground to the core
+            # (0.08 -> 0.22 m in ~4 s) and the coherent-layer test above keeps it as a 'hidden rock' (support 0.15 m
+            # above the ground) -> path_blocked 57.6 s at x 14.56 and 4.8 s at x 11.72, on cells the robot had just
+            # driven over. Wheel evidence outranks this geometry (Wellington & Stentz 2004): confirmed cells are exempt,
+            # before the patch rule, so a patch that was mostly driven over does not survive on its remaining cells.
+            ok_ex = solid_in_veg & (self.state[sl] == STATE_OK) if P['veg_solid_ok_exempt'] else np.zeros_like(por)
+            solid_in_veg &= ~ok_ex
             solid_in_veg &= _box_sum(solid_in_veg, 3) >= 3                    # a patch, not one cell
             s = np.where(por, np.fmin(G, hw), hw)
             s = np.where(solid_in_veg, np.fmin(zlo, hw), s)
@@ -709,6 +719,7 @@ class VegetationLayer:
         crr = np.where(veg > 0, self.crr_for(veg_h), np.nan)
         crr = np.where(np.isfinite(self.crr_cell[sl]) & (veg > 0), self.crr_cell[sl], crr)
         self.stats.update(porous=int(por.sum()), kept_solid=int(solid_in_veg.sum()), solid_colour=int(solid_col.sum()),
+                          solid_ok_exempt=int(ok_ex.sum()),
                           colour_veto=int(vetoed.sum()), colour_conf=int(por_c.sum()), memory=int(memv.sum()),
                           mem_cells=len(self.mem))
         return s, dict(top_z=hw, veg_h=veg_h, veg=veg, crr=crr)

@@ -93,7 +93,7 @@ if base != '1':
     b['rl_terrain_slope'] = slope == '1'
     if slope != '1':
         b['rl_slope_deg'] = 90.0                    # pitch on the rocks must not pick the lite slope_climb skill
-    if sec == 'steps' and os.environ.get('CLASS_MAP', 'all_steps') != 'bt_default':   # CLASS_MAP=bt_default (25 Dec 19:00, change 39): mission_bt's own map
+    if sec == 'steps' and os.environ.get('CLASS_MAP', 'all_steps') != 'bt_default':   # CLASS_MAP=bt_default (25 Dec 18:47, change 39): mission_bt's own map
         b['rl_skill_for_class'] = json.dumps({k: 'steps_cross' for k in
             ('corner_in_hole', 'stuck_corner', 'no_progress', 'axle_in_ditch', 'blocked_front', 'default')})
 yaml.safe_dump(p, open(dst, 'w'), sort_keys=False)

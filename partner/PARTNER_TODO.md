@@ -72,7 +72,7 @@ Each item gives the change, the check, and the time it takes.
      width and kerb height.
    - Write down where each policy fails. This picks the next training target.
 
-9. **Kerb skill: start states and rear-first climbing** (new 25 Dec 19:00, from `docs/change_reasons/39_rl_yaw_bridge.md`).
+9. **Kerb skill: start states and rear-first climbing** (new 25 Dec 18:47, from `docs/change_reasons/39_rl_yaw_bridge.md`).
    - Found: the kerb policy always turns about 180° in 2.5–3 s and climbs rear-first, in MuJoCo and in Gazebo. The
      steps reward is only `-2*dist` plus the goal line (`tasks_env.py:440-446`), so rear-first costs nothing.
    - Found: steps episodes start only at rest, 0.45–0.7 m before the kerb (`tasks_env.py:408-418`). In Gazebo the
