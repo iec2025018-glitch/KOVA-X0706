@@ -68,16 +68,47 @@ The reasoning for each one (symptom, root cause, why this fix, evidence, rollbac
 |---|---|---|---|
 | **GPU** (MJX/Warp, 8 h, ~260 M steps, `deploy_0445` = best at 04:45) | stuck wheel, ditch | stuck **100 %**, ditch **91–96 %**, potholes **100 %**; transfers to the CPU simulator | slope / side / steps: never trained on them (33 / 25 / 46 % vs scripted 56 / 81 / 53 %) |
 | **CPU** (MuJoCo, 5.6 h) | all tasks | kerbs: 75 % vs scripted 52.5 % (sim); climbs the 40 + 60 mm kerbs in Yosemite | stuck 12.5 % (scripted 65 %), slopes / side below scripted, potholes 0 % |
-| **CPU retrain on the fixed env** (2 h, 06:00–08:00) | all tasks | **FINAL EVAL PENDING** (see 3a) | — |
-| **GPU newest best** (after 07:50) | stuck, ditch | **FINAL EVAL PENDING** (see 3a) | — |
+| **CPU retrain on the fixed env** (2 h, 06:00–08:00) | all tasks | kerbs **0.74**, side 0.58 (see 3a) | stuck 0.10, ditch 0.05 |
+| **GPU newest best** (after 07:50) | stuck, ditch | stuck **1.00**, ditch **0.95**, kerbs 0.72 | slope 0.32, side 0.21 |
 
 **Recommended deployment:**
 - GPU policy for stuck-wheel / ditch / pothole extraction;
 - CPU policy for kerbs only;
 - scripted controller for slopes and side slopes.
 
-### 3a. Final evals finishing at 08:25
-FINAL_EVALS_PLACEHOLDER
+### 3a. Final evals (finished 08:06 and 08:13)
+Final eval: MuJoCo CPU simulator, n = 100 per cell, seed 4242. Success rate, with the tipped rate in brackets.
+
+| Task | Scripted | GPU final (8cc41204, 07:50) | CPU retrain, fixed env (6fd81579) |
+|---|---|---|---|
+| Stuck wheel | 0.63 | **1.00** (0.00) | 0.10 |
+| Ditch | 0.00 | **0.95** (0.00), widest 249 mm | 0.05 |
+| Slope | **0.53** (0.03) | 0.32 (0.18) | 0.39 (0.19) |
+| Side slope | **0.82** (0.09) | 0.21 (0.36) | 0.58 (0.30) |
+| Steps / kerbs | 0.51 (0.01) | 0.72 (0.09) | **0.74** (0.05) |
+
+**Second-seed check** (seed 777, n = 200, deploy_0445, run on laptop 2):
+
+| Task | GPU | Scripted |
+|---|---|---|
+| Stuck | 1.00 | 0.67 |
+| Ditch | 0.935 | 0.00 |
+| Slope | 0.295 | 0.515 |
+| Side | 0.19 | 0.75 |
+| Steps | 0.375 | 0.57 |
+
+The stuck and ditch results hold on fresh seeds.
+
+**Conclusion:** use the GPU policy for stuck wheel and ditch. The CPU retrain is now the best RL policy for kerbs and side slopes, but scripted is still better on slopes and side slopes.
+
+Result files:
+- `fastsim/rl/gpu_final_0750/`
+- `fastsim/rl_fixtip/final_eval/`
+- `fastsim/rl/gpu_in_cpu_env_seed777/`
+
+The newest GPU policy (8cc41204) on seed 777 was started on laptop 2 at 08:12; the result is at `fastsim/rl/gpufinal_seed777/` if it finished.
+
+Online version of this report: https://claude.ai/artifact/PvTm7U6otF3bazEpYRfrKm
 
 ## 4. Paper tests (MuJoCo, n = 200 per cell, Wilson 95 % CIs in the result files)
 

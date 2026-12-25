@@ -2676,3 +2676,10 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 ## 08:02 25 Dec — GRASS: first full out-and-back
 - Y2b_meadow_lean_v9 (grass v9, rear-camera colour ON, all fixes, recorded): legs 2/2 — first time the reverse leg through the tall-grass meadow finished (29.1 m, x_max 14.78, back to x ~0.3), 256 sim s, RTF 0.473, 0 stalls, 0 crashes. Remaining: path_blocked 39.6 s + 18.0 s at the far-end turn-round (x 14.56) and 4.8 s at x 11.72 -> analyzer no_false_stop FAIL. Before (v7g): leg 2 stuck at x 5.31 to the end. Video recordings/sims/Y2b_meadow_grass_v9_rear_colour.mp4.
 - GPU RL training ended ~07:50 (8 h budget); final CPU-env eval of its newest best running. CPU fix-tip retrain at held-out 0.50 (best 0.526).
+
+## 25 Dec 08:15: final evals in, report published
+- GPU final best (8cc41204), n 100, seed 4242: stuck 1.00, ditch 0.95, steps 0.72, slope 0.32, side 0.21 (scripted 0.63/0.00/0.51/0.53/0.82).
+- CPU fix-tip retrain (6fd81579): steps 0.74, side 0.58, slope 0.39, stuck 0.10, ditch 0.05. Best RL on kerbs and side slopes; scripted still better on slopes and side slopes.
+- Seed-777 check on laptop 2 (deploy_0445, n 200): stuck 1.00, ditch 0.935. Holds on fresh seeds.
+- Laptop 2: last job, the GPU final seed-777 eval (n 100), started 08:12 via WMI; must end by 08:45. The waiting wrappers had already exited.
+- Final report: FINAL_REPORT_20261225.md (repo docs/) and the online doc https://claude.ai/artifact/PvTm7U6otF3bazEpYRfrKm

@@ -1,4 +1,4 @@
-# Yosemite RL trial videos (auto-collected 25 Dec 07:14)
+# Yosemite RL trial videos (auto-collected 25 Dec 08:12)
 
 Each row: run tag, controller/policy, section, result line from the trial's result.txt. 'fix' runs use the 05:45 success-rule fix (change_reasons/32); runs before it judged RL on the wrong test.
 
