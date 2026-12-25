@@ -1,2 +1,25 @@
 rl_yosemite_trial steps_handover_mt: section steps, npz /home/asus_kash/swerve_metrics/rl_runs/mt/best_policy.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
 start 21:15:36 load 0.07 mem_avail 11382
+robot up after 30 s: 21:16:01 robot up: 6/6 controllers
+PASS=0  max u 28.01 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 6 ok 1 fail 5 | other extraction events 14 | driver watchdog fallbacks 6
+mission_failed: mission_failed: extraction_exhausted
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'axle_in_ditch', 'params': {'axis_yaw': 0.0006964388894755055}}
+rl_skill_ok: {'skill': 'steps_cross', 'reason': 'crossed the goal line (x 1.91 >= 1.90)', 'elapsed': None}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'no_progress', 'params': {'axis_yaw': -0.8484952575641548}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.317470041124018}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.29904460476322725}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.1857536660964265}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': 30.05}
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'blocked_front', 'params': {'axis_yaw': -0.12447515310882387}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'timeout 30 s', 'elapsed': None}
+world: lines 833, tracebacks 0, died 0
+spawn: lines 99, tracebacks 0, died 0
+stack: lines 371, tracebacks 0, died 0
+laps: lines 2, tracebacks 0, died 0
+rlrunner: lines 13, tracebacks 0, died 0
+leftover after cleanup: 0
+RESULT steps_handover_mt pass=0

@@ -125,4 +125,4 @@ only start in front of a kerb.
 The follow-up claim "every steps-section run stops at the 40 mm kerb, 40 mm = wheel radius" was wrong. It is true for the
 scripted controller and the retrained `mt_fixtip` policy only. The older `rl_runs/mt` policy climbed the 40 and 60 mm
 kerbs in 4 of 4 runs (max u 28.1–31.3), and the GPU policies passed the 40 mm kerb. The retrain lost the kerb skill;
-partner item A6 compares the two.
+partner item A6 compares the two. Check 21:23 (steps_handover_mt, mt + handover fix): max u 28.01, over 40 mm and onto 60 mm; 1 RL success, then 5 timeouts at the 60 mm kerb.
