@@ -1,0 +1,15 @@
+rl_yosemite_trial steps_cpufixtip_2: section steps, npz /home/asus_kash/swerve_metrics/rl_runs/mt_fixtip/best_policy.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
+start 08:18:11 load 10.68 mem_avail 11233
+robot up after 31 s: 08:18:36 robot up: 6/6 controllers
+PASS=0  max u 25.7 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 1 ok 0 fail 1 | other extraction events 9 | driver watchdog fallbacks 1
+mission_failed: mission_failed: extraction_exhausted
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -0.00035353952119515137}}
+rl_skill_fail: {'skill': 'steps_cross', 'reason': 'tilt roll -5.7 pitch -28.0 deg', 'elapsed': 8.15}
+world: lines 478, tracebacks 0, died 0
+spawn: lines 88, tracebacks 0, died 0
+stack: lines 63, tracebacks 0, died 0
+laps: lines 2, tracebacks 0, died 0
+rlrunner: lines 3, tracebacks 0, died 0
+leftover after cleanup: 0
+RESULT steps_cpufixtip_2 pass=0

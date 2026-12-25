@@ -1,0 +1,17 @@
+rl_yosemite_trial steps_cpufixtip_rec: section steps, npz /home/asus_kash/swerve_metrics/rl_runs/mt_fixtip/best_policy.npz, baseline 0, start u 24.6 (x:=23.641 y:=-50.820 z:=4.88 yaw:=4.2324), pass u >= 31.8
+start 08:15:55 load 1.43 mem_avail 11158
+robot up after 30 s: 08:16:21 robot up: 6/6 controllers
+PASS=0  max u 26.763 (pass at 31.8), sim s from start to pass: never
+rl_skill: start 1 ok 1 fail 0 | other extraction events 0 | driver watchdog fallbacks 1
+mission_failed: mission_failed: path_blocked
+rl_skill_start: {'skill': 'steps_cross', 'cls': 'stuck_corner', 'params': {'axis_yaw': -7.574417760896111e-06}}
+rl_skill_ok: {'skill': 'steps_cross', 'reason': 'crossed the goal line (x 1.92 >= 1.90)', 'elapsed': 16.8}
+world: lines 501, tracebacks 0, died 0
+spawn: lines 88, tracebacks 0, died 0
+stack: lines 85, tracebacks 0, died 0
+laps: lines 2, tracebacks 0, died 0
+rlrunner: lines 3, tracebacks 0, died 0
+video: 08:17:49 sim_rec: done {"out": "/home/asus_kash/swerve_metrics/masqiller_tests/rlbridge/runs/steps_cpufixtip_rec/video.mp4", "tag": "steps_cpufixtip_rec", "frames": 497, "filled": 0, "dropped": 0, "size_mb": 7.55, "size": [960, 540], "fps": 10.0, "sim_s": 47.6, "wall_s": 82.6, "rtf_frames": 0.576, "rtf_stats_mean": 0.575, "status": "FAIL  max u 26.763 (pass at 31.8)  t_pass never  mission_failed: 
+rtf (lap lines): rtf 0.572  (sim 4.0 s / wall 7.0 s, u 24.60 -> 25.32, 2 lap lines)   whole run: rtf 0.573 (sim 50.0 s / wall 87.3 s)
+leftover after cleanup: 0
+RESULT steps_cpufixtip_rec pass=0

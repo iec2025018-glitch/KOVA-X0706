@@ -2683,3 +2683,9 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Seed-777 check on laptop 2 (deploy_0445, n 200): stuck 1.00, ditch 0.935. Holds on fresh seeds.
 - Laptop 2: last job, the GPU final seed-777 eval (n 100), started 08:12 via WMI; must end by 08:45. The waiting wrappers had already exited.
 - Final report: FINAL_REPORT_20261225.md (repo docs/) and the online doc https://claude.ai/artifact/PvTm7U6otF3bazEpYRfrKm
+
+## 25 Dec 08:16: status
+- Main laptop: Yosemite steps trial with the CPU fix-tip retrain (mt_fixtip, never tried in Yosemite before) started 08:15:55, REC=1. 7 GB available, GPU idle (training ended 07:50).
+- Cleanup: stopped our orphaned grass driver drive.py rec3_l2 (PID 70635) and its run.sh (69554), started about 00:14 with no sim left. Checked environ for this session id first.
+- Laptop 2: GPU final (8cc41204) seed-777 eval, n 100, started 08:12 (4 python.exe). Stuck: PPO 1.00 vs scripted 0.65. Should end about 08:22. C: 75.8 GB free; WSL masqsim running idle (no sims).
+- Pushed d4cf099 (report + evals + recordings).
