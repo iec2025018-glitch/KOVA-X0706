@@ -114,6 +114,6 @@ These are the rules the agents followed tonight, as seen in the install scripts 
 | 2 | code fixes (`results/codefix_staged/install.sh`) — entries 12–16 | LIVE ~07:17: 11 files (spawn launch, slip_odometry, grip_presets, start_demo.sh, make_yosemite_reconf.py, test_board_mode_555.py, motor_model.py, safety_core.py, teensy_sim.py, safety_supervisor.py, test_motor_profiles.py). The installer's own test section did not run; the same tests were run by hand | slip_odometry selftest PASS; safety pytest 21/21; board 520 42/42; board 555 48/48; py_compile + bash -n OK |
 | 3 | grass v9 (`grassfix/staged_v9/install.sh`) — entry 21 | LIVE 07:18:03 (vegetation_layer 94bbd7f9, elevation_mapper 49114cf4, spawn launch 35385486). Rear-camera colour stays OFF by default (`veg_rear_colour`) | test_rear_colour ALL OK, test_mapper_rear ALL OK; test_cloud_zalign + test_passage_exit + RL skill tests 19/19 |
 | — | rocks sigma (entry 17) | NOT installed (never tested live; a plain install would switch it on) | — |
+| 41 | [Night check: fork plate switch, fault detector crash](41_night_check_fork_and_detector.md) |
 
 First runs on the installed stack: the combined Yosemite out-and-back (all fixes, correct 16.31 kg mass, cropped world, recorded) and the Y2b meadow run with rear-camera colour ON.
-| 41 | [Night check: fork plate switch, fault detector crash](41_night_check_fork_and_detector.md) |
