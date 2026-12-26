@@ -2752,3 +2752,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 ## 26 Dec 21:28 - partner PRs 11-18
 - Checked: all already merged, none open. PR #17 verified from traces: RL kerb passes partly drove around the kerb.
 - Fixes: corrected FINAL_REPORT kerb claims; shared traces in docs/research/mt_kerb_traces. RL seed 3 not started (waits for fork measurement).
+
+## 26 Dec 22:16 - controller switch in Gazebo
+- Done: GPU vs mt on ditch (80/150 mm) and stuck pits; corrected the online night report.
+- Problems: skills report success from odometry while still stuck; 150 mm ditch not crossed by either.
+- Fixes: none to code; switch settings not adopted. See docs/research/skill_switch_gazebo.

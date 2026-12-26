@@ -1,0 +1,19 @@
+world up after 7s
+controllers active: 6/6
+RESULT {"pit": "P30", "trial": 0, "trapped": false}
+RESULT {"pit": "P30", "trial": 1, "trapped": false}
+RESULT {"pit": "P30", "trial": 2, "trapped": false}
+RESULT {"pit": "P45", "trial": 0, "trapped": false}
+RESULT {"pit": "P45", "trial": 1, "trapped": false}
+RESULT {"pit": "P45", "trial": 2, "trapped": false}
+RESULT {"pit": "P60", "trial": 0, "trapped": true, "escaped": false, "time_s": 7.0, "skill": "succeeded: corner on plane (h_rel 0 mm), moved 0.12 m"}
+RESULT {"pit": "P60", "trial": 1, "trapped": false}
+RESULT {"pit": "P60", "trial": 2, "trapped": false}
+REPORT {"P30": "0/0", "P45": "0/0", "P60": "0/1"}
+terminate called after throwing an instance of 'pybind11::error_already_set'
+  what():  TypeError: catching classes that do not inherit from BaseException is not allowed
+
+At:
+  /opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py(116): cb_deserialize
+
+/home/asus_kash/swerve_metrics/masqiller_tests/harness_yos.sh: line 30: 36893 Aborted                    (core dumped) WPID=$W WORLD=$WN python3 "$@"
