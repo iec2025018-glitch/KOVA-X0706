@@ -2748,3 +2748,7 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Done: full regression (228 pass / 28 fail), checklist runs, partner claims re-run on new seeds.
 - Problems: fork side plate (13 mm) had no collision - with it solid kerb climbs fail 8/8; fault_detector crashed on startup; arms/stages have no collision.
 - Fixes: detector renamed self.timers; opt-in fork_collision; report 30->60 mm; drive_manual.sh. See SIM_CHECK_REPORT_20261226.md.
+
+## 26 Dec 21:28 - partner PRs 11-18
+- Checked: all already merged, none open. PR #17 verified from traces: RL kerb passes partly drove around the kerb.
+- Fixes: corrected FINAL_REPORT kerb claims; shared traces in docs/research/mt_kerb_traces. RL seed 3 not started (waits for fork measurement).
