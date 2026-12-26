@@ -47,4 +47,6 @@ Success with the 28 deg limit, 100 per task, seed 777:
 | steps | 55 | 73 | 79 |
 | average | 48 | 33 | 52 |
 
-It tips more than the scripted controller on ditches (25 % against 1 %) and slopes (21 % against 6 %). A second seed is training, so how much of this is luck is not known yet.
+It tips more than the scripted controller on ditches (25 % against 1 %) and slopes (21 % against 6 %). 
+**Second seed** (`mt_tilt28_s2`, same settings, resumed after laptop sleep and a restart, 10 h of clock time, 84 million steps), same test: stuck 17, ditch 8, slope 62, side 68,
+steps 82, average 47. Only the gain on steps (79 and 82 against 55) holds up across both seeds. The stuck score of seed 1 (53) does not.

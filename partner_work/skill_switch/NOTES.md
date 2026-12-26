@@ -21,7 +21,7 @@ Average over the five tasks if each goes to the proposed controller: 75 %. Scrip
 - For high kerbs, `../sensor_climb/` works better than `mt` here, but it still has to be connected (`../ros2_climb/`).
 - **The new `mt_tilt28` (8 h, 28 degree limit) on the same situations:** stuck 58, ditch 7, slope 54, side 73, steps 77. On another 100 per task (seed 777): 53, 1, 53, 73, 79.
   It beats the proposed choice by about 7 to 9 points on side slopes (scripted) and on steps (`mt`) both times. That is close to what luck can do with 100 situations, and it tips
-  more often, so the settings are unchanged. It is in `../tilt28/mt_tilt28_policy.npz` if you want to try it for those two.
+  more often, so the settings are unchanged. It is in `../tilt28/mt_tilt28_policy.npz`. A second seed confirmed the gain on steps (82) but not on side slopes (68), so steps is the one worth trying.
 
 **To try it:** copy the keys from `switch_settings.yaml` into the launch parameters, check the two file paths, and run the C8 pit and ditch worlds.
 
