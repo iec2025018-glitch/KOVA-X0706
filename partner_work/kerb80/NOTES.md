@@ -25,9 +25,10 @@ Success out of 100 episodes per cell (seed 777, robot tilt limit off):
 
 1. **The "steps" score is not a kerb score.** The final report gives 72-76 % on "steps / kerbs", but that task mixes in
    loose rocks and Yosemite ground. On a plain full-width kerb the same policy manages 58 % at 20 mm and 1 % at 40 mm.
-2. **MuJoCo and the full Gazebo stack disagree about `mt`.** In the full Gazebo runs `mt` climbed the 40 and 60 mm kerbs in
-   4 of 4 runs (`docs/FINAL_REPORT_20261225.md`, corrected 20:55); here it manages 1 of 100 at 40 mm. `mt_fixtip` and the scripted
-   controller stop at 40 mm in both. The kerb shape, the start (rest or moving) and the contact settings are worth comparing.
+2. **MuJoCo and the full Gazebo runs do not really disagree about `mt`; they test different things.** *(Corrected 26 December. An earlier version said `mt` climbed 40 and 60 mm
+   in 4 of 4 Gazebo runs.)* Those runs count distance along the lane, and the kerbs there are 1.6 m wide blocks that can also be passed at the side. In the four videos `mt` drives onto
+   the 40 mm block in 3 and clearly gets onto the 60 mm block in 1. The runs also start at the kerb with good grip. With that setup `mt` passes 40 mm in 57 of 200 MuJoCo tries instead
+   of 11 of 200. Details: `mt_kerb_gap/`.
 
 ## What it does not show
 
