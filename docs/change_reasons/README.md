@@ -117,3 +117,4 @@ These are the rules the agents followed tonight, as seen in the install scripts 
 | 41 | [Night check: fork plate switch, fault detector crash](41_night_check_fork_and_detector.md) |
 
 First runs on the installed stack: the combined Yosemite out-and-back (all fixes, correct 16.31 kg mass, cropped world, recorded) and the Y2b meadow run with rear-camera colour ON.
+| 42 | [Sensor audit: point cloud frame, camera view angles](42_sensor_audit.md) |

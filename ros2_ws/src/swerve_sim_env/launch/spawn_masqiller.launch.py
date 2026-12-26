@@ -436,6 +436,13 @@ def setup(context):
             notes.append('split_l2_bridge: ' + ', '.join(b['ros_topic_name'] for b in l2_src) + ' via node bridge_l2')
         else:
             notes.append('split_l2_bridge: no L2 topic in the bridge config, single bridge')
+    # 26 Dec sensor audit: gz labels the D435i point cloud with the optical frame of its images, but the points
+    # are x-forward (camera_link), so the cloud came out rotated. Its own bridge relabels it (header only).
+    cloud_src = [b for b in bridge_src if b.get('ros_topic_name', '').endswith('/camera/points')]
+    bridge_src = [b for b in bridge_src if b not in cloud_src]
+    bridge_cloud = OUT / f'bridge_cloud_{os.getpid()}.yaml'
+    if cloud_src:
+        bridge_cloud.write_text(yaml.safe_dump(cloud_src, sort_keys=False))
     bridge.write_text(yaml.safe_dump(bridge_src, sort_keys=False))
     if followers:
         cy = yaml.safe_load(ctrl.read_text())
@@ -459,6 +466,8 @@ def setup(context):
               parameters=[{'config_file': str(bridge)}, sim])
     br_l2 = [Node(package='ros_gz_bridge', executable='parameter_bridge', name='bridge_l2', output='screen',
                   parameters=[{'config_file': str(bridge_l2)}, sim])] if l2_src else []
+    br_cloud = [Node(package='ros_gz_bridge', executable='parameter_bridge', name='bridge_cloud', output='screen',
+                     parameters=[{'config_file': str(bridge_cloud), 'override_frame_id': 'camera_link'}, sim])] if cloud_src else []
     cov_fill = [Node(package='swerve_sim_env', executable='imu_cov_fill.py', output='screen',
                      parameters=[sim, {'in_topic': t + '_gz', 'out_topic': t}]) for t in cov_topics]
 
@@ -606,7 +615,7 @@ def setup(context):
     elif want('sensor_delay') and present and sd:
         extras.append(Node(package='swerve_sim_env', executable='sensor_delay.py', output='screen', parameters=[sim, sd]))
         msg += f"; sensor_delay.py: {len(sd['topics'])} topics -> *{sd['suffix']}"
-    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + br_l2 + cov_fill + timing_nodes + tof_relay + extras + [
+    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + br_l2 + br_cloud + cov_fill + timing_nodes + tof_relay + extras + [
             RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + motor + stepper + faults))] \
         + safety_nodes(arg, sim, motor_on) + soil_nodes(arg, sim, js_true)
 

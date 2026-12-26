@@ -8,8 +8,8 @@ d435i:
     enable_depth: true
     enable_infra1: false
     enable_infra2: false
-    rgb_camera.color_profile: 640,480,30          # sim: 640 x 480 @ 30 Hz
-    depth_module.depth_profile: 640,480,30
+    rgb_camera.color_profile: 640,360,30          # sim: 640 x 360 @ 30 Hz (16:9, 69 x 42 deg)
+    depth_module.depth_profile: 848,480,30
     align_depth.enable: true                      # depth in the colour optical frame (one frame, like the sim)
     pointcloud.enable: true
     pointcloud.stream_filter: 2                   # colour texture

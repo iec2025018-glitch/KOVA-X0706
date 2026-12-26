@@ -108,11 +108,11 @@ d435i:
   baseline_m: 0.050
   subpixel: 0.08
   depth_rms_spec: {value: 0.02, unit: fraction of z at 2 m, uncalibrated: datasheet}
-  # theoretical sigma(z) = k z^2, k = subpixel / (f_px * B); sim camera 640 px, hfov 87 deg -> f_px = 337.2 -> k = 0.00474 1/m
-  # (sigma = 4.7 mm @1 m, 19 mm @2 m (spec bound 40 mm), 76 mm @4 m)
-  depth_sigma_k: {value: 0.00474, unit: 1/m, uncalibrated: datasheet}
+  # theoretical sigma(z) = k z^2, k = subpixel / (f_px * B); sim camera 848 px, hfov 87 deg -> f_px = 446.9 -> k = 0.00474 1/m
+  # (sigma = 3.6 mm @1 m, 14 mm @2 m (spec bound 40 mm), 57 mm @4 m)
+  depth_sigma_k: {value: 0.00358, unit: 1/m, uncalibrated: datasheet}
   native_depth_noise: true             # true: constant gz depth sigma below; false: leave 0 and run a8/depth_noise.py
-  depth_sigma_native: {value: 0.0107, unit: m, datasheet: 'k z^2 at z_ref = 1.5 m', uncalibrated: datasheet}
+  depth_sigma_native: {value: 0.0081, unit: m, datasheet: 'k z^2 at z_ref = 1.5 m', uncalibrated: datasheet}
   note: >-
     gz-sensors rgbd_camera reads <camera><noise> and attaches it to its depth camera: constant sigma in metres on the
     depth image (measured in sim: 10.6 mm in every range bin 0.3-3 m). There is no separate RGB noise; the depth pass

@@ -75,3 +75,7 @@ Not this robot: NEMA 17 steering, JGB37-520 drive, `/chassis_width_cmd` (ours is
 **Yes, on flat ground:** `~/swerve_metrics/masqiller_tests/drive_manual.sh` (add `FORK=1` for the solid plate).
 It opens one Gazebo window and takes keys in the same terminal. It was checked headless, not with the window.
 **Not yet for judging kerbs or obstacles.**
+
+## Later the same night
+- The fork side plate is now solid by default (`fork_collision:=false` for the old model).
+- Sensors were checked against known geometry: see `SENSOR_AUDIT_20261226.md`.

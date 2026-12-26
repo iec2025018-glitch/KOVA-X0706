@@ -4,8 +4,8 @@
      Do not hand-edit link inertials: regenerate with tools/gen.py after changing the CAD. -->
 <robot name="masqiller" xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:arg name="sim" default="false"/>
-  <!-- 26 Dec (opt-in): solid fork side plate, 13 mm above ground, taken from the carrier meshes. Default false = as before. -->
-  <xacro:arg name="fork_collision" default="$(optenv MASQILLER_FORK_COLLISION false)"/>
+  <!-- 26 Dec: solid fork side plate, 13 mm above ground, taken from the carrier meshes. Default true (the rover is not built, the CAD is the reference); false = the model used before 26 Dec. -->
+  <xacro:arg name="fork_collision" default="$(optenv MASQILLER_FORK_COLLISION true)"/>
   <xacro:arg name="rigid_suspension" default="false"/>
   <!-- Mount-study options (MOUNT_STUDY.md). Default = the recommended v2 mount. Launches that do not pass these args
        can set the environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG, MASQILLER_CAMERA_REAR,

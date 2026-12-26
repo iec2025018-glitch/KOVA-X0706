@@ -2757,3 +2757,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Done: GPU vs mt on ditch (80/150 mm) and stuck pits; corrected the online night report.
 - Problems: skills report success from odometry while still stuck; 150 mm ditch not crossed by either.
 - Fixes: none to code; switch settings not adopted. See docs/research/skill_switch_gazebo.
+
+## 26 Dec 22:36 - sensor audit, RL training started
+- Done: every sensor compared with known geometry (SENSOR_AUDIT_20261226.md). RL training mt_plate_s3 running since 22:20 (8 h). Fork plate solid by default.
+- Problems: depth point cloud rotated (wrong frame label); camera vertical view too wide; IMU orientation is ground truth.
+- Fixes: cloud frame and camera image shapes fixed and re-tested. IMU orientation documented, not changed.

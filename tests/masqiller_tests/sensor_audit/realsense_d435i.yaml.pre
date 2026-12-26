@@ -1,0 +1,19 @@
+# Intel RealSense D435i (realsense2_camera 4.x). Raw topics live under /d435i/*; frame_relay republishes them
+# under the sim names in camera_optical_frame. Parameter names: realsense-ros 4.5x; `ros2 param list /d435i`.
+d435i:
+  ros__parameters:
+    camera_name: d435i
+    publish_tf: false               # the URDF owns camera_link / camera_optical_frame
+    enable_color: true
+    enable_depth: true
+    enable_infra1: false
+    enable_infra2: false
+    rgb_camera.color_profile: 640,480,30          # sim: 640 x 480 @ 30 Hz
+    depth_module.depth_profile: 640,480,30
+    align_depth.enable: true                      # depth in the colour optical frame (one frame, like the sim)
+    pointcloud.enable: true
+    pointcloud.stream_filter: 2                   # colour texture
+    pointcloud.ordered_pc: false
+    enable_gyro: false              # the D435i BMI055 is not the robot IMU (/imu/data comes from imu_link)
+    enable_accel: false
+    initial_reset: true
