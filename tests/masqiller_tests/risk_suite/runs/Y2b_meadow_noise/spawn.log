@@ -1,0 +1,173 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-26-23-41-24-730399-asus-tuf-88579
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: [spawn_masqiller] Fast DDS profile: /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/dds/fastdds_large_data.xml (exported, kept)
+[INFO] [launch.user]: [masqiller] 154 CAD meshes, 0 missing (drawn as collision shapes); electronics true; sensor_noise=datasheet: imu gyro 2.44e-03 rad/s accel 1.47e-02 m/s2 (bias sd 1.75e-02 / 6.86e-01, mean) turn-on bias gyro [-0.0158 -0.0096 -0.0143] rad/s accel [+0.554 +1.437 +0.121] m/s2, l2 20.0 mm, tof: noise added by tof_cone_min.py, d435i depth 8.1 mm (const); IMU accel: kinematic (KinematicImu, low-pass BMI088 table); imu_accel_cal: /imu/data_filtered acc_bias [+0.544 +1.443 +0.118] m/s2; /imu/data orientation is estimated (imu_orientation:=truth for the gz attitude); depth_noise.py -> /camera/depth/image_noisy (k 0.00358 1/m); sensor_delay.py: 12 topics -> */delayed
+[INFO] [robot_state_publisher-1]: process started with pid [88597]
+[INFO] [create-2]: process started with pid [88598]
+[INFO] [parameter_bridge-3]: process started with pid [88599]
+[INFO] [spawner-4]: process started with pid [88600]
+[INFO] [parameter_bridge-5]: process started with pid [88601]
+[INFO] [imu_cov_fill.py-6]: process started with pid [88602]
+[INFO] [depth_noise.py-7]: process started with pid [88603]
+[INFO] [sensor_delay.py-8]: process started with pid [88604]
+[robot_state_publisher-1] [INFO] [1798308685.154165010] [robot_state_publisher]: Robot initialized
+[create-2] [INFO] [1798308685.386292028] [ros_gz_sim]: Entity creation successful.
+[INFO] [create-2]: process has finished cleanly [pid 88598]
+[spawner-4] [INFO] [1798308685.649894246] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[spawner-4] [INFO] [1798308685.938758895] [spawner_joint_state_broadcaster]: Loaded joint_state_broadcaster
+[parameter_bridge-3] [INFO] [1798308686.091004629] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/lidar/points (gz.msgs.PointCloudPacked) -> /lidar/points (sensor_msgs/msg/PointCloud2)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.095753355] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/scan (gz.msgs.LaserScan) -> /scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.097252300] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/image (gz.msgs.Image) -> /camera/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.098894573] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/camera_info (gz.msgs.CameraInfo) -> /camera/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.099599925] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/depth_image (gz.msgs.Image) -> /camera/depth/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.100906865] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/camera_info (gz.msgs.CameraInfo) -> /camera/depth/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.101516258] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera_rear/image (gz.msgs.Image) -> /camera_rear/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.102189880] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera_rear/camera_info (gz.msgs.CameraInfo) -> /camera_rear/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.102577389] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu (gz.msgs.IMU) -> /imu/data_gz (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.103162455] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/a (gz.msgs.IMU) -> /imu/a/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.103802786] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/b (gz.msgs.IMU) -> /imu/b/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.104228490] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/c (gz.msgs.IMU) -> /imu/c/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.104654577] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fl_obstacle (gz.msgs.LaserScan) -> /tof/fl_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.105097435] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fl_cliff (gz.msgs.LaserScan) -> /tof/fl_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.105530269] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fr_obstacle (gz.msgs.LaserScan) -> /tof/fr_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.105998201] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fr_cliff (gz.msgs.LaserScan) -> /tof/fr_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.106441192] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/bl_obstacle (gz.msgs.LaserScan) -> /tof/bl_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.106886811] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/bl_cliff (gz.msgs.LaserScan) -> /tof/bl_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.107395241] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/br_obstacle (gz.msgs.LaserScan) -> /tof/br_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308686.107800401] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/br_cliff (gz.msgs.LaserScan) -> /tof/br_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-5] [INFO] [1798308686.194666302] [bridge_cloud]: Creating GZ->ROS Bridge: [/camera/rgbd/points (gz.msgs.PointCloudPacked) -> /camera/points (sensor_msgs/msg/PointCloud2)] (Lazy 0)
+[sensor_delay.py-8] [INFO] [1798308689.996787980] [a8_sensor_delay]: /lidar/points [sensor_msgs/msg/PointCloud2] -> +50 ms
+[sensor_delay.py-8] [INFO] [1798308690.060797170] [a8_sensor_delay]: /imu/data [sensor_msgs/msg/Imu] -> +4 ms
+[sensor_delay.py-8] [INFO] [1798308690.064808203] [a8_sensor_delay]: /camera/image_raw [sensor_msgs/msg/Image] -> +45 ms
+[sensor_delay.py-8] [INFO] [1798308690.067768201] [a8_sensor_delay]: /camera/depth/image_raw [sensor_msgs/msg/Image] -> +45 ms
+[sensor_delay.py-8] [INFO] [1798308690.070463635] [a8_sensor_delay]: /tof/fl_obstacle [sensor_msgs/msg/LaserScan] -> +40 ms
+[sensor_delay.py-8] [INFO] [1798308690.073700518] [a8_sensor_delay]: /tof/fr_obstacle [sensor_msgs/msg/LaserScan] -> +40 ms
+[sensor_delay.py-8] [INFO] [1798308690.076556532] [a8_sensor_delay]: /tof/bl_obstacle [sensor_msgs/msg/LaserScan] -> +40 ms
+[sensor_delay.py-8] [INFO] [1798308690.078695306] [a8_sensor_delay]: /tof/br_obstacle [sensor_msgs/msg/LaserScan] -> +40 ms
+[sensor_delay.py-8] [INFO] [1798308690.083056106] [a8_sensor_delay]: /tof/fl_cliff [sensor_msgs/msg/LaserScan] -> +30 ms
+[sensor_delay.py-8] [INFO] [1798308690.088158044] [a8_sensor_delay]: /tof/fr_cliff [sensor_msgs/msg/LaserScan] -> +30 ms
+[sensor_delay.py-8] [INFO] [1798308690.091346185] [a8_sensor_delay]: /tof/bl_cliff [sensor_msgs/msg/LaserScan] -> +30 ms
+[sensor_delay.py-8] [INFO] [1798308690.094132473] [a8_sensor_delay]: /tof/br_cliff [sensor_msgs/msg/LaserScan] -> +30 ms
+[spawner-4] [INFO] [1798308702.461947032] [spawner_joint_state_broadcaster]: Configured and activated joint_state_broadcaster
+[INFO] [spawner-4]: process has finished cleanly [pid 88600]
+[INFO] [spawner-9]: process started with pid [88873]
+[INFO] [spawner-10]: process started with pid [88874]
+[INFO] [spawner-11]: process started with pid [88875]
+[INFO] [spawner-12]: process started with pid [88876]
+[INFO] [spawner-13]: process started with pid [88877]
+[INFO] [lift_actuator.py-14]: process started with pid [88878]
+[INFO] [swerve_driver.py-15]: process started with pid [88879]
+[INFO] [swerve_odometry.py-16]: process started with pid [88880]
+[INFO] [mimic_follower.py-17]: process started with pid [88881]
+[INFO] [imu_complementary.py-18]: process started with pid [88882]
+[INFO] [stability_guard.py-19]: process started with pid [88883]
+[INFO] [motor_model.py-20]: process started with pid [88884]
+[imu_complementary.py-18] [INFO] [1798308704.338980337] [imu_complementary]: acc_bias [+0.5440 +1.4428 +0.1178] m/s2 from the parameter
+[spawner-13] [INFO] [1798308704.363262798] [spawner_wheel_controller]: waiting for service /controller_manager/list_controllers to become available...
+[mimic_follower.py-17] [INFO] [1798308704.461471372] [mimic_follower]: 10 mimic followers -> /follower_controller/commands
+[motor_model.py-20] [INFO] [1798308704.472889563] [motor_model]: roll-back on: back-driven gain G_b 1.591 (k_m 0.859, mesh eta_g 0.60, eta_bg 0.540, 3 stages), passive gain 1.591
+[spawner-13] [INFO] [1798308704.674695598] [spawner_wheel_controller]: Setting controller param "node_options_args" to "['-r', '/wheel_controller/commands:=/wheel_controller/motor']" for wheel_controller
+[spawner-13] [INFO] [1798308704.686223771] [spawner_wheel_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_noise/controllers.yaml']" for wheel_controller
+[spawner-13] [INFO] [1798308704.715971009] [spawner_wheel_controller]: Loaded wheel_controller
+[spawner-13] [INFO] [1798308704.828011304] [spawner_wheel_controller]: Configured and activated wheel_controller
+[motor_model.py-20] [INFO] [1798308704.881959816] [motor_model]: gravity load: attitude auto, contact plane on
+[motor_model.py-20] [INFO] [1798308704.893024539] [motor_model]: motor model variant gm37_555pm_12v_250rpm_enc enabled=True: {"R_ohm": 1.462, "Kt_motor": 0.02341, "Ko_out": 0.4449, "eta": 0.516, "ratio": 19.0, "I0": 0.25, "w0_nom": 26.152, "tau_stall_nom": 1.826, "J_tot": 0.007573, "J_rotor_out": 0.001444, "tau_mech_s": 0.108, "tau_mech_noload_s": 0.023}
+[INFO] [spawner-13]: process has finished cleanly [pid 88877]
+[stability_guard.py-19] [INFO] [1798308705.162811879] [stability_guard]: limits_source urdf: fixed params until the URDF limits are computed
+[stability_guard.py-19] [INFO] [1798308705.164492602] [stability_guard]: limit_frame body (lean_kappa 0.3, steer_envelope True, limit_offset_deg 0.0; ground limits until the body table is computed)
+[spawner-11] [INFO] [1798308705.257011819] [spawner_follower_controller]: waiting for service /controller_manager/list_controllers to become available...
+[motor_model.py-20] [INFO] [1798308706.899603254] [motor_model]: contact plane: wheel corners from robot_description (14 chain joints)
+[motor_model.py-20] [INFO] [1798308706.903634433] [motor_model]: vehicle mass from robot_description: 16.31 kg -> J_tot 0.00811
+[spawner-11] [INFO] [1798308707.525363598] [spawner_follower_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_noise/controllers.yaml']" for follower_controller
+[stability_guard.py-19] [INFO] [1798308707.556512118] [stability_guard]: URDF limits: mass 16.307 kg, CoG (-0.2, -3.7, 170.2) mm (width 0, lift 0), sprung=True; tip deg at lift 0 / max lift, narrow / home / wide: +x 36.1/30.7 36.1/30.7 36.1/30.7; -x 36.0/30.6 36.0/30.6 36.0/30.6; +y 30.0/24.9 52.7/47.6 62.5/58.2; -y 28.3/23.3 51.9/46.7 62.0/57.7
+[spawner-11] [INFO] [1798308707.588768046] [spawner_follower_controller]: Loaded follower_controller
+[spawner-11] [INFO] [1798308707.675937200] [spawner_follower_controller]: Configured and activated follower_controller
+[spawner-9] [INFO] [1798308707.861627424] [spawner_width_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-11]: process has finished cleanly [pid 88875]
+[spawner-9] [INFO] [1798308708.121421752] [spawner_width_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_noise/controllers.yaml']" for width_controller
+[spawner-9] [INFO] [1798308708.157606014] [spawner_width_controller]: Loaded width_controller
+[spawner-9] [INFO] [1798308708.230534122] [spawner_width_controller]: Configured and activated width_controller
+[spawner-10] [INFO] [1798308708.451392004] [spawner_steering_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-9]: process has finished cleanly [pid 88873]
+[spawner-10] [INFO] [1798308710.465638616] [spawner_steering_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_noise/controllers.yaml']" for steering_controller
+[spawner-10] [INFO] [1798308710.578593967] [spawner_steering_controller]: Loaded steering_controller
+[spawner-10] [INFO] [1798308710.721932189] [spawner_steering_controller]: Configured and activated steering_controller
+[spawner-12] [INFO] [1798308710.890533571] [spawner_lift_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-10]: process has finished cleanly [pid 88874]
+[spawner-12] [INFO] [1798308713.422074565] [spawner_lift_controller]: Setting controller param "node_options_args" to "['-r', '/lift_controller/commands:=/lift_controller/slewed']" for lift_controller
+[spawner-12] [INFO] [1798308713.425114295] [spawner_lift_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/test52_Y2b_meadow_noise/controllers.yaml']" for lift_controller
+[stability_guard.py-19] [INFO] [1798308713.532256392] [stability_guard]: body-frame limits ready (6.0 s): body tilt deg at tip, uniform lift 0 / max, narrow / home / wide: +x 39.4/34.1 39.4/34.1 39.4/34.1; -x 39.3/34.0 39.3/34.0 39.3/34.0; +y 35.0/29.9 54.9/50.0 63.6/59.5; -y 33.3/28.3 54.1/49.2 63.2/59.0
+[spawner-12] [INFO] [1798308713.540250487] [spawner_lift_controller]: Loaded lift_controller
+[spawner-12] [INFO] [1798308713.583536358] [spawner_lift_controller]: Configured and activated lift_controller
+[INFO] [spawner-12]: process has finished cleanly [pid 88876]
+[robot_state_publisher-1] [INFO] [1798309392.986913100] [rclcpp]: signal_handler(signum=2)
+[parameter_bridge-3] [INFO] [1798309392.988377653] [rclcpp]: signal_handler(signum=2)
+[parameter_bridge-5] [INFO] [1798309392.988488680] [rclcpp]: signal_handler(signum=2)
+[sensor_delay.py-8] [FATAL] [1798309392.991672128] [a8_sensor_delay]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[sensor_delay.py-8] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[sensor_delay.py-8] [WARN] [1798309392.998426804] [a8_sensor_delay]: Error occurred at:
+[sensor_delay.py-8]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/sensor_delay.py", line 81, in tick
+[sensor_delay.py-8]     pub.publish(m)
+[sensor_delay.py-8]     ~~~~~~~~~~~^^^
+[sensor_delay.py-8]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[sensor_delay.py-8]     self.__publisher.publish(msg)
+[sensor_delay.py-8]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[sensor_delay.py-8] 
+[sensor_delay.py-8] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_driver.py-15] [FATAL] [1798309393.052035757] [swerve_driver]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_driver.py-15] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[swerve_driver.py-15] [WARN] [1798309393.065764266] [swerve_driver]: Error occurred at:
+[swerve_driver.py-15]   File "/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/swerve_driver.py", line 698, in step
+[swerve_driver.py-15]     self.pub_s.publish(Float64MultiArray(data=[a - o for a, o in zip(self.angles, self.soff)]))
+[swerve_driver.py-15]     ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[swerve_driver.py-15]   File "/home/asus_kash/ros2_ws/install/masqiller_description/lib/masqiller_description/swerve_driver.py", line 105, in publish
+[swerve_driver.py-15]     self.pub.publish(msg if h is None else Float64MultiArray(data=cut_command(msg.data, h)))
+[swerve_driver.py-15]     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[swerve_driver.py-15]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[swerve_driver.py-15]     self.__publisher.publish(msg)
+[swerve_driver.py-15]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[swerve_driver.py-15] 
+[swerve_driver.py-15] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[imu_cov_fill.py-6] [FATAL] [1798309393.107536458] [imu_cov_fill]: Exception in 'subscriptions' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[imu_cov_fill.py-6] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[imu_cov_fill.py-6] [WARN] [1798309393.141970397] [imu_cov_fill]: Error occurred at:
+[imu_cov_fill.py-6]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/imu_cov_fill.py", line 45, in on_imu
+[imu_cov_fill.py-6]     self.pub.publish(m)
+[imu_cov_fill.py-6]     ~~~~~~~~~~~~~~~~^^^
+[imu_cov_fill.py-6]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[imu_cov_fill.py-6]     self.__publisher.publish(msg)
+[imu_cov_fill.py-6]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[imu_cov_fill.py-6] 
+[imu_cov_fill.py-6] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [parameter_bridge-5]: process has finished cleanly [pid 88601]
+[sensor_delay.py-8] Traceback (most recent call last):
+[sensor_delay.py-8]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/sensor_delay.py", line 98, in <module>
+[sensor_delay.py-8]     main()
+[sensor_delay.py-8]     ~~~~^^
+[sensor_delay.py-8]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/sensor_delay.py", line 91, in main
+[sensor_delay.py-8]     rclpy.spin(n)
+[sensor_delay.py-8]     ~~~~~~~~~~^^^
+[sensor_delay.py-8]   File "/home/asus_kash/ros2_ws/install/masqiller_sim_perf/share/masqiller_sim_perf/fastpy/sitecustomize.py", line 81, in wrapper
+[sensor_delay.py-8]     return fn(*a, **k)
+[sensor_delay.py-8]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+[sensor_delay.py-8]     executor.spin_once()
+[sensor_delay.py-8]     ~~~~~~~~~~~~~~~~~~^^
+[sensor_delay.py-8]   File "/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/sensor_delay.py", line 81, in tick
+[sensor_delay.py-8]     pub.publish(m)
+[sensor_delay.py-8]     ~~~~~~~~~~~^^^
+[sensor_delay.py-8]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[sensor_delay.py-8]     self.__publisher.publish(msg)
+[sensor_delay.py-8]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[sensor_delay.py-8] rclpy._rclpy_pybind11.RCLError: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 88597]
+[INFO] [parameter_bridge-3]: process has finished cleanly [pid 88599]
+[INFO] [mimic_follower.py-17]: process has finished cleanly [pid 88881]
+[INFO] [imu_complementary.py-18]: process has finished cleanly [pid 88882]
+[INFO] [lift_actuator.py-14]: process has finished cleanly [pid 88878]
+[INFO] [depth_noise.py-7]: process has finished cleanly [pid 88603]
+[INFO] [swerve_driver.py-15]: process has finished cleanly [pid 88879]
+[INFO] [swerve_odometry.py-16]: process has finished cleanly [pid 88880]
+[INFO] [motor_model.py-20]: process has finished cleanly [pid 88884]
+[INFO] [imu_cov_fill.py-6]: process has finished cleanly [pid 88602]
+[INFO] [stability_guard.py-19]: process has finished cleanly [pid 88883]
+[ERROR] [sensor_delay.py-8]: process has died [pid 88604, exit code 1, cmd '/home/asus_kash/ros2_ws/install/swerve_sim_env/lib/swerve_sim_env/sensor_delay.py --ros-args --params-file /tmp/launch_params_3jmmsnau --params-file /tmp/launch_params_hzf1ysro'].

@@ -2767,3 +2767,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Done: estimated IMU orientation, datasheet noise by default, LiDAR at 5.55 Hz; all sensors re-tested.
 - Problems: none new in the test room; long manoeuvres and the skills have not been re-run with noise on.
 - Fixes: see change_reasons 43.
+
+## 27 Dec 00:23 - long drives and skills with sensor noise on
+- Done: 3 long drives + 4 skill tests with the new defaults, then reconf course with one change switched back at a time.
+- Problems: no long drive finished out and back with noise on. Reconf course: noise alone fails, estimated IMU alone fails, both switched back passes (legs 2). Stall at x ~13.6 on the return. Skills: ditch unchanged (80 mm 3/3, 150 mm 0/3); stuck wheel 0/1 vs 1/1 before (too few cases).
+- Fixes: none yet. For the old behaviour: sensor_noise:=off imu_orientation:=truth.

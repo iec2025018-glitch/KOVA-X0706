@@ -1,0 +1,29 @@
+world up after 7s
+controllers active: 6/6
+RESULT {"pit": "P60", "trial": 0, "trapped": true, "escaped": false, "time_s": 7.8, "skill": "succeeded: corner on plane (h_rel 0 mm), moved 0.12 m"}
+RESULT {"pit": "P60", "trial": 1, "trapped": false}
+RESULT {"pit": "P60", "trial": 2, "trapped": false}
+RESULT {"pit": "P60", "trial": 3, "trapped": false}
+RESULT {"pit": "P60", "trial": 4, "trapped": false}
+RESULT {"pit": "P60", "trial": 5, "trapped": false}
+NodeShare::RecvSrvResponse(): Error removing request handler
+RESULT {"pit": "P60", "trial": 6, "trapped": false}
+RESULT {"pit": "P60", "trial": 7, "trapped": false}
+NodeShare::RecvSrvResponse(): Error removing request handler
+RESULT {"pit": "P80", "trial": 0, "trapped": false}
+RESULT {"pit": "P80", "trial": 1, "trapped": false}
+RESULT {"pit": "P80", "trial": 2, "trapped": false}
+NodeShare::RecvSrvResponse(): Error removing request handler
+RESULT {"pit": "P80", "trial": 3, "trapped": false}
+RESULT {"pit": "P80", "trial": 4, "trapped": false}
+RESULT {"pit": "P80", "trial": 5, "trapped": false}
+RESULT {"pit": "P80", "trial": 6, "trapped": false}
+RESULT {"pit": "P80", "trial": 7, "trapped": false}
+REPORT {"P60": "0/1", "P80": "0/0"}
+terminate called after throwing an instance of 'pybind11::error_already_set'
+  what():  TypeError: catching classes that do not inherit from BaseException is not allowed
+
+At:
+  /opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py(116): cb_deserialize
+
+/home/asus_kash/swerve_metrics/masqiller_tests/harness_yos.sh: line 30: 71008 Aborted                    (core dumped) WPID=$W WORLD=$WN python3 "$@"

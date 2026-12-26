@@ -1,0 +1,126 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-26-23-34-24-714463-asus-tuf-81540
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: [spawn_masqiller] Fast DDS profile: /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/dds/fastdds_large_data.xml (exported, kept)
+[INFO] [launch.user]: [masqiller] 154 CAD meshes, 0 missing (drawn as collision shapes); electronics true; sensor_noise=datasheet: imu gyro 2.44e-03 rad/s accel 1.47e-02 m/s2 (bias sd 1.75e-02 / 6.86e-01, mean) turn-on bias gyro [+0.0146 +0.0235 +0.0264] rad/s accel [+0.452 +0.583 +0.560] m/s2, l2 20.0 mm, tof: noise added by tof_cone_min.py, d435i depth 8.1 mm (const); IMU accel: kinematic (KinematicImu, low-pass BMI088 table); imu_accel_cal: /imu/data_filtered acc_bias [+0.437 +0.573 +0.548] m/s2; /imu/data orientation is estimated (imu_orientation:=truth for the gz attitude); depth_noise.py -> /camera/depth/image_noisy (k 0.00358 1/m); sensor_delay.py: 12 topics -> */delayed
+[INFO] [robot_state_publisher-1]: process started with pid [81557]
+[INFO] [create-2]: process started with pid [81558]
+[INFO] [parameter_bridge-3]: process started with pid [81559]
+[INFO] [spawner-4]: process started with pid [81560]
+[INFO] [parameter_bridge-5]: process started with pid [81561]
+[INFO] [imu_cov_fill.py-6]: process started with pid [81562]
+[INFO] [depth_noise.py-7]: process started with pid [81563]
+[INFO] [sensor_delay.py-8]: process started with pid [81564]
+[robot_state_publisher-1] [INFO] [1798308265.079104905] [robot_state_publisher]: Robot initialized
+[create-2] [INFO] [1798308265.317244756] [ros_gz_sim]: Entity creation successful.
+[INFO] [create-2]: process has finished cleanly [pid 81558]
+[spawner-4] [INFO] [1798308265.610712939] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[spawner-4] [INFO] [1798308265.882798815] [spawner_joint_state_broadcaster]: Loaded joint_state_broadcaster
+[parameter_bridge-5] [INFO] [1798308266.123903012] [bridge_cloud]: Creating GZ->ROS Bridge: [/camera/rgbd/points (gz.msgs.PointCloudPacked) -> /camera/points (sensor_msgs/msg/PointCloud2)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.194258091] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/lidar/points (gz.msgs.PointCloudPacked) -> /lidar/points (sensor_msgs/msg/PointCloud2)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.203032538] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/scan (gz.msgs.LaserScan) -> /scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.205405945] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/image (gz.msgs.Image) -> /camera/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.208183272] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/camera_info (gz.msgs.CameraInfo) -> /camera/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.211395855] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/depth_image (gz.msgs.Image) -> /camera/depth/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.216743459] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera/rgbd/camera_info (gz.msgs.CameraInfo) -> /camera/depth/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.219079450] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera_rear/image (gz.msgs.Image) -> /camera_rear/image_raw (sensor_msgs/msg/Image)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.222045390] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/camera_rear/camera_info (gz.msgs.CameraInfo) -> /camera_rear/camera_info (sensor_msgs/msg/CameraInfo)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.224197129] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu (gz.msgs.IMU) -> /imu/data_gz (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.226229700] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/a (gz.msgs.IMU) -> /imu/a/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.227563748] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/b (gz.msgs.IMU) -> /imu/b/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.228751729] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/imu/c (gz.msgs.IMU) -> /imu/c/data (sensor_msgs/msg/Imu)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.229913148] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fl_obstacle (gz.msgs.LaserScan) -> /tof/fl_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.231397353] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fl_cliff (gz.msgs.LaserScan) -> /tof/fl_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.232922261] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fr_obstacle (gz.msgs.LaserScan) -> /tof/fr_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.233815481] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/fr_cliff (gz.msgs.LaserScan) -> /tof/fr_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.234581692] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/bl_obstacle (gz.msgs.LaserScan) -> /tof/bl_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.235340694] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/bl_cliff (gz.msgs.LaserScan) -> /tof/bl_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.236853010] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/br_obstacle (gz.msgs.LaserScan) -> /tof/br_obstacle (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-3] [INFO] [1798308266.238128303] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/tof/br_cliff (gz.msgs.LaserScan) -> /tof/br_cliff (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[sensor_delay.py-8] [INFO] [1798308267.805850338] [a8_sensor_delay]: /lidar/points [sensor_msgs/msg/PointCloud2] -> +50 ms
+[sensor_delay.py-8] [INFO] [1798308267.847197267] [a8_sensor_delay]: /imu/data [sensor_msgs/msg/Imu] -> +4 ms
+[sensor_delay.py-8] [INFO] [1798308267.848679930] [a8_sensor_delay]: /camera/image_raw [sensor_msgs/msg/Image] -> +45 ms
+[sensor_delay.py-8] [INFO] [1798308267.849976795] [a8_sensor_delay]: /camera/depth/image_raw [sensor_msgs/msg/Image] -> +45 ms
+[sensor_delay.py-8] [INFO] [1798308267.851029659] [a8_sensor_delay]: /tof/fl_obstacle [sensor_msgs/msg/LaserScan] -> +40 ms
+[sensor_delay.py-8] [INFO] [1798308267.852111537] [a8_sensor_delay]: /tof/fr_obstacle [sensor_msgs/msg/LaserScan] -> +40 ms
+[sensor_delay.py-8] [INFO] [1798308267.853096086] [a8_sensor_delay]: /tof/bl_obstacle [sensor_msgs/msg/LaserScan] -> +40 ms
+[sensor_delay.py-8] [INFO] [1798308267.854010334] [a8_sensor_delay]: /tof/br_obstacle [sensor_msgs/msg/LaserScan] -> +40 ms
+[sensor_delay.py-8] [INFO] [1798308267.855027416] [a8_sensor_delay]: /tof/fl_cliff [sensor_msgs/msg/LaserScan] -> +30 ms
+[sensor_delay.py-8] [INFO] [1798308267.856001303] [a8_sensor_delay]: /tof/fr_cliff [sensor_msgs/msg/LaserScan] -> +30 ms
+[sensor_delay.py-8] [INFO] [1798308267.856944829] [a8_sensor_delay]: /tof/bl_cliff [sensor_msgs/msg/LaserScan] -> +30 ms
+[sensor_delay.py-8] [INFO] [1798308267.857889536] [a8_sensor_delay]: /tof/br_cliff [sensor_msgs/msg/LaserScan] -> +30 ms
+[spawner-4] [INFO] [1798308270.753910947] [spawner_joint_state_broadcaster]: Configured and activated joint_state_broadcaster
+[INFO] [spawner-4]: process has finished cleanly [pid 81560]
+[INFO] [spawner-9]: process started with pid [81810]
+[INFO] [spawner-10]: process started with pid [81811]
+[INFO] [spawner-11]: process started with pid [81812]
+[INFO] [spawner-12]: process started with pid [81813]
+[INFO] [spawner-13]: process started with pid [81814]
+[INFO] [lift_actuator.py-14]: process started with pid [81815]
+[INFO] [swerve_driver.py-15]: process started with pid [81816]
+[INFO] [swerve_odometry.py-16]: process started with pid [81817]
+[INFO] [mimic_follower.py-17]: process started with pid [81818]
+[INFO] [imu_complementary.py-18]: process started with pid [81819]
+[INFO] [stability_guard.py-19]: process started with pid [81820]
+[INFO] [motor_model.py-20]: process started with pid [81821]
+[spawner-9] [INFO] [1798308272.043789898] [spawner_width_controller]: waiting for service /controller_manager/list_controllers to become available...
+[imu_complementary.py-18] [INFO] [1798308272.177413549] [imu_complementary]: acc_bias [+0.4374 +0.5732 +0.5485] m/s2 from the parameter
+[motor_model.py-20] [INFO] [1798308272.355788405] [motor_model]: roll-back on: back-driven gain G_b 1.591 (k_m 0.859, mesh eta_g 0.60, eta_bg 0.540, 3 stages), passive gain 1.591
+[spawner-9] [INFO] [1798308272.361497555] [spawner_width_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/rs_yield_R_reconf_noise/controllers.yaml']" for width_controller
+[mimic_follower.py-17] [INFO] [1798308272.431152613] [mimic_follower]: 10 mimic followers -> /follower_controller/commands
+[motor_model.py-20] [INFO] [1798308272.454100545] [motor_model]: gravity load: attitude auto, contact plane on
+[motor_model.py-20] [INFO] [1798308272.456993532] [motor_model]: motor model variant gm37_555pm_12v_250rpm_enc enabled=True: {"R_ohm": 1.462, "Kt_motor": 0.02341, "Ko_out": 0.4449, "eta": 0.516, "ratio": 19.0, "I0": 0.25, "w0_nom": 26.152, "tau_stall_nom": 1.826, "J_tot": 0.007573, "J_rotor_out": 0.001444, "tau_mech_s": 0.108, "tau_mech_noload_s": 0.023}
+[spawner-9] [INFO] [1798308272.489735343] [spawner_width_controller]: Loaded width_controller
+[stability_guard.py-19] [INFO] [1798308272.512850973] [stability_guard]: limits_source urdf: fixed params until the URDF limits are computed
+[stability_guard.py-19] [INFO] [1798308272.513534722] [stability_guard]: limit_frame body (lean_kappa 0.3, steer_envelope True, limit_offset_deg 0.0; ground limits until the body table is computed)
+[motor_model.py-20] [INFO] [1798308272.522368249] [motor_model]: contact plane: wheel corners from robot_description (14 chain joints)
+[motor_model.py-20] [INFO] [1798308272.524835839] [motor_model]: vehicle mass from robot_description: 16.31 kg -> J_tot 0.00811
+[spawner-9] [INFO] [1798308272.623339438] [spawner_width_controller]: Configured and activated width_controller
+[spawner-10] [INFO] [1798308272.891570932] [spawner_steering_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-9]: process has finished cleanly [pid 81810]
+[spawner-10] [INFO] [1798308273.235981309] [spawner_steering_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/rs_yield_R_reconf_noise/controllers.yaml']" for steering_controller
+[spawner-10] [INFO] [1798308273.276222034] [spawner_steering_controller]: Loaded steering_controller
+[spawner-10] [INFO] [1798308273.319675438] [spawner_steering_controller]: Configured and activated steering_controller
+[stability_guard.py-19] [INFO] [1798308273.415663420] [stability_guard]: URDF limits: mass 16.307 kg, CoG (-0.2, -3.7, 170.2) mm (width 0, lift 0), sprung=True; tip deg at lift 0 / max lift, narrow / home / wide: +x 36.1/30.7 36.1/30.7 36.1/30.7; -x 36.0/30.6 36.0/30.6 36.0/30.6; +y 30.0/24.9 52.7/47.6 62.5/58.2; -y 28.3/23.3 51.9/46.7 62.0/57.7
+[spawner-11] [INFO] [1798308273.544601121] [spawner_follower_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-10]: process has finished cleanly [pid 81811]
+[spawner-11] [INFO] [1798308273.809440739] [spawner_follower_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/rs_yield_R_reconf_noise/controllers.yaml']" for follower_controller
+[spawner-11] [INFO] [1798308273.872192154] [spawner_follower_controller]: Loaded follower_controller
+[spawner-11] [INFO] [1798308273.998707519] [spawner_follower_controller]: Configured and activated follower_controller
+[spawner-13] [INFO] [1798308274.198072595] [spawner_wheel_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-11]: process has finished cleanly [pid 81812]
+[spawner-13] [INFO] [1798308275.454456792] [spawner_wheel_controller]: Setting controller param "node_options_args" to "['-r', '/wheel_controller/commands:=/wheel_controller/motor']" for wheel_controller
+[spawner-13] [INFO] [1798308275.457648069] [spawner_wheel_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/rs_yield_R_reconf_noise/controllers.yaml']" for wheel_controller
+[spawner-13] [INFO] [1798308275.561454178] [spawner_wheel_controller]: Loaded wheel_controller
+[spawner-13] [INFO] [1798308275.597332646] [spawner_wheel_controller]: Configured and activated wheel_controller
+[spawner-12] [INFO] [1798308275.755915085] [spawner_lift_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-13]: process has finished cleanly [pid 81814]
+[spawner-12] [INFO] [1798308276.010578767] [spawner_lift_controller]: Setting controller param "node_options_args" to "['-r', '/lift_controller/commands:=/lift_controller/slewed']" for lift_controller
+[spawner-12] [INFO] [1798308276.013927673] [spawner_lift_controller]: Setting controller param "params_file" to "['/home/asus_kash/.ros/masqiller_sim/rs_yield_R_reconf_noise/controllers.yaml']" for lift_controller
+[spawner-12] [INFO] [1798308276.073664968] [spawner_lift_controller]: Loaded lift_controller
+[spawner-12] [INFO] [1798308276.104744204] [spawner_lift_controller]: Configured and activated lift_controller
+[motor_model.py-20] [INFO] [1798308276.130955903] [motor_model]: gravity attitude: gz ground truth of model masqiller on ['/world/reconf_demo/pose/info'] (used while /imu/data is silent)
+[INFO] [spawner-12]: process has finished cleanly [pid 81813]
+[stability_guard.py-19] [INFO] [1798308280.889359513] [stability_guard]: body-frame limits ready (7.5 s): body tilt deg at tip, uniform lift 0 / max, narrow / home / wide: +x 39.4/34.1 39.4/34.1 39.4/34.1; -x 39.3/34.0 39.3/34.0 39.3/34.0; +y 35.0/29.9 54.9/50.0 63.6/59.5; -y 33.3/28.3 54.1/49.2 63.2/59.0
+[swerve_driver.py-15] [WARN] [1798308360.866664850] [swerve_driver]: common steer gate: module(s) [0] not aligned after 1.5 s, per-module gating
+[swerve_driver.py-15] [WARN] [1798308506.038990152] [swerve_driver]: common steer gate: module(s) [0] not aligned after 1.5 s, per-module gating
+[swerve_driver.py-15] [WARN] [1798308516.648111489] [swerve_driver]: common steer gate: module(s) [0] not aligned after 1.5 s, per-module gating
+[swerve_driver.py-15] [WARN] [1798308522.610198190] [swerve_driver]: common steer gate: module(s) [0] not aligned after 1.5 s, per-module gating
+[swerve_driver.py-15] [WARN] [1798308535.138982224] [swerve_driver]: common steer gate: module(s) [1, 3] not aligned after 1.5 s, per-module gating
+[swerve_driver.py-15] [WARN] [1798308591.381784572] [swerve_driver]: common steer gate: module(s) [0, 1] not aligned after 1.5 s, per-module gating
+[swerve_driver.py-15] [WARN] [1798308603.337846386] [swerve_driver]: common steer gate: module(s) [3] not aligned after 1.5 s, per-module gating
+[parameter_bridge-3] [INFO] [1798308662.240681714] [rclcpp]: signal_handler(signum=2)
+[parameter_bridge-5] [INFO] [1798308662.242249851] [rclcpp]: signal_handler(signum=2)
+[robot_state_publisher-1] [INFO] [1798308662.253226996] [rclcpp]: signal_handler(signum=2)
+[INFO] [robot_state_publisher-1]: process has finished cleanly [pid 81557]
+[INFO] [parameter_bridge-3]: process has finished cleanly [pid 81559]
+[INFO] [parameter_bridge-5]: process has finished cleanly [pid 81561]
+[INFO] [lift_actuator.py-14]: process has finished cleanly [pid 81815]
+[INFO] [swerve_odometry.py-16]: process has finished cleanly [pid 81817]
+[INFO] [depth_noise.py-7]: process has finished cleanly [pid 81563]
+[INFO] [imu_complementary.py-18]: process has finished cleanly [pid 81819]
+[INFO] [mimic_follower.py-17]: process has finished cleanly [pid 81818]
+[INFO] [motor_model.py-20]: process has finished cleanly [pid 81821]
+[INFO] [swerve_driver.py-15]: process has finished cleanly [pid 81816]
+[INFO] [stability_guard.py-19]: process has finished cleanly [pid 81820]
+[INFO] [imu_cov_fill.py-6]: process has finished cleanly [pid 81562]
+[INFO] [sensor_delay.py-8]: process has finished cleanly [pid 81564]

@@ -1,0 +1,38 @@
+[INFO] [1798307236.405984553] [rl_skill_runner]: rl_skill_runner: skills ['ditch_cross', 'slip_recovery', 'slope_climb', 'steps_cross', 'stuck_escape']
+[INFO] [1798307244.424403725] [rl_skill_runner]: skill ditch_cross requested (mt_modules contract v2, best_policy.npz, params {})
+[INFO] [1798307249.945673527] [rl_skill_runner]: skill ditch_cross succeeded: crossed the goal line (x 0.91 >= 0.90) {'elapsed': 2.45, 'steps': 49, 'progress': {'x': 0.911, 'y': -0.103, 'yaw_rel': np.float64(-0.31)}}
+[INFO] [1798307263.438779623] [rl_skill_runner]: skill ditch_cross requested (mt_modules contract v2, best_policy.npz, params {})
+[INFO] [1798307269.421680276] [rl_skill_runner]: skill ditch_cross succeeded: crossed the goal line (x 0.91 >= 0.90) {'elapsed': 2.55, 'steps': 51, 'progress': {'x': 0.909, 'y': -0.204, 'yaw_rel': np.float64(-0.47)}}
+[INFO] [1798307282.529966417] [rl_skill_runner]: skill ditch_cross requested (mt_modules contract v2, best_policy.npz, params {})
+[INFO] [1798307288.563523275] [rl_skill_runner]: skill ditch_cross succeeded: crossed the goal line (x 0.91 >= 0.90) {'elapsed': 2.55, 'steps': 51, 'progress': {'x': 0.907, 'y': -0.233, 'yaw_rel': np.float64(-0.508)}}
+[INFO] [1798307301.603104415] [rl_skill_runner]: skill ditch_cross requested (mt_modules contract v2, best_policy.npz, params {})
+[INFO] [1798307383.920705176] [rl_skill_runner]: skill ditch_cross succeeded: crossed the goal line (x 0.90 >= 0.90) {'elapsed': 32.9, 'steps': 658, 'progress': {'x': 0.9, 'y': 0.149, 'yaw_rel': np.float64(-0.142)}}
+[INFO] [1798307396.862694386] [rl_skill_runner]: skill ditch_cross requested (mt_modules contract v2, best_policy.npz, params {})
+[INFO] [1798307408.092931724] [rl_skill_runner]: skill ditch_cross succeeded: crossed the goal line (x 0.90 >= 0.90) {'elapsed': 4.65, 'steps': 93, 'progress': {'x': 0.903, 'y': -0.056, 'yaw_rel': np.float64(0.062)}}
+[INFO] [1798307420.826694026] [rl_skill_runner]: skill ditch_cross requested (mt_modules contract v2, best_policy.npz, params {})
+[WARN] [1798307509.267579351] [rl_skill_runner]: skill ditch_cross failed: cancelled {'elapsed': 35.27, 'steps': 706, 'progress': {'x': 0.734, 'y': -0.096, 'yaw_rel': np.float64(-0.406)}}
+[ros2run]: Received signal:  Interrupt
+Traceback (most recent call last):
+  File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/rl_skill_runner.py", line 358, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/ros2_ws/install/masqiller_reconfig/lib/masqiller_reconfig/rl_skill_runner.py", line 351, in main
+    n.destroy_node()
+    ~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/node.py", line 2702, in destroy_node
+    self.destroy_publisher(self._publishers[0])
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/node.py", line 2609, in destroy_publisher
+    publisher.destroy()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 101, in destroy
+    self._destroy()
+    ~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 189, in _destroy
+    super()._destroy()
+    ~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 104, in _destroy
+    self.handle.destroy_when_not_in_use()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+KeyboardInterrupt
+[ros2run]: Interrupt
