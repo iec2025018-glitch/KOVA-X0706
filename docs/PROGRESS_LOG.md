@@ -2777,3 +2777,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Done: defaults sensor_noise off, IMU orientation truth. The reconf course passed with exactly these settings (R_reconf_neither).
 - Problems: navigation is not robust to noise or estimated attitude.
 - Fixes: not attempted yet.
+
+## 27 Dec 01:55 - realistic-sensor profile (opt-in)
+- Done: masqiller_tests/realistic_sensors (3 BMI088 fusion + attitude filter; run_realistic.sh). One reconf-course drive with datasheet noise.
+- Problems: heading swing 52 -> 6 deg and tip margin 19 -> 36 deg against single noisy IMU, but still no out-and-back: 49 s stall at x 16.0.
+- Fixes: terrain-map noise handling not done. Defaults unchanged.

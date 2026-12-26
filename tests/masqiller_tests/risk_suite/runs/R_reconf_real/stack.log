@@ -1,0 +1,109 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-27-01-47-23-973292-asus-tuf-151284
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [imu_fusion.py-1]: process started with pid [151400]
+[INFO] [imu_complementary.py-2]: process started with pid [151401]
+[INFO] [elevation_mapper.py-3]: process started with pid [151402]
+[INFO] [terrain_proprioception.py-4]: process started with pid [151403]
+[INFO] [reconfig_policy.py-5]: process started with pid [151404]
+[INFO] [corner_leveler.py-6]: process started with pid [151405]
+[INFO] [lift_arbiter.py-7]: process started with pid [151406]
+[INFO] [mission_bt.py-8]: process started with pid [151407]
+[imu_fusion.py-1] [INFO] [1798316246.090247364] [imu_fusion]: imu_fusion: chip calibration on (gyro_bias False, acc_bias True, acc_scale False)
+[elevation_mapper.py-3] [INFO] [1798316246.798661703] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[elevation_mapper.py-3] [INFO] [1798316246.903492881] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[imu_complementary.py-2] [INFO] [1798316246.997994021] [imu_complementary]: acc_bias: none (no parameter, no calibration_params_file / MASQILLER_CALIBRATION_PARAMS)
+[elevation_mapper.py-3] [INFO] [1798316247.009279182] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[elevation_mapper.py-3] [INFO] [1798316247.012101613] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[reconfig_policy.py-5] [INFO] [1798316247.107326486] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 67.84 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 14.96, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 67.84, "stall_tau_nm": 1.6847, "hold_deg": 90.0, "curve": {"0.00": 90.0, "0.10": 67.839, "0.20": 54.993, "0.30": 45.4, "0.40": 37.228, "0.50": 29.863, "0.60": 23.01, "0.70": 16.49}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 64.44}})
+[elevation_mapper.py-3] [INFO] [1798316247.109025767] [elevation_mapper]: depth intrinsics 848x480 fx 446.8: 25440 rays per frame
+[mission_bt.py-8] [INFO] [1798316247.153643564] [mission_bt]: mission_bt: backend follow, 0 waypoints
+[mission_bt.py-8] [INFO] [1798316247.252270285] [mission_bt]: goal_reached: None
+[reconfig_policy.py-5] [INFO] [1798316247.425549098] [reconfig_policy]: reconfig_policy mode anticipatory, lookahead 3.2 m
+[reconfig_policy.py-5] [WARN] [1798316247.527867010] [reconfig_policy]: no_map: speed limit 0.00 m/s until the map is fresh
+[terrain_proprioception.py-4] [INFO] [1798316247.655428151] [terrain_proprioception]: terrain_proprioception: imu /imu/data, torque_source auto
+[mission_bt.py-8] [INFO] [1798316248.903444819] [mission_bt]: goal: {'n': 49}
+[reconfig_policy.py-5] [INFO] [1798316249.378419239] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 58.17 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 16.31, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 58.17, "stall_tau_nm": 1.6847, "hold_deg": 71.41, "curve": {"0.00": 71.41, "0.10": 58.171, "0.20": 48.713, "0.30": 40.784, "0.40": 33.711, "0.50": 27.181, "0.60": 21.014, "0.70": 15.093}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 55.84}})
+[reconfig_policy.py-5] [INFO] [1798316251.373449548] [reconfig_policy]: tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: 28.3 / 51.9 / 62.0 deg
+[mission_bt.py-8] [INFO] [1798316251.466152331] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-8] [INFO] [1798316253.458646207] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-8] [INFO] [1798316262.520689335] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-8] [INFO] [1798316264.625717785] [mission_bt]: attempt: ['step_too_high']
+[mission_bt.py-8] [INFO] [1798316331.229700228] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-8] [INFO] [1798316333.117010894] [mission_bt]: attempt: ['step_too_high']
+[mission_bt.py-8] [INFO] [1798316386.756989390] [mission_bt]: impassable: ['height_conflict', 'step_too_high', 'width_hold_reverse']
+[terrain_proprioception.py-4] [INFO] [1798316387.850533843] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316387.851123481] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316387.852824767] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316387.919305422] [terrain_proprioception]: front_left: OK -> SLIPPING
+[mission_bt.py-8] [INFO] [1798316388.678698875] [mission_bt]: attempt: ['height_conflict', 'step_too_high', 'width_hold_still']
+[terrain_proprioception.py-4] [INFO] [1798316390.969307787] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316391.010865430] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316391.011479288] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316391.075483525] [terrain_proprioception]: front_left: SLIPPING -> OK
+[mission_bt.py-8] [INFO] [1798316427.415979657] [mission_bt]: impassable: ['height_conflict', 'step_too_high', 'width_conflict']
+[mission_bt.py-8] [INFO] [1798316428.937453938] [mission_bt]: attempt: ['height_conflict', 'step_too_high', 'width_conflict']
+[mission_bt.py-8] [INFO] [1798316467.354638958] [mission_bt]: impassable: ['height_conflict', 'step_too_high', 'width_conflict']
+[mission_bt.py-8] [INFO] [1798316468.858126695] [mission_bt]: attempt: ['height_conflict', 'step_too_high', 'width_conflict']
+[mission_bt.py-8] [INFO] [1798316513.547274549] [mission_bt]: goal_reached: None
+[mission_bt.py-8] [INFO] [1798316513.776471368] [mission_bt]: goal: {'n': 49}
+[terrain_proprioception.py-4] [INFO] [1798316514.772169678] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316517.392581776] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316518.359802979] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316519.046508798] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316519.494819529] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316519.548103815] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316520.525518613] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316520.615753289] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[mission_bt.py-8] [INFO] [1798316522.370645254] [mission_bt]: stuck: {'trigger': 'no_progress', 'states': ['OK', 'OK', 'OK', 'OK']}
+[mission_bt.py-8] [INFO] [1798316523.955977372] [mission_bt]: classify: {'cls': 'no_progress', 'corners': [], 'states': ['OK', 'OK', 'OK', 'OK'], 'strategies': ['reverse', 'push_pull']}
+[mission_bt.py-8] [INFO] [1798316523.957690993] [mission_bt]: extract_start: reverse
+[mission_bt.py-8] [INFO] [1798316527.863503596] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 1.7, 'moved': 0.294}
+[mission_bt.py-8] [INFO] [1798316527.864328545] [mission_bt]: resume: {'cautious_s': 8.0}
+[mission_bt.py-8] [INFO] [1798316530.695974799] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-8] [INFO] [1798316532.039068311] [mission_bt]: attempt: ['step_too_high']
+[mission_bt.py-8] [INFO] [1798316558.556814138] [mission_bt]: impassable: ['step_too_high']
+[mission_bt.py-8] [INFO] [1798316559.810150898] [mission_bt]: attempt: ['step_too_high']
+[terrain_proprioception.py-4] [INFO] [1798316595.375061944] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316595.375478150] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316595.375811690] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316595.376123573] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316596.239871731] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316596.240636763] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316596.285765433] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316596.408291940] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[mission_bt.py-8] [INFO] [1798316601.045897154] [mission_bt]: impassable: ['height_conflict', 'step_too_high', 'width_conflict']
+[mission_bt.py-8] [INFO] [1798316602.381360454] [mission_bt]: attempt: ['height_conflict', 'step_too_high', 'width_conflict']
+[mission_bt.py-8] [INFO] [1798316617.256841179] [mission_bt]: path_blocked: {'clear_m': 0.203, 'seen': 1.0, 'along': 0.249, 'across': 0.434, 'travel_body': 3.121, 'ground_z': -0.059, 'v_cap': 0.0, 'confirm': '2/3'}
+[mission_bt.py-8] [INFO] [1798316618.161944266] [mission_bt]: path_blocked: {'clear_m': 0.045, 'seen': 1.0, 'along': 0.249, 'across': 0.434, 'travel_body': 3.121, 'ground_z': -0.065, 'v_cap': 0.0, 'confirm': '3/3'}
+[terrain_proprioception.py-4] [INFO] [1798316621.759671438] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316622.872966563] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[terrain_proprioception.py-4] [INFO] [1798316639.950469227] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-4] [INFO] [1798316640.925401358] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[mission_bt.py-8] [INFO] [1798316661.975057194] [mission_bt]: mission_failed: path_blocked
+[mission_bt.py-8] [INFO] [1798316662.457701140] [mission_bt]: goal: {'n': 32}
+[mission_bt.py-8] [INFO] [1798316662.694855502] [mission_bt]: path_blocked: {'clear_m': 0.008, 'seen': 1.0, 'along': 0.252, 'across': 0.245, 'travel_body': 3.09, 'ground_z': -0.073, 'v_cap': 0.0, 'confirm': '3/3'}
+[mission_bt.py-8] [INFO] [1798316706.860363029] [mission_bt]: mission_failed: path_blocked
+[mission_bt.py-8] [INFO] [1798316707.113867513] [mission_bt]: goal: {'n': 32}
+[mission_bt.py-8] [INFO] [1798316707.317689968] [mission_bt]: path_blocked: {'clear_m': 0.0, 'seen': 1.0, 'along': 0.263, 'across': 0.256, 'travel_body': 3.038, 'ground_z': -0.133, 'v_cap': 0.0, 'confirm': '3/3'}
+[elevation_mapper.py-3] [FATAL] [1798316730.840284950] [elevation_mapper]: Exception in 'timers' callback: Failed to publish: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[elevation_mapper.py-3] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[elevation_mapper.py-3] [WARN] [1798316730.860800311] [elevation_mapper]: Error occurred at:
+[elevation_mapper.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 1005, in publish
+[elevation_mapper.py-3]     self.veg_extend(msg, arr, known, vex)
+[elevation_mapper.py-3]     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-3]   File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 888, in veg_extend
+[elevation_mapper.py-3]     self.pub_veg.publish(String(data=json.dumps(info)))
+[elevation_mapper.py-3]     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[elevation_mapper.py-3]   File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 67, in publish
+[elevation_mapper.py-3]     self.__publisher.publish(msg)
+[elevation_mapper.py-3]     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+[elevation_mapper.py-3] 
+[elevation_mapper.py-3] Failed to publish log message to rosout: publisher's context is invalid, at ./src/rcl/publisher.c:427
+[INFO] [lift_arbiter.py-7]: process has finished cleanly [pid 151406]
+[INFO] [imu_complementary.py-2]: process has finished cleanly [pid 151401]
+[INFO] [imu_fusion.py-1]: process has finished cleanly [pid 151400]
+[INFO] [corner_leveler.py-6]: process has finished cleanly [pid 151405]
+[INFO] [reconfig_policy.py-5]: process has finished cleanly [pid 151404]
+[INFO] [terrain_proprioception.py-4]: process has finished cleanly [pid 151403]
+[INFO] [mission_bt.py-8]: process has finished cleanly [pid 151407]
+[INFO] [elevation_mapper.py-3]: process has finished cleanly [pid 151402]
