@@ -72,7 +72,7 @@ class Climber:
         s.ph, s.t0, s.k, s.sub, s.tries, s.retried, s.done_steps = 'look', None, 0, 0, 0, 0, 0; s.on = np.zeros(4, bool); s.L = np.full(4, .04); s.goal = np.zeros(4)
         s.yaw = 0.; s.bias = 0.; s.gz = []; s.scale = 1.; s.o = np.zeros(2); s.P = None; s.last = None; s.seen = []; s.d0 = 0.; s.edge = None; s.H = None; s.res = ''; s.peak = 0.; s.reach = None; s.H_first = None; s.forced = forced
         s.lean = (.10, .14); s.calm = 1. if lift_max > .081 else 3.5      # the short lift has little lean to spare, so let the body settle longer
-        s.fail_at = ''; s.rolled = 0.; s.want_depth = True; s.att0 = np.zeros(2); s.att = []
+        s.fail_at = ''; s.again = 0; s.redone = 0; s.still = 0.; s.touched = 0; s.rolled = 0.; s.want_depth = True; s.att0 = np.zeros(2); s.att = []
 
     # ---- where am I: wheels that carry the rover stay where they stand and move only by rolling
     def _body(s, q):
@@ -112,6 +112,16 @@ class Climber:
         dia = s.on[DIA[w]] * s.H; top = min(s.LM, max(dia + (s.lean[0] if w < 2 else s.lean[1]), s.H + .05 + .01 * s.tries)); l = np.zeros(4); l[w] = top; mid = (top + dia) / 2
         for j in (LAT[w], LON[w]): l[j] = np.clip(mid - s.on[j] * s.H + .008 * s.tries, 0, s.LM)
         return l
+    def _low(s, q):
+        """Which wheels that should stand on the kerb are really on the lower ground? From the lifts, springs and tilt: a wheel that is not up sits a
+        kerb height below the ones that are. (A tilted body alone says little: one wheel can hang free while the right ones stand on the kerb.)"""
+        lo, hi = float(s.Bz.min()), float(s.Bz.max())
+        if hi - lo < s.H / 2: bad = [] if s.on.all() else [s.k]           # all at one height: either all up, or the new one is not
+        else: bad = [i for i in range(4) if s.on[i] and s.Bz[i] < (lo + hi) / 2]
+        return bad
+    def _redo(s, i, t):
+        """Wheel i moved less than believed: put the edge 10 cm in front of it and lift it again."""
+        s.again += 1; s.redone += 1; s.k = i; s.on[i] = False; s.edge[2] += s._front(i) + .10; s.L = np.where(s.on, 0., s.H); s._go('edge', t)
     def fail(s, why): s.res = why; s.fail_at = f'{s.ph}{s.sub} wheel {s.k + 1} try {s.tries}'
 
     def step(s, t, q):
@@ -149,8 +159,11 @@ class Climber:
         elif s.ph == 'edge':                                  # drive wheel k up to the edge
             turn = s.th + s.YAW; v = .05
             if s._front(s.k) >= -s.r - .012:
-                w = s.k; s.goal = np.zeros(4); s.goal[LAT[w]], s.goal[LON[w]], s.goal[DIA[w]] = s.ST[w]; s.tries = 0; s.sub = 0; v = 0.; s._go('lift', t); s.L = s._posture(w) if s.LM > .081 else s._lean(w)
-            elif el > 60: s.fail(f'stalled before wheel {s.k + 1}')
+                w = s.k; s.goal = np.zeros(4); s.goal[LAT[w]], s.goal[LON[w]], s.goal[DIA[w]] = s.ST[w]; s.goal = np.clip(s.goal - [s.H if s.on[i] and i > w else 0. for i in range(4)], 0, s.LM); s.tries = 0; s.sub = 0; v = 0.; s._go('lift', t); s.L = s._posture(w) if s.LM > .081 else s._lean(w)
+            else:                                             # driven but standing still: the wheel already touches the kerb (weak motors cannot push on), so take this as the edge
+                s.still = s.still + dt if np.abs(np.asarray(q['w'])).max() < .15 and abs(wrap(turn - s.yaw)) < .1 and el > 1. else 0.
+                if s.still > 2. and s._front(s.k) > -s.r - .06: s.edge[2] += s._front(s.k) + s.r + .012; s.still = 0.; s.touched += 1
+                elif el > 60: s.fail(f'stalled before wheel {s.k + 1}')
         elif s.ph == 'lift':
             w = s.k
             if s._arrived(q, t, (.8 if s.sub < 2 else 1.2) * s.calm):
@@ -166,13 +179,22 @@ class Climber:
             if s._front(s.k) >= s.OV: s.on[s.k] = True; v = 0.; s._go('down', t); s.L = np.where(s.on, 0., s.H)
             elif el > 20: s.fail(f'blocked carrying wheel {s.k + 1}')
         elif s.ph == 'down' and s._arrived(q, t, .8 * s.calm):
-            if min(s.Bz[j] for j in range(4) if s.on[j]) < max([s.Bz[j] for j in range(4) if not s.on[j]] or [-9]) + s.H - .035 and not s.on.all(): s.fail(f'a wheel fell off after {s.k + 1}')
+            low = s._low(q)
+            if low and s.again >= 3: s.fail(f'wheel {low[0] + 1} not placed')
+            elif low: s._redo(low[0], t)
             else:
-                s.k += 1; s._go('edge', t)
+                s.k = 4 if s.on.all() else int(np.argmin(s.on)); s._go('edge', t)
                 if s.k == 4:
                     s.done_steps += 1
-                    if s.done_steps >= s.steps: s.res = 'CLIMBED'
-                    else: s.k = 0; s.on[:] = False; s.seen = []; s._go('clear', t)
+                    if s.done_steps >= s.steps: s._go('leave', t)
+                    else: s.k = 0; s.again = 0; s.on[:] = False; s.seen = []; s._go('clear', t)
+        elif s.ph == 'leave':                                 # all wheels are up: drive 10 cm on, away from the edge, then check once more
+            if el < 2.5: v = .05
+            elif el > 5:
+                low = s._low(q)
+                if not low: s.res = 'CLIMBED'
+                elif s.again >= 3: s.fail(f'wheel {low[0] + 1} is not up')
+                else: s.done_steps -= 1; s._redo(low[0], t)
         elif s.ph == 'clear':                                 # drive square and look for the next step
             turn = s.th; s.L = np.full(4, .04)
             if abs(wrap(turn - s.yaw)) < .03 and s._arrived(q, t, .3): s._go('look', t)
