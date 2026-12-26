@@ -14,7 +14,7 @@ CN = ('front_left', 'front_right', 'rear_left', 'rear_right'); LAT, LON = [1, 0,
 rg = np.random.default_rng([SEED, 5]); mu = float(rg.uniform(.2, 1.)) if MODE == 'grip' else float(rg.uniform(.6, 1.)); bad = SEED % 4; t_f = 1.5 + float(rg.uniform(1, 4)); gain = float(rg.uniform(.95, 1.05)); U = f'{kit}/fastsim/mujoco/cache/masqiller_mj.urdf'
 u = open(U).read()
 for p in (r'<visual.*?</visual>', r'<sensor.*?</sensor>', r'<ros2_control.*?</ros2_control>', r'<gazebo>\s*<plugin filename="gz_ros2_control.*?</gazebo>'): u = re.sub(p, '', u, flags=re.S)
-u = u.replace('upper="0.08" velocity="0.012"', 'upper="0.08" velocity="0.015"'); d = tempfile.mkdtemp(prefix='gzfg_'); open(f'{d}/robot.urdf', 'w').write(u); a = math.radians(SL)
+u = u.replace('upper="0.08" velocity="0.012"', 'upper="0.08" velocity="0.015"'); u = u if MODE == 'grip' else re.sub(r'(<joint name="\w+_wheel_joint".*?<limit effort=")[^"]+', r'\g<1>20', u, flags=re.S); d = tempfile.mkdtemp(prefix='gzfg_'); open(f'{d}/robot.urdf', 'w').write(u); a = math.radians(SL)
 open(f'{d}/w.sdf', 'w').write(f'''<?xml version="1.0"?><sdf version="1.9"><world name="w"><gravity>{-9.81*math.sin(a)} 0 {-9.81*math.cos(a)}</gravity><physics name="1ms" type="ignored"><max_step_size>0.001</max_step_size><real_time_factor>0</real_time_factor></physics><plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
 <model name="ground"><static>true</static><link name="l"><collision name="c"><pose>0 0 -.15 0 0 0</pose><geometry><box><size>30 30 .3</size></box></geometry><surface><friction><ode><mu>{mu}</mu><mu2>{mu}</mu2></ode></friction></surface></collision></link></model><include><uri>file://{d}/robot.urdf</uri><name>masqiller</name><pose>0 0 0.12 0 0 0</pose></include></world></sdf>''')
 E, S = {}, dict(n=0, done=False, res='time up', L=np.full(4, .04), sp=np.full(4, .04), ws=np.zeros(4), it=np.zeros(4), I=np.zeros(4), cj=np.zeros(4), cd=np.zeros(4), found=-1, kind='', tf=None, hist=[], F=[], peak=0., cmd=(np.zeros(4), np.zeros(4)), wsp=np.zeros(2)); wall = time.time()
@@ -51,7 +51,7 @@ def pre(info, ecm):
     if on: S['I'][bad] = 0. if FAULT == 'dead' else 3.
     for k in range(4):
         E['j']['steer'][k].set_velocity(ecm, [float(np.clip(10 * (a_[k] - pos['steer'][k]), -3, 3))]); j = E['j']['wheel'][k]
-        if on and k == bad and FAULT == 'jammed': S.setdefault('lock', pos['wheel'][k]); j.set_force(ecm, [float(np.clip(-60 * (pos['wheel'][k] - S['lock']) - .15 * w[k], -5, 5))])      # locked gearbox: holds up to 5 N m
+        if on and k == bad and FAULT == 'jammed': S.setdefault('lock', pos['wheel'][k]); j.set_force(ecm, [float(np.clip(-60 * (pos['wheel'][k] - S['lock']) - .15 * w[k], -5, 5))])      # locked gearbox: holds up to 5 N m (the joint's own 1.5 N m limit is raised above, or it would cap this too)
         else: j.set_force(ecm, [0. if on and k == bad else float(T[k])])
     for nm, goal, sp, rate, kp, kd, fm in (('lift', S['L'], S['sp'], .012, 4e4, 400., 400.), ('width', np.zeros(2), S['wsp'], .05, 2e4, 300., 300.)):
         sp += np.clip(goal - sp, -rate * .001, rate * .001)
