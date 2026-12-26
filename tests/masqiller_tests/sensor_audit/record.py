@@ -55,7 +55,7 @@ class R(Node):
         s.cmd = s.create_publisher(Twist, '/cmd_vel', 10)
         for topic, typ in [('/lidar/points', PointCloud2), ('/camera/image_raw', Image), ('/camera/camera_info', CameraInfo),
                 ('/camera/depth/image_raw', Image), ('/camera/depth/camera_info', CameraInfo), ('/camera/points', PointCloud2),
-                ('/camera_rear/image_raw', Image), ('/camera_rear/camera_info', CameraInfo), ('/imu/data', Imu), ('/imu/a/data', Imu),
+                ('/camera_rear/image_raw', Image), ('/camera_rear/camera_info', CameraInfo), ('/imu/data', Imu), ('/imu/data_raw', Imu), ('/imu/a/data', Imu),
                 ('/imu/b/data', Imu), ('/imu/c/data', Imu), ('/joint_states', JointState), ('/odom', Odometry),
                 ('/camera/depth/image_noisy', Image), ('/imu/data/delayed', Imu), ('/camera/depth/image_raw/delayed', Image),
                 ('/lidar/points/delayed', PointCloud2)] + [(t, LaserScan) for t in TOF]:

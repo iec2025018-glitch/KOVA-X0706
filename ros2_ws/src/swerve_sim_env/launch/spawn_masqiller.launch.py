@@ -443,6 +443,12 @@ def setup(context):
     bridge_cloud = OUT / f'bridge_cloud_{os.getpid()}.yaml'
     if cloud_src:
         bridge_cloud.write_text(yaml.safe_dump(cloud_src, sort_keys=False))
+    est = arg('imu_orientation') == 'estimated' and not timing_on and (
+        '/imu/data' in cov_topics or any(b.get('ros_topic_name') == '/imu/data' for b in bridge_src))
+    if est and '/imu/data' not in cov_topics:                  # no imu_cov_fill: rename at the bridge
+        for b in bridge_src:
+            if b.get('ros_topic_name') == '/imu/data':
+                b['ros_topic_name'] = '/imu/data_raw'
     bridge.write_text(yaml.safe_dump(bridge_src, sort_keys=False))
     if followers:
         cy = yaml.safe_load(ctrl.read_text())
@@ -469,7 +475,7 @@ def setup(context):
     br_cloud = [Node(package='ros_gz_bridge', executable='parameter_bridge', name='bridge_cloud', output='screen',
                      parameters=[{'config_file': str(bridge_cloud), 'override_frame_id': 'camera_link'}, sim])] if cloud_src else []
     cov_fill = [Node(package='swerve_sim_env', executable='imu_cov_fill.py', output='screen',
-                     parameters=[sim, {'in_topic': t + '_gz', 'out_topic': t}]) for t in cov_topics]
+                     parameters=[sim, {'in_topic': t + '_gz', 'out_topic': t + ('_raw' if est and t == '/imu/data' else '')}]) for t in cov_topics]
 
     def spawner(name, ros_args=()):
         return Node(package='controller_manager', executable='spawner', output='screen',
@@ -581,6 +587,14 @@ def setup(context):
         res = float(arg('imu_accel_cal_residual'))
         filt_p['acc_bias'] = [float(b + rng.gauss(0.0, res)) for b in drawn]
         msg += '; imu_accel_cal: /imu/data_filtered acc_bias [' + ' '.join(f'{b:+.3f}' for b in filt_p['acc_bias']) + '] m/s2'
+    # 26 Dec sensor audit: gz's IMU orientation is the true attitude. By default the message goes to /imu/data_raw
+    # and the filter republishes it as /imu/data (and /imu/data_filtered) with an ESTIMATED orientation.
+    if arg('imu_orientation') not in ('estimated', 'truth'):
+        raise RuntimeError(f"imu_orientation:={arg('imu_orientation')} unknown (estimated | truth)")
+    if est:
+        filt_p.update({'in_topic': '/imu/data_raw', 'out_topic': '/imu/data', 'also_topic': '/imu/data_filtered'})
+        filt, att_remap = True, ([] if att_src != 'fused' else att_remap)
+        msg += '; /imu/data orientation is estimated (imu_orientation:=truth for the gz attitude)'
     imu_filt = [Node(package='swerve_sim_env', executable='imu_complementary.py', output='screen',
                      parameters=[sim, filt_p])] if filt else []
     # leveler_profile (opt-in, default = unchanged): load_balance = load-space twist, lean to the polygon centre on gentle ground and share lift travel by tip margin on slopes (lean_mode margin),
@@ -713,7 +727,7 @@ def generate_launch_description():
                               description='wheel odometry publishes odom -> base_footprint (set false when the EKF runs)'),
         DeclareLaunchArgument('surface', default_value='default',
                               description='A6 wheel-ground preset from config/masqiller_models/grip_presets.yaml (default = mu 1.0, no slip model)'),
-        DeclareLaunchArgument('sensor_noise', default_value='off',
+        DeclareLaunchArgument('sensor_noise', default_value=os.environ.get('MASQ_SENSOR_NOISE', 'datasheet'),
                               description='A8 sensor noise level: off | datasheet | x2 (config/masqiller_models/sensor_noise.yaml)'),
         DeclareLaunchArgument('imu_accel_source', default_value='kinematic',
                               description='IMU accelerometer source: kinematic (default: d/dt of the true sensor-point velocity '
@@ -752,6 +766,9 @@ def generate_launch_description():
         DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', ''),
                               description='leveler / stability_guard roll-pitch: empty = by imu_filter (as before) | gt | '
                                           'filtered | fused (/imu/attitude_fused from localization.launch.py)'),
+        DeclareLaunchArgument('imu_orientation', default_value=os.environ.get('MASQILLER_IMU_ORIENTATION', 'estimated'),
+                              description='orientation in /imu/data: estimated (default: attitude filter on the noisy gyro + accel, '
+                                          'as the real sensor board) | truth (Gazebo attitude, the behaviour before 26 Dec)'),
         DeclareLaunchArgument('imu_filter', default_value='auto',
                               description='attitude from imu_complementary.py on /imu/data_filtered (leveler uses it): auto (on with sensor_noise) | true | false'),
         DeclareLaunchArgument('imu_accel_cal', default_value=os.environ.get('MASQ_IMU_ACCEL_CAL', 'true'),

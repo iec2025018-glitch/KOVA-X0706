@@ -230,7 +230,7 @@
   <xacro:unless value="${lidar_2d}">
   <gazebo reference="lidar_link">
     <sensor name="lidar_l2" type="gpu_lidar">
-      <gz_frame_id>lidar_link</gz_frame_id><topic>lidar</topic><update_rate>10</update_rate><always_on>true</always_on><visualize>false</visualize>
+      <gz_frame_id>lidar_link</gz_frame_id><topic>lidar</topic><update_rate>5.55</update_rate><always_on>true</always_on><visualize>false</visualize>
       <lidar><scan>
         <horizontal><samples>360</samples><resolution>1</resolution><min_angle>-3.14159</min_angle><max_angle>3.14159</max_angle></horizontal>
         <vertical><samples>32</samples><resolution>1</resolution><min_angle>-0.1047</min_angle><max_angle>1.5708</max_angle></vertical>
@@ -287,7 +287,7 @@
   <!-- 3 x BMI088 (datasheet noise; turn-on offsets drawn by gen.py, seed 1/2/3 for a/b/c, in each chip frame) -->
   <gazebo reference="imu_a_link">
     <sensor name="imu_a" type="imu"><gz_frame_id>imu_a_link</gz_frame_id><topic>imu/a</topic><update_rate>200</update_rate><always_on>true</always_on>
-      <imu>
+      <imu><enable_orientation>false</enable_orientation>
         <angular_velocity>
           <x><noise type="gaussian"><mean>0.0224831</mean><stddev>0.00345558</stddev><bias_mean>0</bias_mean><bias_stddev>0</bias_stddev><dynamic_bias_stddev>6.59533e-07</dynamic_bias_stddev><dynamic_bias_correlation_time>500</dynamic_bias_correlation_time></noise></x>
           <y><noise type="gaussian"><mean>0.0252976</mean><stddev>0.00345558</stddev><bias_mean>0</bias_mean><bias_stddev>0</bias_stddev><dynamic_bias_stddev>6.59533e-07</dynamic_bias_stddev><dynamic_bias_correlation_time>500</dynamic_bias_correlation_time></noise></y>
@@ -303,7 +303,7 @@
   </gazebo>
   <gazebo reference="imu_b_link">
     <sensor name="imu_b" type="imu"><gz_frame_id>imu_b_link</gz_frame_id><topic>imu/b</topic><update_rate>200</update_rate><always_on>true</always_on>
-      <imu>
+      <imu><enable_orientation>false</enable_orientation>
         <angular_velocity>
           <x><noise type="gaussian"><mean>0.0408087</mean><stddev>0.00345558</stddev><bias_mean>0</bias_mean><bias_stddev>0</bias_stddev><dynamic_bias_stddev>6.59533e-07</dynamic_bias_stddev><dynamic_bias_correlation_time>500</dynamic_bias_correlation_time></noise></x>
           <y><noise type="gaussian"><mean>-0.011569</mean><stddev>0.00345558</stddev><bias_mean>0</bias_mean><bias_stddev>0</bias_stddev><dynamic_bias_stddev>6.59533e-07</dynamic_bias_stddev><dynamic_bias_correlation_time>500</dynamic_bias_correlation_time></noise></y>
@@ -319,7 +319,7 @@
   </gazebo>
   <gazebo reference="imu_c_link">
     <sensor name="imu_c" type="imu"><gz_frame_id>imu_c_link</gz_frame_id><topic>imu/c</topic><update_rate>200</update_rate><always_on>true</always_on>
-      <imu>
+      <imu><enable_orientation>false</enable_orientation>
         <angular_velocity>
           <x><noise type="gaussian"><mean>0.00165297</mean><stddev>0.00345558</stddev><bias_mean>0</bias_mean><bias_stddev>0</bias_stddev><dynamic_bias_stddev>6.59533e-07</dynamic_bias_stddev><dynamic_bias_correlation_time>500</dynamic_bias_correlation_time></noise></x>
           <y><noise type="gaussian"><mean>0.021817</mean><stddev>0.00345558</stddev><bias_mean>0</bias_mean><bias_stddev>0</bias_stddev><dynamic_bias_stddev>6.59533e-07</dynamic_bias_stddev><dynamic_bias_correlation_time>500</dynamic_bias_correlation_time></noise></y>

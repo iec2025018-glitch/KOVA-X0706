@@ -12,6 +12,8 @@
 # Env: REGRESS_UNCAPPED=1  run the sim worlds with real_time_factor 0 (as fast as possible); default: the world's cap
 #      REGRESS_ONLY="vc yos"  restrict the sim stages (debugging)
 R=$HOME/swerve_metrics/masqiller_tests/regress; T=$HOME/swerve_metrics/masqiller_tests
+# 26 Dec: baselines were recorded with noise-free sensors and gz-truth IMU attitude; keep the suite on those
+export MASQ_SENSOR_NOISE=${MASQ_SENSOR_NOISE:-off} MASQILLER_IMU_ORIENTATION=${MASQILLER_IMU_ORIENTATION:-truth}
 TIER=""; ACCEPT=0; NEWONLY=""; NOTE=""
 while [ $# -gt 0 ]; do
   case $1 in

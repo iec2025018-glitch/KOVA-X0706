@@ -604,7 +604,7 @@ for L in LEGS:
 a('  <xacro:unless value="${lidar_2d}">')
 a('  <gazebo reference="lidar_link">')
 a('    <sensor name="lidar_l2" type="gpu_lidar">')
-a('      <gz_frame_id>lidar_link</gz_frame_id><topic>lidar</topic><update_rate>10</update_rate><always_on>true</always_on><visualize>false</visualize>')
+a('      <gz_frame_id>lidar_link</gz_frame_id><topic>lidar</topic><update_rate>5.55</update_rate><always_on>true</always_on><visualize>false</visualize>')
 a('      <lidar><scan>')
 a('        <horizontal><samples>360</samples><resolution>1</resolution><min_angle>-3.14159</min_angle><max_angle>3.14159</max_angle></horizontal>')
 a('        <vertical><samples>32</samples><resolution>1</resolution><min_angle>-0.1047</min_angle><max_angle>1.5708</max_angle></vertical>')
@@ -665,7 +665,7 @@ for k in IMU3:
     rng = _random.Random(IMU3_SEED[k])
     a('  <gazebo reference="imu_%s_link">' % k)
     a('    <sensor name="imu_%s" type="imu"><gz_frame_id>imu_%s_link</gz_frame_id><topic>imu/%s</topic><update_rate>%s</update_rate><always_on>true</always_on>' % (k, k, k, f(IMU3_RATE)))
-    a('      <imu>')
+    a('      <imu><enable_orientation>false</enable_orientation>')
     for block, c in (('angular_velocity', IMU3_GYRO), ('linear_acceleration', IMU3_ACC)):
         a('        <%s>' % block)
         for ax in 'xyz':

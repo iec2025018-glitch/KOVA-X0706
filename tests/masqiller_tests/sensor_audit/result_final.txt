@@ -1,0 +1,151 @@
+/home/asus_kash/swerve_metrics/masqiller_tests/sensor_audit/analyze.py:32: RuntimeWarning: invalid value encountered in divide
+  u = P[0] / rng[0][:, None]
+robot truth pose [ 0.      0.     -0.0008] tilt deg 0.02
+  drift during static window (m) [0. 0. 0.]
+
+== RATES (from message stamps, sim time)
+  /camera/camera_info            30.0 Hz  frame=camera_optical_frame
+  /camera/depth/camera_info      30.0 Hz  frame=camera_optical_frame
+  /camera/depth/image_noisy      30.0 Hz  frame=camera_optical_frame
+  /camera/depth/image_raw        30.0 Hz  frame=camera_optical_frame
+  /camera/depth/image_raw/delayed   30.0 Hz  frame=camera_optical_frame
+  /camera/image_raw              30.0 Hz  frame=camera_optical_frame
+  /camera/points                 30.0 Hz  frame=camera_link
+  /camera_rear/camera_info       15.0 Hz  frame=camera_rear_optical_frame
+  /camera_rear/image_raw         15.0 Hz  frame=camera_rear_optical_frame
+  /imu/a/data                   197.9 Hz  frame=imu_a_link
+  /imu/b/data                   197.9 Hz  frame=imu_b_link
+  /imu/c/data                   197.7 Hz  frame=imu_c_link
+  /imu/data                     100.0 Hz  frame=imu_link
+  /imu/data/delayed             100.0 Hz  frame=imu_link
+  /imu/data_raw                 100.0 Hz  frame=imu_link
+  /joint_states                 100.0 Hz  frame=
+  /lidar/points                   5.5 Hz  frame=lidar_link
+  /lidar/points/delayed           5.5 Hz  frame=lidar_link
+  /odom                         100.0 Hz  frame=
+  /tof/bl_cliff                  30.0 Hz  frame=tof_bl_cliff_link
+  /tof/bl_obstacle               30.0 Hz  frame=tof_bl_obstacle_link
+  /tof/br_cliff                  30.0 Hz  frame=tof_br_cliff_link
+  /tof/br_obstacle               30.0 Hz  frame=tof_br_obstacle_link
+  /tof/fl_cliff                  30.0 Hz  frame=tof_fl_cliff_link
+  /tof/fl_obstacle               30.0 Hz  frame=tof_fl_obstacle_link
+  /tof/fr_cliff                  30.0 Hz  frame=tof_fr_cliff_link
+  /tof/fr_obstacle               30.0 Hz  frame=tof_fr_obstacle_link
+
+== LIDAR (static) 32x360 points, 30 frames
+  returns 11194/11520; match true distance (±2 cm) 4222 = 37.7 %
+  hit the robot itself 6335 = 56.6 %; unexplained 637 = 5.69 %
+  error of matched rays: mean +0.05 mm, noise per ray 19.67 mm (configured 10 mm)
+    box_cyan     rays   112  mean err  -0.18 mm  distance 0.96-1.27 m
+    box_magenta  rays    66  mean err  -1.00 mm  distance 1.16-1.34 m
+    ground       rays  2033  mean err  +0.22 mm  distance 0.62-3.51 m
+    ramp         rays    26  mean err  +0.51 mm  distance 2.07-3.30 m
+    wall_back    rays   591  mean err  -0.02 mm  distance 2.44-4.19 m
+    wall_front   rays   283  mean err  -0.69 mm  distance 3.15-4.66 m
+    wall_left    rays   740  mean err  +0.32 mm  distance 2.00-3.64 m
+    wall_right   rays   371  mean err  -0.52 mm  distance 3.50-4.62 m
+  true surface present but no return: 326
+
+== LIDAR (ramp) 32x360 points, 28 frames
+  returns 11194/11520; match true distance (±2 cm) 4292 = 38.3 %
+  hit the robot itself 6335 = 56.6 %; unexplained 567 = 5.07 %
+  error of matched rays: mean +0.02 mm, noise per ray 19.72 mm (configured 10 mm)
+    box_cyan     rays    14  mean err  +0.75 mm  distance 2.80-3.01 m
+    box_magenta  rays    20  mean err  -0.70 mm  distance 2.52-2.61 m
+    ground       rays  1374  mean err  +0.29 mm  distance 0.91-4.36 m
+    ramp         rays   590  mean err  -0.00 mm  distance 0.61-0.99 m
+    wall_back    rays   121  mean err  +0.39 mm  distance 3.94-5.80 m
+    wall_front   rays   797  mean err  -0.36 mm  distance 1.63-4.60 m
+    wall_left    rays   267  mean err  -0.18 mm  distance 4.30-5.81 m
+    wall_right   rays  1109  mean err  -0.01 mm  distance 1.20-3.50 m
+  true surface present but no return: 326
+
+== FOV /camera/depth/image_raw: 87.0 x 56.5 deg
+
+== DEPTH /camera/depth/image_raw (static) 848x480 32FC1  fx 446.82 (from 87 deg: 446.82)
+  pixel offset 0.0: match 83.80 %, robot itself 0.00 %, unexplained 16.20 %; median |err| 4.72 mm; frame-to-frame noise 7.02 mm
+  pixel offset 0.5: match 85.29 %, robot itself 0.00 %, unexplained 14.71 %; median |err| 4.55 mm; frame-to-frame noise 7.03 mm
+
+== FOV /camera/depth/image_raw: 87.0 x 56.5 deg
+
+== DEPTH /camera/depth/image_raw (ramp) 848x480 32FC1  fx 446.82 (from 87 deg: 446.82)
+  pixel offset 0.0: match 86.13 %, robot itself 0.00 %, unexplained 13.87 %; median |err| 4.57 mm; frame-to-frame noise 7.03 mm
+  pixel offset 0.5: match 86.45 %, robot itself 0.00 %, unexplained 13.55 %; median |err| 4.57 mm; frame-to-frame noise 7.04 mm
+
+== FOV /camera/depth/image_noisy: 87.0 x 56.5 deg
+
+== DEPTH /camera/depth/image_noisy (static) 848x480 32FC1  fx 446.82 (from 87 deg: 446.82)
+  pixel offset 0.0: match 78.18 %, robot itself 0.00 %, unexplained 21.82 %; median |err| 5.05 mm; frame-to-frame noise 7.70 mm
+  pixel offset 0.5: match 79.44 %, robot itself 0.00 %, unexplained 20.56 %; median |err| 4.96 mm; frame-to-frame noise 7.70 mm
+
+== DEPTH POINT CLOUD /camera/points, labelled frame camera_link
+  points on a true surface, read in the frame they are labelled with: 98.9 %
+
+== FOV /camera/image_raw: 69.0 x 42.3 deg
+
+== CAMERA /camera/image_raw (static) 640x360 rgb8  fx 465.59 (from hfov: 465.59)
+  pixels showing the colour of the object that truly is there: 99.9 % of 1126
+    box_magenta   99.9 %  (981 px)
+    wall_front   100.0 %  (145 px)
+
+== FOV /camera_rear/image_raw: 112.0 x 96.1 deg
+
+== CAMERA /camera_rear/image_raw (static) 640x480 rgb8  fx 215.84 (from hfov: 215.84)
+  pixels showing the colour of the object that truly is there: 99.9 % of 4018
+    box_cyan     100.0 %  (362 px)
+    wall_back     99.8 %  (3021 px)
+    wall_left    100.0 %  (635 px)
+
+== ToF (static): published range vs true minimum over the 5x5 cone
+  fl_obstacle read  1.943 m  true  1.986 m (ground)  diff  -43.3 mm  noise 12.4 mm  DIFF
+  fl_cliff    read  0.205 m  true  0.205 m (ground)  diff   +0.1 mm  noise 11.3 mm  OK
+  fr_obstacle read  1.663 m  true  1.668 m (ramp)  diff   -4.7 mm  noise 13.2 mm  OK
+  fr_cliff    read  0.204 m  true  0.205 m (ground)  diff   -0.4 mm  noise 12.9 mm  OK
+  bl_obstacle read  1.938 m  true  1.977 m (ground)  diff  -39.5 mm  noise 13.0 mm  DIFF
+  bl_cliff    read  0.204 m  true  0.204 m (ground)  diff   -0.9 mm  noise 11.3 mm  OK
+  br_obstacle read  1.937 m  true  1.977 m (ground)  diff  -40.0 mm  noise 11.2 mm  DIFF
+  br_cliff    read  0.206 m  true  0.204 m (ground)  diff   +1.4 mm  noise 12.8 mm  OK
+
+== ToF (ramp): published range vs true minimum over the 5x5 cone
+  fl_obstacle read  1.491 m  true  1.492 m (wall_front)  diff   -1.2 mm  noise 13.1 mm  OK
+  fl_cliff    read  0.216 m  true  0.218 m (ramp)  diff   -1.3 mm  noise 12.4 mm  OK
+  fr_obstacle read  1.045 m  true  1.047 m (wall_right)  diff   -1.9 mm  noise 11.5 mm  OK
+  fr_cliff    read  0.217 m  true  0.218 m (ramp)  diff   -0.5 mm  noise 11.7 mm  OK
+  bl_obstacle read  1.040 m  true  1.043 m (ground)  diff   -2.7 mm  noise 12.7 mm  OK
+  bl_cliff    read  0.190 m  true  0.193 m (ramp)  diff   -2.4 mm  noise 13.8 mm  OK
+  br_obstacle read  1.040 m  true  1.043 m (ground)  diff   -2.8 mm  noise 11.8 mm  OK
+  br_cliff    read  0.192 m  true  0.193 m (ramp)  diff   -0.6 mm  noise 11.5 mm  OK
+
+== IMU at rest (flat): accelerometer should read gravity in its own axes, gyro zero
+  /imu/data     static accel [-0.168 -1.24   9.82 ] true [ 3.00e-03 -0.00e+00  9.81e+00] diff [-0.171 -1.24   0.01 ] std [0.0145 0.015  0.0143]
+                       gyro mean [ 0.02617 -0.00868 -0.01674] std [0.00251 0.00246 0.00241]
+  /imu/data     ramp   accel [ 1.887 -1.239  9.601] true [2.059 0.    9.591] diff [-0.172 -1.239  0.009] std [0.0145 0.0149 0.0144]
+                       gyro mean [ 0.02608 -0.00871 -0.01668] std [0.0025  0.00237 0.0025 ]
+  /imu/a/data   static accel [-0.147 -0.214  9.816] true [ 3.00e-03 -0.00e+00  9.81e+00] diff [-0.15  -0.214  0.006] std [0.0239 0.0236 0.024 ]
+                       gyro mean [0.02245 0.02533 0.00114] std [0.00348 0.00354 0.00337]
+  /imu/a/data   ramp   accel [ 1.91  -0.213  9.598] true [2.059 0.    9.591] diff [-0.149 -0.213  0.006] std [0.0234 0.0246 0.0252]
+                       gyro mean [0.02255 0.02556 0.0011 ] std [0.00359 0.00341 0.00342]
+  /imu/b/data   static accel [0.03  0.162 9.535] true [-0.00e+00 -3.00e-03  9.81e+00] diff [ 0.03   0.165 -0.275] std [0.0236 0.024  0.024 ]
+                       gyro mean [ 0.04085 -0.01149  0.00678] std [0.00348 0.00348 0.00345]
+  /imu/b/data   ramp   accel [ 0.03  -1.896  9.317] true [ 0.    -2.059  9.591] diff [ 0.03   0.164 -0.274] std [0.0246 0.0242 0.0242]
+                       gyro mean [ 0.04075 -0.01166  0.00686] std [0.00327 0.00345 0.00332]
+  /imu/c/data   static accel [10.005 -0.046 -0.05 ] true [ 9.81e+00  3.00e-03 -0.00e+00] diff [ 0.195 -0.049 -0.05 ] std [0.0243 0.0244 0.0242]
+                       gyro mean [ 0.00164  0.02193 -0.01638] std [0.00353 0.00344 0.00339]
+  /imu/c/data   ramp   accel [ 9.786  2.01  -0.051] true [9.591 2.059 0.   ] diff [ 0.195 -0.05  -0.051] std [0.0238 0.0233 0.0236]
+                       gyro mean [ 0.00162  0.02168 -0.01611] std [0.00356 0.00354 0.00342]
+
+== IMU turning: integrated gyro z vs true heading change
+  /imu/data     gyro  194.75 deg  truth  194.59 deg
+  /imu/a/data   gyro  194.74 deg  truth  194.59 deg
+  /imu/b/data   gyro  194.78 deg  truth  194.59 deg
+  /imu/c/data   gyro  194.79 deg  truth  194.59 deg
+  wheel odometry heading change 194.14 deg (truth over whole spin 195.07)
+
+== DRIVE: true distance 0.543 m, wheel odometry 0.545 m (+0.4 %)
+  speed gained while accelerating: from IMU 0.365 m/s, from true position 0.300 m/s
+
+== IMU orientation field vs true attitude (angle between them, deg)
+  /imu/data static: vs absolute world 0.362, tilt only 0.357
+  /imu/data ramp: vs absolute world 159.136, tilt only 0.573
+  /imu/a/data static: no orientation published
+  /imu/a/data ramp: no orientation published

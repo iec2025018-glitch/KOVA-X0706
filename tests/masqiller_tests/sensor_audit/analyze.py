@@ -152,7 +152,7 @@ tof_check('static'); tof_check('ramp'); imu_check()
 print('\n== IMU orientation field vs true attitude (angle between them, deg)')
 for n_, f in (('/imu/data', 'imu_link'), ('/imu/a/data', 'imu_a_link')):
     for ph in ('static', 'ramp'):
-        _, Rs = sensor(f, ph); m = d[(ph, n_)][-1]; q = np.array(m['q'])
+        _, Rs = sensor(f, ph); m = d[(ph, n_)][-1]; q = np.array(m['q']); tr_ = qR(q)[2] if np.linalg.norm(q) > 0.5 else None
         if np.linalg.norm(q) < 0.5: print(f'  {n_} {ph}: no orientation published'); continue
         e = lambda A: np.degrees(np.arccos(np.clip((np.trace(A) - 1) / 2, -1, 1)))
         print(f'  {n_} {ph}: vs absolute world {e(qR(q).T @ Rs):.3f}, tilt only {np.degrees(np.arccos(np.clip(qR(q)[2] @ Rs[2], -1, 1))):.3f}')

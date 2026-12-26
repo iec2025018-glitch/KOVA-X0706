@@ -2762,3 +2762,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Done: every sensor compared with known geometry (SENSOR_AUDIT_20261226.md). RL training mt_plate_s3 running since 22:20 (8 h). Fork plate solid by default.
 - Problems: depth point cloud rotated (wrong frame label); camera vertical view too wide; IMU orientation is ground truth.
 - Fixes: cloud frame and camera image shapes fixed and re-tested. IMU orientation documented, not changed.
+
+## 26 Dec 22:56 - sensor realism fixes
+- Done: estimated IMU orientation, datasheet noise by default, LiDAR at 5.55 Hz; all sensors re-tested.
+- Problems: none new in the test room; long manoeuvres and the skills have not been re-run with noise on.
+- Fixes: see change_reasons 43.

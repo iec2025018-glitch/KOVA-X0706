@@ -95,6 +95,8 @@ class Comp(Node):
         self.t_ab = None
         self.v_prev = None
         self.pub = self.create_publisher(Imu, tout, 20)
+        also = str(self.declare_parameter('also_topic', '').value)
+        self.pub2 = self.create_publisher(Imu, also, 20) if also else None
         self.create_subscription(Imu, tin, self.on_imu, 50)
         if self.comp:
             from nav_msgs.msg import Odometry
@@ -193,6 +195,8 @@ class Comp(Node):
         o.linear_acceleration = m.linear_acceleration
         o.linear_acceleration_covariance = m.linear_acceleration_covariance
         self.pub.publish(o)
+        if self.pub2:
+            self.pub2.publish(o)
 
 
 def main():
