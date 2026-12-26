@@ -727,7 +727,7 @@ def generate_launch_description():
                               description='wheel odometry publishes odom -> base_footprint (set false when the EKF runs)'),
         DeclareLaunchArgument('surface', default_value='default',
                               description='A6 wheel-ground preset from config/masqiller_models/grip_presets.yaml (default = mu 1.0, no slip model)'),
-        DeclareLaunchArgument('sensor_noise', default_value=os.environ.get('MASQ_SENSOR_NOISE', 'datasheet'),
+        DeclareLaunchArgument('sensor_noise', default_value=os.environ.get('MASQ_SENSOR_NOISE', 'off'),
                               description='A8 sensor noise level: off | datasheet | x2 (config/masqiller_models/sensor_noise.yaml)'),
         DeclareLaunchArgument('imu_accel_source', default_value='kinematic',
                               description='IMU accelerometer source: kinematic (default: d/dt of the true sensor-point velocity '
@@ -766,9 +766,9 @@ def generate_launch_description():
         DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', ''),
                               description='leveler / stability_guard roll-pitch: empty = by imu_filter (as before) | gt | '
                                           'filtered | fused (/imu/attitude_fused from localization.launch.py)'),
-        DeclareLaunchArgument('imu_orientation', default_value=os.environ.get('MASQILLER_IMU_ORIENTATION', 'estimated'),
-                              description='orientation in /imu/data: estimated (default: attitude filter on the noisy gyro + accel, '
-                                          'as the real sensor board) | truth (Gazebo attitude, the behaviour before 26 Dec)'),
+        DeclareLaunchArgument('imu_orientation', default_value=os.environ.get('MASQILLER_IMU_ORIENTATION', 'truth'),
+                              description='orientation in /imu/data: estimated (attitude filter on the noisy gyro + accel, '
+                                          'as the real sensor board) | truth (default: Gazebo attitude)'),
         DeclareLaunchArgument('imu_filter', default_value='auto',
                               description='attitude from imu_complementary.py on /imu/data_filtered (leveler uses it): auto (on with sensor_noise) | true | false'),
         DeclareLaunchArgument('imu_accel_cal', default_value=os.environ.get('MASQ_IMU_ACCEL_CAL', 'true'),

@@ -2772,3 +2772,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Done: 3 long drives + 4 skill tests with the new defaults, then reconf course with one change switched back at a time.
 - Problems: no long drive finished out and back with noise on. Reconf course: noise alone fails, estimated IMU alone fails, both switched back passes (legs 2). Stall at x ~13.6 on the return. Skills: ditch unchanged (80 mm 3/3, 150 mm 0/3); stuck wheel 0/1 vs 1/1 before (too few cases).
 - Fixes: none yet. For the old behaviour: sensor_noise:=off imu_orientation:=truth.
+
+## 27 Dec 01:04 - realistic sensors back to opt-in
+- Done: defaults sensor_noise off, IMU orientation truth. The reconf course passed with exactly these settings (R_reconf_neither).
+- Problems: navigation is not robust to noise or estimated attitude.
+- Fixes: not attempted yet.

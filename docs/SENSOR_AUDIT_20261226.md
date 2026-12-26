@@ -2,7 +2,7 @@
 
 ## Verdict
 
-Final re-test output: `result_final.txt`. Every sensor's readings come from the simulated scene, not from fixed or random numbers. Two real errors were found and fixed. Settings that made readings more perfect than real hardware were then corrected.
+Final re-test output: `result_final.txt`. Every sensor's readings come from the simulated scene, not from fixed or random numbers. Two real errors were found and fixed. Some readings are still more perfect than real hardware by default, and must not be presented as realistic.
 
 ## How it was tested
 
@@ -30,16 +30,16 @@ A test room with walls and boxes of different colours at known, asymmetric posit
 1. **Depth point cloud was rotated.** Gazebo labelled it with the camera's optical frame, but its points use the x-forward camera frame, so anything using the cloud saw the world in the wrong place. Fixed in `spawn_masqiller.launch.py`: the cloud now has its own bridge that labels it `camera_link`.
 2. **Camera views were too tall.** 4:3 images with 16:9 horizontal angles. Depth is now 848 x 480 and colour 640 x 360 (both real D435i stream modes). The depth noise constant, which depends on image width, was updated. Intel lists [87 x 58 for depth](https://www.intel.com/content/www/us/en/products/sku/190004/intel-realsense-depth-camera-d435i/specifications.html) and about [69.4 x 42.5 for colour](https://www.intel.co.uk/content/www/uk/en/support/articles/000030385/emerging-technologies/intel-realsense-technology.html). Camera results recorded before 26 Dec used the taller view.
 
-## Fixed in a second pass (same night), then re-tested
+## Realistic sensor options (second pass, same night)
 
-| Problem | Now | Switch back with |
+| Item | Now | Switch |
 |---|---|---|
-| `/imu/data` orientation was the simulator's true attitude | estimated from the noisy gyro and accelerometer: within 0.36-0.57 degrees of true tilt; heading is relative (no compass) | `imu_orientation:=truth` |
+| `/imu/data` orientation is the simulator's true attitude (still the default) | option: estimated from the noisy gyro and accelerometer: within 0.36-0.57 degrees of true tilt; heading is relative (no compass) | turn on with `imu_orientation:=estimated` |
 | IMU A/B/C published an orientation a BMI088 cannot measure | none published | (model) |
-| Sensor noise was off by default | datasheet noise on by default | `sensor_noise:=off` |
+| Sensor noise is off by default | option: datasheet noise | turn on with `sensor_noise:=datasheet` |
 | LiDAR gave about 115 000 points/s | 5.55 Hz as the L2, about 64 000 points/s | (model) |
 
-The regression suite keeps the old settings so its baselines still compare.
+**Navigation is not yet robust to the realistic settings (tested 26-27 Dec).** With noise and estimated orientation on, none of three long drives got out and back. On the reconfiguration course either setting alone was enough to fail; with both off it passed. The 80 mm ditch skill was unaffected (3/3). Both settings are therefore off by default: results are with ideal IMU attitude and, except LiDAR and IMU A/B/C, noise-free sensors.
 
 ## Still idealised or worth knowing
 

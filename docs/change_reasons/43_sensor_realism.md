@@ -12,3 +12,5 @@ Why: follow-up to the sensor audit (42); the user asked to fix what was wrong.
 | `run_regress.sh`: exports noise off and truth attitude | keep old baselines comparable |
 
 Backups: `tests/masqiller_tests/sensor_audit/*.pre2`. Results recorded before 26 Dec 22:50 used the old settings.
+
+**27 Dec 00:55: defaults put back** to `sensor_noise:=off`, `imu_orientation:=truth` (both remain as options). With them on, no long drive finished out and back; the user objected to the change.
