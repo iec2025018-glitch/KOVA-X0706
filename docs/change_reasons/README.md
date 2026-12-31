@@ -124,3 +124,4 @@ First runs on the installed stack: the combined Yosemite out-and-back (all fixes
 | 46 | [Chassis width sensor](46_width_sensor.md) |
 | 47 | [Camera object recognition with pipes and can-pass decision](47_object_recognition.md) |
 | 48 | [vibration, mounts, IMU failover](48_vibration_mounts_imu_failover.md) |
+| 49 | [Chassis feedback: width correction, leg heights, stuck reports](49_chassis_feedback.md) |

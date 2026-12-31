@@ -2792,3 +2792,5 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 17:09 31 Dec: opt-in draw-wire width sensor (change 46): sim model, check + hold gate, firmware check, shopping list; 11 py + 7 C++ fault tests pass; no Gazebo run, not on hardware.
 
 - 18:10 31 Dec: sensor job (change 48): readings re-verified in sim (cliff ToF over a 250 mm drop OK), mounts checked (6 sensor mounts have no CAD bracket; no sideways drop sensing), opt-in vibration model + IMU filter, fused IMU no longer stops when unit A dies. Report: masqiller_tests/sensor_job/REPORT.md.
+
+- 18:14 31 Dec: chassis feedback (opt-in, change 49): measured width + auto correction, leg height sensors, mismatch reports + ack. Sim: walls blocked widening, 3 retries, latched fault, ignore/reset work. Lift/steer/wheel jams not tested in sim.
