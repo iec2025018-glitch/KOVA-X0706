@@ -240,3 +240,16 @@ Template (copy per robot / date):
 4. Give the IMU chip a name in the README and CAD (and its axis marking), so imu_link's axes are defined by the
    part, not only by the board outline.
 5. `gz_bridge.yaml`: nothing to change for topics/frames; they already match the real drivers after remapping.
+
+## Width sensor (draw-wire, added 31 Dec, opt-in `width_sensor:=true`)
+
+- Body on the left arm, wire hooked to the right arm, parallel to y at base_link x -0.190, z 0.160 (0.28 m above the
+  ground at lift 0), at the rear, inboard of the rear end of the arms.
+- Clearance to the CAD visual meshes: 59 mm at 5 widths x 2 lifts x 3 steering angles (surfaces sampled on a 4 mm
+  grid). Bracket, cover and cable of the sensor itself are NOT designed.
+- Wire extension 0.026 .. 0.482 m for track 0.236 .. 0.692 m (500 mm sensor); extension = track - 0.210 m.
+- Sim: `ros2 launch masqiller_description width_sensor.launch.py`; output `/width_measured` (only while valid).
+  A fault holds the width only if swerve_driver is remapped to `/track_width_offset_checked` (not wired into the
+  spawn launch).
+- Limits: a stuck reading is only noticed once the width moves > 5 mm; the sensor measures arm separation, not each
+  arm; never run on hardware.

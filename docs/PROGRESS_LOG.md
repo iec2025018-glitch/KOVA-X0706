@@ -2786,3 +2786,5 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 15:52 31 Dec: docs/SHOPPING_LIST.md updated to current parts (sensors, actuators, electronics), pushed (f48debb6).
 
 - 16:45 31 Dec: provisional 555 wheel PI gains (MOTOR_VARIANT 4, untested on hardware; default unchanged; 74 host tests pass). Not done: counts/rev 836, 6.5 A limit not enforced, firmware over-current limits still for the 520 (change_reasons/44).
+
+- 17:09 31 Dec: steering torque check (change 45): 3:1 at 1.0 A is marginal or stalls at standstill (margin 0.6-1.0 in hard cases); recommend 5:1+ and 1.2-1.4 A, bench test. Sim 1.2 N m limit optimistic (unchanged). STEER_TORQUE_20261231.md.

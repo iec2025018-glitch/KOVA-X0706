@@ -43,6 +43,8 @@ Prices are the 24 Dec rough Indian retail figures; "—" means no price has been
 | 21 | Intel RealSense D435i depth camera | 1 | — | Used | Front, pitched 30 degrees down |
 | 22 | Unitree L2 3D LiDAR | 1 | — | Used (sim default since 24 Dec) | Cheaper alternative: RPLIDAR A1M8 2D |
 | 23 | IMX219 CSI camera, 160 degree lens | 1 | — | Used | Rear view |
+| 24 | 500 mm draw-wire (string potentiometer) width sensor, e.g. Micro-Epsilon WPS-500-MK30 | 1 | — | Added 31 Dec (opt-in in sim, not wired in firmware) | ±1.25 mm linearity (catalogue). IP20: needs a dust cover |
+| 25 | ADS1115 16-bit I2C ADC board | 1 | — | Added 31 Dec | Reads the width sensor on the Teensy's INA226 I2C bus |
 
 ## Small electronics
 
@@ -52,6 +54,7 @@ Prices are the 24 Dec rough Indian retail figures; "—" means no price has been
 | 10 kΩ resistors | about 20 | Pull-downs and pull-ups in the wiring table |
 | 1 kΩ resistor + BAT54S clamp | 4 each | Motor current-sense inputs |
 | 33 kΩ and 10 kΩ resistors | 1 each | Battery voltage divider |
+| 1 MΩ resistor | 1 | Pull-down so a broken width-sensor lead reads zero |
 | 2.2 kΩ and 4.7 kΩ resistors | a few | I2C pull-ups |
 | USB cables, connectors, perfboard, standoffs | — | |
 

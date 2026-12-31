@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'terrain_node = masqiller_perception.terrain_node:main',
             'feel_logger = masqiller_perception.feel_logger:main',
+            'object_safety = masqiller_perception.object_safety:main',
         ],
     },
 )

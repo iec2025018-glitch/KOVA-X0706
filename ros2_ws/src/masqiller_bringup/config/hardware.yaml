@@ -10,6 +10,10 @@
 #   axis 12     width belt stepper (open loop, EEPROM-saved position)
 #   + 3 x BMI088 (/imu/{a,b,c}/data), INA226 battery (/battery_state), E-stop sense.
 # The previous 3-board ESP32 layout is in git history / the Stage E docs.
+# Width sensor (31 Dec, PLAN ONLY, not read by any code): 500 mm potentiometer draw-wire between the arms ->
+# ADS1115 ADC at 0x48 on the Teensy's Wire2 bus (with the INA226, no new pins): A0 = wiper (1 Mohm pull-down),
+# A1 = the pot's supply; ratio = A0 / A1. Check logic: firmware .../masq_core/src/width_sensor.h (not wired into
+# the firmware loop or protocol) and masqiller_description/scripts/width_check.py.
 ports: /dev/masq_teensy
 baud: 921600                                 # USB CDC: ignored by the Teensy (full USB speed)
 watchdog_topic: /wheel_controller/commands   # stream whose silence for cmd_timeout stops the wheels ('' = off)

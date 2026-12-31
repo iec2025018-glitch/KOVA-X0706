@@ -8,6 +8,7 @@ install(DIRECTORY urdf meshes launch config rviz worlds
 
 install(PROGRAMS scripts/swerve_driver.py scripts/swerve_odometry.py scripts/corner_leveler.py scripts/stability_guard.py scripts/imu_fusion.py
   scripts/fault_detector.py scripts/tip_model.py
+  scripts/width_sensor_core.py scripts/width_sensor_sim.py scripts/width_check.py
   DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

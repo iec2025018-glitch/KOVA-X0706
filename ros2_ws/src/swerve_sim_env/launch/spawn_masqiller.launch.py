@@ -378,6 +378,15 @@ def setup(context):
                                               sensor_res=tuple((kv.split(':')[0], int(kv.split(':')[1].split('x')[0]),
                                                                 int(kv.split(':')[1].split('x')[1]))
                                                                for kv in arg('sensor_res').split(',') if ':' in kv))
+    if arg('width_effort'):   # opt-in: the force one width joint may apply [N] (default: the URDF's 300 N)
+        r = ET.fromstring(urdf)
+        lim = [j.find('limit') for j in r.findall('joint') if j.get('name') in ('width_left_joint', 'width_right_joint')]
+        if len(lim) != 2 or any(x is None for x in lim):
+            raise RuntimeError('width_effort: width_left_joint / width_right_joint limits not found')
+        for x in lim:
+            x.set('effort', str(float(arg('width_effort'))))
+        urdf = ET.tostring(r, encoding='unicode')
+        notes.append(f"width_effort {float(arg('width_effort'))} N per width joint")
     urdf = add_kinematic_imu(urdf, arg('imu_accel_source'), arg('imu_accel_cutoff'), arg('imu_accel_debug_csv'), notes)
     present = {e.get('name') for e in ET.fromstring(urdf).iter('sensor')}
     tofs = sorted(n[len('tof_'):] for n in present if n and n.startswith('tof_'))
@@ -545,14 +554,21 @@ def setup(context):
     # Stage D1 stability guard: live tip margin; slows, blocks narrowing and module swings, stops near the limit.
     # Commands still go to /cmd_vel and /track_width_offset; the driver then listens to the *_safe topics.
     guard_on = arg('stability_guard') == 'true'
+    # opt-in object recognition (masqiller_perception object_safety): sits between the last velocity filter and the driver
+    objects_on = arg('object_safety') == 'true'
+    cmd_drv = '/cmd_vel_safe' if guard_on else '/cmd_vel'
+    objects_node = [Node(package='masqiller_perception', executable='object_safety', output='screen',
+                         parameters=[sim, {'cmd_in': cmd_drv, 'cmd_out': '/cmd_vel_objects'}])] if objects_on else []
+    if objects_on:
+        cmd_drv = '/cmd_vel_objects'
     driver = Node(package=PKG, executable='swerve_driver.py', output='screen',
                   parameters=[sim] + ([{'steer_rate_scale_topic': '/stepper_model/steer_rate_scale'}]
                                       if 'steer' in stp_axes and arg('steer_encoders') == 'true' else [])
                   + ([fault_aware] if fault_aware else [])
                   + ([{'speed_scale_topic': '/safety/speed_scale'}] if arg('safety') == 'true' else [])
                   + ([{'max_wheel_speed': float(arg('max_wheel_speed'))}] if arg('max_wheel_speed') else []),
-                  remappings=([('/cmd_vel', '/cmd_vel_safe'), ('/track_width_offset', '/track_width_offset_safe')]
-                              if guard_on else []) + js_hw
+                  remappings=([('/cmd_vel', cmd_drv)] if cmd_drv != '/cmd_vel' else [])
+                  + ([('/track_width_offset', '/track_width_offset_safe')] if guard_on else []) + js_hw
                   + ([('/steering_controller/commands', '/steering_controller/commands_raw')] if fault_inj else []))
     # wheel odometry -> /odom; it also publishes the odom -> base_footprint TF until an EKF takes that over
     odom = Node(package=PKG, executable='swerve_odometry.py', output='screen',
@@ -630,7 +646,7 @@ def setup(context):
         extras.append(Node(package='swerve_sim_env', executable='sensor_delay.py', output='screen', parameters=[sim, sd]))
         msg += f"; sensor_delay.py: {len(sd['topics'])} topics -> *{sd['suffix']}"
     return [LogInfo(msg=msg), rsp, spawn, br, jsb] + br_l2 + br_cloud + cov_fill + timing_nodes + tof_relay + extras + [
-            RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + motor + stepper + faults))] \
+            RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + objects_node + motor + stepper + faults))] \
         + safety_nodes(arg, sim, motor_on) + soil_nodes(arg, sim, js_true)
 
 
@@ -754,6 +770,9 @@ def generate_launch_description():
                               description='xacro electronics: true (default since the m3 fix; env MASQILLER_ELECTRONICS '
                                           'wins when set) = LiPo + Jetson + Teensy + 2 x VNH5019 reserved masses, '
                                           '16.307 kg with drive_motor 555 + large pack | false: 15.68 kg (pre-fix spawn)'),
+        DeclareLaunchArgument('width_effort', default_value=os.environ.get('MASQILLER_WIDTH_EFFORT', ''),
+                              description="force limit of each width joint [N]; empty = URDF 300 N. The one belt "
+                                          "stepper drives both arms: about 15 N each is the realistic design value"),
         DeclareLaunchArgument('motor_variant', default_value='',
                               description='with motor_model: JGB37 variant from motor_model.yaml (empty = the yaml default)'),
         DeclareLaunchArgument('safety', default_value='false',
@@ -761,6 +780,9 @@ def generate_launch_description():
                                           'cut-off, over-current); swerve_driver gets speed_scale_topic. Use with motor_model:=true'),
         DeclareLaunchArgument('max_wheel_speed', default_value='',
                               description='swerve_driver wheel speed limit, rad/s (empty = its default 15 = 0.60 m/s; the URDF joint limit is 20)'),
+        DeclareLaunchArgument('object_safety', default_value=os.environ.get('MASQ_OBJECT_SAFETY') or 'false',
+                              description='true: camera object recognition; stop for people / animals, slow / stop for '
+                                          'vehicles (needs the model: masqiller_perception tools/fetch_object_model.sh)'),
         DeclareLaunchArgument('stability_guard', default_value='false',
                               description='true: stability_guard.py filters /cmd_vel and /track_width_offset by the live tip margin (Stage D1)'),
         DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', ''),

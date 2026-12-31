@@ -1,0 +1,28 @@
+URDF mass in file 16.52 kg (sim spawns 16.31 with 555 + electronics)
+width +0.000 lift 0.00: track 476 mm, CoM height 170 mm, flat max wheel load 40.7 N, 20 deg side slope 47.4 N
+width -0.120 lift 0.00: track 236 mm, CoM height 170 mm, flat max wheel load 41.3 N, 20 deg side slope 57.3 N
+width -0.120 lift 0.08: track 236 mm, CoM height 205 mm, flat max wheel load 41.3 N, 20 deg side slope 61.3 N
+width +0.108 lift 0.08: track 692 mm, CoM height 205 mm, flat max wheel load 40.5 N, 20 deg side slope 45.7 N
+steered assembly 0.960 kg, m*r 0.0351 kg m, Izz about axis 0.00347 + rotor 0.00005
+
+patch a x b mm | r_eff mm | analytic T | MuJoCo T | MuJoCo N   (N=40 N, mu=0.8)
+   8 x 30 |  8.01 | 0.256 | 0.302 (+18 %) | 40.0
+  15 x 30 |  8.90 | 0.285 | 0.310 (+9 %) | 40.0
+  25 x 30 | 10.55 | 0.338 | 0.333 (-1 %) | 40.0
+
+holding torque 0.412 N m
+1.0 A RMS: at the wheel axis 0.52 .. 0.70 N m (eff 0.70 .. 0.95)
+1.4 A RMS: at the wheel axis 0.73 .. 0.99 N m (eff 0.70 .. 0.95)
+other torques: friction 0.05 (assumed) + inertia at 30 rad/s^2 0.106 + gravity on 20 deg 0.118 = 0.27 N m
+
+case | need N m | margin at 1.0 A (low..high) | margin at 1.4 A
+flat, dirt                   | 0.45 | 1.14 .. 1.55 | 1.60 .. 2.17
+flat, concrete               | 0.56 | 0.92 .. 1.25 | 1.29 .. 1.76
+flat, grippy floor           | 0.71 | 0.74 .. 1.00 | 1.03 .. 1.40
+rough: tread-edge contact    | 0.75 | 0.69 .. 0.93 | 0.96 .. 1.31
+20 deg side slope, narrow    | 0.75 | 0.69 .. 0.94 | 0.97 .. 1.32
+two wheels carry it (bump)   | 0.85 | 0.61 .. 0.83 | 0.86 .. 1.16
++6 kg payload, flat          | 0.67 | 0.78 .. 1.05 | 1.09 .. 1.47
+worst: grippy, edge, 80 N    | 1.71 | 0.30 .. 0.41 | 0.42 .. 0.58
+
+if the tyre is off the steering axis by e (wheel held): extra mu*N*e at 0.8, 40 N: 5 mm 0.16, 10 mm 0.32, 20 mm 0.64

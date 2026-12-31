@@ -30,6 +30,7 @@
   <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>
   <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>
   <xacro:arg name="battery" default="$(optenv MASQILLER_BATTERY large)"/>
+  <xacro:arg name="width_sensor" default="$(optenv MASQILLER_WIDTH_SENSOR false)"/>
   <xacro:arg name="calibration" default="$(optenv MASQILLER_CALIBRATION)"/>
   <xacro:arg name="drive_motor" default="$(optenv MASQILLER_DRIVE_MOTOR 555)"/>
   <!-- rear camera: IMX219 (4:3) with a 160 deg diagonal wide lens (~128 x 96 deg). gz renders a pinhole: 640 x 480 with
@@ -1653,6 +1654,15 @@
   <link name="calib_rod_right"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.01"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
     <visual><geometry><cylinder radius="0.01" length="0.34"/></geometry><material name="sensor"/></visual></link>
   <joint name="calib_rod_right_joint" type="fixed"><parent link="right_arm"/><child link="calib_rod_right"/><origin xyz="-0.06 -0.132 0.22" rpy="0 0 0"/></joint>
+  </xacro:if>
+
+  <!-- opt-in draw-wire width sensor (31 Dec): body on the left arm, wire hooked to the right arm, base_link x -0.19 z 0.16.
+       Visual frames only (45 g not modelled). Clearance 59 mm to the CAD meshes at every width / lift / steering. -->
+  <xacro:if value="$(arg width_sensor)">
+    <link name="width_sensor_body_link"><visual><geometry><box size="0.055 0.045 0.045"/></geometry></visual></link>
+    <joint name="width_sensor_body_joint" type="fixed"><parent link="left_arm"/><child link="width_sensor_body_link"/><origin xyz="-0.19 -0.0225 0.05" rpy="0 0 0"/></joint>
+    <link name="width_sensor_hook_link"/>
+    <joint name="width_sensor_hook_joint" type="fixed"><parent link="right_arm"/><child link="width_sensor_hook_link"/><origin xyz="-0.19 0 0.05" rpy="0 0 0"/></joint>
   </xacro:if>
 
   <xacro:if value="$(arg sim)">
