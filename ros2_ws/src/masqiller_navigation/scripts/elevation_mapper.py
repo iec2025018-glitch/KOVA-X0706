@@ -184,6 +184,9 @@ class ElevationMapper(Node):
         self.self_box = P('self_filter_box', [-0.30, 0.30, -0.50, 0.50])   # base frame x0 x1 y0 y1
         self.slope_win = P('slope_window', 7)
         self.rough_win = P('rough_window', 5)
+        # opt-in (31 Dec, change_reasons/61): median filter of the height grid (odd window, cells) before the layers
+        # AND in the published z; removes noise-made obstacles with sensor noise on. 0 = off (unchanged behaviour)
+        self.height_median = int(P('height_median', 0))
         self.use_att = P('use_attitude', True)
         self.integrate_z = P('integrate_z', True)
         # base z from the mapped grade only with enough support and no step within the radius (else IMU pitch)
@@ -979,6 +982,12 @@ class ElevationMapper(Node):
         c0, c1 = max(cols[0] - pad, 0), min(cols[-1] + pad + 1, self.N)
         full = [np.full_like(self.h, np.nan) for _ in range(6)]
         hs, vex = self.veg_support(r0, r1, c0, c1)   # self.h unless veg_enabled
+        if self.height_median > 1:
+            sub = hs[r0:r1, c0:c1]
+            hs = hs.copy()
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', RuntimeWarning)      # all-unknown windows stay NaN
+                hs[r0:r1, c0:c1] = np.where(np.isfinite(sub), win_nanmedian(windows(sub, self.height_median)), np.nan)
         for f, a in zip(full, self.layers(hs[r0:r1, c0:c1])):
             f[r0:r1, c0:c1] = a
         gxm, gym, slope, step, rough, support = full

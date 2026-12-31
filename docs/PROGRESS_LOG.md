@@ -2805,3 +2805,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 
 - 20:02 31 Dec: width force test done (change_reasons/53). 15 N per arm realistic; enough on flat only with wheel assist; course 15 N 0/2 back vs default 1/1. Default sim unchanged.
 - 31 Dec 22:52: motion job (change 60): steering 5:1 is the sim default (3:1 via steer_gear:=3); opt-in motor_profile:=oneleg (DC lifts, 8 mm/s); 555 protections (teensy41_555, drive_motor:=555); ESP32 current guard; lift load calc docs/LIFT_MOTOR_LOAD.md. Host tests + sim only, nothing on hardware.
+- 03:43 1 Jan: noise+vibration job (change 61): fixed two causes (three IMUs were dropped by the course spawn args, so fusion never ran; map noise made phantom obstacles). One switch realistic_sensors/run_noise.sh. NOT reliable yet: final profile 0/3 complete (slews on the side slope; machine was loaded). The 27 Dec 3-IMU fusion result is invalid.

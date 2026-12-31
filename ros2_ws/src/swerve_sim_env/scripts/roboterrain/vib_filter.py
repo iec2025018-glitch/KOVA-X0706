@@ -74,7 +74,7 @@ def main():
             s.motor_hz = sum(w) / len(w) * 19 / (2 * math.pi) if w else 0.0
 
         def relay(s, topic, filt):
-            pub = s.create_publisher(Imu, topic + '/filtered_vib', Q)
+            pub = s.create_publisher(Imu, topic + '/filtered_vib', 20)   # reliable: any subscriber QoS matches
 
             def cb(m):
                 a, g = m.linear_acceleration, m.angular_velocity

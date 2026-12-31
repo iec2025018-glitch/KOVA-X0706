@@ -157,7 +157,7 @@ def main():
                     s.relay(LaserScan, f'/tof/{c}_{k}', s.scan)
 
         def relay(s, typ, topic, fn):
-            pub = s.create_publisher(typ, topic + '/vib', Q)
+            pub = s.create_publisher(typ, topic + '/vib', 10)   # reliable: imu_fusion / imu_complementary subscribe reliably
             s.create_subscription(typ, topic, lambda m: (fn(topic, m), pub.publish(m)), Q)
 
         def imu(s, topic, m):
