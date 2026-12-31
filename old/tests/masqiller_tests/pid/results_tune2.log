@@ -1,0 +1,45 @@
+ident vnh5019  330        K=3.087 (model 3.085) tau_up=2.166 (model 2.144) tau_down=2.166 (brake model 0.189)
+ident vnh5019  330_eta06  K=3.103 (model 3.085) tau_up=1.068 (model 1.062) tau_down=1.068 (brake model 0.382)
+ident vnh5019  107        K=0.981 (model 0.983) tau_up=0.414 (model 0.415) tau_down=0.399 (brake model 0.027)
+ident vnh5019  107_enc    K=1.018 (model 1.019) tau_up=0.260 (model 0.259) tau_down=0.246 (brake model 0.049)
+ident l298n    330        K=3.060 (model 3.085) tau_up=2.290 (model 2.272) tau_down=2.290 (brake model 0.201)
+ident l298n    330_eta06  K=3.097 (model 3.085) tau_up=1.130 (model 1.125) tau_down=1.130 (brake model 0.405)
+ident l298n    107        K=0.981 (model 0.983) tau_up=0.438 (model 0.439) tau_down=0.430 (brake model 0.028)
+ident l298n    107_enc    K=1.018 (model 1.019) tau_up=0.275 (model 0.275) tau_down=0.265 (brake model 0.052)
+design vnh5019 330 100 plain wn=1.0 sched wn=6.6 -> sched Kp=8.925 Ki=30.48 PMw=47 GMw=7.1
+design vnh5019 330 200 plain wn=1.0 sched wn=7.2 -> sched Kp=9.794 Ki=36.48 PMw=48 GMw=7.3
+design vnh5019 330 500 plain wn=1.1 sched wn=8.6 -> sched Kp=11.785 Ki=52.25 PMw=46 GMw=6.9
+design vnh5019 330 1000 plain wn=1.1 sched wn=9.4 -> sched Kp=12.922 Ki=62.53 PMw=46 GMw=6.9
+design vnh5019 330_eta06 100 plain wn=2.9 sched wn=7.2 -> sched Kp=4.644 Ki=17.91 PMw=47 GMw=6.5
+design vnh5019 330_eta06 200 plain wn=3.2 sched wn=7.9 -> sched Kp=5.111 Ki=21.43 PMw=47 GMw=6.5
+design vnh5019 330_eta06 500 plain wn=3.5 sched wn=8.6 -> sched Kp=5.621 Ki=25.65 PMw=49 GMw=6.9
+design vnh5019 330_eta06 1000 plain wn=3.8 sched wn=9.4 -> sched Kp=6.180 Ki=30.69 PMw=49 GMw=6.8
+design vnh5019 107 100 plain wn=2.7 sched wn=13.5 -> sched Kp=10.387 Ki=77.11 PMw=49 GMw=7.5
+design vnh5019 107 200 plain wn=2.9 sched wn=16.2 -> sched Kp=12.631 Ki=110.43 PMw=49 GMw=7.6
+design vnh5019 107 500 plain wn=2.9 sched wn=19.4 -> sched Kp=15.316 Ki=158.16 PMw=48 GMw=7.4
+design vnh5019 107 1000 plain wn=3.2 sched wn=21.2 -> sched Kp=16.851 Ki=189.28 PMw=46 GMw=7.3
+design vnh5019 107_enc 100 plain wn=5.5 sched wn=14.8 -> sched Kp=6.576 Ki=55.90 PMw=50 GMw=7.2
+design vnh5019 107_enc 200 plain wn=6.0 sched wn=17.7 -> sched Kp=8.063 Ki=80.06 PMw=50 GMw=7.2
+design vnh5019 107_enc 500 plain wn=6.6 sched wn=21.2 -> sched Kp=9.843 Ki=114.66 PMw=48 GMw=7.0
+design vnh5019 107_enc 1000 plain wn=6.6 sched wn=23.2 -> sched Kp=10.860 Ki=137.22 PMw=46 GMw=6.8
+design l298n 330 100 plain wn=1.0 sched wn=6.6 -> sched Kp=9.541 Ki=32.52 PMw=47 GMw=7.3
+design l298n 330 200 plain wn=1.0 sched wn=7.2 -> sched Kp=10.468 Ki=38.92 PMw=48 GMw=7.4
+design l298n 330 500 plain wn=1.0 sched wn=8.6 -> sched Kp=12.592 Ki=55.74 PMw=46 GMw=7.0
+design l298n 330 1000 plain wn=1.1 sched wn=9.4 -> sched Kp=13.805 Ki=66.71 PMw=46 GMw=7.0
+design l298n 330_eta06 100 plain wn=2.9 sched wn=7.2 -> sched Kp=4.938 Ki=18.97 PMw=47 GMw=6.6
+design l298n 330_eta06 200 plain wn=3.2 sched wn=7.9 -> sched Kp=5.432 Ki=22.70 PMw=48 GMw=6.7
+design l298n 330_eta06 500 plain wn=3.5 sched wn=9.4 -> sched Kp=6.564 Ki=32.51 PMw=45 GMw=6.2
+design l298n 330_eta06 1000 plain wn=3.8 sched wn=9.4 -> sched Kp=6.564 Ki=32.51 PMw=49 GMw=7.0
+design l298n 107 100 plain wn=2.7 sched wn=13.5 -> sched Kp=11.047 Ki=81.57 PMw=49 GMw=7.6
+design l298n 107 200 plain wn=2.7 sched wn=17.7 -> sched Kp=14.777 Ki=139.82 PMw=45 GMw=6.9
+design l298n 107 500 plain wn=2.9 sched wn=19.4 -> sched Kp=16.262 Ki=167.32 PMw=48 GMw=7.6
+design l298n 107 1000 plain wn=2.9 sched wn=21.2 -> sched Kp=17.885 Ki=200.24 PMw=47 GMw=7.4
+design l298n 107_enc 100 plain wn=5.0 sched wn=14.8 -> sched Kp=7.008 Ki=59.10 PMw=50 GMw=7.3
+design l298n 107_enc 200 plain wn=5.5 sched wn=17.7 -> sched Kp=8.580 Ki=84.64 PMw=50 GMw=7.4
+design l298n 107_enc 500 plain wn=6.0 sched wn=21.2 -> sched Kp=10.462 Ki=121.22 PMw=48 GMw=7.1
+design l298n 107_enc 1000 plain wn=6.6 sched wn=23.2 -> sched Kp=11.537 Ki=145.07 PMw=46 GMw=6.9
+wrote results/summary.json
+
+real	0m32.658s
+user	0m3.425s
+sys	0m0.139s
