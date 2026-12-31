@@ -235,6 +235,11 @@ class ReconfigPolicy(Node):
         self.tip_ready = False
         self.create_subscription(PointCloud2, '/elevation_map/cells', self.on_cells, 2)
         self.create_subscription(JointState, '/joint_states', self.on_js, 20)
+        # opt-in (chassis feedback): total track width measured by the width sensor; '' = joint states, as before
+        self.w_meas = None
+        width_topic = self.declare_parameter('width_topic', '').value
+        if width_topic:
+            self.create_subscription(Float64, width_topic, lambda m: setattr(self, 'w_meas', 0.5 * (m.data - 0.476)), 10)
         self.create_subscription(Float64MultiArray, '/steering_controller/commands', self.on_steer, 10)
         self.create_subscription(Imu, imu_topic, self.on_imu, 20)
         self.create_subscription(Float64, '/stability/margin_deg', lambda m: setattr(self, 'margin', m.data), 10)
@@ -432,6 +437,8 @@ class ReconfigPolicy(Node):
     def measured(self):
         wl, wr = self.js.get('width_left_joint'), self.js.get('width_right_joint', self.js.get('width_left_joint'))
         w = None if wl is None else 0.5 * (wl + wr)
+        if self.w_meas is not None:
+            w = self.w_meas                      # measured width (last valid reading) instead of the joint value
         ls = [self.js[k] for k in LIFTS if k in self.js]
         h = min(ls) if ls else None              # the leveler only raises corners above the base: min = base
         return w, h

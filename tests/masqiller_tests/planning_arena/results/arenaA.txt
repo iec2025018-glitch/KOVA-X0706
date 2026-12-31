@@ -1,0 +1,38 @@
+17:20:15 sim_gate: waiting (mem 5290/6000 MB, sims 1/2)
+17:20:45 sim_gate: waiting (mem 5631/6000 MB, sims 1/2)
+17:21:15 sim_gate: waiting (mem 5610/6000 MB, sims 1/2)
+17:21:46 sim_gate: waiting (mem 5605/6000 MB, sims 1/2)
+17:22:16 sim_gate: waiting (mem 5624/6000 MB, sims 1/2)
+17:22:46 sim_gate: waiting (mem 5618/6000 MB, sims 1/2)
+17:23:16 sim_gate: waiting (mem 5622/6000 MB, sims 1/2)
+17:23:46 sim_gate: waiting (mem 5603/6000 MB, sims 1/2)
+17:24:16 sim_gate: waiting (mem 5560/6000 MB, sims 1/2)
+17:24:46 sim_gate: waiting (mem 5435/6000 MB, sims 1/2)
+17:25:16 sim_gate: waiting (mem 5462/6000 MB, sims 1/2)
+17:25:46 sim_gate: go (mem 6481 MB, sims running 0)
+17:25:46 start arenaA (mem 6480)
+world up after 8s
+controllers active: 6/6
+START {"gt": [4e-06, 2.9e-05, -1e-06], "odom": [3.78525862237238e-16, -5.783713482003627e-29, 6.350475700855895e-14], "width": 1.8827043463326048e-18}
+GOAL {"goal": [13.0, 0.0], "status": "ABORTED", "error": 204, "sim_s": 0.3, "end": [0.0, 0.0], "end_err": 13.0, "path_m": 0.0, "straight_m": 13.0, "recoveries": 0, "min_clear_m": 1.96, "width_offset": [0.0, 0.0]}
+TRAIL [[0.0, 0.0]]
+GOAL {"goal": [5.0, 3.5], "status": "SUCCEEDED", "error": 0, "sim_s": 23.8, "end": [4.95, 3.52], "end_err": 0.05, "path_m": 6.5, "straight_m": 6.1, "recoveries": 0, "min_clear_m": 0.258, "width_offset": [-0.0, 0.0], "dropped": {"at": [2.7, 2.45], "ok": true}}
+TRAIL [[0.0, 0.0], [0.04, 0.03], [0.62, 0.56], [1.23, 1.16], [1.84, 1.41], [2.46, 1.37], [3.03, 1.36], [3.68, 1.75], [4.19, 2.27], [4.6, 2.85], [4.88, 3.36], [4.94, 3.51]]
+GOAL {"goal": [18.0, 0.0], "status": "ABORTED", "error": 204, "sim_s": 0.2, "end": [4.96, 3.53], "end_err": 13.51, "path_m": 0.0, "straight_m": 13.5, "recoveries": 0, "min_clear_m": 1.504, "width_offset": [0.0, 0.0]}
+TRAIL [[4.96, 3.53]]
+GOAL {"goal": [19.5, -4.8], "status": "ABORTED", "error": 204, "sim_s": 0.0, "end": [4.96, 3.53], "end_err": 16.76, "path_m": 0.0, "straight_m": 16.8, "recoveries": 0, "min_clear_m": 1.504, "width_offset": [0.0, 0.0]}
+TRAIL [[4.96, 3.53]]
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning_arena/arena_test.py", line 125, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning_arena/arena_test.py", line 123, in main
+    for p in reversed(procs): stop(p)
+                              ~~~~^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning_arena/../planning/common.py", line 96, in stop
+    time.sleep(0.3)
+    ~~~~~~~~~~^^^^^
+KeyboardInterrupt
+cleanup (INT): 34096 34243
+/home/asus_kash/swerve_metrics/masqiller_tests/planning/harness.sh: line 16: 43665 Killed                     sleep 8
+17:29:28 done arenaA rc=130

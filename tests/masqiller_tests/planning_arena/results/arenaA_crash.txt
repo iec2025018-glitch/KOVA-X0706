@@ -1,0 +1,28 @@
+17:13:45 sim_gate: waiting (mem 5035/6000 MB, sims 1/2)
+17:14:15 sim_gate: waiting (mem 4230/6000 MB, sims 1/2)
+17:14:45 sim_gate: waiting (mem 4713/6000 MB, sims 1/2)
+17:15:15 sim_gate: waiting (mem 4739/6000 MB, sims 1/2)
+17:15:45 sim_gate: waiting (mem 4686/6000 MB, sims 1/2)
+17:16:15 sim_gate: waiting (mem 5278/6000 MB, sims 0/2)
+17:16:45 sim_gate: waiting (mem 5291/6000 MB, sims 0/2)
+17:17:15 sim_gate: go (mem 6784 MB, sims running 0)
+17:17:15 start arenaA (mem 6782)
+world up after 8s
+controllers active: 6/6
+START {"gt": [4e-06, 2.9e-05, -1e-06], "odom": [3.6604410593623045e-16, -8.034965642873874e-29, -4.440892098500626e-16], "odom_gt": null, "width": 1.8805089419206223e-18}
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning_arena/arena_test.py", line 123, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning_arena/arena_test.py", line 76, in main
+    sx, sy, _ = world()
+                ~~~~~^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning_arena/arena_test.py", line 70, in world
+    x, y, yaw = P(n.ogt); a = wrap(g0['yaw'] - ref[2]); ca, sa = math.cos(a), math.sin(a)
+                ~^^^^^^^
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/planning_arena/arena_test.py", line 50, in P
+    p = o.pose.pose
+        ^^^^^^
+AttributeError: 'NoneType' object has no attribute 'pose'
+cleanup (INT): 26355 26356 26392 26463 26480 26482 26484 26485 26486 26803 26804 26805 26806 26807
+17:18:36 done arenaA rc=1

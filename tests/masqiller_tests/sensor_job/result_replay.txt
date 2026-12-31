@@ -1,0 +1,9 @@
+low-pass on constant 9.81 with a jittery rate: max error 1.8e-15 m/s2
+low-pass + notch, motor speeding 0 -> 57 Hz with 1 Hz jitter: max error 6.0e-14 m/s2
+vibstill /imu/a/data      accel spread 0.042 -> low-pass 20 Hz 0.019 m/s2 | gyro 0.0060 -> 0.0028 rad/s
+vibstill /imu/a/data/vib  accel spread 0.042 -> low-pass 20 Hz 0.020 m/s2 | gyro 0.0060 -> 0.0028 rad/s
+vibdrive /imu/a/data      accel spread 0.376 -> low-pass 20 Hz 0.325 m/s2 | gyro 0.0370 -> 0.0363 rad/s
+vibdrive /imu/a/data/vib  accel spread 0.423 -> low-pass 20 Hz 0.336 m/s2 | gyro 0.0534 -> 0.0383 rad/s
+camera blur (measured wheel speed, 0.46 px): pixels changed by > 10 of 255: 0.00 %
+camera blur (same with 3 ms exposure): pixels changed by > 10 of 255: 0.00 %
+lidar wobble at this speed: median point shift 0.13 mm, max 1.7 mm (11194 points)

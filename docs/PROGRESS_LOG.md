@@ -2790,3 +2790,5 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 17:09 31 Dec: steering torque check (change 45): 3:1 at 1.0 A is marginal or stalls at standstill (margin 0.6-1.0 in hard cases); recommend 5:1+ and 1.2-1.4 A, bench test. Sim 1.2 N m limit optimistic (unchanged). STEER_TORQUE_20261231.md.
 
 - 17:09 31 Dec: opt-in draw-wire width sensor (change 46): sim model, check + hold gate, firmware check, shopping list; 11 py + 7 C++ fault tests pass; no Gazebo run, not on hardware.
+
+- 18:10 31 Dec: sensor job (change 48): readings re-verified in sim (cliff ToF over a 250 mm drop OK), mounts checked (6 sensor mounts have no CAD bracket; no sideways drop sensing), opt-in vibration model + IMU filter, fused IMU no longer stops when unit A dies. Report: masqiller_tests/sensor_job/REPORT.md.

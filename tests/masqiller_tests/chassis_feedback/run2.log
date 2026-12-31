@@ -1,0 +1,28 @@
+18:03:37 sim_gate: go (mem 10132 MB, sims running 1)
+world up after 7s
+controllers active: 6/6
+settle: target_w=None measured_w=-0.0005 states=['OK'] stopped=False legs=[0.0005, -0.0007, -0.0004, 0.0003] problems=[]
+widen 0.08: target_w=0.08 measured_w=0.0798 states=['OK'] stopped=False legs=[0.0006, 0.0, -0.0005, 0.0006] problems=[]
+narrow -0.08: target_w=-0.08 measured_w=-0.0796 states=['OK'] stopped=False legs=[0.0005, -0.0001, -0.0005, 0.0008] problems=[]
+home: target_w=0.0 measured_w=-0.0005 states=['OK'] stopped=False legs=[0.0005, -0.0005, -0.0004, 0.0001] problems=[]
+lift 60 mm: target_w=0.0 measured_w=-0.0005 states=['OK'] stopped=False legs=[0.0598, 0.06, 0.0603, 0.0598] problems=[]
+lift 0: target_w=0.0 measured_w=-0.0005 states=['OK'] stopped=False legs=[0.0003, -0.0003, -0.0005, 0.0005] problems=[]
+reports before blocking: 0 []
+wall wall_l 0.41 data: true 
+wall wall_r -0.41 data: true 
+widen into walls: target_w=0.1 measured_w=0.0322 states=['BACKOFF', 'FAULT', 'HOLD', 'OK', 'RETRY'] stopped=True legs=[0.0006, -0.0005, -0.0006, 0.0002] problems=['front_left wheel', 'front_right wheel', 'rear_left wheel', 'rear_right wheel', 'width']
+REPORT STUCK | front_left wheel is not reaching its command (target 1.125, now 0.000) because wheel blocked or motor stalled | rover held; proposed: back off a short way and raise that corner (not done automatically)
+REPORT STUCK | front_right wheel is not reaching its command (target -1.125, now -0.000) because wheel blocked or motor stalled | rover held; proposed: back off a short way and raise that corner (not done automatically)
+REPORT STUCK | rear_left wheel is not reaching its command (target 1.125, now 0.000) because wheel blocked or motor stalled | rover held; proposed: back off a short way and raise that corner (not done automatically)
+REPORT STUCK | rear_right wheel is not reaching its command (target -1.125, now -0.000) because wheel blocked or motor stalled | rover held; proposed: back off a short way and raise that corner (not done automatically)
+REPORT HOLD | cannot return to width 0.676 m (now 0.541 m) because the arms stopped short of the target | holding and retrying automatically
+REPORT BACKOFF | cannot return to width 0.676 m (now 0.541 m) because the arms stopped short of the target | holding and retrying automatically
+REPORT RETRY | cannot return to width 0.676 m (now 0.520 m) because the arms stopped short of the target | holding and retrying automatically
+REPORT HOLD | cannot return to width 0.676 m (now 0.541 m) because the arms stopped short of the target | holding and retrying automatically
+REPORT BACKOFF | cannot return to width 0.676 m (now 0.541 m) because the arms stopped short of the target | holding and retrying automatically
+REPORT RETRY | cannot return to width 0.676 m (now 0.520 m) because the arms stopped short of the target | holding and retrying automatically
+REPORT HOLD | cannot return to width 0.676 m (now 0.542 m) because the arms stopped short of the target | holding and retrying automatically
+REPORT BACKOFF | cannot return to width 0.676 m (now 0.541 m) because the arms stopped short of the target | holding and retrying automatically
+REPORT RETRY | cannot return to width 0.676 m (now 0.521 m) because the arms stopped short of the target | holding and retrying automatically
+REPORT FAULT | cannot return to width 0.676 m (now 0.541 m) because the arms stopped moving: something is in the way or the motor has stalled | clear the obstruction or drive to open ground, then send /chassis/reset
+after reset, home: target_w=0.0 measured_w=-0.0007 states=['FAULT', 'OK'] stopped=False legs=[-0.0002, -0.0002, -0.0005, 0.0006] problems=[]

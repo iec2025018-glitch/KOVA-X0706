@@ -8,8 +8,11 @@ Subscribes  /camera/image_raw, /camera/camera_info, /camera/depth/image_raw, /ca
             /joint_states (track width), cmd_in (Twist)
 Publishes   cmd_out (Twist), /perception/objects (String JSON: objects, speed limit, reason),
             /perception/objects/image (only while someone subscribes)
-Model       model_path (default env MASQ_OBJECT_MODEL or ~/masqiller_models/coco_detector/yolox_tiny.onnx),
-            fetched by tools/fetch_object_model.sh. Missing model = commands pass through unchanged, with a warning.
+Decision    living: stop and wait; vehicle / robot: slow, then stop; grass: never stops it; other things: size from the
+            depth camera -> roll_over | straddle | blocked (blocked and close: stop forward motion).
+Model       model_path (default env MASQ_OBJECT_MODEL, else ~/masqiller_models/open_vocab/masq_yoloe_s.onnx [made by
+            tools/make_open_vocab_model.sh, needs onnxruntime in ~/.venvs/masq_det], else the COCO model fetched by
+            tools/fetch_object_model.sh). No model = commands pass through unchanged, with a warning.
 """
 import json
 import os
@@ -29,8 +32,8 @@ import tf2_ros
 
 from masqiller_perception import objects_core as oc
 
-DEFAULT_MODEL = os.environ.get('MASQ_OBJECT_MODEL') or os.path.expanduser(
-    '~/masqiller_models/coco_detector/yolox_tiny.onnx')
+OPEN_MODEL = os.path.expanduser('~/masqiller_models/open_vocab/masq_yoloe_s.onnx')
+COCO_MODEL = os.path.expanduser('~/masqiller_models/coco_detector/yolox_tiny.onnx')
 
 
 def quat_matrix(q):
@@ -49,12 +52,18 @@ class ObjectSafety(Node):
         self.hold_s = p('hold_s', 1.5).value
         self.base = p('base_frame', 'base_link').value
         self.half_base = p('half_width_home_m', 0.238).value      # half width at width joint 0
-        model = p('model_path', DEFAULT_MODEL).value
+        model = p('model_path', os.environ.get('MASQ_OBJECT_MODEL', '')).value
         self.det = None
-        try:
-            self.det = oc.Detector(model, conf=p('confidence', 0.45).value)
-        except cv2.error as e:
-            self.get_logger().warning(f'no detector ({model}): {e}. Commands pass through UNCHANGED.')
+        for path in ([model] if model else [OPEN_MODEL, COCO_MODEL]):
+            try:
+                self.det = oc.load_detector(path)
+                self.get_logger().info(f'detector: {type(self.det).__name__} {path}')
+                break
+            except Exception as e:
+                self.get_logger().warning(f'cannot load {path}: {e!r}')
+        if self.det is None:
+            self.get_logger().warning('no detector: commands pass through UNCHANGED')
+        self.lift = 0.0
         cv2.setNumThreads(2)
         self.q = 0.0
         self.info = self.dinfo = self.depth = self.img = None
@@ -86,6 +95,9 @@ class ObjectSafety(Node):
         q = [m.position[i] for i, n in enumerate(m.name) if n.startswith('width_') and i < len(m.position)]
         if q:
             self.q = sum(q) / len(q)
+        h = [m.position[i] for i, n in enumerate(m.name) if n.endswith('_lift_joint') and i < len(m.position)]
+        if h:
+            self.lift = sum(h) / len(h)
 
     def on_image(self, m):
         self.img = m
@@ -126,7 +138,7 @@ class ObjectSafety(Node):
         bgr = a[:, :, ::-1].copy() if m.encoding == 'rgb8' else a.copy()
         dets = self.det(bgr)
         objs = [self.locate(d, m) for d in dets]
-        lim, why = oc.decide(objs, self.half_base + self.q, self.p)
+        lim, why = oc.decide(objs, self.half_base + self.q, self.p, self.lift)
         t = self.now()
         with self.lock:
             was = self.limit
@@ -155,7 +167,7 @@ class ObjectSafety(Node):
     def locate(self, det, m):
         """Detection box -> position in base_link from the depth image (x = None when it cannot be measured)."""
         name, score, x0, y0, x1, y1 = det
-        o = dict(name=name, score=score, x=None, y_min=None, y_max=None, box_frac_h=(y1 - y0) / m.height,
+        o = dict(name=name, score=score, x=None, y_min=None, y_max=None, top=None, width=None, box_frac_h=(y1 - y0) / m.height,
                  centred=abs((x0 + x1) / 2 - m.width / 2) < m.width / 4)
         if self.info is None or self.dinfo is None or self.depth is None:
             return o
@@ -178,7 +190,10 @@ class ObjectSafety(Node):
             return o
         R, t = quat_matrix(tf.rotation), np.array([tf.translation.x, tf.translation.y, tf.translation.z])
         pts = [R @ np.array([(c - K[2]) / K[0] * d, (cy - K[5]) / K[4] * d, d]) + t for c in (x0, cx, x1)]
-        o.update(x=float(pts[1][0]), y_min=float(min(p[1] for p in pts)), y_max=float(max(p[1] for p in pts)))
+        lo, hi = float(min(p[1] for p in pts)), float(max(p[1] for p in pts))
+        top_pt = R @ np.array([(cx - K[2]) / K[0] * d, (y0 - K[5]) / K[4] * d, d]) + t
+        # height above the ground under the rover: base_link is 0.12 m + lift above it (flat-ground approximation)
+        o.update(x=float(pts[1][0]), y_min=lo, y_max=hi, width=hi - lo, top=float(top_pt[2] + 0.12 + self.lift))
         return o
 
 

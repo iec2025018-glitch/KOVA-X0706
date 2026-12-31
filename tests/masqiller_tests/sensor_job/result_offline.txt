@@ -1,0 +1,10 @@
+speed 0.75 m/s      accel rms m/s2   gyro rms rad/s   tilt error from accel (deg)
+rigid, no filter         0.642 (  0 % less)   0.1243 (  0 %)    3.75
+soft mount 20 Hz         0.979 (-52 % less)   0.1959 (-58 %)    5.72
+low-pass 20 Hz           0.430 ( 33 % less)   0.0849 ( 32 %)    2.51
+low-pass + notch         0.428 ( 33 % less)   0.0845 ( 32 %)    2.50
+soft mount + low-pass    0.679 ( -6 % less)   0.1341 ( -8 %)    3.97
+level low   : accel 0.25 m/s2, gyro 0.049 rad/s | camera blur at 10 ms 0.46 px, at 3 ms 0.14 px | lidar point wobble at 10 m 4.6 mm | ToF at 1 m 0.46 mm
+level medium: accel 0.63 m/s2, gyro 0.123 rad/s | camera blur at 10 ms 1.14 px, at 3 ms 0.34 px | lidar point wobble at 10 m 11.5 mm | ToF at 1 m 1.15 mm
+level high  : accel 1.88 m/s2, gyro 0.369 rad/s | camera blur at 10 ms 3.43 px, at 3 ms 1.03 px | lidar point wobble at 10 m 34.5 mm | ToF at 1 m 3.45 mm
+three IMUs on one plate: vibration is common to all, averaging removes 0 % of it (only independent sensor noise)

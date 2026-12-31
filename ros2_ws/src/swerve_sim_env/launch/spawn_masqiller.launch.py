@@ -30,6 +30,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction, RegisterEventHandler
 from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
+from launch.actions import ExecuteProcess
 from launch_ros.actions import Node
 
 # sim-fidelity models (roadmap A5/A6/A8) live next to this file (symlink install: resolve to the source dir)
@@ -215,6 +216,31 @@ def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload
     return ET.tostring(root, encoding='unicode'), used, missing, followers
 
 
+def width_force_drive(urdf, limit):
+    """The width joints of the position interface are velocity-driven and ignore the URDF effort limit (tested
+    31 Dec: 0.5 N still moved the arms). Replace that drive with a gz JointPositionController in force mode whose
+    force is clamped to +-limit; the command interface is removed so nothing else drives the joint."""
+    root = ET.fromstring(urdf)
+    names = ('width_left_joint', 'width_right_joint')
+    found = 0
+    for rc2 in root.findall('ros2_control'):
+        for j in rc2.findall('joint'):
+            if j.get('name') in names:
+                for ci in j.findall('command_interface'):
+                    j.remove(ci)
+                    found += 1
+    if found != 2:
+        raise RuntimeError(f'width_effort: expected 2 width command interfaces, found {found}')
+    for side, jn in zip(('left', 'right'), names):
+        pl = ET.SubElement(ET.SubElement(root, 'gazebo'), 'plugin', filename='gz-sim-joint-position-controller-system',
+                           name='gz::sim::systems::JointPositionController')
+        for tag, val in (('joint_name', jn), ('topic', f'/width_force/{side}'), ('initial_position', 0),
+                         ('p_gain', 4000), ('i_gain', 0), ('d_gain', 300), ('i_max', 0), ('i_min', 0),
+                         ('cmd_max', limit), ('cmd_min', -limit), ('use_velocity_commands', 'false')):
+            ET.SubElement(pl, tag).text = str(val)
+    return ET.tostring(root, encoding='unicode')
+
+
 def spring_plugins(root):
     """{suspension joint: <plugin>} of the explicit spring-damper (spring-load audit 11 Dec 2026: a
     JointPositionController in force mode, p_gain = K, d_gain = D, initial_position = free position q_ref) that
@@ -378,15 +404,11 @@ def setup(context):
                                               sensor_res=tuple((kv.split(':')[0], int(kv.split(':')[1].split('x')[0]),
                                                                 int(kv.split(':')[1].split('x')[1]))
                                                                for kv in arg('sensor_res').split(',') if ':' in kv))
-    if arg('width_effort'):   # opt-in: the force one width joint may apply [N] (default: the URDF's 300 N)
-        r = ET.fromstring(urdf)
-        lim = [j.find('limit') for j in r.findall('joint') if j.get('name') in ('width_left_joint', 'width_right_joint')]
-        if len(lim) != 2 or any(x is None for x in lim):
-            raise RuntimeError('width_effort: width_left_joint / width_right_joint limits not found')
-        for x in lim:
-            x.set('effort', str(float(arg('width_effort'))))
-        urdf = ET.tostring(r, encoding='unicode')
-        notes.append(f"width_effort {float(arg('width_effort'))} N per width joint")
+    if arg('width_effort'):   # opt-in: force-limited width drive (default: position interface, force NOT limited)
+        if arg('timing') not in ('', 'off'):
+            raise RuntimeError('width_effort and timing:= cannot be combined')
+        urdf = width_force_drive(urdf, float(arg('width_effort')))
+        notes.append(f"width_effort {float(arg('width_effort'))} N per width joint (force-mode drive)")
     urdf = add_kinematic_imu(urdf, arg('imu_accel_source'), arg('imu_accel_cutoff'), arg('imu_accel_debug_csv'), notes)
     present = {e.get('name') for e in ET.fromstring(urdf).iter('sensor')}
     tofs = sorted(n[len('tof_'):] for n in present if n and n.startswith('tof_'))
@@ -541,7 +563,7 @@ def setup(context):
     steer_spawner = spawner('steering_controller',
                             (f'-r /steering_controller/commands:={TRUE}/steering_controller/commands',) if timing_on else
                             ('-r /steering_controller/commands:=/steering_controller/stepper',) if 'steer' in stp_axes else ())
-    others = [spawner('width_controller'), steer_spawner] + [spawner(n) for n in (
+    others = ([] if arg('width_effort') else [spawner('width_controller')]) + [steer_spawner] + [spawner(n) for n in (
               ('follower_controller',) if followers else ())] + [lift_spawner, wheel_spawner]
     lift_act = Node(package='swerve_sim_env', executable='lift_actuator.py', output='screen', parameters=[sim],
                     remappings=js_true)
@@ -561,14 +583,26 @@ def setup(context):
                          parameters=[sim, {'cmd_in': cmd_drv, 'cmd_out': '/cmd_vel_objects'}])] if objects_on else []
     if objects_on:
         cmd_drv = '/cmd_vel_objects'
+    # opt-in chassis feedback (width sensor + leg height sensors + stuck reports): last filter before the driver
+    chassis_on = arg('chassis_feedback') == 'true'
+    width_drv = '/track_width_offset_safe' if guard_on else '/track_width_offset'
+    chassis_nodes = []
+    if chassis_on:
+        chassis_nodes = [
+            Node(package=PKG, executable='width_sensor_sim.py', parameters=[sim], output='screen'),
+            Node(package=PKG, executable='leg_height_sim.py', parameters=[sim], output='screen'),
+            Node(package=PKG, executable='chassis_supervisor.py', output='screen',
+                 parameters=[sim, {'width_in': width_drv, 'cmd_in': cmd_drv, 'cmd_out': '/cmd_vel_chassis'}])]
+        cmd_drv, width_drv = '/cmd_vel_chassis', '/track_width_offset_checked'
     driver = Node(package=PKG, executable='swerve_driver.py', output='screen',
                   parameters=[sim] + ([{'steer_rate_scale_topic': '/stepper_model/steer_rate_scale'}]
                                       if 'steer' in stp_axes and arg('steer_encoders') == 'true' else [])
                   + ([fault_aware] if fault_aware else [])
                   + ([{'speed_scale_topic': '/safety/speed_scale'}] if arg('safety') == 'true' else [])
+                  + ([{'width_feedforward': False}] if arg('width_assist') == 'false' else [])
                   + ([{'max_wheel_speed': float(arg('max_wheel_speed'))}] if arg('max_wheel_speed') else []),
                   remappings=([('/cmd_vel', cmd_drv)] if cmd_drv != '/cmd_vel' else [])
-                  + ([('/track_width_offset', '/track_width_offset_safe')] if guard_on else []) + js_hw
+                  + ([('/track_width_offset', width_drv)] if width_drv != '/track_width_offset' else []) + js_hw
                   + ([('/steering_controller/commands', '/steering_controller/commands_raw')] if fault_inj else []))
     # wheel odometry -> /odom; it also publishes the odom -> base_footprint TF until an EKF takes that over
     odom = Node(package=PKG, executable='swerve_odometry.py', output='screen',
@@ -645,8 +679,13 @@ def setup(context):
     elif want('sensor_delay') and present and sd:
         extras.append(Node(package='swerve_sim_env', executable='sensor_delay.py', output='screen', parameters=[sim, sd]))
         msg += f"; sensor_delay.py: {len(sd['topics'])} topics -> *{sd['suffix']}"
-    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + br_l2 + br_cloud + cov_fill + timing_nodes + tof_relay + extras + [
-            RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + objects_node + motor + stepper + faults))] \
+    width_force = [] if not arg('width_effort') else [
+        ExecuteProcess(cmd=['python3', os.path.join(os.path.dirname(os.path.realpath(__file__)), 'masq_width_force.py'),
+                            '--ros-args', '-p', 'use_sim_time:=true'], output='screen'),
+        Node(package='ros_gz_bridge', executable='parameter_bridge', name='bridge_width_force', output='screen',
+             arguments=[f'/width_force/{s}@std_msgs/msg/Float64]gz.msgs.Double' for s in ('left', 'right')])]
+    return [LogInfo(msg=msg), rsp, spawn, br, jsb] + width_force + br_l2 + br_cloud + cov_fill + timing_nodes + tof_relay + extras + [
+            RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + objects_node + chassis_nodes + motor + stepper + faults))] \
         + safety_nodes(arg, sim, motor_on) + soil_nodes(arg, sim, js_true)
 
 
@@ -771,8 +810,11 @@ def generate_launch_description():
                                           'wins when set) = LiPo + Jetson + Teensy + 2 x VNH5019 reserved masses, '
                                           '16.307 kg with drive_motor 555 + large pack | false: 15.68 kg (pre-fix spawn)'),
         DeclareLaunchArgument('width_effort', default_value=os.environ.get('MASQILLER_WIDTH_EFFORT', ''),
-                              description="force limit of each width joint [N]; empty = URDF 300 N. The one belt "
-                                          "stepper drives both arms: about 15 N each is the realistic design value"),
+                              description="opt-in force limit of each width joint [N] (force-mode drive); empty = "
+                                          "position drive with NO force limit. One belt stepper drives both arms: "
+                                          "about 15 N each is the realistic design value"),
+        DeclareLaunchArgument('width_assist', default_value='true',
+                              description='false (test only): the wheels do not steer / roll with the widening arms'),
         DeclareLaunchArgument('motor_variant', default_value='',
                               description='with motor_model: JGB37 variant from motor_model.yaml (empty = the yaml default)'),
         DeclareLaunchArgument('safety', default_value='false',
@@ -783,6 +825,9 @@ def generate_launch_description():
         DeclareLaunchArgument('object_safety', default_value=os.environ.get('MASQ_OBJECT_SAFETY') or 'false',
                               description='true: camera object recognition; stop for people / animals, slow / stop for '
                                           'vehicles (needs the model: masqiller_perception tools/fetch_object_model.sh)'),
+        DeclareLaunchArgument('chassis_feedback', default_value=os.environ.get('MASQ_CHASSIS_FEEDBACK') or 'false',
+                              description='true: measured width with automatic correction, leg height sensors, '
+                                          'stuck / blocked reports on /chassis/report (chassis_supervisor.py)'),
         DeclareLaunchArgument('stability_guard', default_value='false',
                               description='true: stability_guard.py filters /cmd_vel and /track_width_offset by the live tip margin (Stage D1)'),
         DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', ''),

@@ -45,6 +45,8 @@ Prices are the 24 Dec rough Indian retail figures; "—" means no price has been
 | 23 | IMX219 CSI camera, 160 degree lens | 1 | — | Used | Rear view |
 | 24 | 500 mm draw-wire (string potentiometer) width sensor, e.g. Micro-Epsilon WPS-500-MK30 | 1 | — | Added 31 Dec (opt-in in sim, not wired in firmware) | ±1.25 mm linearity (catalogue). IP20: needs a dust cover |
 | 25 | ADS1115 16-bit I2C ADC board | 1 | — | Added 31 Dec | Reads the width sensor on the Teensy's INA226 I2C bus |
+| 26 | 100 mm linear slide potentiometer, leg height sensor | 4 | — | Added 31 Dec (opt-in in sim, not wired in firmware) | Accuracy in the sim is assumed (±0.5 mm), no part chosen yet |
+| 27 | ADS1115 16-bit I2C ADC board (second one, address 0x49) | 1 | — | Added 31 Dec | Reads the 4 leg height sensors |
 
 ## Small electronics
 

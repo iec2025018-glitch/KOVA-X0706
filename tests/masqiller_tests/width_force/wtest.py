@@ -6,7 +6,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from sensor_msgs.msg import JointState
 from geometry_msgs.msg import Twist
-from std_msgs.msg import Float64
+from std_msgs.msg import Float64, Float64MultiArray
 
 rclpy.init(); n = Node('wtest', parameter_overrides=[Parameter('use_sim_time', value=True)])
 w = {}
@@ -14,11 +14,16 @@ def js(m):
     for nm, p in zip(m.name, m.position):
         if nm in ('width_left_joint', 'width_right_joint'): w[nm[6]] = p
 n.create_subscription(JointState, '/joint_states', js, 20)
+c = {}; peak = [0.0]
+def cmd(m):
+    c['l'], c['r'] = m.data[0], m.data[1]
+    if len(w) == 2: peak[0] = max(peak[0], abs(c['l'] - w['l']), abs(c['r'] - w['r']))
+n.create_subscription(Float64MultiArray, '/width_controller/commands', cmd, 20)
 pw = n.create_publisher(Float64, '/track_width_offset', 10)
 pv = n.create_publisher(Twist, '/cmd_vel', 10)
 now = lambda: n.get_clock().now().nanoseconds * 1e-9
 def run(target, vx, dur):
-    t0 = now(); wall = time.time(); last = 0.0; reach = None; start = dict(w)
+    t0 = now(); wall = time.time(); last = 0.0; reach = None; start = dict(w); peak[0] = 0.0
     while now() - t0 < dur and time.time() - wall < 240:
         rclpy.spin_once(n, timeout_sec=0.02)
         t = now()
@@ -31,7 +36,7 @@ def run(target, vx, dur):
     pv.publish(Twist())
     return dict(target=target, vx=vx, start=start, end={k: round(v, 4) for k, v in w.items()},
                 err_mm=round(1000 * max(abs(v - target) for v in w.values()), 1) if len(w) == 2 else None,
-                reach_s=reach, sim_s=round(now() - t0, 1))
+                reach_s=reach, peak_lag_mm=round(1000 * peak[0], 2), sim_s=round(now() - t0, 1))
 end = time.time() + 120
 while len(w) < 2 and time.time() < end: rclpy.spin_once(n, timeout_sec=0.1)
 res = [run(0.0, 0.0, 3.0)]

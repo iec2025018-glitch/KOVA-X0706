@@ -35,6 +35,8 @@ def setup(context):
     arb = a('arbiter') == 'true'
     imu = a('imu_topic') or {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}.get(a('attitude_source'), '/imu/data')
     pol = {'mode': a('mode'), 'imu_topic': imu, 'height_topic': '/reconfig/ride_height' if arb else '/ride_height'}
+    if a('chassis_feedback') == 'true':
+        pol['width_topic'] = '/chassis/width_measured'
     if a('motor_variant'):
         pol['motor_variant'] = a('motor_variant')
     if a('fixed_width'):
@@ -91,6 +93,8 @@ def generate_launch_description():
                               description='gt | filtered | fused: roll/pitch source (sets the topic below when it is empty)'),
         DeclareLaunchArgument('imu_topic', default_value='',
                               description='policy / leveler / mission_bt IMU (empty = from attitude_source)'),
+        DeclareLaunchArgument('chassis_feedback', default_value=os.environ.get('MASQ_CHASSIS_FEEDBACK') or 'false',
+                              description='true: the policy uses the measured width (spawn with chassis_feedback:=true)'),
         DeclareLaunchArgument('bt', default_value='false', description='run mission_bt.py'),
         DeclareLaunchArgument('backend', default_value='follow', description='follow | nav2'),
         DeclareLaunchArgument('waypoints', default_value='', description='follow backend: "x,y;x,y;..." in odom'),

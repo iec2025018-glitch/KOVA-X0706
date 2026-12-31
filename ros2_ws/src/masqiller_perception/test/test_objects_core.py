@@ -15,7 +15,7 @@ def test_person_in_lane_stops_but_not_beside_it_or_far():
 def test_vehicle_slows_then_stops_and_other_objects_change_nothing():
     assert oc.decide([obj('car', 3.0)], 0.24)[0] == 0.15
     assert oc.decide([obj('car', 1.2)], 0.24)[0] == 0.0
-    assert oc.decide([obj('chair', 0.5)], 0.24)[0] is None
+    assert oc.decide([obj('chair', 2.0, top=0.8)], 0.24)[0] is None
 
 
 def test_unknown_distance_only_stops_when_big_and_centred():
@@ -30,3 +30,21 @@ def test_filter_only_reduces_and_lets_reverse_pass():
     vx, vy, wz = oc.filter_twist(0.6, 0.0, 0.4, 0.15)
     assert abs(vx - 0.15) < 1e-9 and abs(wz - 0.1) < 1e-9
     assert oc.filter_twist(0.05, 0.0, 0.0, 0.15)[0] == 0.05
+
+
+def test_passability_from_size_and_lift():
+    half = 0.238
+    pipe = dict(name='pipe', x=0.5, y_min=-0.1, y_max=0.1, top=0.025)
+    assert oc.decide([pipe], half)[0] is None and pipe['verdict'] == 'roll_over'
+    box = dict(name='box', x=0.5, y_min=-0.1, y_max=0.1, top=0.09)
+    assert oc.decide([box], half, lift=0.0)[0] == 0.0 and box['verdict'] == 'blocked'
+    assert oc.decide([box], half, lift=0.08)[0] is None and box['verdict'] == 'straddle'
+    wide = dict(name='pipe', x=0.5, y_min=-0.5, y_max=0.5, top=0.09)
+    assert oc.decide([wide], half, lift=0.08)[0] == 0.0
+
+
+def test_grass_never_stops_and_far_blocked_does_not_stop_yet():
+    g = dict(name='grass', x=0.3, y_min=-0.5, y_max=0.5, top=0.3)
+    assert oc.decide([g], 0.238)[0] is None and g['verdict'] == 'drive_through'
+    c = dict(name='chair', x=2.0, y_min=-0.2, y_max=0.2, top=0.8)
+    assert oc.decide([c], 0.238)[0] is None and c['verdict'] == 'blocked'

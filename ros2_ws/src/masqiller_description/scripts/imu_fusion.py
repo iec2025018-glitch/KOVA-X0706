@@ -284,7 +284,8 @@ def main():
         def cb(self, i, m):
             now = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
             self.last[i] = (m, now)
-            if i != 0:
+            # lead = the first unit still sending (A normally; B or C if A dies, else the output would stop)
+            if i != next(k for k in range(self.nu) if self.last[k] is not None and now - self.last[k][1] <= self.stale):
                 return
             if self.core is None:
                 g = self._geometry()

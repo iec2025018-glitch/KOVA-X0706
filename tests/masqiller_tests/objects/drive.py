@@ -38,4 +38,11 @@ subprocess.run(['gz', 'service', '-s', '/world/masqiller_test/set_pose', '--reqt
                 '--timeout', '5000', '--req', 'name: "person", position: {x: 4.5, y: 6.0, z: 0}'], capture_output=True)
 x2 = st['x']; spin(8, 0.3); save('after_move')
 print(f'person moved away, forward 8 s: odom x {st["x"]:.2f} (was {x2:.2f}), limit {st["obj"]["speed_limit"]} {st["obj"]["reason"]}')
+# chair in path, 1.6 m ahead of the rover
+x3 = st['x']
+subprocess.run(['gz', 'service', '-s', '/world/masqiller_test/set_pose', '--reqtype', 'gz.msgs.Pose', '--reptype', 'gz.msgs.Boolean',
+                '--timeout', '5000', '--req', 'name: "chair", position: {x: %.2f, y: 0, z: 0}' % (x3 + 1.6)], capture_output=True)
+spin(3); save('chair_ahead'); spin(12, 0.2); save('chair_stop')
+print(f'chair in path: odom x {x3:.2f} -> {st["x"]:.2f}, chair centre at {x3 + 1.6:.2f}, gap {x3 + 1.6 - st["x"]:.2f} m, limit {st["obj"]["speed_limit"]} {st["obj"]["reason"]}')
+print('objects at end:', st['obj']['objects'])
 print('all detections {name: [frames, best score]}:', seen)

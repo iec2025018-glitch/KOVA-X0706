@@ -122,3 +122,5 @@ First runs on the installed stack: the combined Yosemite out-and-back (all fixes
 | 44 | [Provisional 555 wheel-speed PI gains](44_wheel_pi_555.md) |
 | 45 | [Steering torque check](45_steering_torque_check.md) |
 | 46 | [Chassis width sensor](46_width_sensor.md) |
+| 47 | [Camera object recognition with pipes and can-pass decision](47_object_recognition.md) |
+| 48 | [vibration, mounts, IMU failover](48_vibration_mounts_imu_failover.md) |
