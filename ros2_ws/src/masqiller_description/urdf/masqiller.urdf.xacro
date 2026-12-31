@@ -7,6 +7,10 @@
   <!-- 26 Dec: solid fork side plate, 13 mm above ground, taken from the carrier meshes. Default true (the rover is not built, the CAD is the reference); false = the model used before 26 Dec. -->
   <xacro:arg name="fork_collision" default="$(optenv MASQILLER_FORK_COLLISION true)"/>
   <xacro:arg name="rigid_suspension" default="false"/>
+  <!-- 31 Dec (mechanical fixes, opt-in), used only when fork_collision is true. plate (default, as before): the CAD side
+       plate alone. full: plate + the drive motor housing sized for the 37 mm GM37-555 (what a real kerb would meet).
+       trim: proposed change, plate and motor face plate cut off 13 mm below the axle (27 mm above ground instead of 13). -->
+  <xacro:arg name="fork_shape" default="$(optenv MASQILLER_FORK_SHAPE plate)"/>
   <!-- Mount-study options (MOUNT_STUDY.md). Default = the recommended v2 mount. Launches that do not pass these args
        can set the environment instead: MASQILLER_SENSOR_MOUNT, MASQILLER_LIDAR, MASQILLER_IMU_CONFIG, MASQILLER_CAMERA_REAR,
        MASQILLER_ELECTRONICS.
@@ -721,7 +725,11 @@
     </visual>
   </link>
   <link name="front_left_wheel_carrier">
-    <xacro:if value="$(arg fork_collision)"><collision name="front_left_fork_plate"><origin xyz="0.042 0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
+    <xacro:if value="$(arg fork_collision)">
+      <xacro:if value="${'$(arg fork_shape)' == 'plate'}"><collision name="front_left_fork_plate"><origin xyz="0.042 0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
+      <xacro:if value="${'$(arg fork_shape)' == 'full'}"><collision name="front_left_fork_plate"><origin xyz="0.042 0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision><collision name="front_left_motor_face"><origin xyz="0.0844 0.049 -0.012" rpy="0 0 0"/><geometry><box size="0.0412 0.008 0.024"/></geometry></collision><collision name="front_left_motor_body"><origin xyz="0.082 -0.0045 0.00675" rpy="0 0 0"/><geometry><box size="0.042 0.099 0.0455"/></geometry></collision></xacro:if>
+      <xacro:if value="${'$(arg fork_shape)' == 'trim'}"><collision name="front_left_fork_plate"><origin xyz="0.042 0.055 -0.0065" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.013"/></geometry></collision><collision name="front_left_motor_face"><origin xyz="0.0844 0.049 -0.0065" rpy="0 0 0"/><geometry><box size="0.0412 0.008 0.013"/></geometry></collision><collision name="front_left_motor_body"><origin xyz="0.082 -0.0045 0.00775" rpy="0 0 0"/><geometry><box size="0.042 0.099 0.0435"/></geometry></collision></xacro:if>
+    </xacro:if>
     <inertial>
       <origin xyz="0.0518715 0.0163435 0.00776409" rpy="0 0 0"/>
       <mass value="0.318536"/>
@@ -862,7 +870,11 @@
     </visual>
   </link>
   <link name="front_right_wheel_carrier">
-    <xacro:if value="$(arg fork_collision)"><collision name="front_right_fork_plate"><origin xyz="0.042 0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
+    <xacro:if value="$(arg fork_collision)">
+      <xacro:if value="${'$(arg fork_shape)' == 'plate'}"><collision name="front_right_fork_plate"><origin xyz="0.042 0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
+      <xacro:if value="${'$(arg fork_shape)' == 'full'}"><collision name="front_right_fork_plate"><origin xyz="0.042 0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision><collision name="front_right_motor_face"><origin xyz="0.0844 0.049 -0.012" rpy="0 0 0"/><geometry><box size="0.0412 0.008 0.024"/></geometry></collision><collision name="front_right_motor_body"><origin xyz="0.082 -0.0045 0.00675" rpy="0 0 0"/><geometry><box size="0.042 0.099 0.0455"/></geometry></collision></xacro:if>
+      <xacro:if value="${'$(arg fork_shape)' == 'trim'}"><collision name="front_right_fork_plate"><origin xyz="0.042 0.055 -0.0065" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.013"/></geometry></collision><collision name="front_right_motor_face"><origin xyz="0.0844 0.049 -0.0065" rpy="0 0 0"/><geometry><box size="0.0412 0.008 0.013"/></geometry></collision><collision name="front_right_motor_body"><origin xyz="0.082 -0.0045 0.00775" rpy="0 0 0"/><geometry><box size="0.042 0.099 0.0435"/></geometry></collision></xacro:if>
+    </xacro:if>
     <inertial>
       <origin xyz="0.0518715 0.0163435 0.00776409" rpy="0 0 0"/>
       <mass value="0.318536"/>
@@ -1003,7 +1015,11 @@
     </visual>
   </link>
   <link name="rear_left_wheel_carrier">
-    <xacro:if value="$(arg fork_collision)"><collision name="rear_left_fork_plate"><origin xyz="-0.042 -0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
+    <xacro:if value="$(arg fork_collision)">
+      <xacro:if value="${'$(arg fork_shape)' == 'plate'}"><collision name="rear_left_fork_plate"><origin xyz="-0.042 -0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
+      <xacro:if value="${'$(arg fork_shape)' == 'full'}"><collision name="rear_left_fork_plate"><origin xyz="-0.042 -0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision><collision name="rear_left_motor_face"><origin xyz="-0.0844 -0.049 -0.012" rpy="0 0 0"/><geometry><box size="0.0412 0.008 0.024"/></geometry></collision><collision name="rear_left_motor_body"><origin xyz="-0.082 0.0045 0.00675" rpy="0 0 0"/><geometry><box size="0.042 0.099 0.0455"/></geometry></collision></xacro:if>
+      <xacro:if value="${'$(arg fork_shape)' == 'trim'}"><collision name="rear_left_fork_plate"><origin xyz="-0.042 -0.055 -0.0065" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.013"/></geometry></collision><collision name="rear_left_motor_face"><origin xyz="-0.0844 -0.049 -0.0065" rpy="0 0 0"/><geometry><box size="0.0412 0.008 0.013"/></geometry></collision><collision name="rear_left_motor_body"><origin xyz="-0.082 0.0045 0.00775" rpy="0 0 0"/><geometry><box size="0.042 0.099 0.0435"/></geometry></collision></xacro:if>
+    </xacro:if>
     <inertial>
       <origin xyz="-0.0518715 -0.0163435 0.00776409" rpy="0 0 0"/>
       <mass value="0.318536"/>
@@ -1144,7 +1160,11 @@
     </visual>
   </link>
   <link name="rear_right_wheel_carrier">
-    <xacro:if value="$(arg fork_collision)"><collision name="rear_right_fork_plate"><origin xyz="-0.042 -0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
+    <xacro:if value="$(arg fork_collision)">
+      <xacro:if value="${'$(arg fork_shape)' == 'plate'}"><collision name="rear_right_fork_plate"><origin xyz="-0.042 -0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision></xacro:if>
+      <xacro:if value="${'$(arg fork_shape)' == 'full'}"><collision name="rear_right_fork_plate"><origin xyz="-0.042 -0.055 -0.0135" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.027"/></geometry></collision><collision name="rear_right_motor_face"><origin xyz="-0.0844 -0.049 -0.012" rpy="0 0 0"/><geometry><box size="0.0412 0.008 0.024"/></geometry></collision><collision name="rear_right_motor_body"><origin xyz="-0.082 0.0045 0.00675" rpy="0 0 0"/><geometry><box size="0.042 0.099 0.0455"/></geometry></collision></xacro:if>
+      <xacro:if value="${'$(arg fork_shape)' == 'trim'}"><collision name="rear_right_fork_plate"><origin xyz="-0.042 -0.055 -0.0065" rpy="0 0 0"/><geometry><box size="0.133 0.021 0.013"/></geometry></collision><collision name="rear_right_motor_face"><origin xyz="-0.0844 -0.049 -0.0065" rpy="0 0 0"/><geometry><box size="0.0412 0.008 0.013"/></geometry></collision><collision name="rear_right_motor_body"><origin xyz="-0.082 0.0045 0.00775" rpy="0 0 0"/><geometry><box size="0.042 0.099 0.0435"/></geometry></collision></xacro:if>
+    </xacro:if>
     <inertial>
       <origin xyz="-0.0518715 -0.0163435 0.00776409" rpy="0 0 0"/>
       <mass value="0.318536"/>
