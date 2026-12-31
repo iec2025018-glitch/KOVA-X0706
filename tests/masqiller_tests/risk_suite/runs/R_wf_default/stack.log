@@ -1,0 +1,104 @@
+[INFO] [launch]: All log files can be found below /home/asus_kash/.ros/log/2026-12-31-19-22-55-855052-asus-tuf-136292
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [elevation_mapper.py-1]: process started with pid [136360]
+[INFO] [terrain_proprioception.py-2]: process started with pid [136361]
+[INFO] [reconfig_policy.py-3]: process started with pid [136369]
+[INFO] [corner_leveler.py-4]: process started with pid [136370]
+[INFO] [lift_arbiter.py-5]: process started with pid [136371]
+[INFO] [mission_bt.py-6]: process started with pid [136372]
+[elevation_mapper.py-1] [INFO] [1798725177.812133472] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[terrain_proprioception.py-2] [INFO] [1798725177.842927937] [terrain_proprioception]: terrain_proprioception: imu /imu/data, torque_source auto
+[elevation_mapper.py-1] [INFO] [1798725177.899516072] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[elevation_mapper.py-1] [INFO] [1798725177.932363825] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[elevation_mapper.py-1] [INFO] [1798725177.934958300] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[elevation_mapper.py-1] [INFO] [1798725177.951450900] [elevation_mapper]: depth intrinsics 848x480 fx 446.8: 25440 rays per frame
+[reconfig_policy.py-3] [INFO] [1798725178.102072858] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 67.84 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 14.96, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 67.84, "stall_tau_nm": 1.6847, "hold_deg": 90.0, "curve": {"0.00": 90.0, "0.10": 67.839, "0.20": 54.993, "0.30": 45.4, "0.40": 37.228, "0.50": 29.863, "0.60": 23.01, "0.70": 16.49}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 64.44}})
+[mission_bt.py-6] [INFO] [1798725178.273082680] [mission_bt]: mission_bt: backend follow, 0 waypoints
+[mission_bt.py-6] [INFO] [1798725178.279169250] [mission_bt]: goal_reached: None
+[reconfig_policy.py-3] [INFO] [1798725178.334834625] [reconfig_policy]: reconfig_policy mode anticipatory, lookahead 3.2 m
+[reconfig_policy.py-3] [INFO] [1798725178.350982251] [reconfig_policy]: climb limit derived from /home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml: 58.17 deg at 0.1 m/s ({"variant": "gm37_555pm_12v_250rpm_enc", "driver": "vnh5019", "eta": 0.516, "v_batt": 11.1, "mass_kg": 16.31, "margin": 0.9, "v": 0.1, "tau_wheel_nm": 1.5102, "climb_deg": 58.17, "stall_tau_nm": 1.6847, "hold_deg": 71.41, "curve": {"0.00": 71.41, "0.10": 58.171, "0.20": 48.713, "0.30": 40.784, "0.40": 33.711, "0.50": 27.181, "0.60": 21.014, "0.70": 15.093}, "torque_cap_nm": 1.471, "static_cap": {"deg": 30.24, "limit": "tip", "torque_deg": 55.84}})
+[reconfig_policy.py-3] [INFO] [1798725180.648094218] [reconfig_policy]: tip limits from the URDF (tip_model.py): side tip narrow/home/wide at lift 0: 28.3 / 51.9 / 62.0 deg
+[mission_bt.py-6] [INFO] [1798725181.235155578] [mission_bt]: goal: {'n': 49}
+[terrain_proprioception.py-2] [INFO] [1798725185.236100220] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725185.317018944] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725185.317368262] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725186.695241517] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725186.790465817] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725186.790850049] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725307.500724587] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725307.501157085] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725309.632977660] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725312.128461134] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725319.995219983] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725325.409689097] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725364.219622918] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725372.210518020] [terrain_proprioception]: front_right: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798725449.822434486] [mission_bt]: goal_reached: None
+[mission_bt.py-6] [INFO] [1798725450.023195798] [mission_bt]: goal: {'n': 49}
+[mission_bt.py-6] [INFO] [1798725458.455715271] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798725459.583031571] [mission_bt]: attempt: ['ditch_wide']
+[terrain_proprioception.py-2] [INFO] [1798725522.668477657] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725522.937929571] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725522.939505029] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725523.157846525] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725523.797450287] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725523.873629609] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725523.874009902] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725523.922313988] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725526.559723141] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725526.600173578] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725530.498323083] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725531.516528277] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725531.647976615] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725531.720136307] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725534.635400319] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725535.014394030] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [WARN] [1798725536.172932781] [terrain_proprioception]: front_right: OK -> STUCK
+[mission_bt.py-6] [INFO] [1798725536.360610326] [mission_bt]: stuck: {'trigger': 'detector', 'states': ['SLIPPING', 'STUCK', 'SLIPPING', 'OK']}
+[mission_bt.py-6] [INFO] [1798725537.952540247] [mission_bt]: classify: {'cls': 'stuck_corner', 'corners': ['front_right'], 'states': ['SLIPPING', 'STUCK', 'SLIPPING', 'OK'], 'strategies': ['reverse', 'push_pull', 'unload_reverse', 'traction_vector', 'lift_forward']}
+[mission_bt.py-6] [INFO] [1798725537.957572907] [mission_bt]: extract_start: reverse
+[terrain_proprioception.py-2] [WARN] [1798725538.837689424] [terrain_proprioception]: front_left: SLIPPING -> STUCK
+[terrain_proprioception.py-2] [WARN] [1798725538.838051755] [terrain_proprioception]: rear_left: SLIPPING -> STUCK
+[terrain_proprioception.py-2] [INFO] [1798725540.635858521] [terrain_proprioception]: rear_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798725540.672049077] [terrain_proprioception]: front_left: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798725540.838069537] [terrain_proprioception]: front_right: STUCK -> OK
+[terrain_proprioception.py-2] [INFO] [1798725544.138017242] [terrain_proprioception]: front_left: OK -> SLIPPING
+[mission_bt.py-6] [INFO] [1798725546.799379446] [mission_bt]: extract_ok: {'strategy': 'reverse', 't': 3.8, 'moved': 0.285}
+[mission_bt.py-6] [INFO] [1798725546.800168146] [mission_bt]: resume: {'cautious_s': 8.0}
+[terrain_proprioception.py-2] [INFO] [1798725546.970765791] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725548.733242946] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725549.387465551] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725550.460909154] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725550.461214548] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725550.498729071] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725550.541700335] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725560.167588916] [terrain_proprioception]: front_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725560.505759470] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725560.506128821] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725561.668287647] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725561.710868379] [terrain_proprioception]: front_right: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725561.711206632] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725564.973311901] [terrain_proprioception]: front_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725564.973551520] [terrain_proprioception]: rear_left: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725564.973737696] [terrain_proprioception]: rear_right: OK -> SLIPPING
+[terrain_proprioception.py-2] [INFO] [1798725565.741617168] [terrain_proprioception]: front_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725565.780874501] [terrain_proprioception]: rear_left: SLIPPING -> OK
+[terrain_proprioception.py-2] [INFO] [1798725565.781226148] [terrain_proprioception]: rear_right: SLIPPING -> OK
+[mission_bt.py-6] [INFO] [1798725572.618933127] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798725573.871909131] [mission_bt]: attempt: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798725601.753887549] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798725602.959311232] [mission_bt]: attempt: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798725626.198166173] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798725627.338410435] [mission_bt]: attempt: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798725651.873007184] [mission_bt]: impassable: ['ditch_wide']
+[mission_bt.py-6] [INFO] [1798725652.475117575] [mission_bt]: impassable: ['ditch_wide', 'width_hold_reverse']
+[mission_bt.py-6] [INFO] [1798725653.691563226] [mission_bt]: attempt: ['ditch_wide', 'width_hold_reverse']
+[mission_bt.py-6] [INFO] [1798725666.924817025] [mission_bt]: goal_reached: None
+[mission_bt.py-6] [INFO] [1798725667.106282612] [mission_bt]: goal: {'n': 49}
+[mission_bt.py-6] [INFO] [1798725667.318418162] [mission_bt]: impassable: ['ditch_wide']
+[INFO] [lift_arbiter.py-5]: process has finished cleanly [pid 136371]
+[INFO] [elevation_mapper.py-1]: process has finished cleanly [pid 136360]
+[INFO] [corner_leveler.py-4]: process has finished cleanly [pid 136370]
+[INFO] [mission_bt.py-6]: process has finished cleanly [pid 136372]
+[INFO] [reconfig_policy.py-3]: process has finished cleanly [pid 136369]
+[INFO] [terrain_proprioception.py-2]: process has finished cleanly [pid 136361]

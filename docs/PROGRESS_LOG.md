@@ -2800,3 +2800,7 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 19:02 Command tracking (change 51): width, lift, steering, wheel speed attained in sim (flat, 10/20 deg, +6 kg); stepper model loses steps on steering but encoders recover; 555 above rated torque on slopes, battery peaks 31-38 A. Report masqiller_tests/cmd_tracking/REPORT.md.
 
 - 19:22 31 Dec: opt-in camera object recognition (object_safety:=true, default off), incl. pipes (YOLOE-11s, ~185 ms/frame CPU; Jetson unverified). Sim: stops for a person at 2.0 m; chair recognised only at 0.4 m (camera looks 30 deg down) so the rover reached it; change_reasons/47.
+
+- 19:39 31 Dec: stepper datasheet (17HS19-2004S1) + RL transfer check done (change 52). Gazebo kerb trials: new policy fails the 40 mm kerb (0/5); scripted fails too; no defaults changed.
+
+- 20:02 31 Dec: width force test done (change_reasons/53). 15 N per arm realistic; enough on flat only with wheel assist; course 15 N 0/2 back vs default 1/1. Default sim unchanged.

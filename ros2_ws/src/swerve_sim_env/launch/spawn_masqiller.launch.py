@@ -217,9 +217,9 @@ def fix_urdf(xml, share, ctrl_yaml, sensors=True, cascade=True, drop=(), payload
 
 
 def width_force_drive(urdf, limit):
-    """The width joints of the position interface are velocity-driven and ignore the URDF effort limit (tested
-    31 Dec: 0.5 N still moved the arms). Replace that drive with a gz JointPositionController in force mode whose
-    force is clamped to +-limit; the command interface is removed so nothing else drives the joint."""
+    """Drive the width joints with a gz JointPositionController in force mode, force clamped to +-limit; the
+    ros2_control command interface is removed so nothing else drives the joint. (The position interface also obeys
+    the URDF <limit effort> - checked 31 Dec with 0.5 N and width_assist:=false - so lowering that would do too.)"""
     root = ET.fromstring(urdf)
     names = ('width_left_joint', 'width_right_joint')
     found = 0
@@ -404,18 +404,11 @@ def setup(context):
                                               sensor_res=tuple((kv.split(':')[0], int(kv.split(':')[1].split('x')[0]),
                                                                 int(kv.split(':')[1].split('x')[1]))
                                                                for kv in arg('sensor_res').split(',') if ':' in kv))
-    if arg('width_effort'):   # opt-in: force-limited width drive (default: position interface, force NOT limited)
+    if arg('width_effort'):   # opt-in: force-limited width drive (default: position interface, URDF limit 300 N)
         if arg('timing') not in ('', 'off'):
             raise RuntimeError('width_effort and timing:= cannot be combined')
         urdf = width_force_drive(urdf, float(arg('width_effort')))
         notes.append(f"width_effort {float(arg('width_effort'))} N per width joint (force-mode drive)")
-    if os.environ.get('MASQ_WF_TEST_POSLIMIT'):   # TEMPORARY width-force check: URDF limit on the normal drive
-        r = ET.fromstring(urdf)
-        for j in r.findall('joint'):
-            if j.get('name') in ('width_left_joint', 'width_right_joint'):
-                j.find('limit').set('effort', os.environ['MASQ_WF_TEST_POSLIMIT'])
-        urdf = ET.tostring(r, encoding='unicode')
-        notes.append('TEMPORARY width URDF effort ' + os.environ['MASQ_WF_TEST_POSLIMIT'])
     urdf = add_kinematic_imu(urdf, arg('imu_accel_source'), arg('imu_accel_cutoff'), arg('imu_accel_debug_csv'), notes)
     present = {e.get('name') for e in ET.fromstring(urdf).iter('sensor')}
     tofs = sorted(n[len('tof_'):] for n in present if n and n.startswith('tof_'))
@@ -818,7 +811,7 @@ def generate_launch_description():
                                           '16.307 kg with drive_motor 555 + large pack | false: 15.68 kg (pre-fix spawn)'),
         DeclareLaunchArgument('width_effort', default_value=os.environ.get('MASQILLER_WIDTH_EFFORT', ''),
                               description="opt-in force limit of each width joint [N] (force-mode drive); empty = "
-                                          "position drive with NO force limit. One belt stepper drives both arms: "
+                                          "position drive, URDF limit 300 N. One belt stepper drives both arms: "
                                           "about 15 N each is the realistic design value"),
         DeclareLaunchArgument('width_assist', default_value='true',
                               description='false (test only): the wheels do not steer / roll with the widening arms'),
@@ -832,7 +825,7 @@ def generate_launch_description():
         DeclareLaunchArgument('object_safety', default_value=os.environ.get('MASQ_OBJECT_SAFETY') or 'false',
                               description='true: camera object recognition; stop for people / animals, slow / stop for '
                                           'vehicles (needs the model: masqiller_perception tools/fetch_object_model.sh)'),
-        DeclareLaunchArgument('chassis_feedback', default_value=os.environ.get('MASQ_CHASSIS_FEEDBACK') or 'false',
+        DeclareLaunchArgument('chassis_feedback', default_value=os.environ.get('MASQ_CHASSIS_FEEDBACK') or os.environ.get('MASQ_NARROW_GAP') or 'false',
                               description='true: measured width with automatic correction, leg height sensors, '
                                           'stuck / blocked reports on /chassis/report (chassis_supervisor.py)'),
         DeclareLaunchArgument('stability_guard', default_value='false',
