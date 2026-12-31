@@ -21,18 +21,19 @@ inline float i_for_torque(float tau, float w)   // gearbox: eta while driving, 1
 }
 }  // namespace
 
-float current_limit_duty(float duty, float w, float vbat, float trim)
+float current_limit_duty(float duty, float w, float vbat, float trim, float limit_a)
 {
   if (WHEEL_I_LIMIT_A <= 0.0f) {return duty;}
+  if (limit_a < 0.0f) {limit_a = WHEEL_I_LIMIT_A;}
   const float v_av = fmaxf(vbat - MOTOR.Vd0, 1.0f);
-  const float e = MOTOR.Ko * w, v = WHEEL_I_LIMIT_A * trim * MOTOR.R;
+  const float e = MOTOR.Ko * w, v = limit_a * trim * MOTOR.R;
   return clampf(duty, clampf((e - v) / v_av, -1.0f, 1.0f), clampf((e + v) / v_av, -1.0f, 1.0f));
 }
 
-float current_limit_trim(float trim, float i_meas_abs)
+float current_limit_trim(float trim, float i_meas_abs, float limit_a)
 {
   if (WHEEL_I_LIMIT_A <= 0.0f) {return 1.0f;}
-  const float over = i_meas_abs - WHEEL_I_LIMIT_A;
+  const float over = i_meas_abs - (limit_a < 0.0f ? WHEEL_I_LIMIT_A : limit_a);
   return clampf(trim + (over > 0 ? -0.02f * over : 0.002f), 0.3f, 1.0f);   // per 1 kHz tick
 }
 
@@ -96,8 +97,8 @@ float WheelPI::step(float target, float w, float cs_amps, float vbat, bool enabl
   vbat_f_ += T / (0.02f + T) * (vbat - vbat_f_);
   const float v_av = fmaxf((VCOMP ? vbat_f_ : V_NOM) - MOTOR.Vd0, 1.0f);
   const float acc = (w - w_prev_) / T;
-  // current sense: CS ~ |duty * I| while driving -> |I| = CS / |duty|, sign of the drive
-  i_meas_ = (fabsf(duty_) > 0.05f) ? copysignf(cs_amps / fabsf(duty_), duty_) : 0.0f;
+  // current sense: the high side is on all period, so CS = |I| (no division by duty, 1 Jan 2027); sign of the drive
+  i_meas_ = (fabsf(duty_) > 0.05f) ? copysignf(cs_amps, duty_) : 0.0f;
   const float i_mod = (duty_ * fmaxf(vbat_f_ - MOTOR.Vd0, 0.0f) - MOTOR.Ko * w) / MOTOR.R;
   const float i_use = (DRIVER_VNH5019 && i_mod * duty_ > 0) ? i_meas_ : i_mod;
   const float tm = MOTOR.Ko * i_use * ((i_use * w >= 0) ? MOTOR.eta : 1.0f / MOTOR.eta);
@@ -126,8 +127,15 @@ float WheelPI::step(float target, float w, float cs_amps, float vbat, bool enabl
   }
   u += g * Kp * e + I_;
   const float duty = u / v_av;
-  i_trim_ = current_limit_trim(i_trim_, fabsf(i_meas_));
-  const float ds = current_limit_duty(clampf(duty, -1.0f, 1.0f), w, vbat_f_, i_trim_);
+  // short burst above the sustained limit; the budget comes back only once the current is well below it
+  if (fabsf(i_meas_) > 1.05f * WHEEL_I_LIMIT_A) {
+    burst_used_ += T;
+  } else if (fabsf(i_meas_) < 0.8f * WHEEL_I_LIMIT_A) {
+    burst_used_ = fmaxf(burst_used_ - 0.25f * T, 0.0f);
+  }
+  const float lim = burst_used_ < WHEEL_BURST_S ? WHEEL_I_BURST_A : WHEEL_I_LIMIT_A;
+  i_trim_ = current_limit_trim(i_trim_, fabsf(i_meas_), lim);
+  const float ds = current_limit_duty(clampf(duty, -1.0f, 1.0f), w, vbat_f_, i_trim_, lim);
   if (!((duty > ds && e > 0) || (duty < ds && e < 0))) {I_ += T * g * Ki * e;}
   duty_ = ds;
   u_ = ds * v_av;

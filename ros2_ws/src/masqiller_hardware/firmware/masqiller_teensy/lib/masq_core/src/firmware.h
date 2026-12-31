@@ -101,6 +101,8 @@ private:
     float seek_t = 0, seek_frac = 0, stall_t = 0;
     int64_t seek_cmd = 0, seek_cmd_win = 0;   // commanded microsteps (total / this stall window)
     int32_t seek_enc_acc = 0, seek_enc_win = 0, seek_last_raw = -1;
+    uint8_t seek_phase = 0;                   // 0: down to the stall, 1: back off and prove the motor really moves
+    int32_t seek_samples = 0, seek_bottom_raw = 0;
     bool may_move = true;       // lift/width: the EEPROM no longer claims a stale "valid at rest" position
     uint32_t still_us = 0;
     uint8_t limit_flags = 0;

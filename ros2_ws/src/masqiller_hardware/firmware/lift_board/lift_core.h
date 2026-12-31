@@ -16,10 +16,12 @@ struct Config
   float release_mm = 3.0f;        // switch must open within this much travel when leaving the bottom
   float stall_min_duty = 0.3f, stall_mm = 0.3f, stall_s = 0.3f;
   float home_timeout_s = 30.0f;
+  float debounce_s = 0.01f;        // the switch must read open this long to count
+  float switch_zone_mm = 5.0f;     // open this far above zero while lowering = broken wire / glitch -> fault
 };
 
 enum class State : uint8_t { UNHOMED, RELEASING, HOMING, READY, FAULT };
-enum class Fault : uint8_t { NONE, STALL, SWITCH_STUCK, HOME_TIMEOUT };
+enum class Fault : uint8_t { NONE, STALL, SWITCH_STUCK, HOME_TIMEOUT, SWITCH_EARLY };
 
 class Leg
 {
@@ -48,6 +50,8 @@ public:
     last_counts_ = counts;
     mm_ += d / c_.counts_per_mm;
     if (!enable) {i_ = 0; restart_stall(); return 0.0f;}   // T8x2 screw holds position without power
+    open_s_ = switch_open ? open_s_ + dt : 0.0f;
+    const bool pressed = open_s_ >= c_.debounce_s;     // debounced "at the bottom"
     float u = 0.0f;
     switch (st_) {
       case State::RELEASING:
@@ -58,7 +62,8 @@ public:
         break;
       case State::HOMING:
         t_ += dt;
-        if (switch_open) {mm_ = 0; tgt_ = 0; i_ = 0; st_ = State::READY; return 0.0f;}
+        if (pressed) {mm_ = 0; tgt_ = 0; i_ = 0; st_ = State::READY; return 0.0f;}
+        if (switch_open) {return 0.0f;}             // wait out the debounce without pushing
         if (t_ > c_.home_timeout_s) {return fail(Fault::HOME_TIMEOUT);}
         u = -c_.home_duty;
         break;
@@ -68,7 +73,13 @@ public:
           const float p = c_.kp * e + i_;
           if (fabsf(p) < c_.max_duty || p * e < 0) {i_ += c_.ki * e * dt;}   // anti-windup
           u = clamp(c_.kp * e + i_);
-          if (switch_open && u < 0) {mm_ = 0; i_ = 0; u = 0;}               // never drive into the bottom stop
+          if (switch_open && u < 0) {                                        // never drive into the bottom stop
+            if (pressed) {
+              if (mm_ > c_.switch_zone_mm) {return fail(Fault::SWITCH_EARLY);}
+              mm_ = 0;
+            }
+            i_ = 0; u = 0;
+          }
           break;
         }
       default: return 0.0f;
@@ -93,6 +104,6 @@ private:
   Fault fault_ = Fault::NONE;
   long last_counts_ = 0;
   bool seen_ = false;
-  float mm_ = 0, tgt_ = 0, i_ = 0, t_ = 0, ts_ = 0, stall_ref_ = 0, start_mm_ = 0;
+  float mm_ = 0, tgt_ = 0, i_ = 0, t_ = 0, ts_ = 0, stall_ref_ = 0, start_mm_ = 0, open_s_ = 0;
 };
 }  // namespace lift

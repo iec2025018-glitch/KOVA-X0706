@@ -30,6 +30,10 @@
 #pragma once
 #include <stdint.h>
 
+#ifndef MASQ_STEER_GEAR
+#define MASQ_STEER_GEAR 5.0   // 5:1 since 1 Jan 2027 (was 3:1)
+#endif
+
 namespace masq_enc
 {
 constexpr int32_t ENC_COUNTS = 4096;
@@ -43,7 +47,7 @@ int64_t round_half_even(double x);
 
 struct AxisConfig
 {
-  double counts_per_unit = 200.0 * 16.0 * 3.0 / 6.283185307179586;  // microsteps per rad (steer, 3:1, 1/16)
+  double counts_per_unit = 200.0 * 16.0 * MASQ_STEER_GEAR / 6.283185307179586;  // microsteps per rad (steer, 5:1, 1/16)
   double units_per_enc_rev = 6.283185307179586;                      // steer: 2 pi rad; lift: lead (m)
   int32_t enc_sign = 1;
   int32_t enc_zero = 0;          // raw reading at joint zero (assembly calibration, stored in EEPROM)

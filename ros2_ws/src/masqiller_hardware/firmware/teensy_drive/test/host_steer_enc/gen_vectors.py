@@ -28,9 +28,9 @@ def run(name, closed, lift, seed, n_steps=1500, dropout=0.0, init=0.0):
                   loss_threshold=0.00006, home_tol=0.00001)
         k_load = 0.002 / (2 * math.pi * 0.3)
     else:
-        cpu, upr = 200 * 16 * 3 / (2 * math.pi), 2 * math.pi
+        cpu, upr = 200 * 16 * 5 / (2 * math.pi), 2 * math.pi        # 5:1 since 1 Jan 2027
         kw = {}
-        k_load = 1 / (3 * 0.9)
+        k_load = 1 / (5 * 0.9)
     off = rng.uniform(0, 4096)
     zero = int(round(off)) % 4096
     enc = AS5600Model(rng, upr, 1, off, 0.3, 0.1, 0.05, 500.0, dropout)

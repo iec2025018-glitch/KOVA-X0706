@@ -65,24 +65,24 @@ def controllers_yaml(keep_types):
     return str(path), [n for n, v in cm.items() if isinstance(v, dict) and 'type' in v]
 
 
-def real_555(path):
-    """drive_motor:=555 (GM37-555PM 1:19, opt-in, 31 Dec 2026): hardware.yaml with only the wheel scale changed
-    (11 PPR x 4 x 19 = 836 counts/rev). Flash the matching firmware (pio run -e teensy41_555). UNTESTED ON HARDWARE."""
+def real_520(path):
+    """drive_motor:=520 (superseded JGB37-520): hardware.yaml with only the wheel scale changed back (827.2
+    counts/rev). Flash pio run -e teensy41_520. The default since 1 Jan 2027 is the GM37-555 (UNTESTED ON HARDWARE)."""
     text = pathlib.Path(path).read_text()
-    if text.count('scale: 131.6549') != 1:
-        raise RuntimeError(f'drive_motor:=555: {path} has no single "scale: 131.6549" wheel line')
+    if len(re.findall(r'scale: 133\.0535', text)) != 1:
+        raise RuntimeError(f'drive_motor:=520: {path} has no single "scale: 133.0535" wheel line')
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / 'hardware_555.yaml').write_text(re.sub(r'scale: 131\.6549[^\n]*', 'scale: 133.0535   # GM37-555PM 1:19: 836 counts/rev / 2 pi (MEASURE)', text))
-    return str(OUT / 'hardware_555.yaml')
+    (OUT / 'hardware_520.yaml').write_text(re.sub(r'scale: 133\.0535[^\n]*', 'scale: 131.6549   # JGB37-520 (MEASURE)', text))
+    return str(OUT / 'hardware_520.yaml')
 
 
 def real(context):
     arg = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     shared = arg('shared_params')
-    if arg('drive_motor') not in ('', '555'):
-        raise RuntimeError("drive_motor: '' (JGB37-520) or 555")
-    m555 = arg('drive_motor') == '555'
-    hw_yaml = real_555(arg('hardware_params')) if m555 else arg('hardware_params')
+    if arg('drive_motor') not in ('', '555', '520'):
+        raise RuntimeError("drive_motor: '' or 555 (GM37-555), or 520 (superseded JGB37-520)")
+    m555 = arg('drive_motor') != '520'
+    hw_yaml = arg('hardware_params') if m555 else real_520(arg('hardware_params'))
     urdf = xacro.process_file(os.path.join(BRINGUP, 'urdf', 'masqiller_real.urdf.xacro'),
                               mappings={'mock': arg('mock'), 'rigid_suspension': arg('rigid_suspension'),
                                         'hw_yaml': hw_yaml, 'shared_yaml': shared,
@@ -152,8 +152,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('sim', default_value='true', description='true: Gazebo robot; false: real robot'),
         DeclareLaunchArgument('drive_motor', default_value='',
-                              description="sim:=false: '' = JGB37-520 (unchanged) | 555 = GM37-555 wheel scale and "
-                                          'supervisor current profile (firmware env teensy41_555)'),
+                              description="sim:=false: '' or 555 = GM37-555 (default; firmware env teensy41) | 520 = "
+                                          'superseded JGB37-520 (firmware env teensy41_520)'),
         DeclareLaunchArgument('mock', default_value='false',
                               description='sim:=false only: hardware plugin in loopback (no boards needed)'),
         DeclareLaunchArgument('world_name', default_value='challenge',

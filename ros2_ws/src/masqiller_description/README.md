@@ -30,7 +30,7 @@ colcon build --packages-select masqiller_description && source install/setup.bas
 * `base_footprint`: on the ground under the robot centre when every lift joint is 0. It is fixed to the body, so at lift h it sits h above the ground.
 * `base_link`: 120 mm above `base_footprint`. This link carries the chassis, battery tray, LiDAR, camera yoke and E-stop.
 * `lidar_link`: Unitree L2 body centre.
-* `camera_link`: front face of the D435i, pitched 15 deg down. `camera_optical_frame` is z forward.
+* `camera_link`: front face of the D435i, pitched 30 deg down (v2 default; was 15 deg). `camera_optical_frame` is z forward.
 * `imu_link`
 * `tof_{fl,fr,bl,br}_{obstacle,cliff}_link`: VL53L1X boards in the corner pods. The x axis is the beam direction: the obstacle beam points 15 deg down and the cliff beam 60 deg down, both diagonally outward.
 
@@ -42,7 +42,7 @@ colcon build --packages-select masqiller_description && source install/setup.bas
 | `width_right_joint` | prismatic | same | Mimics the left joint. With `sim:=true` it is independent and both are commanded together. |
 | `*_width_stage{1,2,3,5,6}_joint` | prismatic, mimic | k/4 of the arm travel | Six-stage belt cascade (stage k moves k x stage 1). |
 | `{front,rear}_{left,right}_lift_joint` | prismatic | 0 .. 0.080 m | Positive = body up. NEMA17 + T8x2 lead screw per corner. |
-| `*_steer_joint` | revolute | +/-90 deg | NEMA17 through a 3:1 gear. 0 = wheel rolls along +x. |
+| `*_steer_joint` | revolute | +/-90 deg | NEMA17 through a 5:1 reduction in firmware and sim since 1 Jan 2027 (the CAD still shows the 3:1 gear: no 80-tooth pulley or bracket is modelled yet). 0 = wheel rolls along +x. |
 | `*_suspension_joint` | prismatic | -25 .. +9.5 mm | Positive = wheel moves up (bump). |
 | `*_upper_arm_joint`, `*_lower_arm_joint` | revolute, mimic | | Visual 4-bar arms that follow the suspension (about 1/0.055 rad/m). |
 | `*_wheel_joint` | continuous | | 80 x 30 mm wheel, radius 0.040 m. Positive = forward. |

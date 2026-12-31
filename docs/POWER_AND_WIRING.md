@@ -21,11 +21,12 @@ Runtime, 5000 mAh with 80 % used: about 20 minutes at 12 A.
 ```
 Battery 3S 5000 mAh (XT60)
  +-- 40 A main fuse, within 10 cm of the battery
-      +-- INA226 2 mOhm shunt (>= 5 W) -- battery voltage divider (33k/10k)
-           +-- master switch
+      +-- INA226 2 mOhm shunt (>= 5 W)
+           +-- master switch -- battery voltage divider (33k/10k)
            |     +-- 7.5 A fuse -- boost converter 19 V, >= 4 A ---------- Jetson barrel jack (centre positive)
            |     +-- 3 A fuse ---- buck-boost 12 V, >= 2 A -------------- Unitree L2 (DC3.5 x 1.35)
-           +-- E-stop contactor (coil through the mushroom button, diode across the coil, contacts >= 40 A DC)
+           +-- E-stop contactor (coil fed FROM THE MASTER SWITCH output, through the mushroom button;
+                 diode across the coil, contacts >= 40 A DC)
                  +-- 20 A fuse -- VNH5019 board A (FL, FR)
                  +-- 20 A fuse -- VNH5019 board B (RL, RR)
                  +-- 10 A fuse -- stepper drivers
@@ -47,6 +48,11 @@ The L2 wants 12 V and the pack is both above and below that, so a plain buck or 
 Put 1000 uF / 25 V at each motor driver board and at the stepper rail. Twist each motor's pair and keep encoder wires away from motor wires.
 
 **Battery current reading.** The default INA226 scaling tops out at 32.7 A. Build with `-DMASQ_INA226_40A` to read up to 40.9 A.
+
+**Updated 1 Jan 2027 (audit).**
+- The coil used to be fed ahead of the master switch: with the switch off the motor rail stayed live and the coil drained the pack. Feed it from the switched side. The same applies to an optional low-voltage disconnect: the coil must be behind it.
+- The voltage divider moved behind the switch, so it no longer back-feeds an unpowered Teensy.
+- The firmware motor limit is now 3.7 A sustained with 5.5 A for 0.5 s (was 6.5 A). Worst drive current is therefore about 22 A in a burst and 15 A sustained, even at full duty, and the "about 40 A worst" total above still covers it.
 
 ## 3. Low battery: what existed and what was added
 

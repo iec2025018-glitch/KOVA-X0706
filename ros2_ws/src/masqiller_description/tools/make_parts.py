@@ -115,6 +115,20 @@ def parts():
     P['motor555_saddle_reference'] = np.vstack([arc(82, 7, 18.75, 21.0, 180, 360, -9, -3)])
     P['motor555_rear_cup'] = np.vstack([arc(82, 7, 19.0, 21.0, 0, 360, -52, -10, 48),
                                         arc(82, 7, 8.0, 21.0, 0, 360, -54, -52, 48)])   # end cap with 16 mm cable hole
+    # v2 (1 Jan 2027, audit): the first LiDAR clamps left a 0.9 mm wall and nothing gripped the tubes. 5 mm wall,
+    # split towards -x with two ears for an M3 pinch bolt. The v1 files are kept, superseded.
+    def split_clamp(y, z0, z1):
+        a = np.radians(np.linspace(189.0, 531.0, 49))
+        ring = [prism(np.array([(-115 + 13 * np.cos(p), y + 13 * np.sin(p)), (-115 + 13 * np.cos(q), y + 13 * np.sin(q)),
+                                (-115 + 8.1 * np.cos(q), y + 8.1 * np.sin(q)), (-115 + 8.1 * np.cos(p), y + 8.1 * np.sin(p))]),
+                      None, z0, z1) for p, q in zip(a[:-1], a[1:])]
+        ears = [boss((z0 + z1) / 2, -129.5, (z1 - z0) / 2, 4.0, 1.7, y + s0, y + s1, axis=1) for s0, s1 in ((2, 7), (-7, -2))]
+        return np.vstack(ring + ears)
+    P['lidar_base_v2'] = np.vstack(rails + [split_clamp(y, 328, 348) for y in (-55, 55)])
+    P['lidar_top_v2'] = np.vstack([box(-125, -20, -65, 65, 494, 500)] + [split_clamp(y, 474, 494) for y in (-55, 55)])
+    # v2 strap: M3 at +-25.5 so that the screw heads clear the arc (v1 at +-24 overlapped it by about 0.65 mm)
+    ears2 = [boss(82 + s * 25.5, -6, 4.5, 3, 1.7, 7, 12) for s in (-1, 1)]
+    P['motor555_strap_v2'] = np.vstack([arc(82, 7, 18.75, 22.5, 0, 180, -9, -3)] + ears2)
     return P
 
 

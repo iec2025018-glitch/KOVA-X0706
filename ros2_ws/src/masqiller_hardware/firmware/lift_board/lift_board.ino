@@ -43,8 +43,15 @@ void setup()
 
 void loop()
 {
-  if (Serial.available()) {
-    String s = Serial.readStringUntil('\n');
+  static String line;
+  bool got = false;
+  while (Serial.available() && !got) {          // never block: collect characters until a newline
+    const char ch = Serial.read();
+    if (ch == '\n') {got = true;} else if (line.length() < 64) {line += ch;}
+  }
+  if (got) {
+    const String s = line;
+    line = "";
     last_rx = millis(); seen = true;
     if (s.startsWith("H")) {for (int k = 0; k < 4; ++k) {leg[k].home(digitalRead(LIMIT[k]));}}
     if (s.startsWith("C")) {for (auto & l : leg) {l.clear();}}

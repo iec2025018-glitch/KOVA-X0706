@@ -1,3 +1,5 @@
+// OBSOLETE (marked 1 Jan 2027): superseded by firmware/masqiller_teensy. Do not flash. Known fault: GPIO34 has no
+// internal pull-up, so INPUT_PULLUP does nothing and a broken E-stop wire floats.
 // masqiller motor board firmware OUTLINE (ESP32, Arduino core 3.x). NOT TESTED ON HARDWARE.
 // One sketch for all three boards; select the role with BOARD_ROLE. Wire protocol: see
 // masqiller_hardware/include/masqiller_hardware/protocol.hpp (host side, the reference implementation)

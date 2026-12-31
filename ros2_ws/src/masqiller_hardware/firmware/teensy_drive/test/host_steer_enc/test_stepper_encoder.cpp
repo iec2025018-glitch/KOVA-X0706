@@ -101,7 +101,7 @@ static void test_tracking_and_loss()
   for (int i = 0; i < 600; i++) a.update(dt, 45 * DEG, raw_of(rotor, zero), true);
   CHECK(!(a.flags() & FLAG_LOSS));                            // flag clears after slow_hold_s
   // a 1-step lag (0.6 deg output, load angle) is trimmed, not a loss
-  rotor -= 16.0 / cpu;
+  rotor -= 0.6 * DEG;
   for (int i = 0; i < 200; i++) {
     const int64_t e0 = a.emitted();
     a.update(dt, 45 * DEG, raw_of(rotor, zero), true);

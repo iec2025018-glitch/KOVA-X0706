@@ -13,8 +13,8 @@ Prices are the 24 Dec rough Indian retail figures; "—" means no price has been
 | # | Part | Qty | Approx. each | Status | Notes |
 |---|------|-----|--------------|--------|-------|
 | 1 | TT Motor GM37-555PM 12 V 1:19 (~250 rpm) gearmotor with Hall encoder | 4 (+1 spare) | ₹1,200–1,800 | Used (not bench-tested) | Bench-test one before ordering the rest. Cheaper: JGB37-520 107 rpm (~₹700–900). Premium: Pololu 37D 50:1 (~₹5,000–6,000) |
-| 2 | Pololu Dual VNH5019 motor driver board | 2 | — | Used | 12 A continuous per channel; set a ~6.5 A firmware limit |
-| 3 | Wheel, 40 mm radius (80 mm diameter), with hub for the motor shaft | 4 | — | Used | |
+| 2 | Pololu Dual VNH5019 motor driver board | 2 | — | Used | 12 A continuous per channel. Firmware limit 3.7 A sustained, 5.5 A for 0.5 s (**updated 1 Jan 2027 from ~6.5 A**: that was 1.8x the gearbox rating). Wire VDD to 3.3 V |
+| 3 | Wheel, 40 mm radius (80 mm diameter), **on its own 8 mm axle, belt-driven** (updated 1 Jan 2027: the CAD has no hub on the motor shaft; see D1–D4) | 4 | — | Used | |
 | 4 | 3S LiPo 5000 mAh, 20C or more, XT60 | 1 | ₹3,500–5,000 | Used | 2200 mAh fits the centre pocket if a smaller pack is wanted |
 | 5 | 30 A slow-blow blade fuse + holder, XT60 leads, 12 AWG silicone wire | 1 set | ~₹400 | **Superseded 31 Dec by P1** (current budget reaches about 40 A) | Holder, XT60 leads and wire still needed. Keep 30 A if the firmware has no 6.5 A limit. 18 AWG for motor leads |
 | 6 | E-stop mushroom button (normally closed) + contactor or relay | 1 each | — | Used | Cuts motor and stepper power only |
@@ -52,7 +52,7 @@ Paper design, nothing built or measured. No prices checked.
 
 | # | Part | Qty | Notes |
 |---|------|-----|-------|
-| P1 | 40 A main blade fuse (replaces the 30 A of row 5) | 1 | Only valid with the 6.5 A per-motor firmware limit (build `teensy41_555`). XT60 is rated 30 A continuous: check its temperature, or use XT90 |
+| P1 | 40 A main blade fuse (replaces the 30 A of row 5) | 1 | Only valid with the per-motor firmware limit (555 build, the default since 1 Jan 2027). XT60 is rated 30 A continuous: check its temperature, or use XT90 |
 | P2 | Branch fuses: 20 A x2 (motor driver boards), 10 A x2 (stepper rail, lift drivers), 7.5 A (Jetson), 3 A (LiDAR), with holders | 6 | |
 | P3 | Boost converter, 19 V, 4 A or more | 1 | Jetson supply; set with a meter first |
 | P4 | Buck-boost converter, 12 V, 2 A or more | 1 | Unitree L2 supply |
@@ -93,13 +93,29 @@ Paper design, nothing built or measured. No prices checked.
 
 Wiring details: `ros2_ws/src/masqiller_hardware/firmware/masqiller_teensy/BRINGUP.md`.
 
+## Added 1 Jan 2027 (hardware audit): parts that were missing
+
+| # | Part | Qty | Why / notes |
+|---|------|-----|-------------|
+| D1 | Drive belt, 2MGT (GT2 2 mm), **9 mm wide** if the pulleys allow | 4 (+spares) | The CAD drive train was not on the list. A 6 mm belt on 20 teeth is rated about 1.0 N·m at 200 rpm (Gates), below the motor's peak. Length: from CAD centre distance 82 mm (about 204 mm for 1:1 with 20 teeth) |
+| D2 | Drive pulleys, 2MGT, motor (6 mm D shaft) and wheel axle, **1:1** (the encoder scale assumes it) | 8 | Take tooth count from CAD; a larger pair lowers belt load |
+| D3 | Wheel axle, 8 mm steel | 4 | |
+| D4 | Bearings 608 size (8 x 22 x 7 mm; width to be confirmed in CAD) | 8 | |
+| D5 | CSI cable 15-pin to 22-pin for the IMX219 on the Orin Nano | 1 | |
+| D6 | microSD card or NVMe drive for the Jetson | 1 | Check what the kit includes |
+| D7 | Extra E-stop contact block(s), NC | 1-2 | Contactor coil and controller sense need separate contacts |
+| D8 | Aluminium tube 16 mm (LiDAR posts, 2 x 171 mm), M3 pinch bolts, soft IMU grommets 4 | 1 set | For the printed parts in `meshes/cad_new/` |
+| D9 | NC stop button for the one-leg rig (ESP32 GPIO4) | 1 | |
+
+Lead screw (row 12): buy **single-start, 2 mm lead**. The common "T8" has 2 mm pitch but 8 mm lead.
+
 ## Not included
 Chassis, arms, brackets and fork parts (made from CAD), screws and fasteners.
 
 ## Check before buying
 1. The LiDAR, Jetson and depth camera are likely the most expensive items; confirm the budget for them first.
 2. Check the supply voltage of the LiDAR and Jetson against a 3S pack (about 9.9–12.6 V); a DC-DC converter may be needed. This has not been designed.
-3. Some software still assumes older parts: `hardware.yaml` and the default firmware use the 330 rpm motor encoder count (827; the 555 1:19 gives 836 with an 11 PPR encoder). Updated 31 Dec: firmware build `teensy41_555` uses 836, a 6.5 A limit and 555 over-current settings (host-tested only); set the `hardware.yaml` wheel scale to 133.0535 with it. Also the real-robot bring-up still defaults to the RPLIDAR.
+3. Some software still assumes older parts: `hardware.yaml` and the default firmware use the 330 rpm motor encoder count (827; the 555 1:19 gives 836 with an 11 PPR encoder). Updated 31 Dec: firmware build `teensy41_555` uses 836, a 6.5 A limit and 555 over-current settings (host-tested only); set the `hardware.yaml` wheel scale to 133.0535 with it. Also the real-robot bring-up still defaults to the RPLIDAR. **Updated 1 Jan 2027:** the 555 (133.0535, 836 counts) and 5:1 steering (2546.479) are now the firmware and `hardware.yaml` defaults; the old motor is `teensy41_520` / `drive_motor:=520`.
 4. Measure the motor-mount length: the 555 is about 15–20 mm longer than the 520.
 
 ## Why new drive motors
@@ -131,7 +147,7 @@ From 24 Dec the **simulation uses only this motor** (`motor_model.yaml` default 
 - Below 0.3 m/s both ratios are limited by wheel grip, not by the motor.
 
 **On the robot:**
-- Set a firmware current limit of about 6.5 A per motor so the gearbox stays under 15 kg·cm.
+- ~~Set a firmware current limit of about 6.5 A per motor so the gearbox stays under 15 kg·cm.~~ **Updated 1 Jan 2027:** 3.7 A sustained (8 kg·cm rated), 5.5 A for 0.5 s (about 12 kg·cm).
 - **Power budget at full stall:** 4 × 8.5 A = 34 A for the motors, plus ~3 A for the electronics.
   - Sim battery model (3S 5000 mAh, 0.04 Ω pack + wiring, 0.015 Ω / 20 s polarisation), all four wheels stalled at full duty:
     - The pack sags from 12.3 V to ~10.8 V at once (~1.4 V), and to ~10.3 V after 60 s.

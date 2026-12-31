@@ -140,7 +140,10 @@ const SafetyOutputs & SafetyCore::step(const SafetyInputs & in)
   }
 
   // ---- battery (current estimate: the four CS channels + the base load)
-  const uint8_t stage = bat_.step(dt, in.vbat_v, i_sum + c_.base_load_a);
+  // Motor current is NOT battery current (battery = duty x motor): callers pass i_pack_a. The sum of motor
+  // currents over-states it, which makes a low pack look healthy and delays the 3.3 V/cell stop (1 Jan 2027).
+  const float i_pack = in.i_pack_a >= 0.0f ? in.i_pack_a : i_sum + c_.base_load_a;
+  const uint8_t stage = bat_.step(dt, in.vbat_v, i_pack);
   if (stage >= 3) {latched_ |= F_LV_STOP;}
   if (stage == 2) {transient |= F_LV_LIMIT;}
   if (stage >= 1) {transient |= F_LV_WARN;}

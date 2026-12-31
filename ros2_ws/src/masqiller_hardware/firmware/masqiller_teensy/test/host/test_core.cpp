@@ -16,6 +16,31 @@ static int g_fail = 0, g_pass = 0;
 #define CHECK(cond, ...) do { if (cond) {++g_pass;} else {++g_fail; std::printf("  FAIL %s:%d: %s  ", __FILE__, __LINE__, #cond); \
   std::printf(__VA_ARGS__); std::printf("\n");} } while (0)
 
+static uint32_t rec_crc(const fw::PersistRec & r)
+{
+  const uint8_t * d = reinterpret_cast<const uint8_t *>(&r);
+  uint32_t c = 0xFFFFFFFFu;
+  for (size_t i = 0; i < offsetof(fw::PersistRec, crc); ++i) {
+    c ^= d[i];
+    for (int b = 0; b < 8; ++b) {c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));}
+  }
+  return ~c;
+}
+static fw::PersistRec record(const sim::SimHal & h, bool lifts)
+{
+  fw::PersistRec r{};
+  r.magic = 0x4D515331;                       // firmware.cpp PERSIST_MAGIC, "MQS1"
+  r.version = 1;
+  r.zero_valid = lifts ? 0xFF : 0x0F;
+  for (int i = 0; i < 8; ++i) {r.enc_zero[i] = static_cast<int16_t>(h.enc_zero_true[i]);}
+  return r;
+}
+static void store(sim::SimHal & h, fw::PersistRec r)
+{
+  r.crc = rec_crc(r);
+  h.persist_store(&r, sizeof(r));
+}
+
 struct Rig
 {
   sim::SimHal h;
@@ -29,9 +54,12 @@ struct Rig
   std::vector<P::AxisCommand> axes;   // the command the "host" streams at 100 Hz
   bool host = true;
 
-  Rig(std::function<void(sim::SimHal &)> setup = nullptr)
+  // steer_cal: give the board saved steering zeros (an assembled, calibrated robot) unless the test brought EEPROM
+  Rig(std::function<void(sim::SimHal &)> setup = nullptr, bool steer_cal = true)
   {
     if (setup) {setup(h);}
+    fw::PersistRec have;
+    if (steer_cal && !h.persist_load(&have, sizeof(have))) {store(h, record(h, false));}
     f.begin();
     hold_all();
   }
@@ -187,7 +215,10 @@ static void test_lift_seek_and_persist()
   std::printf("[lift: seek homing (no saved position), zero auto-calibration, EEPROM restore]\n");
   std::vector<uint8_t> eeprom;
   {
-    Rig r([](sim::SimHal & h) {for (int i = 0; i < 4; ++i) {h.lift0[i] = 0.004 + 0.001 * i; h.enc_zero_true[4 + i] = 1000 + 500 * i;}});
+    Rig r([](sim::SimHal & h) {
+        for (int i = 0; i < 4; ++i) {h.lift0[i] = 0.004 + 0.001 * i; h.enc_zero_true[4 + i] = 1000 + 500 * i;}
+        store(h, record(h, true));             // lift zeros calibrated (CALIB at assembly)
+      });
     r.run(50);
     CHECK(!(r.ax(8).flags & P::AX_HOMED), "lift without a saved position is NOT homed at boot");
     CHECK(r.f.fsm() == P::FSM_UNHOMED, "fsm UNHOMED (%s)", P::fsm_name(r.f.fsm()));
@@ -199,9 +230,9 @@ static void test_lift_seek_and_persist()
     }
     std::printf("  lift seek homing took %.2f s (from 4..7 mm at 2 mm/s)\n", t_home / 1000.0);
     bool ok = true;
-    for (int i = 0; i < 4; ++i) {ok = ok && (r.ax(8 + i).flags & P::AX_HOMED) && std::fabs(r.h.stepper_true(4 + i)) < 1e-4;}
-    CHECK(ok, "all lifts homed at the bottom stop");
-    CHECK(std::fabs(r.ax(8).pos / fw::LIFT_USTEPS_PER_M) < 5e-5, "reported lift %.6f m at the stop", r.ax(8).pos / fw::LIFT_USTEPS_PER_M);
+    for (int i = 0; i < 4; ++i) {ok = ok && (r.ax(8 + i).flags & P::AX_HOMED) && std::fabs(r.h.stepper_true(4 + i) - 0.003) < 4e-4;}
+    CHECK(ok, "all lifts homed: found the bottom stop, backed off 3 mm");
+    CHECK(std::fabs(r.ax(8).pos / fw::LIFT_USTEPS_PER_M - r.h.stepper_true(4)) < 5e-5, "reported lift %.6f m", r.ax(8).pos / fw::LIFT_USTEPS_PER_M);
     // move to 30 mm, rest
     for (int i = 0; i < 4; ++i) {r.set(8 + i, P::MODE_POSITION, static_cast<float>(0.030 * fw::LIFT_USTEPS_PER_M));}
     r.run(4500);
@@ -315,8 +346,16 @@ static void test_polarity_and_battery()
     r.run(30);
     r.set(1, P::MODE_VELOCITY, cps(4.0));
     r.run(1000);
-    CHECK((r.st.faults & P::SF_POLARITY) && r.h.endiag_low() && r.st.fsm == P::FSM_FAULT,
-      "reversed encoder detected, bridges disabled (faults %s)", P::fault_names(r.st.faults).c_str());
+    CHECK((r.st.faults & P::SF_POLARITY) && !r.h.endiag_low() && r.h.pwm_duty(1) == 1.0 && r.st.fsm == P::FSM_FAULT,
+      "reversed encoder detected, wheels BRAKED (faults %s)", P::fault_names(r.st.faults).c_str());
+    r.flags |= P::CMD_CLEAR_FAULTS;
+    r.run(100);
+    CHECK(r.st.faults & P::SF_POLARITY, "CLEAR with a moving command keeps the polarity latch");
+    r.set(1, P::MODE_VELOCITY, 0.f);
+    r.run(100);
+    r.flags |= P::CMD_CLEAR_FAULTS;
+    r.run(100);
+    CHECK(!(r.st.faults & P::SF_POLARITY), "cleared from a zero command");
     CHECK(std::fabs(r.h.wheel_w(1)) < 6.0, "no runaway: %.2f rad/s", r.h.wheel_w(1));
   }
   {
@@ -435,8 +474,70 @@ static void test_link_frames()
     r.f.rx_frames() - rx0);
 }
 
+static void test_uncalibrated_and_seek_faults()
+{
+  std::printf("[1 Jan 2027: uncalibrated steering, lift seek faults, current sense, CALIB on a lift]\n");
+  {
+    Rig r(nullptr, false);                      // brand-new board: nothing saved
+    r.run(30);
+    for (uint8_t a = 0; a < 4; ++a) {r.set(a, P::MODE_VELOCITY, cps(4.0));}
+    r.set(4, P::MODE_POSITION, static_cast<float>(0.6 * fw::STEER_USTEPS_PER_RAD));
+    r.run(1000);
+    CHECK(std::fabs(r.h.wheel_w(0)) < 0.1, "uncalibrated: no velocity driving (%.2f rad/s)", r.h.wheel_w(0));
+    CHECK(std::fabs(r.h.stepper_true(0)) < 0.02, "uncalibrated: steering holds (%.3f rad)", r.h.stepper_true(0));
+    r.send(P::encode_home(r.seq++, 0x0F00));
+    r.run(7000);
+    fw::PersistRec rec{};
+    r.h.persist_load(&rec, sizeof(rec));
+    CHECK((r.ax(8).flags & P::AX_HOMED) && !(rec.zero_valid & 0x10) && !(rec.pos_valid & 0x0F),
+      "uncalibrated lift seek works but saves neither zero (0x%x) nor height (0x%x)", rec.zero_valid, rec.pos_valid);
+  }
+  auto seek = [](std::function<void(sim::SimHal &)> fault, int32_t zero_error) {
+      Rig r([&](sim::SimHal & h) {
+          for (int i = 0; i < 4; ++i) {h.lift0[i] = 0.030; h.enc_zero_true[4 + i] = 1000;}
+          fw::PersistRec rec = record(h, true);
+          rec.enc_zero[4] = static_cast<int16_t>(1000 + zero_error);
+          store(h, rec);
+        });
+      r.run(30);
+      fault(r.h);
+      r.send(P::encode_home(r.seq++, 0x0F00));
+      r.run(20000);
+      return (r.ax(8).flags & P::AX_HOMED) != 0;
+    };
+  CHECK(seek([](sim::SimHal &) {}, 0), "healthy seek from 30 mm succeeds");
+  CHECK(!seek([](sim::SimHal & h) {h.stepper_dead[4] = true;}, 0), "unplugged lift motor mid-travel: seek fails");
+  CHECK(!seek([](sim::SimHal & h) {h.set_enc_present(4, false);}, 0), "dead encoder: seek fails");
+  CHECK(!seek([](sim::SimHal &) {}, 2048), "stall that does not match the calibrated zero: seek fails");
+  {
+    Rig r([](sim::SimHal & h) {
+        for (int i = 0; i < 4; ++i) {h.lift0[i] = 0.030;}
+        fw::PersistRec rec = record(h, true);
+        rec.pos_valid = 0x0F;
+        for (float & m : rec.lift_m) {m = 0.030f;}
+        store(h, rec);
+      });
+    r.run(100);
+    r.send(P::encode_calib(r.seq++, 1u << 8));
+    r.run(50);
+    fw::PersistRec rec{};
+    r.h.persist_load(&rec, sizeof(rec));
+    CHECK(!(rec.pos_valid & 1) || std::fabs(rec.lift_m[0]) < 1e-4, "CALIB on a lift drops the old saved height (%.4f m)", rec.lift_m[0]);
+  }
+  {
+    Rig r;
+    r.run(30);
+    r.set(0, P::MODE_VELOCITY, cps(3.0));
+    r.run(1500);
+    const double cs = r.h.cs_volts(0) / fw::CS_V_PER_A, rep = std::fabs(r.ax(0).effort) * 1e-3;
+    CHECK(cs > 0.01 && std::fabs(rep - cs) < 0.05, "reported current %.3f A = CS %.3f A (not divided by duty %.2f)",
+      rep, cs, r.f.wheel_duty(0));
+  }
+}
+
 int main()
 {
+  test_uncalibrated_and_seek_faults();
   test_stepgen();
   test_edge_speed();
   test_powerup_safe();

@@ -34,7 +34,7 @@ joints:
     board: 0
     axes: [0, 1, 2, 3]
     signs: [1, 1, 1, 1]            # + = wheel rolls forward at steer 0 (the firmware's WHEEL_ENC_SIGN mirrors the right side)
-    scale: 131.6549                # JGB37-520 330 rpm: 11 PPR x4 x 18.8 gearbox = 827.2 counts/rev / 2 pi (MEASURE: 1 rev)
+    scale: 133.0535                # GM37-555 1:19: 836 counts/rev / 2 pi (MEASURE). Was 131.6549 (JGB37-520) until 1 Jan 2027
     max_velocity: 15.0             # rad/s
     max_acceleration: 40.0         # rad/s^2
     effort_scale: 0.0              # N m per mA: set from the A5 bench fit (0 = effort reported as 0)
@@ -46,7 +46,7 @@ joints:
     board: 0
     axes: [4, 5, 6, 7]
     signs: [1, 1, 1, 1]            # MEASURE: + = CCW seen from above
-    scale: 1527.887                # 200 steps x 16 microsteps x 3 (gear) / 2 pi
+    scale: 2546.479                # 200 x 16 x 5 (gear) / 2 pi. Was 1527.887 (3:1, stalls) until 1 Jan 2027
     limit_margin: 0.026            # rad (1.5 deg) inside the +/-90 deg stops
     max_velocity: 3.0              # rad/s (URDF limit)
     max_acceleration: 15.0

@@ -237,6 +237,8 @@ static void control_tick(float dt)
     sin_.diag_ok[k] = outputs_disabled ? true : digitalReadFast(pins::DIAG[k]) == HIGH;
     sin_.current_a[k] = wh[k].current_a;
   }
+  sin_.i_pack_a = safety->config().base_load_a;   // battery current = duty x motor current (1 Jan 2027)
+  for (int k = 0; k < 4; ++k) {sin_.i_pack_a += fabsf(wh[k].duty) * wh[k].current_a;}
   sin_.vbat_v = vbat_v;
   const masq::SafetyOutputs & o = safety->step(sin_);
   sin_.host_frame = false;

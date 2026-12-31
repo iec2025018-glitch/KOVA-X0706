@@ -100,6 +100,7 @@ struct SafetyInputs
   bool diag_ok[N_CH] = {true, true, true, true};   // EN/DIAG line high (only meaningful while not disabled)
   float current_a[N_CH] = {0, 0, 0, 0};            // |motor current| from CS (0.14 V/A)
   float vbat_v = 12.0f;
+  float i_pack_a = -1.0f;        // battery current if known (shunt, or sum of |duty * I| + base); < 0: sum of current_a + base
   bool host_frame = false;       // a valid CMD frame arrived since the last step
   bool host_enable = false;      // ENABLE flag of the newest CMD
   bool host_sw_estop = false;    // SW_ESTOP flag of the newest CMD

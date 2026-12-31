@@ -19,7 +19,7 @@ static Res drive(float r_scale, bool stalled, float t1, float t2, float tgt2)
   float w = 0, duty = 0, i = 0;
   Res r{0, 0, 0};
   for (float t = 0; t < t2; t += 0.001f) {
-    const float cs = std::fabs(duty * i);
+    const float cs = std::fabs(i);   // CS = motor current (high side on all period)
     duty = pi.step(t < t1 ? 15.0f : tgt2, w, cs, 12.6f, true);
     i = (duty * (12.6f - MOTOR.Vd0) - MOTOR.Ko * w) / (MOTOR.R * r_scale);
     if (std::fabs(i) > r.i_max) {r.i_max = std::fabs(i);}
@@ -52,11 +52,14 @@ int main()
   CHECK(ts > 0.8f && ts < 1.3f, "6.5 A stall trips in %.2f s", ts);
   CHECK(tp >= 0.018f && tp < 0.03f, "10 A trips in %.3f s", tp);
   const Res a = drive(1.0f, true, 1.0f, 1.0f, 15.0f);
-  CHECK(a.i_max <= 6.55f && a.i_max > 5.0f, "stall current %.2f A", a.i_max);
+  CHECK(a.i_max <= 5.55f && a.i_max > 4.5f, "stall burst %.2f A", a.i_max);
+  CHECK(a.i_settled <= 3.75f && a.i_settled > 3.3f, "stall sustained %.2f A", a.i_settled);
+  const float tl = trip_time(3.7f, 60);
+  CHECK(tl > 10.0f && tl < 30.0f, "stall held at the sustained limit trips in %.1f s", tl);
   const Res b = drive(1.0f, false, 2.0f, 4.0f, -15.0f);
-  CHECK(b.i_max <= 6.6f && b.w_end < -12.0f, "reversal: peak %.2f A, end %.1f rad/s", b.i_max, b.w_end);
+  CHECK(b.i_max <= 5.6f && b.w_end < -12.0f, "reversal: peak %.2f A, end %.1f rad/s", b.i_max, b.w_end);
   const Res e = drive(0.7f, true, 1.0f, 1.0f, 15.0f);   // real winding 30 % below the model
-  CHECK(e.i_settled < 7.0f, "R-30 %%: settled %.2f A (first-tick peak %.2f)", e.i_settled, e.i_max);
+  CHECK(e.i_settled < 4.0f, "R-30 %%: settled %.2f A (first-tick peak %.2f)", e.i_settled, e.i_max);
   std::printf("555: stall %.2f A, reversal %.2f A, R-30%% settled %.2f / peak %.2f A, trip 6.5 A %.2f s\n",
     a.i_max, b.i_max, e.i_settled, e.i_max, ts);
 #else

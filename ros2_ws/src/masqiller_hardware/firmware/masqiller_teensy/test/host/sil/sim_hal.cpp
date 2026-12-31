@@ -86,6 +86,7 @@ void SimHal::step_pins(uint16_t mask)
   for (int k = 0; k < 9; ++k) {
     if (!(rise & (1u << k))) {continue;}
     const int d = bit(sr_, fw::srbit::DIR0 + k) ? 1 : -1;
+    if (stepper_dead[k]) {continue;}
     if (k >= 4 && k < 8) {   // lift: hard stops at 0 and 80 mm (the steps are lost there)
       const double p = lift0[k - 4] + (step_pos_[k] + d) / cpu_of(k);
       if (p < -1e-9 || p > 0.0805) {continue;}
@@ -140,8 +141,8 @@ void SimHal::advance_plant(double dt)
       w_[k] = (w_[k] != 0 && w_new * w_[k] < 0 && std::fabs(tm) <= load) ? 0.0 : w_new;
     }
     th_[k] += w_[k] * dt;
-    // CS mirrors the high-side current: ~ duty * I while driving, ~0 while braking
-    const double ihs = (v != 0 && i * v > 0) ? std::fabs(i) * pwm_[k] : 0.0;
+    // CS mirrors the high-side current: the high side is on all period, so ~ |I| while driving, ~0 while braking
+    const double ihs = (v != 0 && i * v > 0) ? std::fabs(i) : 0.0;
     cs_v_[k] = std::min(0.14 * ihs, 3.3);
     p_total += v * i;
   }

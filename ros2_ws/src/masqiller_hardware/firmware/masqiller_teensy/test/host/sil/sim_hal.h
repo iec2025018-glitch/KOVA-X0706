@@ -59,6 +59,7 @@ public:
   void set_chip_fault(int board, bool f) {chip_fault_[board] = f;}
   void set_vbat_override(double v) {vbat_override_ = v;}
   void set_enc_present(int ch, bool p) {enc_present_[ch] = p;}
+  bool stepper_dead[9] = {};                    // unplugged motor / blown fuse: its step pulses do nothing
   void set_imu_present(int i, bool p) {imu_present_[i] = p;}
   void set_wheel_enc_sign(int k, int s) {wheel_enc_sign_[k] = s;}
   void inject_slip(int ax, int32_t usteps) {step_pos_[ax] += usteps;}

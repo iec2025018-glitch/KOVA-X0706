@@ -192,7 +192,15 @@ void Firmware::isr_control()
     in.current_a[k] = fabsf(wheel_[k].i_a);
   }
   in.vbat_v = vbat_adc_;
-  if (in.host_clear && polarity_latched_) {polarity_latched_ = false;}
+  if (ina_fresh_) {
+    in.i_pack_a = fmaxf(ibat_, 0.0f);          // measured by the shunt (reads 0 = no compensation = early stop, safe)
+  } else {
+    in.i_pack_a = core_.config().base_load_a;
+    for (int k = 0; k < N_WHEEL; ++k) {in.i_pack_a += fabsf(wheel_[k].duty * wheel_[k].i_a);}
+  }
+  if (in.host_clear && polarity_latched_ && in.cmd_abs_max <= core_.config().rearm_cmd_abs) {
+    polarity_latched_ = false;                 // re-arm from zero only, like every other latched fault
+  }
   const masq::SafetyOutputs & o = core_.step(in);
   host_run_ = have_cmd_ && (t0 - last_cmd_us_) <= core_.config().heartbeat_timeout_ms * 1000u &&
     in.host_enable && !in.host_sw_estop;
@@ -245,7 +253,7 @@ void Firmware::wheels_tick(float dt, uint32_t now_us)
     for (int k = 0; k < N_WHEEL; ++k) {snap[k].copy_from(wheel_[k].ring);}
   }
   const bool estop_open = hal_.estop_open();
-  const bool disable = o.mode == masq::OutMode::DISABLE || polarity_latched_ || estop_open;
+  const bool disable = o.mode == masq::OutMode::DISABLE || estop_open;   // polarity fault BRAKES, never coasts
   // EN/DIAG: pull low (bridges off) on DISABLE; release otherwise (the chip pulls it low itself on a fault)
   if (disable && !vnh_disabled_) {
     for (int k = 0; k < N_WHEEL; ++k) {hal_.pwm(k, 0.0f);}
@@ -256,7 +264,9 @@ void Firmware::wheels_tick(float dt, uint32_t now_us)
     vnh_disabled_ = false;
   }
   const bool fsm_ok = fsm_ == proto::READY || fsm_ == proto::DRIVING || fsm_ == proto::UNHOMED;
-  const bool drive = o.mode == masq::OutMode::DRIVE && !disable && fsm_ok;
+  // without a saved zero the steering angle is unknown: no velocity driving (bench DUTY mode still works)
+  const bool steer_cal = (rec_.zero_valid & 0x0Fu) == 0x0Fu;
+  const bool drive = o.mode == masq::OutMode::DRIVE && !disable && !polarity_latched_ && fsm_ok;
   uint32_t bits = 0;
   for (int k = 0; k < N_WHEEL; ++k) {
     Wheel & w = wheel_[k];
@@ -264,7 +274,7 @@ void Firmware::wheels_tick(float dt, uint32_t now_us)
     w.w = w.cps * RAD_PER_COUNT;
     w.cs_a = hal_.cs_volts(k) / CS_V_PER_A;
     float duty = 0.0f;
-    if (drive && w.mode == MODE_VELOCITY) {
+    if (drive && steer_cal && w.mode == MODE_VELOCITY) {
       // speed_scale CAPS the target (LV / OT limit stage: last line of defence) instead of scaling it: the Jetson
       // supervisor's speed_scale is the planned limit and already slows the robot through swerve_driver, so a
       // multiplication here compounded both (0.5 x 0.5 = 0.25 x). 11 Dec 2026.
@@ -278,8 +288,10 @@ void Firmware::wheels_tick(float dt, uint32_t now_us)
       w.pi.step(0.0f, w.w, w.cs_a, vbat_adc_, false);
     }
     w.duty = duty;
-    // current estimate for the safety core: CS / |duty| while driving (the CS mirrors the high side only)
-    w.i_a = fabsf(duty) > 0.05f ? copysignf(w.cs_a / fabsf(duty), duty) : w.cs_a;
+    // Motor current (1 Jan 2027): CS mirrors the high side, which stays ON all PWM period (only the low side is
+    // switched), so CS = motor current. The old CS / |duty| over-read it by 1/duty (1.4 A at duty 0.2 -> 7 A).
+    // VNH5019 datasheet Fig. 11 + Pololu's library; CONFIRM with a multimeter on one motor (BRINGUP.md).
+    w.i_a = fabsf(duty) > 0.05f ? copysignf(w.cs_a, duty) : w.cs_a;
     // wrong encoder polarity: the wheel runs against a large duty -> positive feedback -> latch, disable
     if (fabsf(duty) > POLARITY_DUTY && w.w * duty < 0 && fabsf(w.w) > POLARITY_RAD_S) {
       w.pol_ms += 1;
@@ -291,7 +303,7 @@ void Firmware::wheels_tick(float dt, uint32_t now_us)
     // VNH5019: PWM gates the low-side switches. INA = INB = 0 with PWM LOW floats the outputs (coast); a real brake
     // to GND needs PWM HIGH. 11 Dec 2026: every safety "brake" used to coast (sim: 1.9 s / 29 cm vs 0.9 s / 10 cm
     // from 7.5 rad/s). Brake = the wheel is not actively driven (board BRAKE, or the wheel disarmed to MODE_STOP).
-    w.brake = !(drive && (w.mode == MODE_VELOCITY || w.mode == proto::MODE_DUTY));
+    w.brake = !(drive && ((w.mode == MODE_VELOCITY && steer_cal) || w.mode == proto::MODE_DUTY));
   }
   // direction bits first, then the PWM magnitude
   uint32_t mask = 0;
@@ -320,6 +332,7 @@ void Firmware::stepper_tick(int i, uint32_t now, bool run)
     if (a.need_seek) {
       if (steppers_on_ && run) {
         a.seeking = true; a.seek_failed = false; a.seek_t = 0; a.stall_t = 0; a.seek_frac = 0;
+        a.seek_phase = 0; a.seek_samples = 0; a.seek_enc_acc = 0;
         a.seek_cmd = a.seek_cmd_win = 0; a.seek_enc_win = 0; a.seek_last_raw = -1;
         a.home_req = false;
       }
@@ -361,7 +374,8 @@ void Firmware::stepper_tick(int i, uint32_t now, bool run)
   a.last_us = now;
   const auto & c = a.ctl.config();
   const double here = static_cast<double>(a.ctl.counter()) / cpu;
-  const bool allow = run && steppers_on_ && a.may_move && !a.hold;
+  const bool uncal = i < 4 && !(rec_.zero_valid & (1u << i));   // uncalibrated steering never takes a target
+  const bool allow = run && steppers_on_ && a.may_move && !a.hold && !uncal;
   const double tgt = allow ? a.target : here;
   a.limit_flags = 0;
   if (!a.hold && a.target <= c.min_pos) {a.limit_flags |= AX_LIMIT_LOW;}
@@ -375,42 +389,64 @@ void Firmware::lift_seek_tick(int i, float dt, bool fresh, uint16_t raw, bool va
   StepAxis & a = ax_[i];
   if (!(steppers_on_ && host_run_)) {return;}           // paused (watchdog / disabled): resumes with the CMD stream
   a.seek_t += dt;
-  a.seek_frac += static_cast<float>(-LIFT_SEEK_M_S * a.cpu * dt);
+  const float dir = a.seek_phase == 0 ? -1.0f : 1.0f;
+  a.seek_frac += static_cast<float>(dir * LIFT_SEEK_M_S * a.cpu * dt);
   if (fresh && valid) {
-    if (a.seek_last_raw >= 0) {a.seek_enc_win += masq_enc::wrap_counts(raw - a.seek_last_raw);}
-    a.seek_last_raw = raw;
-  }
-  a.stall_t += dt;
-  bool done = false;
-  if (a.stall_t * 1000.0f >= LIFT_STALL_MS) {
-    const double expected = fabs(static_cast<double>(a.seek_cmd_win));
-    const double ust_per_enc = a.cpu * a.ctl.config().units_per_enc_rev / masq_enc::ENC_COUNTS;
-    const double moved = fabs(static_cast<double>(a.seek_enc_win)) * ust_per_enc;
-    if (expected > 0 && a.seek_last_raw >= 0 && moved < LIFT_STALL_FRAC * expected) {done = true;}
-    a.stall_t = 0;
-    a.seek_cmd_win = 0;
-    a.seek_enc_win = 0;
-  }
-  if (done) {
-    sg_.flush(i);
-    // the bottom stop IS the joint zero: calibrate the encoder zero there if it never was
-    const int ch = i;
-    if (!(rec_.zero_valid & (1u << ch))) {
-      rec_.enc_zero[ch] = static_cast<int16_t>(a.seek_last_raw);
-      rec_.zero_valid |= static_cast<uint16_t>(1u << ch);
-      save_pending_ = true;
+    if (a.seek_last_raw >= 0) {
+      const int32_t d = masq_enc::wrap_counts(raw - a.seek_last_raw);
+      a.seek_enc_win += d;
+      a.seek_enc_acc += d;
     }
-    masq_enc::AxisConfig c = masq_enc::lift_config(rec_.enc_zero[ch], ENC_SIGN[ch]);
-    a.ctl = masq_enc::AxisController(c, 0.0);            // seeds the turn nearest 0 and homes from the encoder
-    a.need_seek = false;
-    a.seeking = false;
-    a.hold = true;
-    a.may_move = true;
-  } else if (a.seek_t > LIFT_SEEK_TIMEOUT_S) {
-    sg_.flush(i);
-    a.seeking = false;
-    a.seek_failed = true;
+    a.seek_last_raw = raw;
+    ++a.seek_samples;
   }
+  const double ust_per_enc = a.cpu * a.ctl.config().units_per_enc_rev / masq_enc::ENC_COUNTS;
+  auto fail = [&]() {sg_.flush(i); a.seeking = false; a.seek_failed = true;};
+  if (a.seek_t > LIFT_SEEK_TIMEOUT_S) {fail(); return;}
+  a.stall_t += dt;
+  if (a.seek_phase == 0) {
+    if (a.stall_t * 1000.0f < LIFT_STALL_MS) {return;}
+    // a dead encoder must not look like a stall
+    if (a.seek_samples < LIFT_SEEK_MIN_SAMPLES) {fail(); return;}
+    const double expected = fabs(static_cast<double>(a.seek_cmd_win));
+    const double moved = fabs(static_cast<double>(a.seek_enc_win)) * ust_per_enc;
+    if (expected > 0 && moved < LIFT_STALL_FRAC * expected) {
+      sg_.flush(i);
+      a.seek_bottom_raw = a.seek_last_raw;
+      a.seek_phase = 1;
+      a.seek_cmd_win = 0;
+      a.seek_enc_acc = 0;
+      a.seek_frac = 0;
+      a.seek_samples = 0;
+    } else {
+      a.seek_cmd_win = 0;
+      a.seek_samples = 0;
+    }
+    a.stall_t = 0;
+    a.seek_enc_win = 0;
+    return;
+  }
+  // phase 1: the motor must move the carriage UP, else the "stall" was a dead motor, blown fuse or jam
+  if (static_cast<double>(a.seek_cmd_win) < LIFT_SEEK_BACKOFF_M * a.cpu) {return;}
+  const double up = static_cast<double>(a.seek_enc_acc) * ENC_SIGN[i];
+  if (a.seek_samples < LIFT_SEEK_MIN_SAMPLES || up * ust_per_enc < 0.5 * static_cast<double>(a.seek_cmd_win)) {
+    fail();
+    return;
+  }
+  const bool calibrated = rec_.zero_valid & (1u << i);
+  if (calibrated && abs(masq_enc::wrap_counts(a.seek_bottom_raw - rec_.enc_zero[i])) > LIFT_ZERO_TOL_COUNTS) {
+    fail();                                             // stalled somewhere that is not the calibrated bottom
+    return;
+  }
+  sg_.flush(i);
+  // not calibrated: the bottom is used for this power cycle only (never saved; CALIB stores it)
+  const int32_t z = calibrated ? rec_.enc_zero[i] : a.seek_bottom_raw;
+  const double here_m = up * a.ctl.config().units_per_enc_rev / masq_enc::ENC_COUNTS;
+  a.ctl = masq_enc::AxisController(masq_enc::lift_config(z, ENC_SIGN[i]), here_m);
+  a.need_seek = false;
+  a.seeking = false;
+  a.hold = true;
+  a.may_move = true;
 }
 
 // ------------------------------------------------------------------------------------------------ FSM
@@ -649,11 +685,13 @@ void Firmware::handle_frame()
               a.ctl = masq_enc::AxisController(masq_enc::lift_config(enc_raw_[i], ENC_SIGN[i]), 0.0);
               a.need_seek = false;
               a.seeking = false;
+              rec_.pos_valid &= static_cast<uint8_t>(~(1u << (i - 4)));   // the saved height used the old zero
+              a.may_move = true;
             }
             a.hold = true;
           }
         }
-        save_pending_ = true;
+        persist_save();                        // now, not rate limited: a power cut must not keep the old height
         ack(proto::CALIB, code);
         break;
       }
@@ -769,7 +807,8 @@ void Firmware::persist_tick(uint32_t now)
     StepAxis & a = ax_[i];
     const uint8_t bit = static_cast<uint8_t>(1u << (i - 4));
     const bool homed = (a.ctl.flags() & masq_enc::FLAG_HOMED) && !a.need_seek && !a.seeking;
-    if (!homed || !robot_still || (rec_.pos_valid & bit)) {a.still_us = now; continue;}
+    const bool uncal_lift = i < 8 && a.has_enc && !(rec_.zero_valid & (1u << i));   // nothing worth restoring
+    if (!homed || uncal_lift || !robot_still || (rec_.pos_valid & bit)) {a.still_us = now; continue;}
     if (now - a.still_us < 1000000u) {continue;}
     const float pos = static_cast<float>(static_cast<double>(a.ctl.counter()) / a.cpu);
     if (i < 8) {rec_.lift_m[i - 4] = pos;} else {rec_.width_m = pos;}

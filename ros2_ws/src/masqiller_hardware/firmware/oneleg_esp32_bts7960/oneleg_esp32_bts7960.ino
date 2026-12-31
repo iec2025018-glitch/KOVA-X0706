@@ -13,6 +13,8 @@
 const int RPWM = 25, LPWM = 26, DRIVE_EN = 19;
 const int ENC_A = 34, ENC_B = 35;
 const int R_IS = 36, L_IS = 39;          // ADC1 pins the manual leaves free
+const int ESTOP = 4;                     // NC push button from GPIO4 (free in the manual) to GND: LOW = run, open/pressed/broken = stop
+const uint32_t CMD_TIMEOUT_MS = 10000;   // motor stops if nothing is typed for this long (type the command again)
 const float IS_OHM = 1000.0f;            // MEASURE
 const float KILIS = 8500.0f;             // CALIBRATE
 const int MAX_PERCENT = 50;
@@ -22,7 +24,7 @@ void IRAM_ATTR onEnc() {driveCount += digitalRead(ENC_B) ? -1 : 1;}
 
 CurrentGuard guard;
 float cmd = 0.0f, amps = 0.0f;
-uint32_t lastMs = 0, printMs = 0;
+uint32_t lastMs = 0, printMs = 0, lastCmdMs = 0;
 
 float readAmps(int pin) {return analogReadMilliVolts(pin) * 0.001f / IS_OHM * KILIS;}
 
@@ -35,6 +37,7 @@ void apply(float duty) {
 void setup() {
   pinMode(DRIVE_EN, OUTPUT);
   digitalWrite(DRIVE_EN, LOW);
+  pinMode(ESTOP, INPUT_PULLUP);
   ledcAttach(RPWM, 20000, 8);
   ledcAttach(LPWM, 20000, 8);
   apply(0);
@@ -49,14 +52,17 @@ void setup() {
 void loop() {
   if (Serial.available()) {
     const char ch = Serial.read();
+    lastCmdMs = millis();
     if (ch == 's') {cmd = 0;}
     if (ch == 'f' || ch == 'r') {
-      const int p = constrain(Serial.parseInt(), 0, MAX_PERCENT);
+      const long n = Serial.parseInt();             // constrain() is a macro: parse once, into a variable
+      const int p = constrain(n, 0, MAX_PERCENT);
       cmd = (ch == 'f' ? p : -p) / 100.0f;
     }
     if (ch == 'a') {Serial.printf("R_IS %u mV, L_IS %u mV\n", analogReadMilliVolts(R_IS), analogReadMilliVolts(L_IS));}
   }
   const uint32_t now = millis();
+  if (digitalRead(ESTOP) != LOW || now - lastCmdMs > CMD_TIMEOUT_MS) {cmd = 0;}
   if (now - lastMs >= 2) {
     const uint32_t dt = now - lastMs;
     lastMs = now;

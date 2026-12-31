@@ -2,7 +2,7 @@
 
 Stage F, 11 Dec. One Teensy 4.1 runs all of these:
 
-- 4 × JGB37-520 12 V 330 rpm wheel motors (Hall encoders, 827.2 counts per wheel rev) on 2 × Pololu Dual VNH5019 boards.
+- 4 × GM37-555PM 12 V 1:19 wheel motors (Hall encoders, 836 counts per wheel rev, MEASURE) on 2 × Pololu Dual VNH5019 boards. Wire each board's VDD to 3.3 V, or EN/DIAG has no pull-up. (Updated 1 Jan 2027; the JGB37-520 is superseded: env `teensy41_520`.)
 - 9 STEP/DIR steppers: 4 steering, 4 lifts, 1 width belt.
 - 8 × AS5600 encoders behind a TCA9548A multiplexer.
 - 3 × BMI088 IMUs.
@@ -16,7 +16,7 @@ The board is linked to the Jetson over USB using **binary protocol v2**, documen
 | `lib/masq_core/` | All firmware logic, hardware independent (`fw::Firmware`, `fw::Hal`). |
 | `src/main.cpp` | Teensy HAL and interrupt wiring. |
 | `include/pins.h` | The pin map. |
-| `test/host/` | `make` runs the 69 host unit tests, the gains.h identity check and the `main.cpp` syntax check against stubs. `make fw_sil` builds the firmware on a pty for software-in-the-loop with the ROS plugin. |
+| `test/host/` | `make` runs the host unit tests (85 core + 9 + 3 motor-protection), the gains.h identity check and the `main.cpp` syntax check against stubs. `make fw_sil` builds the firmware on a pty for software-in-the-loop with the ROS plugin. |
 | `tools/fw_console.py` | Bench console, stdlib only. Commands: ping, state, duty, vel, steer, home, calib, imu, clear. |
 
 The firmware links these libraries unmodified, from `../teensy_drive/lib`:
@@ -78,7 +78,7 @@ Teensy 4.1 I/O is **3.3 V and NOT 5 V tolerant**. All 42 edge pins are used. SD-
 
 **Stepper drivers: TMC2209 is ASSUMED. Confirm it.**
 
-- Standalone STEP/DIR mode, 1/16 microsteps (MS1 = MS2 = VIO), no UART. Set Vref for about 1.0 A RMS (PR42HS40-1504: 1.5 A rated).
+- Standalone STEP/DIR mode, 1/16 microsteps (MS1 = MS2 = VIO), no UART. Set Vref for about 1.4 A RMS on the steering drivers (5:1 reduction; needs a heatsink and airflow), 1.0 A on the others (PR42HS40-1504: 1.5 A rated). A DRV8825 or A4988 also needs nSLEEP and nRESET tied high. (Updated 1 Jan 2027 from 1.0 A for all.)
 - A4988 or DRV8825 drivers also work: their EN is also active low (`STEPPER_EN_ACTIVE_LOW`, in `fw_config.h`). Set their microstep pins to 1/16.
 
 **Required power-up behaviour**, verified by the host test `[power-up]`:
@@ -122,7 +122,7 @@ Before every flash, run the host checks:
 make -C test/host
 ```
 
-Expected output: `69 passed, 0 failed`, `gains.h: identical to wheel_pi` and `src/main.cpp: syntax OK`.
+Expected output: `85 passed, 0 failed`, `gains.h: identical to wheel_pi` and `src/main.cpp: syntax OK`.
 
 ## 3. Multimeter checks (no Teensy, then Teensy without motor power)
 
@@ -240,3 +240,13 @@ The control interrupt is a separate IRQ, so it never blocks the step DDA. All In
 - EEPROM writes, at most one every 2 s.
 
 **I2C0 budget:** 41 % at 400 kHz, including STATUS/AGC reads every 16th pass and 1 % retries. That is under the 70 % limit, so all 8 sensors read at 250 Hz.
+
+## Changes of 1 January 2027 (hardware audit): read before powering
+
+- **Current sense** is now read as motor current directly (it used to be divided by duty). **Bench check before trusting any limit:** wheel off the ground, put a multimeter in series with one motor, run `duty` at 0.2, 0.4 and 0.6 with a load by hand, and compare with the reported current. If the meter shows about the reported value x duty, stop: the old formula was right for your board.
+- Motor limit 3.7 A sustained, 5.5 A for 0.5 s (was 6.5 A). `stuck_escape` on the real robot needs `stall_current` of 2.8 or less, or it never sees a stall.
+- **Steering must be calibrated (`calib`) before the wheels will drive** in velocity mode; uncalibrated steering ignores position targets. The bench `duty` command still works.
+- A wrong-polarity fault now brakes the wheels (was coast) and clears only with a zero wheel command.
+- **Lift seek:** goes down to the stall, then backs off 3 mm to prove the motor moves. It fails on a dead encoder, an unplugged motor, or a stall that does not match the calibrated zero (within 0.2 mm, modulo the 2 mm lead). Without a calibrated zero nothing is saved: it seeks again each power-up. **To calibrate:** after the seek the lift sits 3 mm up, so command it to 0, check it is on the stop, then `calib`. A jam can still be taken for the bottom; only a bottom switch closes that.
+- Steering scale is 2546.479 (5:1). A 3:1 build needs `-DMASQ_STEER_GEAR=3.0` and `scale: 1527.887`.
+- Not done: no hardware watchdog on the Teensy (a hung control interrupt holds the last PWM); PONG does not report the motor variant, so check that firmware and `hardware.yaml` match.

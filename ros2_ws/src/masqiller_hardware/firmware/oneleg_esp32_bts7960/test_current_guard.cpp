@@ -21,7 +21,9 @@ int main() {
   { CurrentGuard g; const int t = run(g, 0.5f, 9.0f, true, 1000); CHECK(g.fault() == GUARD_PEAK && t <= 22, "9 A trips on peak in 20 ms"); }
   { CurrentGuard g; const int t = run(g, 0.5f, 2.0f, false, 5000); CHECK(g.fault() == GUARD_STALL && t >= 500 && t <= 504, "no encoder movement trips at 0.5 s"); }
   { CurrentGuard g; CHECK(run(g, 0.1f, 1.0f, false, 5000) < 0, "no stall trip at low duty"); }
-  { CurrentGuard g; float d = 0; for (int i = 0; i < 20; ++i) {d = g.step(2, 0.5f, 6.8f, i * 10);} CHECK(d < 0.5f && d > 0, "folds back above 6.5 A"); }
+  { CurrentGuard g; float d = 0; for (int i = 0; i < 20; ++i) {d = g.step(2, 0.5f, 6.8f, i * 10);} CHECK(d < 0.5f && d > 0, "folds back above the burst limit"); }
+  { CurrentGuard g; float d = 0; for (int i = 0; i < 100; ++i) {d = g.step(2, 0.5f, 4.5f, i * 10);} CHECK(d > 0.49f, "4.5 A burst allowed");
+    for (int i = 100; i < 600; ++i) {d = g.step(2, 0.5f, 4.5f, i * 10);} CHECK(d < 0.45f, "folds back to 3.7 A after 0.5 s"); }
   { CurrentGuard g; run(g, 0.5f, 9.0f, true, 1000);
     CHECK(g.step(2, 0.5f, 0.0f, 0) == 0.0f && g.fault() == GUARD_PEAK, "stays latched while commanded");
     g.step(2, 0.0f, 0.0f, 0); CHECK(g.fault() == GUARD_OK, "clears on zero command");

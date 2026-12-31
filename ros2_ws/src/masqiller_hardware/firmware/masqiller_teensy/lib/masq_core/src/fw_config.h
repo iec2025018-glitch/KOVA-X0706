@@ -25,10 +25,15 @@ constexpr uint32_t STEPPER_STALE_US = 8000;  // no fresh AS5600 reading for this
 // ------------------------------------------------------------------ wheels (JGB37-520 12 V 330 rpm, 1:18.8, 11 PPR hall)
 #if defined(MOTOR_VARIANT) && MOTOR_VARIANT == 4     // GM37-555PM 1:19 (31 Dec 2026): 836; hardware.yaml wheel scale must then be 133.0535
 constexpr float WHEEL_COUNTS_PER_REV = 44.0f * 19.0f;
-constexpr float WHEEL_I_LIMIT_A = 6.5f;                  // per-motor current limit (stall 8.5 A)
+// 1 Jan 2027: 6.5 A was 14.6 kg.cm, 1.8x the gearbox rated 8 kg.cm (about 3.7 A). Momentary limit 15 kg.cm.
+constexpr float WHEEL_I_LIMIT_A = 3.7f;                  // sustained per-motor current limit
+constexpr float WHEEL_I_BURST_A = 5.5f;                  // about 12 kg.cm, for WHEEL_BURST_S
+constexpr float WHEEL_BURST_S = 0.5f;
 #else
 constexpr float WHEEL_COUNTS_PER_REV = 44.0f * 18.8f;   // 827.2 x4 counts per wheel rev (= hardware.yaml scale x 2 pi)
 constexpr float WHEEL_I_LIMIT_A = 0.0f;                  // 0 = no firmware current limit (JGB37-520 stall 1.25 A)
+constexpr float WHEEL_I_BURST_A = 0.0f;
+constexpr float WHEEL_BURST_S = 0.0f;
 #endif
 constexpr int8_t WHEEL_ENC_SIGN[N_WHEEL] = {1, 1, 1, 1};   // MEASURE: + duty must give + counts (fw_console.py duty)
 constexpr float WHEEL_MAX_RAD_S = 20.0f;     // hard cap (URDF); CONFIG max_vel (hardware.yaml 15 rad/s) is tighter
@@ -45,7 +50,10 @@ constexpr uint32_t POLARITY_MS = 250;
 #ifndef STEPPER_EN_ACTIVE_LOW
 #define STEPPER_EN_ACTIVE_LOW 1      // 1: EN low = driver enabled (TMC2209, A4988, DRV8825); 10k pull-up = off at reset
 #endif
-constexpr float STEER_USTEPS_PER_RAD = 200.0f * 16.0f * 3.0f / 6.28318530718f;   // 1527.89 (3:1)
+#ifndef MASQ_STEER_GEAR
+#define MASQ_STEER_GEAR 5.0        // 5:1 since 1 Jan 2027 (3:1 superseded: stalls); -DMASQ_STEER_GEAR=3.0 for a 3:1 build
+#endif
+constexpr float STEER_USTEPS_PER_RAD = 200.0f * 16.0f * static_cast<float>(MASQ_STEER_GEAR) / 6.28318530718f;   // 2546.48
 constexpr float LIFT_USTEPS_PER_M = 200.0f * 16.0f / 0.002f;                      // 1.6e6 (T8x2)
 constexpr float WIDTH_USTEPS_PER_M = 80000.0f;   // MEASURE: placeholder (GT2 20T, 1/16) = hardware.yaml width scale
 constexpr float WIDTH_MIN_M = -0.120f, WIDTH_MAX_M = 0.108f;
@@ -58,6 +66,9 @@ constexpr float LIFT_SEEK_M_S = 0.002f;
 constexpr float LIFT_SEEK_TIMEOUT_S = 50.0f;   // 80 mm at 2 mm/s = 40 s
 constexpr uint32_t LIFT_STALL_MS = 150;        // encoder moved < LIFT_STALL_FRAC of the commanded travel for this long
 constexpr float LIFT_STALL_FRAC = 0.25f;
+constexpr int32_t LIFT_SEEK_MIN_SAMPLES = 15;  // fresh encoder readings needed per check (about 37 per 150 ms)
+constexpr float LIFT_SEEK_BACKOFF_M = 0.003f;  // travel up that proves the motor really moves after the stall
+constexpr int32_t LIFT_ZERO_TOL_COUNTS = 410;  // 0.2 mm of the 2 mm lead; MEASURE. Only checks height modulo 2 mm
 
 // ------------------------------------------------------------------ BMI088 (x3 on SPI0, CS through the 74HC595)
 constexpr uint8_t N_IMU = 3;
