@@ -22,6 +22,25 @@ def name(context):
     return p
 
 
+def lift(context):
+    """Lift motor: 'dc' (25GA-370 + encoder, lift_dc.py, 8 mm/s) | 'stepper' (NEMA17, 12 mm/s).
+    1 Jan 2027: default changed stepper -> dc (user asked for the motors to be replaced, change 62). The stepper lift is
+    SUPERSEDED, not removed: lift_motor:=stepper or MASQ_LIFT_MOTOR=stepper. Unset + an explicit stepper_axes with
+    'lift' (stepper model of the lifts) also means stepper."""
+    c = context.launch_configurations
+    m = c.get('lift_motor', '')
+    if m not in ('', 'dc', 'stepper'):
+        raise RuntimeError(f"lift_motor: dc or stepper, not {m!r}")
+    wants_model = c.get('stepper_model') == 'true' and 'lift' in c.get('stepper_axes', '')
+    if name(context):
+        if m == 'stepper':
+            raise RuntimeError('motor_profile:=oneleg has DC lifts: drop lift_motor:=stepper')
+        return 'dc'
+    if m == 'dc' and wants_model:
+        raise RuntimeError('lift_motor:=dc and stepper_axes with lift contradict each other')
+    return m or ('stepper' if wants_model else 'dc')
+
+
 def gear(context):
     if name(context):
         return '5'
@@ -33,9 +52,13 @@ def gear(context):
 
 def apply(context):
     """Override the launch arguments the profile stands for (call first in the OpaqueFunction)."""
-    if not name(context):
-        return
     c = context.launch_configurations
+    if not name(context):
+        m = lift(context)                       # before stepper_axes is filled in below
+        c['lift_motor'] = m
+        c['stepper_axes'] = c.get('stepper_axes') or ('steer' if m == 'dc' else 'steer,lift')
+        return
+    c['lift_motor'] = lift(context)
     c.update(stepper_model='true', stepper_axes='steer', steer_encoders='true', motor_model='true')
     c['width_effort'] = c.get('width_effort') or WIDTH_EFFORT_N
     c['motor_variant'] = c.get('motor_variant') or 'gm37_555pm_12v_250rpm_enc'

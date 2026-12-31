@@ -43,6 +43,11 @@ def setup(context):
         pol['fixed_width'] = float(a('fixed_width'))
     if a('fixed_height'):
         pol['fixed_height'] = float(a('fixed_height'))
+    # 1 Jan 2027 (change 62): the sim's lifts are DC gearmotors at 8 mm/s (reconfig.yaml h_rate 0.012 = the old stepper,
+    # still used on the robot and with lift_motor:=stepper)
+    dc = a('sim') == 'true' and a('lift_motor') != 'stepper'
+    if dc:
+        pol['h_rate'] = 0.008
     nodes = [Node(package=PKG, executable='reconfig_policy.py', name='reconfig_policy', output='screen',
                   parameters=[cfg, sim, pol])]
     if arb:
@@ -67,6 +72,9 @@ def setup(context):
                  parameters=[cfg, sim, {'base_topic': '/reconfig/ride_height'}])]
     if a('bt') == 'true':
         bt = {'backend': a('backend'), 'imu_topic': imu}
+        if a('sim') == 'true' and not a('motor_variant').startswith('jgb'):
+            # GM37-555 draws more than the 520 the escape default (0.85 A) was set for
+            bt['escape_params'] = json.dumps({'stall_current': 4.5})
         if a('waypoints'):
             bt['waypoints'] = [p for p in a('waypoints').split(';') if p]
         nodes.append(Node(package=PKG, executable='mission_bt.py', name='mission_bt', output='screen',
@@ -89,6 +97,8 @@ def generate_launch_description():
                               '(width_command is always forced false: the policy is the only width writer)'),
         DeclareLaunchArgument('motor_variant', default_value='',
                               description='JGB37 variant for the climb limit (same as spawn motor_variant; empty = yaml default)'),
+        DeclareLaunchArgument('lift_motor', default_value=os.environ.get('MASQ_LIFT_MOTOR', ''),
+                              description="sim lift motor, as spawn: '' / dc (8 mm/s) | stepper (12 mm/s)"),
         DeclareLaunchArgument('attitude_source', default_value=os.environ.get('MASQILLER_ATTITUDE_SOURCE', 'gt'),
                               description='gt | filtered | fused: roll/pitch source (sets the topic below when it is empty)'),
         DeclareLaunchArgument('imu_topic', default_value='',

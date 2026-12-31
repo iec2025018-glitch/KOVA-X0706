@@ -568,7 +568,7 @@ def setup(context):
                             ('-r /steering_controller/commands:=/steering_controller/stepper',) if 'steer' in stp_axes else ())
     others = ([] if arg('width_effort') else [spawner('width_controller')]) + [steer_spawner] + [spawner(n) for n in (
               ('follower_controller',) if followers else ())] + [lift_spawner, wheel_spawner]
-    lift_act = Node(package='swerve_sim_env', executable='lift_dc.py' if masq_motor_profile.name(context) else 'lift_actuator.py', output='screen', parameters=[sim],
+    lift_act = Node(package='swerve_sim_env', executable='lift_dc.py' if arg('lift_motor') == 'dc' else 'lift_actuator.py', output='screen', parameters=[sim],
                     remappings=js_true)
     follower = [Node(package='swerve_sim_env', executable='mimic_follower.py', output='screen',
                      parameters=[sim, {'followers': followers}], remappings=js_true)] if followers else []
@@ -853,10 +853,12 @@ def generate_launch_description():
         DeclareLaunchArgument('steer_gear', default_value=os.environ.get('MASQ_STEER_GEAR', ''),
                               description='steering reduction: 5 (5:1, 1.4 A, 1.72 N m) | 3 (old 3:1, 1.2 N m); empty = '
                                           'masq_motor_profile.DEFAULT_STEER_GEAR'),
+        DeclareLaunchArgument('lift_motor', default_value=os.environ.get('MASQ_LIFT_MOTOR', ''),
+                              description="'' = dc (25GA-370 + encoder, 8 mm/s, default since 1 Jan 2027) | dc | stepper (old, 12 mm/s)"),
         DeclareLaunchArgument('motor_profile', default_value=os.environ.get('MASQ_MOTOR_PROFILE', ''),
                               description="'oneleg' = steering NEMA17 5:1, DC-motor lifts, width 3:1, GM37-555 drive "
                                           '(launch/masq_motor_profile.py); empty = unchanged'),
-        DeclareLaunchArgument('motor_model', default_value='false',
+        DeclareLaunchArgument('motor_model', default_value=os.environ.get('MASQ_MOTOR_MODEL') or 'true',   # 1 Jan 2027: was 'false' (change 62)
                               description='A5: true = wheel commands pass through the DC-motor + battery model (motor_model.py)'),
         DeclareLaunchArgument('fault_injection', default_value='false',
                               description='3-wheel study: true = fault_injector.py (drive faults via the motor model, needs '
@@ -882,7 +884,7 @@ def generate_launch_description():
         DeclareLaunchArgument('stepper_model', default_value='false',
                               description='true = steering / lift commands pass through the NEMA17 stepper + board model '
                                           '(stepper_model.py: pull-out curve, lost steps; config stepper_model.yaml)'),
-        DeclareLaunchArgument('stepper_axes', default_value='steer,lift',
+        DeclareLaunchArgument('stepper_axes', default_value='',
                               description='with stepper_model: axes it covers (steer, lift or both)'),
         DeclareLaunchArgument('steer_encoders', default_value='false',
                               description='with stepper_model: AS5600 absolute encoders on the steering axes (closed loop, '

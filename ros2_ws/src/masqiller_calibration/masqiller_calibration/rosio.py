@@ -209,8 +209,8 @@ class CalibNode:
                 self.cmd(); last[0] = t
         self.spin_for(settle, step)
 
-    def lifts(self, vals, settle=None, speed=0.012):
-        """per-corner lift targets FL FR RL RR (m); waits until reached (lead screw ~12 mm/s) + 2 s."""
+    def lifts(self, vals, settle=None, speed=0.008):   # slowest lift (DC, 8 mm/s); only the wait time
+        """per-corner lift targets FL FR RL RR (m); waits until reached (lead screw 8 mm/s DC, 12 stepper) + 2 s."""
         js = self.latest.get('js')
         cur = conv_js(js)[1 + JS_NAMES.index(LIFT[0]):1 + JS_NAMES.index(LIFT[0]) + 4] if js is not None else [0.0] * 4
         move = max(abs(a - b) for a, b in zip(vals, cur)) if all(np.isfinite(cur)) else 0.08

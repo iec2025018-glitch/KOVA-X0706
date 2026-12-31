@@ -148,7 +148,7 @@ DEFAULTS = dict(
     lean_tol=0.012,
     gate=True,                                     # False (ablation): pull as soon as the tripod is commanded
     v_orient=0.01, orient_tol=0.12, orient_timeout=3.0,
-    lift_tol=0.005, lift_timeout=9.0,
+    lift_tol=0.005, lift_timeout=13.0,   # 80 mm at the DC lift's 8 mm/s takes 10 s (was 9.0 at 12 mm/s)
     clear_min=0.015, clear_hold=0.5,
     v_pull=0.06, exit_outward_deg=30.0, k_yaw=1.0,
     d_min=0.15, d_margin=0.08, d_max=0.45, d_lateral=0.14,

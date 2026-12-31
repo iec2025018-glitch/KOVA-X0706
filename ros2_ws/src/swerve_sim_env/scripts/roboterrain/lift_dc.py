@@ -177,6 +177,9 @@ def main():
         rclpy.spin(n)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    except Exception:      # rclpy raises RCLError if SIGINT lands while it builds the wait set (shutdown only)
+        if rclpy.ok():
+            raise
 
 
 if __name__ == '__main__':

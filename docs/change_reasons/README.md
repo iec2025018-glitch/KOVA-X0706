@@ -134,3 +134,4 @@ First runs on the installed stack: the combined Yosemite out-and-back (all fixes
 | 59 | [Brackets, fork clearance, 555 motor mount, wheel support](59_mechanical_brackets_fork_motor.md) |
 | 60 | [Motion: 5:1 steering default, one-leg motor profile, 555 protections](60_motion_5to1_oneleg_555.md) |
 | 61 | [Sensor noise + vibration profile: two causes fixed, drive still not reliable](61_noise_vibration_profile.md) |
+| 62 | [New motor defaults in the sim: 555, DC lifts, 5:1; DC lifts fail the course](62_new_motor_defaults.md) |

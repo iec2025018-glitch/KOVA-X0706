@@ -29,12 +29,14 @@ def generate_launch_description():
         DeclareLaunchArgument('imu_topic', default_value='',
                               description='IMU topic (empty = from attitude_source; /imu/data_filtered with sensor noise / robot)'),
         DeclareLaunchArgument('torque_source', default_value='auto', description='auto | motor | effort | none'),
-        DeclareLaunchArgument('drive_motor', default_value='', description="'' = JGB37-520 (unchanged) | 555"),
+        DeclareLaunchArgument('drive_motor', default_value='', description="'' = 555 in sim, JGB37-520 on the robot | 555 | 520"),
         OpaqueFunction(function=lambda context: [
         Node(package='masqiller_recovery', executable='terrain_proprioception.py', name='terrain_proprioception',
              output='screen',
              parameters=[cfg, {'use_sim_time': PythonExpression(["'", LaunchConfiguration('sim'), "' == 'true'"]),
                                'imu_topic': PythonExpression(["'", LaunchConfiguration('imu_topic'), "' or {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}.get('", LaunchConfiguration('attitude_source'), "', '/imu/data')"]),
                                'torque_source': LaunchConfiguration('torque_source')}]
-             + ([MOTOR_555] if LaunchConfiguration('drive_motor').perform(context) == '555' else []))]),
+             + ([MOTOR_555] if LaunchConfiguration('drive_motor').perform(context) == '555'
+                or (LaunchConfiguration('drive_motor').perform(context) == ''      # 1 Jan 2027: the sim drives the 555
+                    and LaunchConfiguration('sim').perform(context) == 'true') else []))]),
     ])
