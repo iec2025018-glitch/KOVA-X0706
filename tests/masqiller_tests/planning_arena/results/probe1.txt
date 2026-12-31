@@ -1,0 +1,114 @@
+19:05:02 sim_gate: waiting (mem 3129/6000 MB, sims 1/2)
+19:05:32 sim_gate: go (mem 9771 MB, sims running 0)
+19:05:32 start probe1 (mem 9769)
+world up after 8s
+controllers active: 6/6
+--- all layers: costmap (#=lethal x=inscribed(blocked) .=free digits=inflation)
++0.57 7xxxxxx##xxxxx776543
++0.52 78xxxxxx#xxxxxx87654
++0.47 678xxxxx#xxxxxxx7654
++0.42 567xxxxx#xxxxxxx8754
++0.37 567xxxxx#xxxxxxxx765
++0.32 567xxxxx####xxxxx765
++0.27 567xxxxxxxxxxxxxx765
++0.22 4578xxxxxxxxxxxx8754
++0.17 4567xxxxxxxxxxxx7654
++0.12 45678xxxxxxxxxx87654
++0.07 3456778xxxxxx8776543
++0.02 34456677777777665443
+-0.03 34456677777777665443
+-0.08 3456778xxxxxx8776543
+-0.13 45678xxxxxxxxxx87654
+-0.18 4567xxxxxxxxxxxx7654
+-0.23 4578xxxxxxxxxxxx8754
+-0.28 567xxxxxxxxxxxxxx76?
+-0.33 567xxxxx####xxxxx765
+-0.38 567xxxxx#xxxxxxxx76?
+-0.43 567xxxxx#xxxxxxx8754
+-0.48 678xxxxx#xxxxxxx765?
+-0.53 78xxxxxx#xxxxxx87654
+-0.58 7xxxxxx##xxxxx7765?3
+PLAN {"tag": "all layers", "error": 0, "poses": 101, "y_in_gap": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "footprint_xy": [0.52, 0.76]}
+--- slam map (#=occupied .=free ?=unknown)
++0.57 ?????????           
++0.52 ?????????           
++0.47 ?????????           
++0.42 ?????????           
++0.37 ?????????           
++0.32 ?????????           
++0.27 ?????????           
++0.22 ?????????           
++0.17 ?????????           
++0.12 ?????????           
++0.07 ?????????           
++0.02 ?????????           
+-0.03 ?????????           
+-0.08 ?????????           
+-0.13 ?????????           
+-0.18 ?????????           
+-0.23 ?????????           
+-0.28 ?????????           
+-0.33 ?????????           
+-0.38 ?????????           
+-0.43 ?????????           
+-0.48 ?????????           
+-0.53 ?????????           
+-0.58 ?????????           
+DISABLE terrain_layer: Set parameter successful
+--- without terrain_layer (and those above): costmap (#=lethal x=inscribed(blocked) .=free digits=inflation)
++0.57 7xxxxxx##xxxxx776543
++0.52 78xxxxxx#xxxxxx87654
++0.47 678xxxxx#xxxxxxx7654
++0.42 567xxxxx#xxxxxxx8754
++0.37 567xxxxx#xxxxxxxx765
++0.32 567xxxxx####xxxxx765
++0.27 567xxxxxxxxxxxxxx765
++0.22 4578xxxxxxxxxxxx8754
++0.17 4567xxxxxxxxxxxx7654
++0.12 45678xxxxxxxxxx87654
++0.07 3456778xxxxxx8776543
++0.02 34456677777777665443
+-0.03 34456677777777665443
+-0.08 3456778xxxxxx8776543
+-0.13 45678xxxxxxxxxx87654
+-0.18 4567xxxxxxxxxxxx7654
+-0.23 4578xxxxxxxxxxxx8754
+-0.28 567xxxxxxxxxxxxxx76?
+-0.33 567xxxxx####xxxxx765
+-0.38 567xxxxx#xxxxxxxx76?
+-0.43 567xxxxx#xxxxxxx8754
+-0.48 678xxxxx#xxxxxxx765?
+-0.53 78xxxxxx#xxxxxx87654
+-0.58 7xxxxxx##xxxxx7765?3
+PLAN {"tag": "without terrain_layer (and those above)", "error": 0, "poses": 101, "y_in_gap": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "footprint_xy": [0.52, 0.76]}
+DISABLE static_layer: Set parameter successful
+--- without static_layer (and those above): costmap (#=lethal x=inscribed(blocked) .=free digits=inflation)
++0.57 7xxxxxx##xxxxx776543
++0.52 78xxxxxx#xxxxxx87654
++0.47 678xxxxx#xxxxxxx7654
++0.42 567xxxxx#xxxxxxx8754
++0.37 567xxxxx#xxxxxxxx765
++0.32 567xxxxx####xxxxx765
++0.27 567xxxxxxxxxxxxxx765
++0.22 4578xxxxxxxxxxxx8754
++0.17 4567xxxxxxxxxxxx7654
++0.12 45678xxxxxxxxxx87654
++0.07 3456778xxxxxx8776543
++0.02 34456677777777665443
+-0.03 34456677777777665443
+-0.08 3456778xxxxxx8776543
+-0.13 45678xxxxxxxxxx87654
+-0.18 4567xxxxxxxxxxxx7654
+-0.23 4578xxxxxxxxxxxx8754
+-0.28 567xxxxxxxxxxxxxx76?
+-0.33 567xxxxx####xxxxx765
+-0.38 567xxxxx#xxxxxxxx76?
+-0.43 567xxxxx#xxxxxxx8754
+-0.48 678xxxxx#xxxxxxx765?
+-0.53 78xxxxxx#xxxxxx87654
+-0.58 7xxxxxx##xxxxx7765?3
+PLAN {"tag": "without static_layer (and those above)", "error": 0, "poses": 101, "y_in_gap": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "footprint_xy": [0.52, 0.76]}
+cleanup (INT): 116416 116417 116453 116537 116559 116561 116563 116564 116565 116787 116788 116789 116790 116791 117614
+cleanup (KILL): 116416
+/home/asus_kash/swerve_metrics/masqiller_tests/planning/harness.sh: line 44: 116416 Killed                     setsid gz sim -r -s --headless-rendering $SDF > $S/world_$TAG.log 2>&1
+19:08:16 done probe1 rc=0

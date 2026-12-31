@@ -16,7 +16,8 @@ objects and pipes, from the camera only, with a decision on whether it may move.
 - **Position and size:** from the depth image (front camera only; no LiDAR in this feature).
 - **Decision:** person / animal in the lane within 2 m: stop and wait. Vehicle / robot: slow within 4 m, stop within
   1.5 m. Grass: never stops it. Other things: top <= 30 mm roll over; low and between the wheels: straddle (uses the
-  current lift); else blocked: stop forward motion within 0.6 m. Reversing always passes.
+  current lift); else blocked: stop forward motion within 0.8 m. Reversing always passes. A stop made for something closer than
+  1 m stays until the thing is seen farther away or the rover has backed off 0.3 m (near things leave the view).
 - It sits between the last velocity filter and the driver and **only reduces** commands, so other limits still hold.
 
 ## Licences and files (nothing below is committed)
@@ -33,8 +34,18 @@ objects and pipes, from the camera only, with a decision on whether it may move.
 - YOLO-World s/m/x and YOLOE-11l were compared and did worse on the pipe photos.
 - Sim frames without people or everyday things still gave a few false detections (box 7, pole 2, person 1, chair 1
   in about 200 frames). A false "person" stops the rover for at least 1.5 s.
-- 6 unit tests (`test/test_objects_core.py`).
-- Sim run: see below.
+- 7 unit tests (`test/test_objects_core.py`).
+
+## Sim run (31 Dec, `tests/masqiller_tests/objects/`, plain `/cmd_vel`, no mission or Nav2 node)
+- **Person: stopped** with 2.0 m between rover centre and person, reversing still worked, drove on after the person was
+  moved. So the stop does not depend on `/reconfig/speed_limit`.
+- **Chair: stopped too late.** First recognised at 0.4 m; the last camera image is under the chair seat, so the rover
+  had reached it. First run: the stop was released once the chair left the view and the rover drove into it (fixed by
+  the latch; second run it stayed stopped until backed off).
+- **Why it is late:** the camera looks 30 degrees down. At 2 m it sees only a person's feet, and of the chair only the
+  wheeled base. The chair was recognised in 13 frames (best 0.58); the blue test cylinder as "pipe" in 7 (best 0.29).
+- First run also crashed at shutdown (signal 11, detector thread); fixed, not seen in the second run.
+- Not tested: car, animals, a pipe lying in the path, moving people, the elevation map running alongside.
 
 ## Limits
 - It only knows the listed words. A rock, ditch or thin cable may well be missed; the geometry layers are unchanged.

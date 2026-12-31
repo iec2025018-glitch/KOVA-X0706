@@ -69,7 +69,9 @@ class ObjectSafety(Node):
         self.info = self.dinfo = self.depth = self.img = None
         self.new = threading.Event()
         self.lock = threading.Lock()
-        self.limit, self.reason, self.t_block, self.t_frame = None, '', 0.0, None
+        self.hold = oc.Hold(self.hold_s, p('close_m', 1.0).value, p('back_off_m', 0.3).value)
+        self.stop = threading.Event()
+        self.thread = None
         self.last_cmd, self.t_cmd = Twist(), 0.0
         self.tf_buf = tf2_ros.Buffer()
         self.tf = tf2_ros.TransformListener(self.tf_buf, self)
@@ -86,7 +88,8 @@ class ObjectSafety(Node):
         self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
         self.create_subscription(JointState, '/joint_states', self.on_js, 10)
         if self.det:
-            threading.Thread(target=self.work, daemon=True).start()
+            self.thread = threading.Thread(target=self.work, daemon=True)
+            self.thread.start()
 
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -107,22 +110,26 @@ class ObjectSafety(Node):
     def filtered(self, m):
         out = Twist()
         with self.lock:
-            lim = self.limit
+            lim = self.hold.limit
         out.linear.x, out.linear.y, out.angular.z = oc.filter_twist(m.linear.x, m.linear.y, m.angular.z, lim)
         return out
 
     def on_cmd(self, m):
-        self.last_cmd, self.t_cmd = m, self.now()
+        t = self.now()
+        if m.linear.x < -0.02:          # backing off opens a latched close stop
+            with self.lock:
+                self.hold.reversed_by(-m.linear.x * min(max(t - self.t_cmd, 0.0), 0.2))
+        self.last_cmd, self.t_cmd = m, t
         self.pub.publish(self.filtered(m))
 
     # ------------------------------------------------------------------ detection thread
     def work(self):
-        while rclpy.ok():
+        while rclpy.ok() and not self.stop.is_set():
             if not self.new.wait(0.5):
                 with self.lock:
-                    held = self.limit is not None
+                    held = self.hold.limit is not None
                 if held:       # camera silent while stopped / slowed: stay so, never release blind
-                    self.get_logger().warning(f'camera silent, keeping the limit ({self.reason})',
+                    self.get_logger().warning(f'camera silent, keeping the limit ({self.hold.reason})',
                                               throttle_duration_sec=5.0)
                 continue
             self.new.clear()
@@ -140,14 +147,11 @@ class ObjectSafety(Node):
         objs = [self.locate(d, m) for d in dets]
         lim, why = oc.decide(objs, self.half_base + self.q, self.p, self.lift)
         t = self.now()
+        near = [o['x'] for o in objs if o.get('verdict') in ('stop', 'blocked') and o['x'] is not None]
         with self.lock:
-            was = self.limit
-            tighter = lim is not None and (was is None or lim <= was)
-            if tighter or (was is not None and t - self.t_block > self.hold_s):
-                self.limit, self.reason = lim, why
-            if lim is not None and lim <= self.limit:
-                self.t_block = t
-            cur, reason = self.limit, self.reason
+            was = self.hold.limit
+            cur = self.hold.update(lim, why, min(near) if near else None, t)
+            reason = self.hold.reason
         if cur != was:
             self.get_logger().info(f'limit {was} -> {cur} ({reason})')
             if cur is not None and t - self.t_cmd < 0.5:
@@ -204,6 +208,11 @@ def main():
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    finally:                    # let the detector thread finish: exiting under it crashed onnxruntime (signal 11)
+        node.stop.set()
+        node.new.set()
+        if node.thread:
+            node.thread.join(timeout=5.0)
 
 
 if __name__ == '__main__':

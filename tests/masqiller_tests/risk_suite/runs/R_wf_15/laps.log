@@ -1,0 +1,37 @@
+[INFO] [1798724256.942806563] [demo_reconf]: x 0.00: Lap 1: narrow passage, 620 mm ahead
+[INFO] [1798724277.120809913] [demo_reconf]: x 2.21: Lap 1: narrow passage, 620 mm under the robot
+[INFO] [1798724287.710806902] [demo_reconf]: x 4.04: Lap 1: clear ground
+[INFO] [1798724289.597013985] [demo_reconf]: x 4.70: Lap 1: tall rocks, 90 mm ahead
+[INFO] [1798724301.216642590] [demo_reconf]: x 7.23: Lap 1: tall rocks, 90 mm under the robot
+[INFO] [1798724311.000288407] [demo_reconf]: x 9.33: Lap 1: clear ground
+[INFO] [1798724312.830598491] [demo_reconf]: x 9.73: Lap 1: side slope, 20 deg ahead
+[INFO] [1798724323.426282581] [demo_reconf]: x 12.21: Lap 1: side slope, 20 deg under the robot
+[INFO] [1798724623.309243826] [demo_reconf]: x 17.80: Lap 1: clear ground
+[INFO] [1798724625.434824367] [demo_reconf]: x 18.24: Lap 1: narrow passage, 560 mm ahead
+[INFO] [1798724632.314407588] [demo_reconf]: x 20.72: Lap 1: narrow passage, 560 mm under the robot
+[INFO] [1798724637.143119481] [demo_reconf]: x 22.52: Lap 1: clear ground
+[INFO] [1798724642.727304983] [demo_reconf]: x 24.18: Lap 1: narrow passage, 560 mm ahead
+[INFO] [1798724653.105616339] [demo_reconf]: x 22.43: Lap 1: narrow passage, 560 mm under the robot
+[INFO] [1798724664.586422118] [demo_reconf]: x 20.67: Lap 1: clear ground
+[INFO] [1798724667.540030549] [demo_reconf]: x 20.28: Lap 1: side slope, 20 deg ahead
+[INFO] [1798724690.344326528] [demo_reconf]: x 17.78: Lap 1: side slope, 20 deg under the robot
+Traceback (most recent call last):
+  File "/home/asus_kash/swerve_metrics/masqiller_tests/risk_suite/runs/R_wf_15/drv/demo_reconf.py", line 206, in <module>
+    rclpy.spin(n)
+    ~~~~~~~~~~^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 324, in spin
+    executor.spin_once()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
+    self._spin_once_impl(timeout_sec)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        timeout_sec, None, wait_condition)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 889, in _wait_for_ready_callbacks
+    raise ExternalShutdownException()
+rclpy.executors.ExternalShutdownException

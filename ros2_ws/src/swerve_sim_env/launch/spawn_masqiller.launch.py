@@ -409,6 +409,13 @@ def setup(context):
             raise RuntimeError('width_effort and timing:= cannot be combined')
         urdf = width_force_drive(urdf, float(arg('width_effort')))
         notes.append(f"width_effort {float(arg('width_effort'))} N per width joint (force-mode drive)")
+    if os.environ.get('MASQ_WF_TEST_POSLIMIT'):   # TEMPORARY width-force check: URDF limit on the normal drive
+        r = ET.fromstring(urdf)
+        for j in r.findall('joint'):
+            if j.get('name') in ('width_left_joint', 'width_right_joint'):
+                j.find('limit').set('effort', os.environ['MASQ_WF_TEST_POSLIMIT'])
+        urdf = ET.tostring(r, encoding='unicode')
+        notes.append('TEMPORARY width URDF effort ' + os.environ['MASQ_WF_TEST_POSLIMIT'])
     urdf = add_kinematic_imu(urdf, arg('imu_accel_source'), arg('imu_accel_cutoff'), arg('imu_accel_debug_csv'), notes)
     present = {e.get('name') for e in ET.fromstring(urdf).iter('sensor')}
     tofs = sorted(n[len('tof_'):] for n in present if n and n.startswith('tof_'))

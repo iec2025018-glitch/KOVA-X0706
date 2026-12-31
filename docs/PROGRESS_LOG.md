@@ -2798,3 +2798,5 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 18:59 31 Dec: path planning tested without a stored map (planning_arena/REPORT.md, change 50): maze 4/4; goals >10 m rejected; 0.62 m gap fails with and without resizing.
 
 - 19:02 Command tracking (change 51): width, lift, steering, wheel speed attained in sim (flat, 10/20 deg, +6 kg); stepper model loses steps on steering but encoders recover; 555 above rated torque on slopes, battery peaks 31-38 A. Report masqiller_tests/cmd_tracking/REPORT.md.
+
+- 19:22 31 Dec: opt-in camera object recognition (object_safety:=true, default off), incl. pipes (YOLOE-11s, ~185 ms/frame CPU; Jetson unverified). Sim: stops for a person at 2.0 m; chair recognised only at 0.4 m (camera looks 30 deg down) so the rover reached it; change_reasons/47.

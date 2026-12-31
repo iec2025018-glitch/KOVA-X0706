@@ -26,7 +26,7 @@ SOFT = {'grass'}      # driven through: this layer never stops for it (the eleva
 INPUT = 416
 
 DEFAULTS = dict(living_stop_m=2.0, vehicle_stop_m=1.5, vehicle_slow_m=4.0, vehicle_slow_v=0.15, side_margin_m=0.15,
-                block_stop_m=0.6,       # a thing that cannot be passed: stop forward motion this close
+                block_stop_m=0.8,       # a thing that cannot be passed: stop forward motion this close
                 roll_over_m=0.03,       # wheels (r 40 mm) just drive over up to here
                 belly_m=0.066,          # underside above ground at lift 0 (reconfig_core belly_clearance)
                 belly_margin_m=0.02,
@@ -174,6 +174,33 @@ def decide(objects, half_width, p=DEFAULTS, lift=0.0):
             if lim is None or p['vehicle_slow_v'] < lim:
                 lim, why = p['vehicle_slow_v'], f"{o['name']} {o['x']:.1f} m ahead"
     return (0.0, stop) if stop else (lim, why)
+
+
+class Hold:
+    """Keeps a limit steady against flickering detections. A stop made for something closer than close_m is latched:
+    near things leave the camera view, so 'not seen' is not 'gone'. It opens when the thing is seen farther away or
+    after the rover has backed off back_m."""
+
+    def __init__(self, hold_s=1.5, close_m=1.0, back_m=0.3):
+        self.hold_s, self.close_m, self.back_m = hold_s, close_m, back_m
+        self.limit, self.reason, self.t, self.close, self.backed = None, '', 0.0, False, 0.0
+
+    def update(self, lim, reason, x, t):
+        """lim, reason from decide(); x = distance of the nearest thing asking for a stop (or None)."""
+        if lim is not None and (self.limit is None or lim <= self.limit):
+            self.limit, self.reason, self.t = lim, reason, t
+            if lim <= 0.0 and x is not None:
+                self.close = x < self.close_m
+                self.backed = 0.0
+        elif self.limit is not None and t - self.t > self.hold_s and not self.close:
+            self.limit, self.reason, self.t = lim, reason, t
+        return self.limit
+
+    def reversed_by(self, dist):
+        if self.close:
+            self.backed += dist
+            if self.backed >= self.back_m:
+                self.close = False
 
 
 def filter_twist(vx, vy, wz, limit, reverse_eps=0.02):

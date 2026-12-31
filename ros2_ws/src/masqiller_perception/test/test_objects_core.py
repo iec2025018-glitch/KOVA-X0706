@@ -48,3 +48,15 @@ def test_grass_never_stops_and_far_blocked_does_not_stop_yet():
     assert oc.decide([g], 0.238)[0] is None and g['verdict'] == 'drive_through'
     c = dict(name='chair', x=2.0, y_min=-0.2, y_max=0.2, top=0.8)
     assert oc.decide([c], 0.238)[0] is None and c['verdict'] == 'blocked'
+
+
+def test_close_stop_stays_until_backed_off_or_seen_far():
+    h = oc.Hold(hold_s=1.5)
+    assert h.update(0.0, 'chair', 0.4, 0.0) == 0.0
+    assert h.update(None, '', None, 10.0) == 0.0          # out of view up close: still stopped
+    h.reversed_by(0.35)
+    assert h.update(None, '', None, 11.0) is None
+    h = oc.Hold(hold_s=1.5)
+    assert h.update(0.0, 'person', 1.8, 0.0) == 0.0
+    assert h.update(None, '', None, 1.0) == 0.0           # short flicker
+    assert h.update(None, '', None, 2.0) is None          # walked away

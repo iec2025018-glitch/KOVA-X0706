@@ -45,4 +45,6 @@ subprocess.run(['gz', 'service', '-s', '/world/masqiller_test/set_pose', '--reqt
 spin(3); save('chair_ahead'); spin(12, 0.2); save('chair_stop')
 print(f'chair in path: odom x {x3:.2f} -> {st["x"]:.2f}, chair centre at {x3 + 1.6:.2f}, gap {x3 + 1.6 - st["x"]:.2f} m, limit {st["obj"]["speed_limit"]} {st["obj"]["reason"]}')
 print('objects at end:', st['obj']['objects'])
+x4 = st['x']; spin(4, -0.2); spin(4)
+print(f'after backing off {x4 - st["x"]:.2f} m: limit {st["obj"]["speed_limit"]} {st["obj"]["reason"]}')
 print('all detections {name: [frames, best score]}:', seen)
