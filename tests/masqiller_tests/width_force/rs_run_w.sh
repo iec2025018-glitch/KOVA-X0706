@@ -13,7 +13,7 @@
 RS=$HOME/swerve_metrics/masqiller_tests/risk_suite; D=$HOME/swerve_metrics/masqiller_tests/planning/demo
 TAG=$1; WORLD=${2:-reconf}; DOM=${DOM:-50}; PART=test${DOM}_$TAG; L=$RS/runs/$TAG
 if [ -n "${REMOTE_SLOT:-}" ]; then DOM=$ROS_DOMAIN_ID; PART=${GZ_PARTITION}_$TAG   # laptop 2 (run_remote.sh): its slot's domain
-else case $DOM in 5[0-5]) ;; *) echo "DOM must be 50-55"; exit 2;; esac; fi
+else case $DOM in 5[0-5]|81) ;; *) echo "DOM must be 50-55 or 81"; exit 2;; esac; fi
 rm -rf $L; mkdir -p $L/drv/logs
 export ROS_DOMAIN_ID=$DOM GZ_PARTITION=$PART GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST DEMO_WORLD=$WORLD
 [ $WORLD = yosemite_meadow ] && export DEMO_WORLD=yosemite_reconf   # meadow lane: same world + lap driver, other lane

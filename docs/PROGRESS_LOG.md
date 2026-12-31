@@ -2796,3 +2796,5 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 18:14 31 Dec: chassis feedback (opt-in, change 49): measured width + auto correction, leg height sensors, mismatch reports + ack. Sim: walls blocked widening, 3 retries, latched fault, ignore/reset work. Lift/steer/wheel jams not tested in sim.
 
 - 18:59 31 Dec: path planning tested without a stored map (planning_arena/REPORT.md, change 50): maze 4/4; goals >10 m rejected; 0.62 m gap fails with and without resizing.
+
+- 19:02 Command tracking (change 51): width, lift, steering, wheel speed attained in sim (flat, 10/20 deg, +6 kg); stepper model loses steps on steering but encoders recover; 555 above rated torque on slopes, battery peaks 31-38 A. Report masqiller_tests/cmd_tracking/REPORT.md.

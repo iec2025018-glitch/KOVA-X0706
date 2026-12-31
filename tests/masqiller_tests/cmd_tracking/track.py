@@ -34,7 +34,8 @@ SLOPE = [
  ('down_0.3',8,-0.3,0,0,0.0,0.0,0), ('hold2',3,0,0,0,0.0,0.0,0), ('cross_0.3',8,0,0.3,0,0.0,0.0,0),
  ('cross_back',8,0,-0.3,0,0.0,0.0,0), ('spin',7,0,0,1.0,0.0,0.0,0), ('end',4,0,0,0,0.0,0.0,0),
 ]
-SEQ = FULL if SUITE == 'full' else SLOPE
+COMBO = [('settle',3,0,0,0,0.0,0.0,0)] + [x for x in FULL if x[0] in ('high_wide_drive','narrow_drive','width_while_drive','end')]
+SEQ = {'full': FULL, 'slope': SLOPE, 'combo': COMBO}[SUITE]
 
 class T(Node):
     def __init__(s):

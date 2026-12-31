@@ -1,43 +1,20 @@
-17:52:46 sim_gate: go (mem 5724 MB, sims running 1)
-world up after 8s
+18:16:28 sim_gate: waiting (mem 5841/5000 MB, sims 2/2)
+18:16:58 sim_gate: waiting (mem 5694/5000 MB, sims 2/2)
+18:17:29 sim_gate: waiting (mem 5732/5000 MB, sims 2/2)
+18:17:59 sim_gate: waiting (mem 5705/5000 MB, sims 2/2)
+18:18:29 sim_gate: waiting (mem 4942/5000 MB, sims 2/2)
+18:18:59 sim_gate: waiting (mem 4936/5000 MB, sims 2/2)
+18:19:29 sim_gate: waiting (mem 4849/5000 MB, sims 2/2)
+18:19:59 sim_gate: waiting (mem 4866/5000 MB, sims 2/2)
+18:20:29 sim_gate: waiting (mem 4933/5000 MB, sims 2/2)
+18:20:59 sim_gate: go (mem 6335 MB, sims running 1)
+world up after 7s
 controllers active: 5/5
-Traceback (most recent call last):
-  File "/home/asus_kash/swerve_metrics/masqiller_tests/width_force/wtest.py", line 44, in <module>
-    for tgt, v in ((-0.12, 0.12), (0.108, -0.12), (0.0, 0.12)): res.append(run(tgt, v, 9.0))   # slowly driving
-                                                                           ~~~^^^^^^^^^^^^^
-  File "/home/asus_kash/swerve_metrics/masqiller_tests/width_force/wtest.py", line 28, in run
-    rclpy.spin_once(n, timeout_sec=0.02)
-    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/__init__.py", line 303, in spin_once
-    executor.spin_once(timeout_sec=timeout_sec)
-    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1033, in spin_once
-    self._spin_once_impl(timeout_sec)
-    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
-  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 1013, in _spin_once_impl
-    handler, entity, node = self.wait_for_ready_callbacks(
-                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
-        timeout_sec, None, wait_condition)
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 983, in wait_for_ready_callbacks
-    return next(self._cb_iter)
-  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/executors.py", line 738, in _wait_for_ready_callbacks
-    timeout_timer = Timer(
-        None, timeout_nsec, self._clock, context=self._context
-    )
-  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/timer.py", line 207, in __init__
-    super().__init__(
-    ~~~~~~~~~~~~~~~~^
-        callback=callback,
-        ^^^^^^^^^^^^^^^^^^
-    ...<4 lines>...
-        on_destroy=on_destroy
-        ^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/timer.py", line 99, in __init__
-    self.__timer = _rclpy.Timer(
-                   ~~~~~~~~~~~~^
-        self._clock.handle, self._context.handle, timer_period_ns, autostart)
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-rclpy._rclpy_pybind11.RCLError: failed to create timer: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/guard_condition.c:60
+{"target": 0.0, "vx": 0.0, "start": {"l": -2.4799288127866114e-09, "r": -2.5397064867965197e-09}, "end": {"l": -0.0, "r": -0.0}, "err_mm": 0.0, "reach_s": 10.14, "peak_lag_mm": 0.0, "sim_s": 10.1}
+{"target": -0.12, "vx": 0.0, "start": {"l": -2.4799288127866114e-09, "r": -2.5397064867965197e-09}, "end": {"l": -0.0, "r": -0.0}, "err_mm": 120.0, "reach_s": null, "peak_lag_mm": 120.0, "sim_s": 9.0}
+{"target": 0.108, "vx": 0.0, "start": {"l": -2.4820841920373314e-09, "r": -2.541861909383848e-09}, "end": {"l": -0.0, "r": -0.0}, "err_mm": 108.0, "reach_s": null, "peak_lag_mm": 119.1, "sim_s": 9.0}
+{"target": 0.0, "vx": 0.0, "start": {"l": -2.481168786733992e-09, "r": -2.540946949544896e-09}, "end": {"l": -0.0, "r": -0.0}, "err_mm": 0.0, "reach_s": 0.0, "peak_lag_mm": 107.1, "sim_s": 9.0}
+{"target": -0.12, "vx": 0.12, "start": {"l": -2.480632830045191e-09, "r": -2.5404113780843476e-09}, "end": {"l": -0.0, "r": -0.0}, "err_mm": 120.0, "reach_s": null, "peak_lag_mm": 120.0, "sim_s": 9.0}
+{"target": 0.108, "vx": -0.12, "start": {"l": -2.482787840477582e-09, "r": -2.542566880177636e-09}, "end": {"l": -0.0, "r": -0.0}, "err_mm": 108.0, "reach_s": null, "peak_lag_mm": 119.1, "sim_s": 9.0}
+{"target": 0.0, "vx": 0.12, "start": {"l": -2.4818716289554846e-09, "r": -2.5416522212946483e-09}, "end": {"l": -0.0, "r": -0.0}, "err_mm": 0.0, "reach_s": 0.0, "peak_lag_mm": 107.1, "sim_s": 9.0}
+REPORTS 0

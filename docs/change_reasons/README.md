@@ -126,3 +126,4 @@ First runs on the installed stack: the combined Yosemite out-and-back (all fixes
 | 48 | [vibration, mounts, IMU failover](48_vibration_mounts_imu_failover.md) |
 | 49 | [Chassis feedback: width correction, leg heights, stuck reports](49_chassis_feedback.md) |
 | 50 | [Path planning test in new arenas](50_path_planning_test.md) |
+| 51 | [Command tracking: commanded vs achieved, command chain](51_command_tracking.md) |

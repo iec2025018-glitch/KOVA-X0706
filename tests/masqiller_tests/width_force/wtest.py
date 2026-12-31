@@ -6,7 +6,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from sensor_msgs.msg import JointState
 from geometry_msgs.msg import Twist
-from std_msgs.msg import Float64, Float64MultiArray
+from std_msgs.msg import Float64, Float64MultiArray, String
 
 rclpy.init(); n = Node('wtest', parameter_overrides=[Parameter('use_sim_time', value=True)])
 w = {}
@@ -21,6 +21,8 @@ def cmd(m):
 n.create_subscription(Float64MultiArray, '/width_controller/commands', cmd, 20)
 pw = n.create_publisher(Float64, '/track_width_offset', 10)
 pv = n.create_publisher(Twist, '/cmd_vel', 10)
+reports = []
+n.create_subscription(String, '/chassis/report', lambda m: reports.append(m.data), 20)
 now = lambda: n.get_clock().now().nanoseconds * 1e-9
 def run(target, vx, dur):
     t0 = now(); wall = time.time(); last = 0.0; reach = None; start = dict(w); peak[0] = 0.0
@@ -43,4 +45,9 @@ res = [run(0.0, 0.0, 3.0)]
 for tgt in (-0.12, 0.108, 0.0): res.append(run(tgt, 0.0, 9.0))            # standing
 for tgt, v in ((-0.12, 0.12), (0.108, -0.12), (0.0, 0.12)): res.append(run(tgt, v, 9.0))   # slowly driving
 for r in res: print(json.dumps(r))
-json.dump(res, open(sys.argv[1], 'w'), indent=1)
+seen = []
+for x in reports:
+    if x not in seen: seen.append(x)
+print('REPORTS', len(reports))
+for x in seen[:6]: print('REPORT', x[:300])
+json.dump(dict(runs=res, reports=seen), open(sys.argv[1], 'w'), indent=1)
