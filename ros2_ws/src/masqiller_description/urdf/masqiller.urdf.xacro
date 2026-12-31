@@ -30,6 +30,10 @@
   <xacro:arg name="sensor_mount" default="$(optenv MASQILLER_SENSOR_MOUNT v2)"/>
   <xacro:arg name="lidar" default="$(optenv MASQILLER_LIDAR auto)"/>
   <xacro:arg name="lidar_mount" default="$(optenv MASQILLER_LIDAR_MOUNT auto)"/>
+  <!-- 31 Dec (change 55, opt-in): posts that hold the plate above the INVERTED L2. front = one 20x20 post 42 mm
+       AHEAD of the L2 (default, as before): it blinds /scan for about +-13 deg dead ahead. rear = two 16 mm tubes
+       behind it at az +-135 deg: nothing ahead / behind / sideways is shadowed (about +-6 deg at each rear diagonal). -->
+  <xacro:arg name="lidar_post" default="$(optenv MASQILLER_LIDAR_POST front)"/>
   <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>
   <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>
   <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>
@@ -95,6 +99,7 @@
       <geometry><mesh filename="${mesh_dir}/Lidar_L2_1.stl" scale="0.001 0.001 0.001"/></geometry>
       <material name="printed"/>
     </visual>
+    <xacro:unless value="${'$(arg lidar_post)' == 'rear'}">
     <visual name="lidar_hanger_plate">
       <origin xyz="-0.04875 0 0.497" rpy="0 0 0"/>
       <geometry><box size="0.1025 0.08 0.006"/></geometry>
@@ -105,6 +110,24 @@
       <geometry><box size="0.02 0.02 0.177"/></geometry>
       <material name="alu"/>
     </visual>
+    </xacro:unless>
+    <xacro:if value="${'$(arg lidar_post)' == 'rear'}">
+    <visual name="lidar_hanger_plate">
+      <origin xyz="-0.0725 0 0.497" rpy="0 0 0"/>
+      <geometry><box size="0.105 0.13 0.006"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="lidar_hanger_post">
+      <origin xyz="-0.115 0.055 0.4085" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.008" length="0.171"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual name="lidar_hanger_post_right">
+      <origin xyz="-0.115 -0.055 0.4085" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.008" length="0.171"/></geometry>
+      <material name="alu"/>
+    </visual>
+    </xacro:if>
     </xacro:if>
     <xacro:unless value="${lidar_inv}">
     <visual name="Lidar_L2_1">

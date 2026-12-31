@@ -12,6 +12,7 @@ restore width -> Nav2 on. Anything not confirmed = stop and refuse.
 import heapq
 import json
 import math
+import os
 
 import cv2
 import numpy as np
@@ -25,7 +26,7 @@ from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rclpy.time import Time
-from sensor_msgs.msg import LaserScan
+from sensor_msgs.msg import CameraInfo, Image, LaserScan
 from std_msgs.msg import Float64, String
 
 TRACK_NARROW_MAX = 0.241   # m measured wheel track that counts as narrowed (min 0.236)
@@ -140,6 +141,14 @@ class NarrowGap(Node):
         self.create_subscription(LaserScan, '/scan', lambda m: setattr(self, 'scan', m), qos_profile_sensor_data)
         self.create_subscription(Float64, '/chassis/width_measured', self.on_width, 10)
         self.create_subscription(PoseStamped, '/narrow_gap/goal', lambda m: setattr(self, 'goal', m), 5)
+        # opt-in (change 55): the L2 cannot see things lower than ~0.5 m right ahead (camera below it); check depth too
+        self.use_depth = (os.environ.get('MASQ_GAP_DEPTH') or 'false') == 'true'
+        self.depth = self.cam = None
+        if self.use_depth:
+            self.create_subscription(Image, '/camera/depth/image_raw', lambda m: setattr(self, 'depth', m),
+                                     qos_profile_sensor_data)
+            self.create_subscription(CameraInfo, '/camera/depth/camera_info', lambda m: setattr(self, 'cam', m),
+                                     qos_profile_sensor_data)
         self.pub_status = self.create_publisher(String, '/narrow_gap/status', latched)
         self.pub_w = self.create_publisher(Float64, '/track_width_offset', 10)
         self.pub_reconf = self.create_publisher(String, '/reconfig/command', 10)
@@ -202,6 +211,28 @@ class NarrowGap(Node):
         c, sn = math.cos(p[2]), math.sin(p[2])
         return np.stack([p[0] + c * x - sn * y, p[1] + sn * x + c * y], 1)
 
+    def depth_blocked(self):
+        """depth camera: something 0.08-0.6 m high in the window 0.40-0.60 m ahead of the base centre."""
+        m, c = self.depth, self.cam
+        if m is None or c is None or m.encoding != '32FC1':
+            return False
+        try:
+            tf = self.tf.lookup_transform('base_footprint', m.header.frame_id, Time()).transform
+        except tf2_ros.TransformException:
+            return False
+        d = np.frombuffer(m.data, np.float32).reshape(m.height, m.step // 4)[::4, :m.width:4]
+        v, u = np.mgrid[0:m.height:4, 0:m.width:4]
+        ok = np.isfinite(d) & (d > 0.15) & (d < 1.0)
+        d = d[ok]
+        p = np.stack([(u[ok] - c.k[2]) * d / c.k[0], (v[ok] - c.k[5]) * d / c.k[4], d], 1)
+        x, y, z, w = tf.rotation.x, tf.rotation.y, tf.rotation.z, tf.rotation.w
+        rot = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+        p = p @ rot.T + (tf.translation.x, tf.translation.y, tf.translation.z)
+        k = (p[:, 0] > 0.40) & (p[:, 0] < 0.60) & (np.abs(p[:, 1]) < 0.20) & (p[:, 2] > 0.08) & (p[:, 2] < 0.6)
+        return int(k.sum()) > 6
+
     def wall_axis(self, cx, cy, th):
         """square up to the wall: line fit of its near face (LiDAR) on both sides -> heading through the opening."""
         self.spin(0.5)
@@ -259,8 +290,10 @@ class NarrowGap(Node):
                 why = f'drifted {v:+.2f} m off the line'
             else:
                 b = self.scan_points('base_footprint')
-                if len(b) and ((b[:, 0] > 0.26) & (b[:, 0] < 0.36) & (np.abs(b[:, 1]) < 0.23)).sum() > 2:
+                if len(b) and ((b[:, 0] > 0.26) & (b[:, 0] < 0.36) & (np.abs(b[:, 1]) < 0.23)).sum() > 1:
                     why = 'something in the way'
+                elif self.use_depth and self.depth_blocked():
+                    why = 'something low in the way (depth camera)'
             if why:
                 self.stop_robot()
                 return why
@@ -289,7 +322,7 @@ class NarrowGap(Node):
         path = route(dist, md, p[:2], goal, R_ROUTE)
         return find_opening(dist, md, path) if sane(path, p[:2], goal) else None
 
-    def nav(self, x, y, yaw, watch_goal=None):
+    def nav(self, x, y, yaw, watch_goal=None, skip=()):
         """Nav2 goal -> ('ok' | 'failed' | 'opening', opening)."""
         g = NavigateToPose.Goal()
         g.pose.header.frame_id = 'map'
@@ -307,7 +340,7 @@ class NarrowGap(Node):
             if watch_goal is not None and self.now() - t_check > 2.0:
                 t_check = self.now()
                 op = self.candidate(watch_goal)
-                if op is not None:
+                if op is not None and not any(math.dist(op[:2], s) < 0.6 for s in skip):
                     c = h.cancel_goal_async()
                     rclpy.spin_until_future_complete(self, c, timeout_sec=10.0)
                     rclpy.spin_until_future_complete(self, r, timeout_sec=10.0)
@@ -332,9 +365,10 @@ class NarrowGap(Node):
         rep = dict(goal=[round(goal[0], 2), round(goal[1], 2)], openings=[])
         op = self.candidate(goal)
         rejected = []
-        for _ in range(5):
+        bogus = []      # change 55: candidates that turned out not to be reachable openings; each gets one retry
+        for _ in range(7):
             if op is None:
-                res, op = self.nav(goal[0], goal[1], yaw, watch_goal=goal)
+                res, op = self.nav(goal[0], goal[1], yaw, watch_goal=goal, skip=bogus)
                 if res == 'ok':
                     return dict(rep, result='reached')
                 if res == 'failed':
@@ -357,7 +391,10 @@ class NarrowGap(Node):
             res, _o = self.nav(cx - APPROACH * math.cos(th), cy - APPROACH * math.sin(th), th)
             p = self.pose('map')
             if p is None or math.dist(p[:2], (cx - APPROACH * math.cos(th), cy - APPROACH * math.sin(th))) > 0.3:
-                return dict(rep, result='failed', reason='could not reach the front of the opening')
+                if any(math.dist((cx, cy), s) < 0.6 for s in bogus):
+                    return dict(rep, result='failed', reason='could not reach the front of the opening')
+                bogus.append((cx, cy))      # often a half-mapped spot: drive on with Nav2, look again later
+                continue
             mo, ob = self.pose('odom', 'map'), None
             if mo is None:
                 return dict(rep, result='failed', reason='no map -> odom transform')
@@ -372,6 +409,11 @@ class NarrowGap(Node):
             ob = self.measure_opening(ox, oy, oth)
             need = OVERALL_NARROW + 2 * SIDE_MARGIN
             info['lidar_width_m'] = None if ob is None else round(ob[0], 3)
+            if (ob is None or ob[0] < 0.3) and not any(math.dist((cx, cy), s) < 0.6 for s in bogus):
+                bogus.append((cx, cy))      # nothing like an opening there (costmap noise): not a verdict yet
+                self.set_width(None)
+                self.spin(6.0)
+                continue
             if ob is None or ob[0] < need:
                 # a gap in the costmap may only be wall not seen yet: widen, look again, refuse if it comes back
                 self.set_width(None)

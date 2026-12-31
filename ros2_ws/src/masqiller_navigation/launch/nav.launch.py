@@ -168,6 +168,9 @@ def setup(context):
     if arg('narrow_gap') == 'true':
         out.append(Node(package=PKG, executable='narrow_gap.py', name='narrow_gap', output='screen',
                         parameters=[{'use_sim_time': sim}]))
+    if arg('far_goals') == 'true':
+        out.append(Node(package=PKG, executable='far_goal.py', name='far_goal', output='screen',
+                        parameters=[{'use_sim_time': sim}]))
     return out
 
 
@@ -193,6 +196,9 @@ def generate_launch_description():
                               description='true: narrow_gap.py takes goals on /narrow_gap/goal and drives openings only '
                                           'the narrowed rover fits (spawn needs chassis_feedback; MASQ_NARROW_GAP=true '
                                           'sets both)'),
+        DeclareLaunchArgument('far_goals', default_value=os.environ.get('MASQ_FAR_GOALS') or 'false',
+                              description='true: far_goal.py takes goals beyond the global window on /far_goal/goal '
+                                          'and drives them by intermediate waypoints'),
         OpaqueFunction(function=setup),
     ])
 

@@ -39,6 +39,13 @@ Real robot: `launch/sensors/lidar_rplidar_a1.launch.py` + `config/sensors/lidar_
 (`bringup.launch.py`) also gets the v2 default; pass `sensor_mount:=v1` through the environment until the brackets
 are rebuilt.
 
+## Update 1 Jan 2027: the inverted L2 is blind straight ahead because of its own post (v2 mount)
+
+Updated because a test found it: the single 20 x 20 mm hanger post 42 mm in front of the L2 shadows about +-13 deg
+dead ahead (30 mm pole at 0.55-1.5 m: 0 `/scan` points). Opt-in fix `lidar_post:=rear` (two 16 mm tubes behind);
+the default is still the front post. The camera also hides low things ahead (below ~0.4 m at 1 m). Numbers and tests:
+`docs/change_reasons/55_lidar_blind_sector_and_far_goals.md`. The older rows below are kept as written.
+
 ## Problems first
 
 | # | Severity | Sensor | Finding | Suggested fix |

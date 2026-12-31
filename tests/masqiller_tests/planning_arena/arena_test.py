@@ -42,6 +42,9 @@ class T(Node):
         s.status = None
         s.create_subscription(String, '/narrow_gap/status', lambda m: setattr(s, 'status', m.data), 5)
         s.gpub = s.create_publisher(PoseStamped, '/narrow_gap/goal', 5)
+        if os.environ.get('FAR') == '1':
+            s.create_subscription(String, '/far_goal/status', lambda m: setattr(s, 'status', m.data), 5)
+            s.gpub = s.create_publisher(PoseStamped, '/far_goal/goal', 5)
     def js(s, m):
         if 'width_left_joint' in m.name: s.width = m.position[m.name.index('width_left_joint')]
     def now(s): return s.get_clock().now().nanoseconds * 1e-9
@@ -56,7 +59,7 @@ def P(o):
 def main():
     rclpy.init(); n = T()
     procs = [start(['ros2', 'launch', 'masqiller_navigation', 'localization.launch.py', 'sim:=true'], 'loc'),
-             start(['ros2', 'launch', 'masqiller_navigation', 'nav.launch.py', 'sim:=true'] + (['narrow_gap:=true'] if os.environ.get('NARROW') == '1' else []), 'nav')]
+             start(['ros2', 'launch', 'masqiller_navigation', 'nav.launch.py', 'sim:=true'] + (['narrow_gap:=true'] if os.environ.get('NARROW') == '1' else []) + (['far_goals:=true'] if os.environ.get('FAR') == '1' else []), 'nav')]
     try:
         w0 = time.time()
         while not (n.odom and n.ac.server_is_ready()) and time.time() - w0 < 400: rclpy.spin_once(n, timeout_sec=0.05)
@@ -92,7 +95,7 @@ def main():
             g.pose.pose.orientation.z, g.pose.pose.orientation.w = math.sin(h / 2), math.cos(h / 2)
             def fb(m): n.rec = m.feedback.number_of_recoveries
             n.rec = 0; n.plan = None
-            if os.environ.get('NARROW') == '1':
+            if '1' in (os.environ.get('NARROW'), os.environ.get('FAR')):
                 n.status = None; t0, w0 = n.now(), time.time(); mc = 9.0; wmin = n.width; trail = []; path = 0.0; last = (sx, sy); tc = 0
                 for _ in range(100):
                     if n.gpub.get_subscription_count(): break
@@ -104,6 +107,16 @@ def main():
                     tc = n.now(); x, y, yaw = world()
                     path += math.hypot(x - last[0], y - last[1]); last = (x, y); trail.append((round(x, 2), round(y, 2)))
                     mc = min(mc, clearance(x, y, yaw, 0.36 + n.width)); wmin = min(wmin, n.width)
+                    pole = os.environ.get('POLE')     # 'trigger_x,pole_x,height': thin pole appears dead ahead
+                    if pole and 'pole' not in BOXES:
+                        tx, px, ph = map(float, pole.split(','))
+                        if x > tx:
+                            BOXES['pole'] = (px, y, 0.03, 0.03)
+                            sdf = ("<sdf version='1.9'><model name='pole'><static>true</static><link name='l'><collision name='c'><geometry><cylinder><radius>0.015</radius>"
+                                   f"<length>{ph}</length></cylinder></geometry></collision><visual name='v'><geometry><cylinder><radius>0.015</radius><length>{ph}</length></cylinder></geometry></visual></link></model></sdf>")
+                            r = subprocess.run(['gz', 'service', '-s', f"/world/{os.environ['WORLD']}/create", '--reqtype', 'gz.msgs.EntityFactory', '--reptype', 'gz.msgs.Boolean', '--timeout', '15000', '--req',
+                                                f'sdf: "{sdf}" pose: {{position: {{x: {px} y: {y:.3f} z: {ph / 2}}}}}'], capture_output=True, text=True)
+                            print('POLE ' + json.dumps(dict(at=[px, round(y, 3)], robot_x=round(x, 2), ok='true' in r.stdout)), flush=True)
                 x, y, yaw = world()
                 print('GOAL ' + json.dumps(dict(goal=[wx, wy], node=json.loads(n.status) if n.status else 'TIMEOUT', sim_s=round(n.now() - t0, 1),
                       end=[round(x, 2), round(y, 2)], end_err=round(math.hypot(x - wx, y - wy), 2), path_m=round(path, 1),

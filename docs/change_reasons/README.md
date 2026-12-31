@@ -130,6 +130,7 @@ First runs on the installed stack: the combined Yosemite out-and-back (all fixes
 | 52 | [Stepper datasheet and RL transfer check](52_datasheet_and_rl_transfer.md) |
 | 53 | [Width motor force test](53_width_force_limit.md) |
 | 54 | [Narrow gap passage (opt-in)](54_narrow_gap_passage.md) |
+| 55 | [LiDAR blind sector ahead (opt-in fix) and far goals](55_lidar_blind_sector_and_far_goals.md) |
 | 59 | [Brackets, fork clearance, 555 motor mount, wheel support](59_mechanical_brackets_fork_motor.md) |
 | 60 | [Motion: 5:1 steering default, one-leg motor profile, 555 protections](60_motion_5to1_oneleg_555.md) |
 | 61 | [Sensor noise + vibration profile: two causes fixed, drive still not reliable](61_noise_vibration_profile.md) |
