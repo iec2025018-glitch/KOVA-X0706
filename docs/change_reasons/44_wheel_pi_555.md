@@ -8,7 +8,7 @@ The firmware had PI gains only for the JGB37-520 motors. The chosen motor is the
 ## What changed
 - `masqiller_tests/pid/`: `tune.py` lists the 555 variant; `wheelsim.py` uses 16.31 kg for it (520 variants keep 14.96 kg);
   `gen_gains.py` skips untuned combinations (555 + L298N); new `tune555.py` tunes only the 555 and adds it to
-  `results/summary.json`. Backups in `pid/backup_pre555/`.
+  `results/summary.json`. Backups in `~/swerve_metrics/pid_backup_pre555/` (local only).
 - `gains.h` (tuner and firmware copy): new `MOTOR_VARIANT 4` (555, VNH5019 only). The default stays 0 and the 520 numbers are identical.
 - `tune555.py` uses its own gain search: the shared one stopped at a single borderline point (phase margin 44.9 deg at
   wn 4.2) and returned a low-speed proportional gain of 0.
