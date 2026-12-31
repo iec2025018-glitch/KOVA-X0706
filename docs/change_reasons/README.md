@@ -121,3 +121,4 @@ First runs on the installed stack: the combined Yosemite out-and-back (all fixes
 | 43 | [Sensors no longer better than the real ones](43_sensor_realism.md) |
 | 44 | [Provisional 555 wheel-speed PI gains](44_wheel_pi_555.md) |
 | 45 | [Steering torque check](45_steering_torque_check.md) |
+| 46 | [Chassis width sensor](46_width_sensor.md) |
