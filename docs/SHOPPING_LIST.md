@@ -1,6 +1,70 @@
-# masqiller: shopping list (24 Dec 2026)
+# masqiller: shopping list (updated 31 Dec 2026)
 
-Prices are approximate Indian retail (Zbotic / Probots / Robu / Quartz, incl. GST). Check the listing's torque and stall current before buying: sellers' specs often disagree.
+Parts that the current simulation, URDF, hardware config and firmware use. The rover is **not built yet**, so none of this is tested on hardware. If you already own an item, cross it off.
+
+**Status:** *Used* = in the sim or firmware now. *Assumed* = picked as a placeholder; confirm before buying.
+
+Prices are the 24 Dec rough Indian retail figures; "—" means no price has been checked.
+
+## Drive and power
+
+| # | Part | Qty | Approx. each | Status | Notes |
+|---|------|-----|--------------|--------|-------|
+| 1 | TT Motor GM37-555PM 12 V 1:19 (~250 rpm) gearmotor with Hall encoder | 4 (+1 spare) | ₹1,200–1,800 | Used (not bench-tested) | Bench-test one before ordering the rest. Cheaper: JGB37-520 107 rpm (~₹700–900). Premium: Pololu 37D 50:1 (~₹5,000–6,000) |
+| 2 | Pololu Dual VNH5019 motor driver board | 2 | — | Used | 12 A continuous per channel; set a ~6.5 A firmware limit |
+| 3 | Wheel, 40 mm radius (80 mm diameter), with hub for the motor shaft | 4 | — | Used | |
+| 4 | 3S LiPo 5000 mAh, 20C or more, XT60 | 1 | ₹3,500–5,000 | Used | 2200 mAh fits the centre pocket if a smaller pack is wanted |
+| 5 | 30 A slow-blow blade fuse + holder, XT60 leads, 12 AWG silicone wire | 1 set | ~₹400 | Used | 18 AWG for motor leads |
+| 6 | E-stop mushroom button (normally closed) + contactor or relay | 1 each | — | Used | Cuts motor and stepper power only |
+| 7 | INA226 battery monitor with a **2 mΩ** shunt | 1 | — | Used | Common R100 modules read only 0.8 A |
+
+## Steering, lift and width
+
+| # | Part | Qty | Approx. each | Status | Notes |
+|---|------|-----|--------------|--------|-------|
+| 8 | NEMA17 stepper (PR42HS40-1504, 1.5 A) | 9 | — | Used | 4 steering (3:1 gear), 4 lifts, 1 width |
+| 9 | TMC2209 stepper driver | 9 | — | **Assumed** | A4988 or DRV8825 also work |
+| 10 | AS5600 magnetic encoder module + magnet | 8 | — | Used | 4 steering, 4 lifts |
+| 11 | TCA9548A I2C multiplexer | 1 | — | Used | For the 8 AS5600 |
+| 12 | T8 x 2 mm lead screw and nut | 4 | — | Used | 80 mm lift travel |
+| 13 | GT2 belt and 20-tooth pulley set (width) | 1 | — | **Assumed** | Length and pulley still to be measured from CAD |
+| 14 | 3:1 steering reduction and bearings | 4 | — | Used | Exact part to be taken from CAD |
+| 15 | Coil spring / coil-over, 11 N/mm | 4 | — | Used | Value used in the sim suspension |
+
+## Computers and sensors
+
+| # | Part | Qty | Approx. each | Status | Notes |
+|---|------|-----|--------------|--------|-------|
+| 16 | NVIDIA Jetson Orin Nano (Super) developer kit | 1 | — | Used | Main computer |
+| 17 | Teensy 4.1 | 1 | ₹3,500–4,500 | Used | Motors, steppers, encoders, IMUs |
+| 18 | ESP32 dev board | 1 | — | Used (firmware is an untested outline) | Reads the 8 distance sensors |
+| 19 | VL53L1X time-of-flight sensor | 8 | — | Used | 4 obstacle, 4 cliff |
+| 20 | BMI088 IMU breakout | 3 | — | Used | SPI, on one rigid plate |
+| 21 | Intel RealSense D435i depth camera | 1 | — | Used | Front, pitched 30 degrees down |
+| 22 | Unitree L2 3D LiDAR | 1 | — | Used (sim default since 24 Dec) | Cheaper alternative: RPLIDAR A1M8 2D |
+| 23 | IMX219 CSI camera, 160 degree lens | 1 | — | Used | Rear view |
+
+## Small electronics
+
+| Part | Qty | Notes |
+|------|-----|-------|
+| 74HC595 shift register + 100 nF capacitor each | 3 | Stepper direction, motor direction, IMU select |
+| 10 kΩ resistors | about 20 | Pull-downs and pull-ups in the wiring table |
+| 1 kΩ resistor + BAT54S clamp | 4 each | Motor current-sense inputs |
+| 33 kΩ and 10 kΩ resistors | 1 each | Battery voltage divider |
+| 2.2 kΩ and 4.7 kΩ resistors | a few | I2C pull-ups |
+| USB cables, connectors, perfboard, standoffs | — | |
+
+Wiring details: `ros2_ws/src/masqiller_hardware/firmware/masqiller_teensy/BRINGUP.md`.
+
+## Not included
+Chassis, arms, brackets and fork parts (made from CAD), screws and fasteners.
+
+## Check before buying
+1. The LiDAR, Jetson and depth camera are likely the most expensive items; confirm the budget for them first.
+2. Check the supply voltage of the LiDAR and Jetson against a 3S pack (about 9.9–12.6 V); a DC-DC converter may be needed. This has not been designed.
+3. Some software still assumes older parts: `hardware.yaml` and the firmware use the 330 rpm motor encoder count (827; the 555 1:19 gives 836 with an 11 PPR encoder), and the real-robot bring-up still defaults to the RPLIDAR.
+4. Measure the motor-mount length: the 555 is about 15–20 mm longer than the 520.
 
 ## Why new drive motors
 The sim's motor model (calibrated JGB37-520 12 V 330 rpm, gearbox eff. 0.30, 1.2 A stall) gives a **climb limit of ~3° at 0.1 m/s** for the 15.6 kg rover. That is why it crawls on the earth bank and stalls in meadow grass (grass drag ~9 N is more than the motors push).
@@ -32,31 +96,8 @@ From 24 Dec the **simulation uses only this motor** (`motor_model.yaml` default 
 
 **On the robot:**
 - Set a firmware current limit of about 6.5 A per motor so the gearbox stays under 15 kg·cm.
-- The VNH5019 boards (12 A) are enough.
 - **Power budget at full stall:** 4 × 8.5 A = 34 A for the motors, plus ~3 A for the electronics.
   - Sim battery model (3S 5000 mAh, 0.04 Ω pack + wiring, 0.015 Ω / 20 s polarisation), all four wheels stalled at full duty:
     - The pack sags from 12.3 V to ~10.8 V at once (~1.4 V), and to ~10.3 V after 60 s.
     - At 50 % charge, the 9.9 V low-voltage cut is reached after ~24 s of continuous stall; at 30 % charge, after ~8 s.
   - The ~6.5 A firmware limit caps the worst case at ~26 A + 3 A. That is also why the main fuse is 30 A.
-- With the encoder on the motor shaft, the counts per wheel revolution become PPR × 4 × 19. That is 836 for an 11 PPR encoder; the JGB37-520 1:18.8 gave 827. Update `masqiller_bringup/config/hardware.yaml` and the firmware `COUNTS_PER_REV` when the motors are fitted.
-
-## What to buy
-
-| # | Item | Qty | Approx. each | Notes |
-|---|------|-----|--------------|-------|
-| 1 | **GM37-555PM 12 V 1:19 (~250 rpm) gearmotor with Hall encoder** (chosen, see above; sim default) | 4 (+1 spare) | ₹1,200–1,800 | Same 37 mm gearbox size, likely fits the current mounts (check the motor length: the 555 is ~15–20 mm longer). If buying another 555 listing, compare against the numbers above (12 V: no-load ~250 rpm, stall ~8.5 A); retail GA37/JGB37-555 specs often disagree |
-| 1-alt | Pololu 37D 50:1 12 V with 64 CPR encoder (premium) | 4 | ~₹5,000–6,000 | 200 rpm, 21 kg·cm stall, 5.5 A stall; best documented, over most budgets |
-| 1-cheap | JGB37-520 12 V **107 rpm with encoder** (same motor family) | 4 | ~₹700–900 | Bolt-in swap, ~11° climb at 0.1 m/s but top speed 0.45 m/s. Use only if the budget is very tight |
-| 3 | 3S LiPo 5000 mAh (or larger), **≥ 20C**, XT60 | 1 | ~₹3,500–5,000 | Peak draw ~37 A (4 motors stalled + electronics). Rule: C rating ≥ 2 × peak A / capacity Ah, so 5000 mAh needs ≥ 15C; buy 20C or more |
-| 4 | **30 A** blade fuse (slow-blow ATO/ATC) + holder, XT60 leads, 12 AWG silicone wire | 1 set | ~₹400 | Main fuse between the pack and the drivers. 12 AWG from the pack to the fuse and the VNH5019 boards (14 AWG only for runs under 0.5 m). 18 AWG is enough for each motor lead (8.5 A stall). XT60 is rated 30 A continuous / 60 A burst, so it is fine |
-| 5 | Teensy 4.1 (already in DEFERRED.md as a user action) | 1 | ~₹3,500–4,500 | Motor/encoder real-time loop |
-| 6 | Rear sensing, only if the 3D lidar is **not** on the real robot: VL53L5CX 8×8 ToF breakout | 2 | ~₹1,500–2,500 | Rear obstacle and drop-off sensing so the rover reverses without turning. If the 360° 3D lidar is fitted, nothing to buy: it is a software change |
-
-## Not needed
-- A new chassis or gearbox standard: the 37 mm gearbox family stays.
-- A rear depth camera: the 3D lidar or the ToF sensors cover reversing more cheaply.
-
-## Before buying
-1. Measure the motor-mount length available (555 motors are ~10–15 mm longer than 520).
-2. Drivers: the 2 × VNH5019 already fitted (12 A continuous, 30 A peak) handle 555 motors, so no new driver is needed.
-3. Bench-test one motor first (stall current, rpm under load), then order the rest. The sim numbers above stay unverified until this is done.
