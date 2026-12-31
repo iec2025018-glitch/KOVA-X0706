@@ -2782,3 +2782,7 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Done: masqiller_tests/realistic_sensors (3 BMI088 fusion + attitude filter; run_realistic.sh). One reconf-course drive with datasheet noise.
 - Problems: heading swing 52 -> 6 deg and tip margin 19 -> 36 deg against single noisy IMU, but still no out-and-back: 49 s stall at x 16.0.
 - Fixes: terrain-map noise handling not done. Defaults unchanged.
+
+- 15:52 31 Dec: docs/SHOPPING_LIST.md updated to current parts (sensors, actuators, electronics), pushed (f48debb6).
+
+- 16:45 31 Dec: provisional 555 wheel PI gains (MOTOR_VARIANT 4, untested on hardware; default unchanged; 74 host tests pass). Not done: counts/rev 836, 6.5 A limit not enforced, firmware over-current limits still for the 520 (change_reasons/44).

@@ -31,9 +31,9 @@ sys.path.insert(0, os.path.expanduser('~/swerve_metrics/masqiller_tests/a5'))
 import wheelsim as ws                       # noqa: E402
 from fit_motor import fit_first_order       # noqa: E402
 
-VARIANTS = ['jgb37_520_12v_330rpm', 'jgb37_520_12v_330rpm_eta06', 'jgb37_520_12v_107rpm', 'jgb37_520_12v_107rpm_enc']
+VARIANTS = ['jgb37_520_12v_330rpm', 'jgb37_520_12v_330rpm_eta06', 'jgb37_520_12v_107rpm', 'jgb37_520_12v_107rpm_enc', 'gm37_555pm_12v_250rpm_enc']
 SHORT = {'jgb37_520_12v_330rpm': '330', 'jgb37_520_12v_330rpm_eta06': '330_eta06',
-         'jgb37_520_12v_107rpm': '107', 'jgb37_520_12v_107rpm_enc': '107_enc'}
+         'jgb37_520_12v_107rpm': '107', 'jgb37_520_12v_107rpm_enc': '107_enc', 'gm37_555pm_12v_250rpm_enc': '555_250'}
 DRIVERS = ['vnh5019', 'l298n']
 RATES = [100.0, 200.0, 500.0, 1000.0]
 EST = 'MT_fast'               # primary speed estimator (hardware counter polled at 10 kHz)

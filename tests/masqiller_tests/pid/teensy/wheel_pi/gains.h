@@ -3,7 +3,7 @@
 // (bench_identify.py). UNTESTED ON HARDWARE.
 #pragma once
 #ifndef MOTOR_VARIANT
-#define MOTOR_VARIANT 0   // 0: 330, 1: 330_eta06, 2: 107, 3: 107_enc
+#define MOTOR_VARIANT 0   // 0: 330, 1: 330_eta06, 2: 107, 3: 107_enc, 4: 555_250
 #endif
 #ifndef DRIVER_VNH5019
 #define DRIVER_VNH5019 1  // 1: Pololu VNH5019 (current), 0: L298N
@@ -165,6 +165,24 @@ static const float BRAKE_SCALE = 0.1900f;   // eta^2: PI scale while the motor i
   #elif LOOP_HZ == 1000   // wn lo 23.2 / hi 23.2 rad/s; worst PM/GM lo 45 deg 6.8 dB, hi 48 deg 7.5 dB
   static const PiGains GAINS_LO = { 11.7372f, 147.352f };
   static const PiGains GAINS_HI = { 11.7372f, 147.352f };
+  #else
+  #error "LOOP_HZ must be 100, 200, 500 or 1000"
+  #endif
+#elif MOTOR_VARIANT == 4 && DRIVER_VNH5019 == 1   // gm37_555pm_12v_250rpm_enc + vnh5019
+static const MotorModel MOTOR = { 19.0f, 0.44488f, 1.4618f, 0.25f, 0.5157f, 0.008113f, 0.0f };
+static const float BRAKE_SCALE = 0.2659f;   // eta^2: PI scale while the motor is back-driven
+  #if LOOP_HZ == 100   // wn lo 12.4 / hi 16.2 rad/s; worst PM/GM lo 48 deg 6.7 dB, hi 50 deg 6.8 dB
+  static const PiGains GAINS_LO = { 0.8393f, 7.931f };
+  static const PiGains GAINS_HI = { 1.2361f, 13.593f };
+  #elif LOOP_HZ == 200   // wn lo 13.5 / hi 19.4 rad/s; worst PM/GM lo 48 deg 6.4 dB, hi 50 deg 6.0 dB
+  static const PiGains GAINS_LO = { 0.9599f, 9.491f };
+  static const PiGains GAINS_HI = { 1.5666f, 19.468f };
+  #elif LOOP_HZ == 500   // wn lo 14.8 / hi 21.2 rad/s; worst PM/GM lo 48 deg 6.4 dB, hi 49 deg 6.2 dB
+  static const PiGains GAINS_LO = { 1.0918f, 11.359f };
+  static const PiGains GAINS_HI = { 1.7555f, 23.299f };
+  #elif LOOP_HZ == 1000   // wn lo 16.2 / hi 23.2 rad/s; worst PM/GM lo 48 deg 6.0 dB, hi 49 deg 6.1 dB
+  static const PiGains GAINS_LO = { 1.2361f, 13.593f };
+  static const PiGains GAINS_HI = { 1.9622f, 27.882f };
   #else
   #error "LOOP_HZ must be 100, 200, 500 or 1000"
   #endif

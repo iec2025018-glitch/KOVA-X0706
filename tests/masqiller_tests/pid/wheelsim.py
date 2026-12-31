@@ -91,6 +91,8 @@ def motor_params(variant, driver='vnh5019', mass=None, scale=None):
     """Plant parameter dict for a motor_model.yaml variant. scale: dict of multipliers (R, Kt, eta, Jrot)."""
     c = cfg()['motor_model']; var = cfg()['variants'][variant]
     N, Rm, kt, I0, eta, vn = motor_constants(var)
+    if mass is None and variant.startswith('gm37_555'):
+        mass = 16.31   # robot with the 555 motors + electronics (the 520 variants keep the yaml 14.96)
     s = dict(R=1.0, Kt=1.0, eta=1.0, Jrot=1.0)
     if scale: s.update(scale)
     Rm *= s['R']; kt *= s['Kt']; eta = min(eta * s['eta'], 1.0)
