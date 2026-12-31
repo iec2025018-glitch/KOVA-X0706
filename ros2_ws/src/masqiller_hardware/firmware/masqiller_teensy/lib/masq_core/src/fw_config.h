@@ -64,7 +64,11 @@ constexpr uint8_t GYR_BW = 0x03;             // ODR 400 Hz, filter BW 47 Hz (tim
 // ------------------------------------------------------------------ INA226 (Wire2) battery monitor
 constexpr uint8_t INA226_ADDR = 0x40;
 constexpr float INA226_SHUNT_OHM = 0.002f;   // BUY a 2 mOhm shunt module (the common R100 0.1 Ohm boards read only 0.8 A)
+#ifdef MASQ_INA226_40A   // opt-in: sim peaks reach 38 A, which overflows the default +/-32 A current register
+constexpr float INA226_I_LSB = 0.00125f;     // CAL = 2048, +/-40.9 A (the shunt input limit with 2 mOhm)
+#else
 constexpr float INA226_I_LSB = 0.001f;       // A per LSB -> CAL = 0.00512 / (I_LSB * R) = 2560, +/-32 A range
+#endif
 
 // ------------------------------------------------------------------ safety / link
 constexpr uint32_t HEARTBEAT_MS = 100;       // no valid CMD for this long -> wheels brake, steppers hold (safety core)

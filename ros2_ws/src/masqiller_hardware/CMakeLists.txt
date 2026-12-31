@@ -44,6 +44,8 @@ install(TARGETS masqiller_hardware masqiller_link EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
 install(TARGETS frame_relay DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
+# battery alarm (opt-in: nothing starts it automatically)
+install(PROGRAMS scripts/battery_watch.py scripts/battery_watch_core.py DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY urdf firmware DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)

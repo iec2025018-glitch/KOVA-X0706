@@ -1,0 +1,51 @@
+item,qty,status,note
+555 gear motor with encoder (GM37-555PM 1:19),4,current,plus 1 spare
+Pololu Dual VNH5019 driver board,2,current,
+Wheel 80 mm with hub,4,current,
+3S LiPo 5000 mAh 20C XT60,1,current,
+Main fuse 40 A blade + holder,1,current,needs the 6.5 A firmware limit
+"Branch fuses 20 A x2, 10 A x2, 7.5 A, 3 A + holders",1,current,one set
+Master switch >= 10 A,1,current,logic branch
+E-stop mushroom button NC,1,current,
+Contactor or relay >= 40 A DC + coil diode,1,current,
+INA226 board with 2 mOhm shunt >= 5 W,1,current,
+LiPo buzzer alarm (balance lead),1,current,added: nothing alerted a person
+Low-voltage disconnect module,1,optional,protects the pack if left on
+Boost converter to 19 V >= 4 A (Jetson),1,current,added: power was not designed
+Buck-boost converter to 12 V >= 2 A (LiDAR),1,current,added: power was not designed
+Electrolytic capacitor 1000 uF 25 V,4,current,
+"Silicone wire 12 / 14 / 18 AWG, signal wire, XT60 leads",1,current,one set
+"NEMA17 stepper (steering 4, width 1)",5,current,
+Stepper driver (TMC2209 or DRV8825),5,current,
+AS5600 encoder + magnet (steering),4,current,
+TCA9548A I2C multiplexer,1,current,
+Steering belt reduction 5:1 (16 to 80 teeth) + bearings,4,current,
+"Width GT2 belt, pulleys and 3:1 reduction",1,current,lengths from CAD not yet taken
+"25GA-370 12 V gear motor with encoder, about 400 rpm (lift)",4,only with DC lift option,replaces lift steppers
+DRV8871 H-bridge board (lift),4,only with DC lift option,
+ESP32-WROOM-32 DevKit no. 2 (lift board),1,only with DC lift option,second ESP32
+Bottom limit switch NC + 10 kOhm pull-up,4,only with DC lift option,
+Lift top hard stop + thrust bearing,4,only with DC lift option,
+T8 x 2 mm lead screw and nut (lift),4,current,
+Coil spring 11 N/mm,4,current,
+"Screws, nuts, standoffs (M3 / M4)",not counted,current,count from CAD; not done
+NEMA17 lift stepper,4,only with stepper lifts,was in the 9-stepper set; superseded if DC lifts are chosen
+Lift stepper driver,4,only with stepper lifts,as above
+AS5600 (lift),4,only with stepper lifts,DC motor has its own encoder
+Jetson Orin Nano developer kit,1,current,
+Teensy 4.1,1,current,
+ESP32 DevKit no. 1 (sensor board),1,current,
+VL53L1X distance sensor,8,current,
+BMI088 IMU breakout,3,current,
+Intel RealSense D435i,1,current,
+Unitree L2 LiDAR,1,current,
+IMX219 160 degree camera,1,current,
+Draw-wire width sensor 500 mm,1,current,
+ADS1115 board,2,current,
+100 mm slide potentiometer (leg height),4,optional,not needed with DC lift encoders
+74HC595 + 100 nF,3,current,
+"Resistors (10k, 1k, 33k, 1M, 2.2k, 4.7k, 32k x4) and 4 x BAT54S",1,current,one set
+Main fuse 30 A slow-blow,1,SUPERSEDED 31 Dec 2026,sim peaks reached 38 A; replaced by 40 A with the 6.5 A limit
+NEMA17 stepper x9,9,SUPERSEDED 31 Dec 2026,split into the steering/width and lift rows above
+3:1 steering reduction,4,SUPERSEDED 31 Dec 2026,not enough torque margin; 5:1
+JGB37-520 330 rpm drive motor,4,SUPERSEDED 31 Dec 2026,cannot climb; replaced by 555 on 24 Dec
