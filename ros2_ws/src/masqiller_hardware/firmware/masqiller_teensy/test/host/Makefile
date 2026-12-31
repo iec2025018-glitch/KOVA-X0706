@@ -15,7 +15,17 @@ CORE   := $(wildcard $(FW)/lib/masq_core/src/*.cpp) $(TD)/masq_safety/src/safety
 HDRS   := $(wildcard $(FW)/lib/masq_core/src/*.h) sil/sim_hal.h
 HOSTPROTO := $(PKG)/src/protocol.cpp
 
-all: gains run syntax
+all: gains run run555 syntax
+
+$(BUILD)/test_555: test_555.cpp $(CORE) $(HDRS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -DMOTOR_VARIANT=4 -o $@ test_555.cpp $(CORE) -lm
+
+$(BUILD)/test_555_default: test_555.cpp $(CORE) $(HDRS) | $(BUILD)
+	$(CXX) $(CXXFLAGS) -o $@ test_555.cpp $(CORE) -lm
+
+run555: $(BUILD)/test_555 $(BUILD)/test_555_default
+	$(BUILD)/test_555
+	$(BUILD)/test_555_default
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -45,5 +55,5 @@ syntax:
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run gains syntax fw_sil clean
+.PHONY: all run run555 gains syntax fw_sil clean
 SHELL := /bin/bash

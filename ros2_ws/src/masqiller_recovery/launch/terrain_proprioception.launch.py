@@ -10,9 +10,14 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
+
+
+# drive_motor:=555 (31 Dec 2026): GM37-555PM 1:19 numbers in place of the 520 defaults of terrain_proprioception.py
+# (kout = Ko 0.445 x eta 0.516; stall torque at the 6.5 A firmware limit). Datasheet, unbenched.
+MOTOR_555 = dict(current_kout=0.2294, current_i0=0.25, current_stall_torque=1.43, enc_cpr=836.0)
 
 
 def generate_launch_description():
@@ -24,9 +29,12 @@ def generate_launch_description():
         DeclareLaunchArgument('imu_topic', default_value='',
                               description='IMU topic (empty = from attitude_source; /imu/data_filtered with sensor noise / robot)'),
         DeclareLaunchArgument('torque_source', default_value='auto', description='auto | motor | effort | none'),
+        DeclareLaunchArgument('drive_motor', default_value='', description="'' = JGB37-520 (unchanged) | 555"),
+        OpaqueFunction(function=lambda context: [
         Node(package='masqiller_recovery', executable='terrain_proprioception.py', name='terrain_proprioception',
              output='screen',
              parameters=[cfg, {'use_sim_time': PythonExpression(["'", LaunchConfiguration('sim'), "' == 'true'"]),
                                'imu_topic': PythonExpression(["'", LaunchConfiguration('imu_topic'), "' or {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}.get('", LaunchConfiguration('attitude_source'), "', '/imu/data')"]),
-                               'torque_source': LaunchConfiguration('torque_source')}]),
+                               'torque_source': LaunchConfiguration('torque_source')}]
+             + ([MOTOR_555] if LaunchConfiguration('drive_motor').perform(context) == '555' else []))]),
     ])

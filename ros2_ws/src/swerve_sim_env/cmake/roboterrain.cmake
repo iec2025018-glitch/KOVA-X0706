@@ -26,6 +26,7 @@ install(PROGRAMS
   scripts/roboterrain/rt_metrics_collector.py
   scripts/roboterrain/mimic_follower.py
   scripts/roboterrain/lift_actuator.py
+  scripts/roboterrain/lift_dc.py
   scripts/roboterrain/imu_complementary.py
   scripts/roboterrain/imu_cov_fill.py
   scripts/roboterrain/motor_model.py

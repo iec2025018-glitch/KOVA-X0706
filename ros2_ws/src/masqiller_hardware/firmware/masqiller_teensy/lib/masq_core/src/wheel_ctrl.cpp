@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdlib.h>
 
+#include "fw_config.h"
 #include "gains.h"
 
 namespace fw
@@ -19,6 +20,21 @@ inline float i_for_torque(float tau, float w)   // gearbox: eta while driving, 1
   return (tau * w >= 0) ? tau / (MOTOR.Ko * MOTOR.eta) : tau * MOTOR.eta / MOTOR.Ko;
 }
 }  // namespace
+
+float current_limit_duty(float duty, float w, float vbat, float trim)
+{
+  if (WHEEL_I_LIMIT_A <= 0.0f) {return duty;}
+  const float v_av = fmaxf(vbat - MOTOR.Vd0, 1.0f);
+  const float e = MOTOR.Ko * w, v = WHEEL_I_LIMIT_A * trim * MOTOR.R;
+  return clampf(duty, clampf((e - v) / v_av, -1.0f, 1.0f), clampf((e + v) / v_av, -1.0f, 1.0f));
+}
+
+float current_limit_trim(float trim, float i_meas_abs)
+{
+  if (WHEEL_I_LIMIT_A <= 0.0f) {return 1.0f;}
+  const float over = i_meas_abs - WHEEL_I_LIMIT_A;
+  return clampf(trim + (over > 0 ? -0.02f * over : 0.002f), 0.3f, 1.0f);   // per 1 kHz tick
+}
 
 void EdgeSpeed::reset(uint32_t t_us, int32_t count)
 {
@@ -110,8 +126,9 @@ float WheelPI::step(float target, float w, float cs_amps, float vbat, bool enabl
   }
   u += g * Kp * e + I_;
   const float duty = u / v_av;
-  const float ds = clampf(duty, -1.0f, 1.0f);
-  if (!((duty > 1.0f && e > 0) || (duty < -1.0f && e < 0))) {I_ += T * g * Ki * e;}
+  i_trim_ = current_limit_trim(i_trim_, fabsf(i_meas_));
+  const float ds = current_limit_duty(clampf(duty, -1.0f, 1.0f), w, vbat_f_, i_trim_);
+  if (!((duty > ds && e > 0) || (duty < ds && e < 0))) {I_ += T * g * Ki * e;}
   duty_ = ds;
   u_ = ds * v_av;
   w_prev_ = w;

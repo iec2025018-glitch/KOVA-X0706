@@ -38,6 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import masq_grip            # noqa: E402  A6: per-surface wheel friction / slip
 import masq_sensor_noise    # noqa: E402  A8: datasheet sensor noise
 import masq_dds    # noqa: E402  Fast DDS large-data profile (sim default)
+import masq_motor_profile  # noqa: E402  opt-in motor_profile:=oneleg
 
 PKG = 'masqiller_description'
 ATT_TOPICS = {'gt': '/imu/data', 'filtered': '/imu/data_filtered', 'fused': '/imu/attitude_fused'}
@@ -365,6 +366,7 @@ def controller_yaml(share):
 
 
 def setup(context):
+    masq_motor_profile.apply(context)
     arg = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     share = get_package_share_directory(PKG)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -404,6 +406,7 @@ def setup(context):
                                               sensor_res=tuple((kv.split(':')[0], int(kv.split(':')[1].split('x')[0]),
                                                                 int(kv.split(':')[1].split('x')[1]))
                                                                for kv in arg('sensor_res').split(',') if ':' in kv))
+    urdf = masq_motor_profile.urdf(context, urdf)   # opt-in motor_profile:=oneleg
     if arg('width_effort'):   # opt-in: force-limited width drive (default: position interface, URDF limit 300 N)
         if arg('timing') not in ('', 'off'):
             raise RuntimeError('width_effort and timing:= cannot be combined')
@@ -529,7 +532,7 @@ def setup(context):
                            if 'lift' in stp_axes else ('-r /lift_controller/commands:=/lift_controller/slewed',))
     js_hw = [('/joint_states', '/joint_states_hw')] if stp_on else []
     stepper = [Node(package='swerve_sim_env', executable='stepper_model.py', output='screen',
-                    parameters=[sim, {'config': os.path.join(cfg_dir, 'stepper_model.yaml'),
+                    parameters=[sim, {'config': masq_motor_profile.stepper_config(context, cfg_dir),
                                       'axes': ','.join(stp_axes),
                                       'steer_encoders': arg('steer_encoders') == 'true',
                                       'lift_encoders': arg('lift_encoders') == 'true',
@@ -565,7 +568,7 @@ def setup(context):
                             ('-r /steering_controller/commands:=/steering_controller/stepper',) if 'steer' in stp_axes else ())
     others = ([] if arg('width_effort') else [spawner('width_controller')]) + [steer_spawner] + [spawner(n) for n in (
               ('follower_controller',) if followers else ())] + [lift_spawner, wheel_spawner]
-    lift_act = Node(package='swerve_sim_env', executable='lift_actuator.py', output='screen', parameters=[sim],
+    lift_act = Node(package='swerve_sim_env', executable='lift_dc.py' if masq_motor_profile.name(context) else 'lift_actuator.py', output='screen', parameters=[sim],
                     remappings=js_true)
     follower = [Node(package='swerve_sim_env', executable='mimic_follower.py', output='screen',
                      parameters=[sim, {'followers': followers}], remappings=js_true)] if followers else []
@@ -847,6 +850,12 @@ def generate_launch_description():
         DeclareLaunchArgument('imu_accel_cal_residual', default_value=os.environ.get('MASQ_IMU_ACCEL_CAL_RESIDUAL', '0.02'),
                               description='with imu_accel_cal: calibration error left per axis (m/s^2, 1 sigma; 0.02 = 2 mg '
                                           '= 0.12 deg tilt; env MASQ_IMU_ACCEL_CAL_RESIDUAL, as imu_fusion uses)'),
+        DeclareLaunchArgument('steer_gear', default_value=os.environ.get('MASQ_STEER_GEAR', ''),
+                              description='steering reduction: 5 (5:1, 1.4 A, 1.72 N m) | 3 (old 3:1, 1.2 N m); empty = '
+                                          'masq_motor_profile.DEFAULT_STEER_GEAR'),
+        DeclareLaunchArgument('motor_profile', default_value=os.environ.get('MASQ_MOTOR_PROFILE', ''),
+                              description="'oneleg' = steering NEMA17 5:1, DC-motor lifts, width 3:1, GM37-555 drive "
+                                          '(launch/masq_motor_profile.py); empty = unchanged'),
         DeclareLaunchArgument('motor_model', default_value='false',
                               description='A5: true = wheel commands pass through the DC-motor + battery model (motor_model.py)'),
         DeclareLaunchArgument('fault_injection', default_value='false',

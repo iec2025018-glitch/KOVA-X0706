@@ -30,6 +30,11 @@ private:
   int32_t last_ = 0;
 };
 
+// Current limit (WHEEL_I_LIMIT_A > 0 only): clamps the duty to the window where the motor model predicts
+// |I| <= limit; trim (0.3 .. 1) folds that limit back while the measured current still exceeds it (R uncertainty).
+float current_limit_duty(float duty, float w, float vbat, float trim);
+float current_limit_trim(float trim, float i_meas_abs);
+
 class WheelPI
 {
 public:
@@ -46,6 +51,7 @@ private:
   float slew_ = 18.75f;
   float ref_s_ = 0, a_ref_ = 0, I_ = 0, u_ = 0, duty_ = 0, w_prev_ = 0, i_meas_ = 0, tau_hat_ = 0;
   float vbat_f_ = 11.1f;
+  float i_trim_ = 1.0f;
   bool vinit_ = false;
 };
 

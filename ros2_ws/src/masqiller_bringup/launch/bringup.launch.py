@@ -20,6 +20,7 @@ Shared parameters: config/masqiller_shared.yaml (geometry, timeouts), config/har
 """
 import os
 import pathlib
+import re
 
 import xacro
 import yaml
@@ -64,12 +65,27 @@ def controllers_yaml(keep_types):
     return str(path), [n for n, v in cm.items() if isinstance(v, dict) and 'type' in v]
 
 
+def real_555(path):
+    """drive_motor:=555 (GM37-555PM 1:19, opt-in, 31 Dec 2026): hardware.yaml with only the wheel scale changed
+    (11 PPR x 4 x 19 = 836 counts/rev). Flash the matching firmware (pio run -e teensy41_555). UNTESTED ON HARDWARE."""
+    text = pathlib.Path(path).read_text()
+    if text.count('scale: 131.6549') != 1:
+        raise RuntimeError(f'drive_motor:=555: {path} has no single "scale: 131.6549" wheel line')
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / 'hardware_555.yaml').write_text(re.sub(r'scale: 131\.6549[^\n]*', 'scale: 133.0535   # GM37-555PM 1:19: 836 counts/rev / 2 pi (MEASURE)', text))
+    return str(OUT / 'hardware_555.yaml')
+
+
 def real(context):
     arg = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     shared = arg('shared_params')
+    if arg('drive_motor') not in ('', '555'):
+        raise RuntimeError("drive_motor: '' (JGB37-520) or 555")
+    m555 = arg('drive_motor') == '555'
+    hw_yaml = real_555(arg('hardware_params')) if m555 else arg('hardware_params')
     urdf = xacro.process_file(os.path.join(BRINGUP, 'urdf', 'masqiller_real.urdf.xacro'),
                               mappings={'mock': arg('mock'), 'rigid_suspension': arg('rigid_suspension'),
-                                        'hw_yaml': arg('hardware_params'), 'shared_yaml': shared,
+                                        'hw_yaml': hw_yaml, 'shared_yaml': shared,
                                         # URDF lidar frame: laser_link (RPLIDAR A1M8) or lidar_link (L2)
                                         'lidar': 'l2' if arg('lidar') == 'l2' else '2d'}).toxml()
     (OUT).mkdir(parents=True, exist_ok=True)
@@ -98,7 +114,8 @@ def real(context):
     # masqiller_safety: watchdogs (cmd 0.25 s, board heartbeat 0.1 s), latching E-stop, LiPo cut-off, over-current
     safety = [Node(package='masqiller_safety', executable='safety_supervisor.py', name='safety_supervisor',
                    output='screen', parameters=[os.path.join(get_package_share_directory('masqiller_safety'), 'config',
-                                                             'safety.yaml'), no_sim_time])] if safety_on else []
+                                                             'safety.yaml'), no_sim_time]
+                   + ([{'motor_variant': 'gm37_555'}] if m555 else []))] if safety_on else []
     odom = Node(package='masqiller_description', executable='swerve_odometry.py', output='screen',
                 parameters=[shared] + calp + [{'publish_tf': arg('odom_tf') == 'true'}])
     leveler = [Node(package='masqiller_description', executable='corner_leveler.py', output='screen',
@@ -134,6 +151,9 @@ def generate_launch_description():
                           'safety': LaunchConfiguration('safety')}.items())
     return LaunchDescription([
         DeclareLaunchArgument('sim', default_value='true', description='true: Gazebo robot; false: real robot'),
+        DeclareLaunchArgument('drive_motor', default_value='',
+                              description="sim:=false: '' = JGB37-520 (unchanged) | 555 = GM37-555 wheel scale and "
+                                          'supervisor current profile (firmware env teensy41_555)'),
         DeclareLaunchArgument('mock', default_value='false',
                               description='sim:=false only: hardware plugin in loopback (no boards needed)'),
         DeclareLaunchArgument('world_name', default_value='challenge',

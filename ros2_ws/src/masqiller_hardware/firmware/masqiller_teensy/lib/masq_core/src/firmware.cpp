@@ -1,4 +1,5 @@
 #include "firmware.h"
+#include "fw_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -25,6 +26,7 @@ Firmware::Firmware(Hal & hal)
 : hal_(hal), core_(scfg_)
 {
   scfg_.heartbeat_timeout_ms = HEARTBEAT_MS;
+  apply_motor_safety(scfg_);
 }
 
 // ------------------------------------------------------------------------------------------------ outputs
@@ -271,7 +273,7 @@ void Firmware::wheels_tick(float dt, uint32_t now_us)
       duty = w.pi.step(tgt, w.w, w.cs_a, vbat_adc_, true);
     } else if (drive && w.mode == proto::MODE_DUTY) {
       w.pi.step(0.0f, w.w, w.cs_a, vbat_adc_, false);
-      duty = clampf(w.target, -1.0f, 1.0f) * (o.speed_scale > 0 ? 1.0f : 0.0f);
+      duty = current_limit_duty(clampf(w.target, -1.0f, 1.0f) * (o.speed_scale > 0 ? 1.0f : 0.0f), w.w, vbat_adc_, 1.0f);
     } else {
       w.pi.step(0.0f, w.w, w.cs_a, vbat_adc_, false);
     }

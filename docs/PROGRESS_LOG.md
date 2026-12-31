@@ -2804,3 +2804,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 19:39 31 Dec: stepper datasheet (17HS19-2004S1) + RL transfer check done (change 52). Gazebo kerb trials: new policy fails the 40 mm kerb (0/5); scripted fails too; no defaults changed.
 
 - 20:02 31 Dec: width force test done (change_reasons/53). 15 N per arm realistic; enough on flat only with wheel assist; course 15 N 0/2 back vs default 1/1. Default sim unchanged.
+- 31 Dec 22:52: motion job (change 60): steering 5:1 is the sim default (3:1 via steer_gear:=3); opt-in motor_profile:=oneleg (DC lifts, 8 mm/s); 555 protections (teensy41_555, drive_motor:=555); ESP32 current guard; lift load calc docs/LIFT_MOTOR_LOAD.md. Host tests + sim only, nothing on hardware.

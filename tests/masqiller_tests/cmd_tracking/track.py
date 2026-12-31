@@ -35,7 +35,14 @@ SLOPE = [
  ('cross_back',8,0,-0.3,0,0.0,0.0,0), ('spin',7,0,0,1.0,0.0,0.0,0), ('end',4,0,0,0,0.0,0.0,0),
 ]
 COMBO = [('settle',3,0,0,0,0.0,0.0,0)] + [x for x in FULL if x[0] in ('high_wide_drive','narrow_drive','width_while_drive','end')]
-SEQ = {'full': FULL, 'slope': SLOPE, 'combo': COMBO}[SUITE]
+# steering test (5:1 vs 3:1): module turns at standstill (strafe / spin from straight), also with wide track
+STEER = [('settle',3,0,0,0,0.0,0.0,0)] + [x for x in FULL if x[0] in ('strafe_0.3','strafe_back','stop4','spin_1.0',
+  'spin_back','stop5','drive_0.6','drive_back','stop2','diag','arc','stop6')] + [
+  ('w_wide',6,0,0,0,0.0,0.108,0), ('wide_strafe',6,0,0.2,0,0.0,0.108,0), ('wide_stop',3,0,0,0,0.0,0.108,0),
+  ('wide_spin',6,0,0,0.8,0.0,0.108,0), ('end',4,0,0,0,0.0,0.0,0)]
+LIFT = [('settle',3,0,0,0,0.0,0.0,0), ('lift_up80',14,0,0,0,0.08,0.0,0), ('lift_down0',14,0,0,0,0.0,0.0,0),
+  ('lift_40',8,0,0,0,0.04,0.0,0), ('drive_up',6,0.3,0,0,0.04,0.0,0), ('lift_0',8,0,0,0,0.0,0.0,0)]
+SEQ = {'full': FULL, 'slope': SLOPE, 'combo': COMBO, 'steer': STEER, 'lift': LIFT}[SUITE]
 
 class T(Node):
     def __init__(s):
@@ -51,6 +58,8 @@ class T(Node):
         s.create_subscription(JointState, '/joint_states', s.js, 50)
         s.create_subscription(BatteryState, '/battery_state', lambda m: setattr(s, 'batt', (m.voltage, m.current)), 10)
         s.create_subscription(String, '/stepper_model/state', lambda m: setattr(s, 'stp', m.data), 10)
+        s.ldc = None
+        s.create_subscription(String, '/lift_dc/state', lambda m: setattr(s, 'ldc', m.data), 10)
         s.seg = 'init'; s.req = [0, 0, 0, 0, 0]
     def now(s): return s.get_clock().now().nanoseconds * 1e-9
     def js(s, m):
@@ -95,7 +104,7 @@ for name, dur, vx, vy, wz, lift, width, ramp in SEQ:
     segs.append((name, t0, n.now()))
     print(name, 'done', round(n.now(),1), flush=True)
 gp.terminate(); gp.wait(); pose.close()
-json.dump({'segs': segs, 'rows': n.rows, 'stepper': n.stp}, open(OUT + '.json', 'w'))
+json.dump({'segs': segs, 'rows': n.rows, 'stepper': n.stp, 'lift_dc': n.ldc}, open(OUT + '.json', 'w'))
 if len(sys.argv) > 3:
     nav = subprocess.Popen(['ros2','launch','masqiller_navigation','nav.launch.py','sim:=true'], stdout=open(OUT+'.nav.log','w'), stderr=subprocess.STDOUT)
     rec = subprocess.Popen(['ros2','launch','masqiller_reconfig','reconfig.launch.py'], stdout=open(OUT+'.reconf.log','w'), stderr=subprocess.STDOUT)

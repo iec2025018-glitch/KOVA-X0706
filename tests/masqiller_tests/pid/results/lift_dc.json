@@ -1,0 +1,98 @@
+{
+ "status": "PROVISIONAL: assumed 25GA-370 numbers, untested on hardware",
+ "motor": {
+  "v_nom": 12.0,
+  "no_load_rpm": 400.0,
+  "i0": 0.1,
+  "i_stall": 1.5,
+  "eta_gb": 0.7,
+  "j_out": 0.0004,
+  "counts_per_rev": 880
+ },
+ "kv_computed": 0.076,
+ "n_gain_sets_meeting_margins": 87,
+ "best_five": [
+  {
+   "kp": 4,
+   "ki": 8,
+   "kd": 0.24,
+   "pm_deg": 46.2,
+   "gm_db": 10.2,
+   "score": 0.389
+  },
+  {
+   "kp": 3,
+   "ki": 8,
+   "kd": 0.24,
+   "pm_deg": 51.4,
+   "gm_db": 10.5,
+   "score": 0.436
+  },
+  {
+   "kp": 2,
+   "ki": 8,
+   "kd": 0.24,
+   "pm_deg": 58.4,
+   "gm_db": 10.8,
+   "score": 0.488
+  },
+  {
+   "kp": 4,
+   "ki": 2,
+   "kd": 0.24,
+   "pm_deg": 49.5,
+   "gm_db": 10.2,
+   "score": 0.51
+  },
+  {
+   "kp": 4,
+   "ki": 4,
+   "kd": 0.24,
+   "pm_deg": 48.5,
+   "gm_db": 10.2,
+   "score": 0.519
+  }
+ ],
+ "used_gains": {
+  "kp": 1.0,
+  "ki": 2.0,
+  "kd": 0.12,
+  "kv": 0.076
+ },
+ "used_worst_pm_deg": 51.7,
+ "used_worst_gm_db": 16.8,
+ "used_max_crossover_rad_s": 53.1,
+ "nominal": {
+  "0": {
+   "track_mm": 0.135,
+   "overshoot_mm": 0.119,
+   "final_mm": 0.02,
+   "peak_a": 0.47
+  },
+  "40": {
+   "track_mm": 0.217,
+   "overshoot_mm": 0.119,
+   "final_mm": 0.02,
+   "peak_a": 0.71
+  },
+  "80": {
+   "track_mm": 0.363,
+   "overshoot_mm": 0.119,
+   "final_mm": 0.109,
+   "peak_a": 0.96
+  }
+ },
+ "worst_over_corners": {
+  "track_mm": 40.906,
+  "overshoot_mm": 0.451,
+  "final_mm": 33.329,
+  "peak_a": 1.94
+ },
+ "n_corners": 243,
+ "worst_over_corners_at_4mm_s": {
+  "track_mm": 1.449,
+  "overshoot_mm": 0.239,
+  "final_mm": 0.161,
+  "peak_a": 1.69
+ }
+}

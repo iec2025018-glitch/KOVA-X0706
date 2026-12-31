@@ -23,7 +23,13 @@ constexpr uint32_t INA226_PERIOD_US = 10000; // 100 Hz pack voltage / current (W
 constexpr uint32_t STEPPER_STALE_US = 8000;  // no fresh AS5600 reading for this long -> update with valid = false
 
 // ------------------------------------------------------------------ wheels (JGB37-520 12 V 330 rpm, 1:18.8, 11 PPR hall)
+#if defined(MOTOR_VARIANT) && MOTOR_VARIANT == 4     // GM37-555PM 1:19 (31 Dec 2026): 836; hardware.yaml wheel scale must then be 133.0535
+constexpr float WHEEL_COUNTS_PER_REV = 44.0f * 19.0f;
+constexpr float WHEEL_I_LIMIT_A = 6.5f;                  // per-motor current limit (stall 8.5 A)
+#else
 constexpr float WHEEL_COUNTS_PER_REV = 44.0f * 18.8f;   // 827.2 x4 counts per wheel rev (= hardware.yaml scale x 2 pi)
+constexpr float WHEEL_I_LIMIT_A = 0.0f;                  // 0 = no firmware current limit (JGB37-520 stall 1.25 A)
+#endif
 constexpr int8_t WHEEL_ENC_SIGN[N_WHEEL] = {1, 1, 1, 1};   // MEASURE: + duty must give + counts (fw_console.py duty)
 constexpr float WHEEL_MAX_RAD_S = 20.0f;     // hard cap (URDF); CONFIG max_vel (hardware.yaml 15 rad/s) is tighter
 constexpr float WHEEL_MAX_ACC = 40.0f;       // rad/s^2 cap of the CONFIG acceleration
