@@ -3,3 +3,84 @@
 world up after 8s
 controllers active: 6/6
 DROVE {"goal": "7.5,0", "gt": [7.46, 0.11, -0.073]}
+DROVE {"goal": "13,0", "gt": [12.97, 0.05, -0.029]}
+--- all layers: costmap (#=lethal x=inscribed(blocked) .=free digits=inflation)
++0.57 67xxxxx##xxxxxx??54?
++0.52 67xxxxx###xxxxx77654
++0.47 67xxxxx##xxxxxxx8765
++0.42 67xxxxx##xxxxxxxx765
++0.37 67xxxxx##xxxxxxxx875
++0.32 67xxxxx##xxxxxxxxx76
++0.27 67xxxxx######xxxxx76
++0.22 67xxxxxx#####xxxxx76
++0.17 578xxxxxxxx##xxxxx76
++0.12 567xxxxxxxxxxxxxxx76
++0.07 5678xxxxxxxxxxxxx875
++0.02 45678xxxxxxxxxxxx765
+-0.03 4456778xxxxxxxxx8765
+-0.08 4456778xxxxxxx877654
+-0.13 45678xxxxxxx87766544
+-0.18 5678xxxxxxxxxx877654
+-0.23 567xxxxxxxxxxxxx8765
+-0.28 578xxxxxxxxxxxxxx765
+-0.33 67xxxxxx#xxxxxxxx875
+-0.38 67xxxxx##xxxxxxxxx76
+-0.43 67xxxxx######xxxxx76
+-0.48 67xxxxx##xxxxxxxxx76
+-0.53 67xxxxx##xxxxxxxx875
+-0.58 67xxxxx##xxxxxxxx765
+PLAN {"tag": "all layers", "error": 208, "poses": 0, "y_in_gap": [], "footprint_xy": [0.54, 0.77]}
+--- slam map (#=occupied .=free ?=unknown)
++0.57 .......##???????????
++0.52 .......###??????????
++0.47 .......##???????????
++0.42 .......##???????????
++0.37 .......##???????????
++0.32 .......##??????????.
++0.27 .......##?##?????...
++0.22 ........###????.....
++0.17 .........?.##.......
++0.12 .......?............
++0.07 ....................
++0.02 ....................
+-0.03 ....................
+-0.08 ....................
+-0.13 ....................
+-0.18 ...................?
+-0.23 ....................
+-0.28 .................???
+-0.33 ........#....???????
+-0.38 .......##.??????????
+-0.43 .......##???????????
+-0.48 .......##???????????
+-0.53 .......##???????????
+-0.58 .......##???????????
+DISABLE terrain_layer: 
+--- without terrain_layer (and those above): costmap (#=lethal x=inscribed(blocked) .=free digits=inflation)
++0.57 67xxxxx##xxxxxx?????
++0.52 67xxxxx###xxxxx76544
++0.47 67xxxxx##xxxxxx87654
++0.42 67xxxxx##xxxxxxx8765
++0.37 67xxxxx##xxxxxxxx765
++0.32 67xxxxx##xxxxxxxx875
++0.27 67xxxxx##x##xxxxxx76
++0.22 67xxxxxx#####xxxxx76
++0.17 578xxxxxxxx##xxxxx76
++0.12 567xxxxxxxxxxxxxxx76
++0.07 5678xxxxxxxxxxxxx875
++0.02 45678xxxxxxxxxxxx765
+-0.03 4456778xxxxxxxxx8765
+-0.08 4456778xxxxxxx877654
+-0.13 45678xxxxxxx87766544
+-0.18 5678xxxxxxxxxx877654
+-0.23 567xxxxxxxxxxxxx8765
+-0.28 578xxxxxxxxxxxxxx765
+-0.33 67xxxxxx#xxxxxxxx875
+-0.38 67xxxxx##xxxxxxxxx76
+-0.43 67xxxxx######xxxxx76
+-0.48 67xxxxx##xxxxxxxxx76
+-0.53 67xxxxx##xxxxxxxx875
+-0.58 67xxxxx##xxxxxxxx?65
+PLAN {"tag": "without terrain_layer (and those above)", "error": 208, "poses": 0, "y_in_gap": [], "footprint_xy": [0.54, 0.77]}
+cleanup (INT): 132933 132934 132970 133043 133061 133063 133065 133066 133067 133314 133315 133316 133317 133318 137067
+19:25:48 done probe2 rc=0

@@ -24,7 +24,7 @@ from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, Log
                             SetEnvironmentVariable)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import ComposableNodeContainer
+from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode, ParameterFile
 from nav2_common.launch import RewrittenYaml
 
@@ -165,6 +165,9 @@ def setup(context):
         out.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'terrain.launch.py')),
             launch_arguments={'sim': arg('sim'), 'elevation': 'false'}.items()))
+    if arg('narrow_gap') == 'true':
+        out.append(Node(package=PKG, executable='narrow_gap.py', name='narrow_gap', output='screen',
+                        parameters=[{'use_sim_time': sim}]))
     return out
 
 
@@ -186,6 +189,10 @@ def generate_launch_description():
                               description="drive motor variant: merge config/terrain_motor_<variant>.yaml "
                                           "(motor-limited slope limits) over params_file; auto = motor_model.yaml "
                                           "default variant (as spawn); none or '' = off"),
+        DeclareLaunchArgument('narrow_gap', default_value=os.environ.get('MASQ_NARROW_GAP') or 'false',
+                              description='true: narrow_gap.py takes goals on /narrow_gap/goal and drives openings only '
+                                          'the narrowed rover fits (spawn needs chassis_feedback; MASQ_NARROW_GAP=true '
+                                          'sets both)'),
         OpaqueFunction(function=setup),
     ])
 

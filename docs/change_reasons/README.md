@@ -129,3 +129,4 @@ First runs on the installed stack: the combined Yosemite out-and-back (all fixes
 | 51 | [Command tracking: commanded vs achieved, command chain](51_command_tracking.md) |
 | 52 | [Stepper datasheet and RL transfer check](52_datasheet_and_rl_transfer.md) |
 | 53 | [Width motor force test](53_width_force_limit.md) |
+| 54 | [Narrow gap passage (opt-in)](54_narrow_gap_passage.md) |

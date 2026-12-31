@@ -7,7 +7,7 @@ from geometry_msgs.msg import PoseStamped
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import Odometry, Path
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64
+from std_msgs.msg import Float64, String
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
@@ -39,6 +39,9 @@ class T(Node):
         s.create_subscription(Path, '/plan', lambda m: setattr(s, 'plan', m), 5)
         s.create_subscription(JointState, '/joint_states', s.js, 20)
         s.ac = ActionClient(s, NavigateToPose, '/navigate_to_pose')
+        s.status = None
+        s.create_subscription(String, '/narrow_gap/status', lambda m: setattr(s, 'status', m.data), 5)
+        s.gpub = s.create_publisher(PoseStamped, '/narrow_gap/goal', 5)
     def js(s, m):
         if 'width_left_joint' in m.name: s.width = m.position[m.name.index('width_left_joint')]
     def now(s): return s.get_clock().now().nanoseconds * 1e-9
@@ -53,7 +56,7 @@ def P(o):
 def main():
     rclpy.init(); n = T()
     procs = [start(['ros2', 'launch', 'masqiller_navigation', 'localization.launch.py', 'sim:=true'], 'loc'),
-             start(['ros2', 'launch', 'masqiller_navigation', 'nav.launch.py', 'sim:=true'], 'nav')]
+             start(['ros2', 'launch', 'masqiller_navigation', 'nav.launch.py', 'sim:=true'] + (['narrow_gap:=true'] if os.environ.get('NARROW') == '1' else []), 'nav')]
     try:
         w0 = time.time()
         while not (n.odom and n.ac.server_is_ready()) and time.time() - w0 < 400: rclpy.spin_once(n, timeout_sec=0.05)
@@ -89,6 +92,23 @@ def main():
             g.pose.pose.orientation.z, g.pose.pose.orientation.w = math.sin(h / 2), math.cos(h / 2)
             def fb(m): n.rec = m.feedback.number_of_recoveries
             n.rec = 0; n.plan = None
+            if os.environ.get('NARROW') == '1':
+                n.status = None; t0, w0 = n.now(), time.time(); mc = 9.0; wmin = n.width; trail = []; path = 0.0; last = (sx, sy); tc = 0
+                for _ in range(100):
+                    if n.gpub.get_subscription_count(): break
+                    n.spin(0.2)
+                n.gpub.publish(g.pose)
+                while n.status is None and n.now() - t0 < tmo and time.time() - w0 < tmo * 8:
+                    rclpy.spin_once(n, timeout_sec=0.05)
+                    if n.now() - tc < 0.2: continue
+                    tc = n.now(); x, y, yaw = world()
+                    path += math.hypot(x - last[0], y - last[1]); last = (x, y); trail.append((round(x, 2), round(y, 2)))
+                    mc = min(mc, clearance(x, y, yaw, 0.36 + n.width)); wmin = min(wmin, n.width)
+                x, y, yaw = world()
+                print('GOAL ' + json.dumps(dict(goal=[wx, wy], node=json.loads(n.status) if n.status else 'TIMEOUT', sim_s=round(n.now() - t0, 1),
+                      end=[round(x, 2), round(y, 2)], end_err=round(math.hypot(x - wx, y - wy), 2), path_m=round(path, 1),
+                      min_clear_m=round(mc, 3), width_offset_min=round(wmin, 3))), flush=True)
+                print('TRAIL ' + json.dumps(trail[::10]), flush=True); n.spin(3.0); continue
             fut = n.ac.send_goal_async(g, feedback_callback=fb); rclpy.spin_until_future_complete(n, fut, timeout_sec=60)
             hnd = fut.result()
             if not (hnd and hnd.accepted): print('GOAL ' + json.dumps(dict(goal=[wx, wy], status='rejected')), flush=True); continue
