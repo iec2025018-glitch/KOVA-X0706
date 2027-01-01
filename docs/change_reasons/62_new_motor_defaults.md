@@ -34,9 +34,9 @@ Lifts: 7.8 vs 11.8 mm/s; 80 mm takes about 10 s instead of 6.6 s.
 | M62_new_p520b | DC | never | FAIL (stall, wild motion) |
 
 (`_p520` runs used the old stuck-detector values; those are unused in this path, so they count as ordinary repeats.)
-DC lifts: 0 of 4 passed. Likely cause, NOT proven: at 8 mm/s the leveller and width/height rules cannot keep up on the
-twisted ramp and side slope. Options: a 600 rpm lift motor (12 mm/s), slower driving there, or stepper lifts.
-The stepper runs also vary (one of two failed this session), and the sample is small.
+DC lifts: 0 of 4 passed. ~~Likely cause, NOT proven: at 8 mm/s the leveller and width/height rules cannot keep up on the twisted ramp and side slope. Options: a 600 rpm lift motor (12 mm/s), slower driving there, or stepper lifts. The stepper runs also vary (one of two failed this session), and the sample is small.~~
+
+**[Corrected 1 Jan, change 65: that cause is wrong. The failures were mainly the fork side plate (13 mm clearance) dragging on the ramp and side slope; 8 mm/s made it worse. With the plate cut the DC lifts pass the course 3 of 3.]**
 
 Not tested: kerbs, noise + vibration, Nav2, Yosemite with the new defaults. The RL policy was trained with faster lifts
 and was not retrained. Scripts that build their own nodes outside the patched stacks may still assume 12 mm/s.

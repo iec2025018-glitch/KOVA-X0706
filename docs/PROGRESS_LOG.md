@@ -2819,3 +2819,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Done: A1-A12 and weak items flagged in place (old text kept). Ditch rerun WITH a height map: 80 mm 3/3 both policies, 150 mm 0/3 both, false "succeeded". IMU speed check was the script, not the IMU.
 - Problems: stuck-wheel rerun inconclusive (1 trapped trial); blind skill scan right after start-up and after a lane change; runner mixes position sources when /odometry/filtered is late.
 - Fixes: none to product code; no sim defaults changed.
+- 01 Jan 07:43 change 65 (physics audit fixes): fork plate cut (collision only; CAD cut needed), carrier mu 0.5, suspension 16.31 kg, leveller lift-speed limit, sim current limit 3.7/5.5 A. On by default (MASQ_PHYS_FIX=0 = old). Reconf: DC 4/4, noise+vib 1/1, kerbs 10/20/25 mm over, narrow gap + open goals reached. Changes 61/62 causes corrected. Data-job sims of 1 Jan used the old physics.

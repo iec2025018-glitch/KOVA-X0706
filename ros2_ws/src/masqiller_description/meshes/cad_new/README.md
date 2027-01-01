@@ -26,3 +26,14 @@ The camera cradle needs no new part: it already sits on the CAD yoke.
 
 These are for the rear-post LiDAR mount (`lidar_post:=rear`). The model's default is still the front post, which
 blocks the view ahead and has **no printable part**: build the rear mount. Not printed, not checked for interference.
+
+## Fork side plate cut (1 Jan 2027, change 65): REQUIRED before building a leg. Not yet done in Fusion.
+Wheel carrier, all four legs (drawing frame: wheel axle = origin, x forward on the front legs, mirrored on the rear):
+- Cut away everything of the belt guard / side plate and the motor face plate **below z = -13 mm** (13 mm under the
+  axle). Ground clearance goes from 13 mm to 27 mm. The region: x -25 .. +109 mm, y +45 .. +66 mm (front legs).
+- **Keep a ring of radius 14 mm or more around the axle** where the bearing seats are (seat radius 11 mm; a flat cut at
+  -13 mm would leave only 2 mm of wall under the bearing).
+- The 555 motor body ends about 14 mm under the axle (from its 37 mm diameter and shaft offset): nothing to cut there.
+  Check its lowest face-plate screw (estimated at about -11 mm) before cutting.
+The simulation has this cut in the COLLISION model only (fork_shape:=trim, now the default; `plate` = uncut). The
+visual meshes and the CAD still show the full plate. Strength after the cut has not been analysed.

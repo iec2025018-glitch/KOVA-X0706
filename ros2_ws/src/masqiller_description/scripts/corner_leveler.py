@@ -17,7 +17,7 @@ height). Corrections only ever RAISE corners above that (the lighter diagonal, t
 body is never lifted more than needed and the centre of gravity stays low; no corner ever goes below the
 ride height. Every corner command is clamped to the lift travel 0..0.080 m with anti-windup.
 
-Speed schedule (from /cmd_vel; the lead screws move at only 12 mm/s, so this is a slow posture loop):
+Speed schedule (from /cmd_vel; the lifts are slow, 8 mm/s with the DC motors and 12 mm/s with the old steppers, so this is a slow posture loop):
   rest   |cmd| <= still_speed                       full gains, raw IMU tilt (unchanged behaviour)
   drive  still_speed < |v| <= drive_level_speed     gains x drive_gain_scale, low-passed tilt and spring
          and |wz| <= drive_max_yaw_rate              diagonal (drive_tilt_tau), wider deadbands, starts
@@ -55,7 +55,7 @@ below reproduces the behaviour above exactly; launch profile `leveler_profile:=l
                  in the opposite sense so the posture stays fixed in the world, in every band except hold_width. Without
                  it a spin on a side slope carries the levelled posture round: after 180 deg the raised side is the
                  uphill one (static model: a narrow robot levelled on 15-20 deg tips). The corners still move at most
-                 12 mm/s, so spins on slopes must also be slow (ANALYSIS.md: about 0.2 rad/s narrow).
+                 8 mm/s (DC lifts; 12 mm/s steppers), so spins on slopes must also be slow (ANALYSIS.md: about 0.2 rad/s narrow).
   width_hint     false | true: publish /corner_leveler/width_hint (Float64, width offset) = narrowest track whose
                  static safe side slope (tip - 10 deg reserve, with leaning) covers the estimated ground roll;
                  width_command also publishes it on /track_width_offset (widening only).
@@ -64,6 +64,7 @@ Extra topics: /corner_leveler/loads (Float64MultiArray: N_FL N_FR N_RL N_RR e_d 
 """
 import json
 import math
+import os
 import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
@@ -106,6 +107,12 @@ class CornerLeveler(Node):
         self.width_vel = P('width_moving_speed', 0.01)      # m/s: arm faster than this = width changing
         self.width_settle = P('width_settle_s', 1.0)
         # ---- opt-in load-balancing extensions (defaults = behaviour above)
+        # 1 Jan 2027 (change 65): 0 = off. > 0 = the corner commands move no faster than the lifts can, and the
+        # integrators stop while a command runs more than lift_lag_max ahead of the measured lift (anti-windup)
+        fix = os.environ.get('MASQ_PHYS_FIX', '1') in ('1', 'true', 'True')
+        dflt = (0.012 if os.environ.get('MASQ_LIFT_MOTOR') == 'stepper' else 0.008) if fix else 0.0
+        self.lift_speed = P('lift_speed', dflt)
+        self.lag_max = P('lift_lag_max', 0.006)
         imu_topic = P('imu_topic', '/imu/data')
         self.tilt_src = P('tilt_source', 'orientation')       # orientation | accel | auto
         self.acc_tau = P('accel_tau', 0.5)                     # s
@@ -113,10 +120,12 @@ class CornerLeveler(Node):
         self.k_spring = P('spring_k', 1910.0)                  # N/m (URDF springStiffness)
         # m: effective reference for N = k (s - s_ref) = whole wheel load: the explicit spring's free position
         # -0.016426 (masqiller_gazebo.xacro, 11 Dec 2026) minus m_unsprung g / k (0.5414 kg: 2.78 mm) = -0.0192053
-        self.s_ref = P('spring_ref', -0.0192053)
+        # 1 Jan 2027 (change 65, MASQ_PHYS_FIX): 16.31 kg robot, 0.7214 kg unsprung -> -0.017236 - 0.003705 = -0.020941
+        # and 2.347 kg below the lift screw; the values above (14.957 kg robot) are superseded
+        self.s_ref = P('spring_ref', -0.020941 if fix else -0.0192053)
         self.s_hi = P('spring_bump', 0.0095)                   # m: bump stop
         self.eff_load = P('lift_effort_load', True)            # use the lift-joint force when a spring is on a stop
-        self.m_below = P('mass_below_lift', 2.17)              # kg per corner below the lift screw (carriage..wheel)
+        self.m_below = P('mass_below_lift', 2.347 if fix else 2.17)             # kg per corner below the lift screw (carriage..wheel)
         self.k_twist_l = P('k_twist_load', 0.03)               # (m lift / s) per unit of e_d
         self.dead_l = P('deadband_load', 0.04)                 # e_d deadband (rest); x2.5 in the drive band
         self.load_tau = P('load_tau', 0.3)                     # s: low-pass of the load estimate at rest
@@ -401,6 +410,8 @@ class CornerLeveler(Node):
 
         # anti-windup: take the whole step if it stays inside the travel; otherwise take each axis on its own
         # (pitch, roll, then twist) where it fits, so one saturated corner does not freeze the other loops
+        if self.lift_speed > 0:
+            T, th, ph = self.limit_to_lifts((T, th, ph), dt)
         top = max(LIFT_MAX, max(self.lifts(self.T, self.theta, self.phi)))
         fits = lambda s: max(self.lifts(*s)) <= top + 1e-9
         if fits((T, th, ph)):
@@ -414,6 +425,22 @@ class CornerLeveler(Node):
             self.T, self.theta, self.phi = acc
         cmd = [min(max(c, 0.0), LIFT_MAX) for c in self.lifts(self.T, self.theta, self.phi)]
         self.pub.publish(Float64MultiArray(data=cmd))
+
+    def limit_to_lifts(self, new, dt):
+        """scale the posture step so no corner command outruns the lift speed; refuse it while the command is already
+        lag_max ahead of a measured lift and the step would put it further ahead"""
+        old = (self.T, self.theta, self.phi)
+        a, b = self.lifts(*old), self.lifts(*new)
+        big = max(abs(y - x) for x, y in zip(a, b))
+        if big > self.lift_speed * dt:
+            k = self.lift_speed * dt / big
+            new = tuple(o + k * (n - o) for o, n in zip(old, new))
+            b = self.lifts(*new)
+        if self.lift is not None:
+            lag = lambda c: max(abs(min(max(x, 0.0), LIFT_MAX) - m) for x, m in zip(c, self.lift))
+            if lag(b) > self.lag_max and lag(b) > lag(a):
+                return old
+        return new
 
     def ext_update(self, now, dt):
         """load estimate, traction setpoint, ground tilt and width hint (only with an opt-in extension on)"""

@@ -313,7 +313,14 @@ class Motor:
         self.c = c
         self.v_pack = None                                    # set by step(): pack voltage for the power bound
         self.Rdrv = c.get('driver_resistance_ohm', 0.0); self.drop = c.get('driver_drop_v', 0.0)
-        self.ilim = c.get('current_limit_a', 2.5)
+        self.ilim = self.ilim_drv = c.get('current_limit_a', 2.5)
+        # 1 Jan 2027 (change 65, MASQ_PHYS_FIX): the firmware's per-motor limit (wheel_ctrl.cpp): burst_a for burst_s,
+        # then cont_a; the budget returns at 1/4 rate below 0.8 cont_a. Only for variants that list fw_limit_cont_a.
+        fix = os.environ.get('MASQ_PHYS_FIX', '1') in ('1', 'true', 'True')
+        self.i_cont = float(var.get('fw_limit_cont_a', 0.0)) if fix else 0.0
+        self.i_burst = float(var.get('fw_limit_burst_a', self.i_cont))
+        self.t_burst = float(var.get('fw_burst_s', 0.5))
+        self.burst_used = 0.0
         self.tf = c.get('effort_filter_s', 0.04)
         self.te = float(var.get('electrical_time_constant_s', c.get('electrical_time_constant_s', 0.002)))
         self.T = c.get('ambient_c', 25.0)
@@ -495,6 +502,12 @@ class Motor:
         """eff_dir: filtered effort in the request direction (+ = opposing the request) to use as this wheel's
         load; None = this wheel's own filtered effort (load_sharing: wheel)."""
         c = self.c
+        if self.i_cont > 0.0:                  # firmware current limit: uses the current of the previous step
+            if abs(self.i) > 1.05 * self.i_cont:
+                self.burst_used += dt
+            elif abs(self.i) < 0.8 * self.i_cont:
+                self.burst_used = max(self.burst_used - 0.25 * dt, 0.0)
+            self.ilim = min(self.ilim_drv, self.i_burst if self.burst_used < self.t_burst else self.i_cont)
         Rm, R, Ko = self.consts()
         self.v_pack = V                                       # pack voltage at the bridge (power bound, _power_heat)
         V = max(V - self.drop - self.vb, 0.0)
@@ -615,7 +628,7 @@ class Motor:
         self._lag(dt)
         # back-EMF current through the shorted bridge (0 when open): it heats the winding, but the terminal voltage
         # Ko w + I R is 0, so nothing flows to or from the battery (regen or not; set exactly, not via rounding)
-        self.i = max(-self.ilim, min(self.ilim, -Ko * w_meas / R)) if mode == BRAKE else 0.0
+        self.i = max(-self.ilim_drv, min(self.ilim_drv, -Ko * w_meas / R)) if mode == BRAKE else 0.0
         self._power_heat(dt, w_meas, Rm, R, Ko)
         self.p_batt = 0.0
         return self.w_out

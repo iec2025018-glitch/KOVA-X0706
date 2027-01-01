@@ -1,0 +1,234 @@
+{
+ "run": "dc4_default",
+ "world": "reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PASS",
+  "no_stall": "PASS",
+  "no_false_stop": "PASS",
+  "reconfig": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "4c7b4d9c",
+  "commit_time": "2027-01-01 07:17",
+  "src_sha": "c60bad5302fb",
+  "src_eq_commit": false,
+  "demo_sha": "8753301a0440",
+  "changed_since_commit": "swerve_sim_env/scripts/roboterrain/motor_model.py masqiller_description/scripts/corner_leveler.py masqiller_description/urdf/masqiller.urdf.xacro",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2027-01-01 07:38:45"
+ },
+ "end": {
+  "reason": "legs",
+  "leg": 2,
+  "kind": "end",
+  "t_sim": 173.8,
+  "t_wall": 227.6
+ },
+ "injections": [],
+ "sim_s": 164.0,
+ "wall_s": 225.7,
+ "rtf": 0.727,
+ "legs": 2,
+ "laps": 1.0,
+ "dist_m": 48.3,
+ "x_max": 24.33,
+ "first_move_sim_s": 4.0,
+ "stalls": [],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 22.21,
+   "t0": 90.5,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|gap_memory"
+  },
+  {
+   "branch": "impassable",
+   "x": 11.86,
+   "t0": 130.5,
+   "dur_s": 0.0,
+   "reasons": "ditch|lean_settle|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 9.24,
+   "t0": 144.0,
+   "dur_s": 0.5,
+   "reasons": "ditch|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 4.88,
+   "t0": 158.0,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap"
+  },
+  {
+   "branch": "impassable",
+   "x": 1.17,
+   "t0": 170.5,
+   "dur_s": 0.5,
+   "reasons": "ditch"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate"
+ ],
+ "trace_rows": 1640,
+ "zones": {
+  "passage1": {
+   "reached": true,
+   "rows": 87,
+   "width_min": 250.0,
+   "width_max": 350.0,
+   "lift_mean_max": 43.2,
+   "lean_max_mm": 10.0,
+   "width_before": 350.0,
+   "roll_max_deg": 0.3,
+   "margin_min": 31.6,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 119,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 55.0,
+   "lean_max_mm": 13.0,
+   "width_before": 476.0,
+   "roll_max_deg": 0.8,
+   "margin_min": 34.3,
+   "ok": true
+  },
+  "slope": {
+   "reached": true,
+   "rows": 481,
+   "width_min": 476.0,
+   "width_max": 692.0,
+   "lift_mean_max": 41.5,
+   "lean_max_mm": 80.0,
+   "width_before": 688.0,
+   "roll_max_deg": 16.2,
+   "margin_min": 33.6,
+   "ok": true
+  },
+  "passage2": {
+   "reached": true,
+   "rows": 81,
+   "width_min": 249.0,
+   "width_max": 250.0,
+   "lift_mean_max": 40.5,
+   "lean_max_mm": 14.0,
+   "width_before": 250.0,
+   "roll_max_deg": 0.8,
+   "margin_min": 32.1,
+   "ok": true,
+   "narrowed_before_entry": true
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.023,
+  "yaw_rate_max": 0.25,
+  "v_max": 0.756,
+  "margin_min_deg": 23.56,
+  "yaw_dev_max_deg": 9.1,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 2.33,
+  "i_p99_a": 1.94,
+  "i_mean_a": 0.34,
+  "limited_frac": 0.0,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89975,
+  "soc_end": 0.85638,
+  "drain_pct_per_sim_min": 1.587,
+  "bms_cut": false,
+  "v_min": 11.884
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 207.3,
+   "growth_mb": 27.0,
+   "mb_per_sim_min": 19.81
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 158.6,
+   "growth_mb": 18.2,
+   "mb_per_sim_min": 13.36
+  },
+  {
+   "name": "terrain_proprioception.py",
+   "rss_mb_end": 134.5,
+   "growth_mb": 14.7,
+   "mb_per_sim_min": 10.78
+  },
+  {
+   "name": "mission_bt.py",
+   "rss_mb_end": 133.4,
+   "growth_mb": 13.4,
+   "mb_per_sim_min": 9.79
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 127.0,
+   "growth_mb": 12.9,
+   "mb_per_sim_min": 9.48
+  },
+  {
+   "name": "lift_arbiter.py",
+   "rss_mb_end": 120.9,
+   "growth_mb": 12.3,
+   "mb_per_sim_min": 9.02
+  },
+  {
+   "name": "demo_reconf.py",
+   "rss_mb_end": 141.7,
+   "growth_mb": 9.5,
+   "mb_per_sim_min": 6.96
+  },
+  {
+   "name": "stability_guard.py",
+   "rss_mb_end": 223.4,
+   "growth_mb": 7.3,
+   "mb_per_sim_min": 5.34
+  }
+ ],
+ "rss_total_mb_end": 3746.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 61,
+   "warn": 7
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 5,
+ "segv_or_abort_logs": []
+}

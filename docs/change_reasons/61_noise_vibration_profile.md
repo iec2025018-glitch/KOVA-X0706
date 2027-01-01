@@ -60,7 +60,7 @@ N9-N11 and C2 ran with another job's sim on the machine (load about 30, rtf 0.22
 
 **Final profile: 0 of 3 complete.** ~~With the median, path_blocked rows fell from 1563 (N7) to 4 across N9-N11, so the
 phantom obstacles are gone.~~ **[Corrected 1 Jan: the 4 counted only the `branch` column. By the `flags` column: N7 1575 rows, N9 96, N10 0, N11 58, including full stops for "obstacle" at x 15.5–15.7 (N9 t 202–235 s, N11 t 167–172 s). Reduced, not eliminated.]** What is left is the rover slewing on the twisted ramp / 20 deg side slope with a diagonal
-lift pattern (for example 80/0/80/0). That is a drive / leveller problem, not solved here. The clean run C2 slewed too
+lift pattern (for example 80/0/80/0). ~~That is a drive / leveller problem, not solved here.~~ **[Corrected 1 Jan, change 65: the main cause is the solid fork side plate (13 mm above ground) dragging on the twisted ramp and side slope. With the plate collision removed the noise + vibration profile passed 2/2 (independent audit); with the plate cut (change 65) it passed 1/1.]** The clean run C2 slewed too
 (36 deg), so it is not only noise; the low rtf may make it worse, which these runs cannot separate.
 
 ## Limits

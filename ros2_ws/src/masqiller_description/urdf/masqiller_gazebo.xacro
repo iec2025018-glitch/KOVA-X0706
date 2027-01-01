@@ -153,6 +153,20 @@
       <parameters>$(find masqiller_description)/config/ros2_controllers.yaml</parameters>
     </plugin>
   </gazebo>
+  <!-- 1 Jan 2027 (change 65): with phys_fix the free position is for the spawned robot, -(16.307 - 4 x 0.7214) x 9.81
+       / 4 / 1910 = -0.017236 m. Superseded value -0.016426 m assumed 14.957 kg and 0.5414 kg unsprung (MASQ_PHYS_FIX=0).
+       Sliding friction of the carriers (fork plate, belt guard): mu 0.5, ASSUMED (plastic / aluminium on rock, wood);
+       before, no value was set and the default (about 1) applied. -->
+  <xacro:property name="spring_q_ref" value="${-0.017236 if phys_fix else -0.016426}"/>
+  <xacro:if value="${phys_fix}">
+    <xacro:macro name="carrier_friction" params="leg">
+      <gazebo reference="${leg}_wheel_carrier">
+        <mu1>0.5</mu1><mu2>0.5</mu2>   <!-- link-level form: reaches the lumped (fixed-joint) collisions -->
+      </gazebo>
+    </xacro:macro>
+    <xacro:carrier_friction leg="front_left"/><xacro:carrier_friction leg="front_right"/>
+    <xacro:carrier_friction leg="rear_left"/><xacro:carrier_friction leg="rear_right"/>
+  </xacro:if>
   <xacro:unless value="$(arg rigid_suspension)">
   <gazebo>
     <!-- explicit suspension spring-damper (spring-load audit 11 Dec 2026): K 1910 N/m, D 67 N s/m, free position
@@ -163,7 +177,7 @@
     <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>front_left_suspension_joint</joint_name>
       <topic>/model/masqiller/front_left_suspension_joint/spring_ref</topic>
-      <initial_position>-0.016426</initial_position>
+      <initial_position>${spring_q_ref}</initial_position>
       <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
       <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
       <use_velocity_commands>false</use_velocity_commands>
@@ -178,7 +192,7 @@
     <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>front_right_suspension_joint</joint_name>
       <topic>/model/masqiller/front_right_suspension_joint/spring_ref</topic>
-      <initial_position>-0.016426</initial_position>
+      <initial_position>${spring_q_ref}</initial_position>
       <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
       <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
       <use_velocity_commands>false</use_velocity_commands>
@@ -193,7 +207,7 @@
     <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>rear_left_suspension_joint</joint_name>
       <topic>/model/masqiller/rear_left_suspension_joint/spring_ref</topic>
-      <initial_position>-0.016426</initial_position>
+      <initial_position>${spring_q_ref}</initial_position>
       <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
       <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
       <use_velocity_commands>false</use_velocity_commands>
@@ -208,7 +222,7 @@
     <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
       <joint_name>rear_right_suspension_joint</joint_name>
       <topic>/model/masqiller/rear_right_suspension_joint/spring_ref</topic>
-      <initial_position>-0.016426</initial_position>
+      <initial_position>${spring_q_ref}</initial_position>
       <p_gain>1910</p_gain><i_gain>0</i_gain><d_gain>67</d_gain>
       <i_max>0</i_max><i_min>0</i_min><cmd_max>1000</cmd_max><cmd_min>-1000</cmd_min>
       <use_velocity_commands>false</use_velocity_commands>
