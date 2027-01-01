@@ -2757,6 +2757,7 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Done: GPU vs mt on ditch (80/150 mm) and stuck pits; corrected the online night report.
 - Problems: skills report success from odometry while still stuck; 150 mm ditch not crossed by either.
 - Fixes: none to code; switch settings not adopted. See docs/research/skill_switch_gazebo.
+- **[1 Jan: those Gazebo ditch/stuck runs had no height map (blind policy); the comparison is withdrawn.]**
 
 ## 26 Dec 22:36 - sensor audit, RL training started
 - Done: every sensor compared with known geometry (SENSOR_AUDIT_20261226.md). RL training mt_plate_s3 running since 22:20 (8 h). Fork plate solid by default.
@@ -2779,6 +2780,7 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - Fixes: not attempted yet.
 
 ## 27 Dec 01:55 - realistic-sensor profile (opt-in)
+**[1 Jan: INVALID. The three IMUs were never publishing in the course harness (found 31 Dec, change 61), so the 52 -> 6 deg and 19 -> 36 deg figures do not measure the 3-IMU fusion.]**
 - Done: masqiller_tests/realistic_sensors (3 BMI088 fusion + attitude filter; run_realistic.sh). One reconf-course drive with datasheet noise.
 - Problems: heading swing 52 -> 6 deg and tip margin 19 -> 36 deg against single noisy IMU, but still no out-and-back: 49 s stall at x 16.0.
 - Fixes: terrain-map noise handling not done. Defaults unchanged.

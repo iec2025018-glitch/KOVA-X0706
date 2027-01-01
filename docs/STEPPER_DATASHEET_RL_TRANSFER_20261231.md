@@ -56,9 +56,9 @@ Policy `mt_plate_s3/best_policy.npz` (trained on the laptop, finished 27 Dec). F
 | Side slope | 87 % (78) | 71 % (68) | 10 % | 7 % |
 | Kerbs | 65 % (70) | 47 % (50) | 3 % | 0 % |
 
-With the 555 motor only, on Yosemite-derived terrain patches inside MuJoCo (seed 20261231): slope RL 52 % vs 44 %,
-side slope 86 % vs 56 %, kerbs 88 % vs 94 %. So RL helps on ditches, slopes and side slopes, is **worse at freeing a
-stuck wheel**, and tips more often on slopes. Use it for ditch and side slope; keep the scripted controller for stuck wheels.
+~~With the 555 motor only, on Yosemite-derived terrain patches inside MuJoCo (seed 20261231): slope RL 52 % vs 44 %, side slope 86 % vs 56 %, kerbs 88 % vs 94 %. So RL helps on ditches, slopes and side slopes, is **worse at freeing a stuck wheel**, and tips more often on slopes. Use it for ditch and side slope; keep the scripted controller for stuck wheels.~~
+
+**[Corrected 1 Jan: the struck figures were labelled "555 motor only" but are all three motors on Yosemite patches (n = 50).]** With the 555 motor only (n = 34 per cell, so roughly ±15 points), seed 20261231: slope RL 65 % vs 47 %, side slope 85 % vs 56 %, kerbs 97 % vs 94 %; seed 777: 47 vs 44, 65 vs 56, 97 vs 94. The slope advantage is not consistent between seeds. RL helps on ditches and side slopes, is **worse at freeing a stuck wheel**, and tips more often on slopes.
 
 **What "transfers" means.** The policy file loads in Gazebo through the existing bridge (160 observations, 14 outputs:
 4 steering angles, 4 wheel speeds, 4 lifts, 2 widths). It sees IMU, joint readings, odometry, motor currents and a height

@@ -2,7 +2,7 @@
 
 ## Verdict
 
-Final re-test output: `result_final.txt`. Every sensor's readings come from the simulated scene, not from fixed or random numbers. Two real errors were found and fixed. Some readings are still more perfect than real hardware by default, and must not be presented as realistic.
+Final re-test output: `result_final.txt`. (1 Jan: the depth 99.96–100 %, ToF 0.1 mm and "IMU exact" figures below come from the noise-off run `result_default.txt`; with noise on, `result_final.txt` shows 78–86 % depth match.) Every sensor's readings come from the simulated scene, not from fixed or random numbers. Two real errors were found and fixed. Some readings are still more perfect than real hardware by default, and must not be presented as realistic.
 
 ## How it was tested
 
@@ -19,7 +19,7 @@ A test room with walls and boxes of different colours at known, asymmetric posit
 | Rear camera | same | 99.9 % | True |
 | Camera field of view | image angles against the D435i | **was 87 x 71 (depth), 69 x 55 (colour)**; now 87 x 56.5 and 69 x 42.3 | Fixed |
 | 8 ToF | published distance against the nearest point in the cone | cliff: within 0.1 mm; obstacle: within 4 mm, except flat floor seen at a shallow angle, 40 mm (2 %) short | True, see limit 3 |
-| IMU accelerometer | gravity flat and on the ramp; speed gained while driving | exact on `/imu/data`; A/B/C differ by exactly their declared offsets; 0.30 m/s against 0.30 | True |
+| IMU accelerometer | gravity flat and on the ramp; speed gained while driving | exact on `/imu/data`; A/B/C differ by exactly their declared offsets; ~~0.30 m/s against 0.30~~ **0.29 m/s against 0.30 with the body pitch removed** (corrected 1 Jan: was "0.30 against 0.30"; the saved outputs said 0.365, because the check did not remove gravity leaking into the x axis as the rover pitches up to 1.3°; `result_imu_speed.txt`) | True |
 | IMU gyroscope | integrated spin against true heading | within 0.2 degrees in 195 | True |
 | IMU A/B/C noise and offsets | measured against the values written in the model | match | As declared |
 | Wheel odometry (`/odom`) | distance and heading against true pose | +0.5 % distance, 0.8 degrees in 195; computed from joint readings | True |
@@ -39,7 +39,9 @@ A test room with walls and boxes of different colours at known, asymmetric posit
 | Sensor noise is off by default | option: datasheet noise | turn on with `sensor_noise:=datasheet` |
 | LiDAR gave about 115 000 points/s | 5.55 Hz as the L2, about 64 000 points/s | (model) |
 
-**Navigation is not yet robust to the realistic settings (tested 26-27 Dec).** With noise and estimated orientation on, none of three long drives got out and back. On the reconfiguration course either setting alone was enough to fail; with both off it passed. The 80 mm ditch skill was unaffected (3/3). Both settings are therefore off by default: results are with ideal IMU attitude and, except LiDAR and IMU A/B/C, noise-free sensors.
+**Navigation is not yet robust to the realistic settings (tested 26-27 Dec).** With noise and estimated orientation on, none of three long drives got out and back. On the reconfiguration course either setting alone was enough to fail; with both off it passed. ~~The 80 mm ditch skill was unaffected (3/3).~~ **[Corrected 1 Jan: that test dropped the lidar and depth camera and started no mapper, so the policy got an all-zero terrain scan (`no_scan`) in both settings; it says nothing about robustness to sensor noise. Rerun with a height map: change 64.]** Both settings are therefore off by default: results are with ideal IMU attitude and, except LiDAR and IMU A/B/C, noise-free sensors.
+
+*1 Jan: each setting was tried once, on a machine at load 12–19, so "either setting alone was enough to fail" is weak evidence (n = 1). The drives also use the simulator's true position.*
 
 ## Still idealised or worth knowing
 
@@ -52,7 +54,7 @@ A test room with walls and boxes of different colours at known, asymmetric posit
 
 1. **57 % of LiDAR points hit the robot itself**, as a real L2 mounted this way would. The navigation nodes already crop them (`self_filter_box`), and every self-hit measured falls inside that box. Other consumers of the raw cloud must crop too.
 2. The LiDAR scans a regular 32 x 360 grid; the real L2 pattern does not repeat. Motion distortion is not modelled.
-3. At object edges and shallow angles the renderer is less accurate: about 5-6 % of LiDAR rays are off by a median of 3 cm (worst 1.4 m, at edges), and ToF reads about 2 % short.
+3. At object edges and shallow angles the renderer is less accurate: about 5-6 % of LiDAR rays are off by a median of 3 cm (worst 1.4 m, at edges; rechecked 1 Jan, `result_unmatched.txt`), and ToF reads about 2 % short.
 4. The rear camera is 112 x 96 degrees; the real 160 degree lens is wider and distorted.
 
 ## Not tested

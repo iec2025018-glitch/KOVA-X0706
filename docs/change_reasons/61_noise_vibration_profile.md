@@ -1,5 +1,8 @@
 # 61. Sensor noise + vibration: why the drive stalled, two fixes, one switch (31 Dec 2026 - 1 Jan 2027)
 
+> **Note added 1 Jan (audit): all Gazebo driving results on the reconfiguration course, combined Yosemite and meadow courses use the simulator's true position** (`demo_reconf.py` publishes `/odom_gt` and TF from the sim pose; the height map uses it). There is no position estimation in these runs. They also drop sensors: the three IMUs, all ToF (so **no cliff sensing**), the 2D lidar and, except in the meadow runs, the rear camera; the leveller is off. Read every pass/fail below with that in mind.
+
+
 **Status: the two perception causes are fixed; the noisy drive is still NOT reliable (see Results).**
 
 ## Cause (measured)
@@ -16,6 +19,7 @@
 - Second cause (found after the IMU fix): map noise (about 4 cm) made phantom obstacles. At the stall poses of N2 and N7
   the live map said `clear 0.0 m`; with the true heights at the same pose the corridor was clear (0.39 to 0.65 m or
   none). A 5 x 5 median on the height map removed every such block in offline replay of N2, N4 and N7, and a 16 cm
+*(1 Jan: no replay script or output was saved, so the offline-replay result is unverified.)*
   test box put into the maps was still seen in every case. A 3 x 3 median, 4 minimum cells or a 3x sigma discount did
   not fix N7.
 
@@ -54,8 +58,8 @@ N9-N11 and C2 ran with another job's sim on the machine (load about 30, rtf 0.22
 | C1 | noise + vibration off (before height_median code) | PASS | 0.74 |
 | C2 | off, with all code changes in | all checks PASS except wild motion (yaw 36 deg), both legs done | 0.23 |
 
-**Final profile: 0 of 3 complete.** With the median, path_blocked rows fell from 1563 (N7) to 4 across N9-N11, so the
-phantom obstacles are gone. What is left is the rover slewing on the twisted ramp / 20 deg side slope with a diagonal
+**Final profile: 0 of 3 complete.** ~~With the median, path_blocked rows fell from 1563 (N7) to 4 across N9-N11, so the
+phantom obstacles are gone.~~ **[Corrected 1 Jan: the 4 counted only the `branch` column. By the `flags` column: N7 1575 rows, N9 96, N10 0, N11 58, including full stops for "obstacle" at x 15.5–15.7 (N9 t 202–235 s, N11 t 167–172 s). Reduced, not eliminated.]** What is left is the rover slewing on the twisted ramp / 20 deg side slope with a diagonal
 lift pattern (for example 80/0/80/0). That is a drive / leveller problem, not solved here. The clean run C2 slewed too
 (36 deg), so it is not only noise; the low rtf may make it worse, which these runs cannot separate.
 

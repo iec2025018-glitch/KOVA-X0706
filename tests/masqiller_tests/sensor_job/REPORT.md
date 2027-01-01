@@ -72,6 +72,7 @@ Replay of recorded sim data at 0.3 m/s (`result_replay.txt`): gyro spread 0.053 
 Frames in the model match the mounts (A straight, B turned 90 deg, C axes swapped) [sim].
 **Bug fixed:** `imu_fusion.py` produced output only when IMU A sent a message. With A dead: 50 fused messages in 3 s
 (the first moments) before, 1758 after (`result_imu_fail.txt`, fake IMU messages); its self-test passes.
+  (1 Jan: the "50 before" count was not saved and depends on the message rate; an independent rerun gave 17 before, 4333 after. The fix holds; do not quote the counts.)
 Still open: if any IMU is dead **at start-up** the fusion (using TF) never starts. B and C samples may be 30 ms old.
 Navigation reads the separate ideal `/imu/data`; the fused `/imu/data_fused` is used only in the realistic profile.
 Two sources of different quality with similar names: pick one before the real robot.

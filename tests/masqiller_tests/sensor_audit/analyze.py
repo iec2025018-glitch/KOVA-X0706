@@ -142,7 +142,11 @@ def imu_check():
     k = (T[:, 0] >= t[0]) & (T[:, 0] <= t[-1]); tt, ss = T[k, 0], s[k]
     v_end = np.polyfit(tt[-15:], ss[-15:], 1)[0]; v0 = np.polyfit(tt[:5], ss[:5], 1)[0]
     bias = np.array([m['a'][0] for m in d[('static', '/imu/data')]]).mean()
-    print(f'  speed gained while accelerating: from IMU {np.trapezoid(ax-bias, t):.3f} m/s, from true position {v_end-v0:.3f} m/s')
+    print(f'  speed gained while accelerating: from IMU x axis alone {np.trapezoid(ax-bias, t):.3f} m/s (includes gravity leaking in as the body pitches; not a valid check)')
+    # 1 Jan: the rover pitches ~1.3 deg while accelerating; rotate into the world with the true attitude so gravity cancels
+    a_st = qR(T[0, 4:8]) @ np.array([m['a'] for m in d[('static', '/imu/data')]]).mean(0)
+    ah = np.array([(qR(T[np.argmin(np.abs(T[:, 0] - m['t']))][4:8]) @ np.array(m['a']) - a_st) @ h for m in x])
+    print(f'  speed gained while accelerating: from IMU, tilt removed {np.trapezoid(ah, t):.3f} m/s, from true position {v_end-v0:.3f} m/s')
 
 lidar_check('static'); lidar_check('ramp'); depth_check('static'); depth_check('ramp'); depth_check('static', '/camera/depth/image_noisy'); points_check()
 colour_check('/camera/image_raw', '/camera/camera_info', 'camera_optical_frame', 'static', 1.2043)

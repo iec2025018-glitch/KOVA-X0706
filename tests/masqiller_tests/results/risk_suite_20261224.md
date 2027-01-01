@@ -1,5 +1,8 @@
 # Masqiller risk suite, 24/25 Dec 2026 (test lead)
 
+> **Note added 1 Jan (audit): all Gazebo driving results on the reconfiguration course, combined Yosemite and meadow courses use the simulator's true position** (`demo_reconf.py` publishes `/odom_gt` and TF from the sim pose; the height map uses it). There is no position estimation in these runs. They also drop sensors: the three IMUs, all ToF (so **no cliff sensing**), the 2D lidar and, except in the meadow runs, the rear camera; the leveller is off. Read every pass/fail below with that in mind.
+
+
 Harness: `~/swerve_metrics/masqiller_tests/risk_suite/`. It holds `rs_run.sh` (a headless mirror of start_demo.sh, reconf branches),
 `rs_mon.py` (observer + fault injection), `rs_analyze.py` (verdicts), `frozen_pre/` (21:14 snapshot of the reconf stack)
 and `runs/<tag>/`, whose summary.json, mon.csv, mem.csv and logs are small.

@@ -61,7 +61,7 @@ Each item gives the change, the check, and the time it takes.
    - If nothing ever climbs 80 mm, RL training for 80 mm is pointless. Say so and stop there.
    - New 25 Dec (corrected 20:55): in the full Gazebo sim (Yosemite steps section, kerbs 40/60/80 mm) the scripted
      controller (3 of 3) and the retrained policy `mt_fixtip` (2 of 2) stop at the 40 mm kerb, while the OLDER policy
-     `rl_runs/mt` climbed 40 and 60 mm in 4 of 4 runs (once onto 80 mm). So 40 mm is climbable; the retrain lost the
+     `rl_runs/mt` ~~climbed 40 and 60 mm in 4 of 4 runs (once onto 80 mm). So 40 mm is climbable; the retrain lost the~~ **[corrected 1 Jan: withdrawn; the pass rule let the rover drive round the kerbs, so this does not show 40 mm is climbable]**
      skill. Compare mt vs mt_fixtip on 40/50/60 mm kerbs in MuJoCo (n = 200) and find what changed in the retrain.
 7. **Training runs** (overnight each; start one at a time):
    - a. `run.sh train mt_seed1 8 1`: second training seed of the multi-task policy (paper: is it luck?).

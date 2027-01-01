@@ -1,5 +1,9 @@
 # Masqiller swerve rover: night run report, 24–25 Dec 2026
 
+> **Note added 1 Jan (audit): all Gazebo driving results on the reconfiguration course, combined Yosemite and meadow courses use the simulator's true position** (`demo_reconf.py` publishes `/odom_gt` and TF from the sim pose; the height map uses it). There is no position estimation in these runs. They also drop sensors: the three IMUs, all ToF (so **no cliff sensing**), the 2D lidar and, except in the meadow runs, the rear camera; the leveller is off. Read every pass/fail below with that in mind.
+
+> **Also: these course results predate the motor change of 1 Jan (change 62).** With today's default motors (DC lifts) the reconfiguration course passed 0 of 4 runs.
+
 **Period:** 24 Dec evening to 25 Dec 09:00, plus the evening block 25 Dec 14:30–21:30 (section 8, which supersedes open items 1, 4, 5 and 6 of section 6).
 **Machines:**
 - **Main laptop:** RTX 3050, 12 threads.
@@ -67,7 +71,7 @@ The reasoning for each one (symptom, root cause, why this fix, evidence, rollbac
 | Policy | Trained on | Best at | Weak at |
 |---|---|---|---|
 | **GPU** (MJX/Warp, 8 h, ~260 M steps, `deploy_0445` = best at 04:45) | stuck wheel, ditch | stuck **100 %**, ditch **91–96 %**, potholes **100 %**; transfers to the CPU simulator | slope / side / steps: never trained on them (33 / 25 / 46 % vs scripted 56 / 81 / 53 %) |
-| **CPU** (MuJoCo, 5.6 h) | all tasks | kerbs: 75 % vs scripted 52.5 % (sim); climbs the 40 + 60 mm kerbs in Yosemite | stuck 12.5 % (scripted 65 %), slopes / side below scripted, potholes 0 % |
+| **CPU** (MuJoCo, 5.6 h) | all tasks | kerbs: 75 % vs scripted 52.5 % (sim); ~~climbs the 40 + 60 mm kerbs in Yosemite~~ **[corrected 1 Jan: was "climbs the kerbs"; withdrawn on 26 Dec because the pass rule let the rover drive round the 1.6 m wide kerbs]** | stuck 12.5 % (scripted 65 %), slopes / side below scripted, potholes 0 % |
 | **CPU retrain on the fixed env** (2 h, 06:00–08:00) | all tasks | kerbs **0.74**, side 0.58 (see 3a) | stuck 0.10, ditch 0.05 |
 | **GPU newest best** (after 07:50) | stuck, ditch | stuck **1.00**, ditch **0.95**, kerbs 0.72 | slope 0.32, side 0.21 |
 
@@ -118,10 +122,10 @@ Online version of this report: https://claude.ai/artifact/PvTm7U6otF3bazEpYRfrKm
 |---|---|
 | GM37 250 rpm | 22–28° |
 | GM37 160 rpm | 24–30° |
-| JGB 107 rpm | 7–14° |
-| JGB 330 rpm | 3–4° |
+| JGB 107 rpm | ~~7–14°~~ **1.0–14.3°** (0.5 m/s: 1.0–2.6°) |
+| JGB 330 rpm | ~~3–4°~~ **2.4–3.8°** |
 
-The model is close for the JGB motors and optimistic for the GM37.
+~~The model is close for the JGB motors and optimistic for the GM37.~~ **[Corrected 1 Jan: was that sentence; because the table left out the slowest rows, and for the GM37 160 rpm at 0.5 m/s the model is pessimistic (16.3° against 24.5–26.3° in sim).]** The model is optimistic for the GM37 at 0.1–0.3 m/s only.
 
 **Pothole, GM37-555**
 
@@ -129,7 +133,9 @@ The model is close for the JGB motors and optimistic for the GM37.
 |---|---|---|---|---|
 | 30 mm | 81.5 % | 97.5 % | **100 %** | 0 % |
 | 45 mm | 70 % | 96 % | **100 %** | 0 % |
-| 60 mm | 52.5 % | — | **100 %** | 0 % |
+| 60 mm | 52.5 % | ~~—~~ **95 %** | **100 %** | 0 % |
+
+**[Corrected 1 Jan: the rolling 60 mm value was left out as "—"; the data (`paper_pothole_episodes.csv`, 555, n = 200) gives 95.0 %.]** The scripted rolling baseline therefore nearly matches the GPU RL policy at all three depths (97.5 / 96 / 95 % against 100 %).
 
 **Stuck-wheel matrix (Gazebo, laptop 2), trials with `success = 1` / total**
 
@@ -144,9 +150,13 @@ The model is close for the JGB motors and optimistic for the GM37.
 
 The earlier analysis of gm37 main: every trapped case escaped (base / escape / select alike), and P30 never traps.
 
+**[Added 1 Jan: the totals include trials where the wheel never got trapped.]** Escaped / trapped: gm37 main 37/37 (of 60 trials), gm37 ablation 19/20, m330 main 3/4 (of 45), m330 narrow 10/10, m107 11/15, where the `select` strategy escaped only 1 of 5.
+
 Several matrix jobs were killed at their 3.3 GB memory cap after 25–46 trials. Memory grows across trials. The per-trial rows are kept, but the matrices are incomplete.
 
 ## 5. Robustness tests (reconf course unless noted)
+
+*1 Jan: these runs use the true position and dropped sensors (note at the top). "Holds within 50 ms" is from a 2 Hz monitor log, which cannot resolve 50 ms: the holding is confirmed, the 50 ms is not.*
 
 | Test | Result |
 |---|---|
@@ -163,6 +173,8 @@ Several matrix jobs were killed at their 3.3 GB memory cap after 25–46 trials.
 | Exhibition starts | 3/3 PASS. DEMO_TURN fallback PASS |
 
 ## 6. What is still open, and why
+
+**[Added 1 Jan:** the "first time both legs finished" grass run (Y2b v9) was not repeatable: its repeat (`Y2b_meadow_v9_rep2`, same settings) stuck at x 11.45, and a later `Y2b_meadow_mapfix` run also failed.]
 
 1. **Grass turn-round pauses** (40 s + 18 s at the far end): the remaining stops, found in 1 run. Next: replay the v9 recording and tune.
 2. **80 mm kerbs:** beyond RL training (20–60 mm). Next: curriculum to 80 mm.
@@ -239,9 +251,11 @@ with the repo links.
 
 | Mode | Out-and-back completed | Time to finish (s) | Energy (Wh/m), mean (range) | Min tip margin (deg) |
 |---|---|---|---|---|
-| Anticipatory (plans 2.5 m ahead; the default) | **3 of 3** | 134 / 150 / 168 | **0.015** (0.013–0.016) | 25.8–26.0 |
-| Reactive (0.45 m reach) | 1 of 3 (twice stuck at the 560 mm passage on the way back) | 150 | 0.024 (0.021–0.028) | 31.8–32.9 |
+| Anticipatory (plans 2.5 m ahead; the default) | **3 of 3** | ~~134 / 150 / 168~~ **196 / 150 / 165** | **0.015** (0.013–0.016) | 25.8–26.0 |
+| Reactive (0.45 m reach) | 1 of 3 (twice stuck at the 560 mm passage on the way back) | ~~150~~ **166** | 0.024 (0.021–0.028) | 31.8–32.9 |
 | Fixed (home width + lift) | 0 of 3 (never past the 620 mm passage at x 2.3) | – | 0.092 (0.084–0.098) | 34.2–34.6 |
+
+**[Corrected 1 Jan: times were 134 / 150 / 168 and 150 s; no script reproduces them.]** Now: time the second leg ends (`events.jsonl`) minus the first move (`analysis.txt`). The rows use ground-truth position and dropped sensors (note at the top).
 
 Figure: `docs/research/paper_figs/fig_ablation_progress.png` (position vs time, all 9 runs); numbers: `ablation_summary.json`.
 The Wh/m of the stuck runs counts their back-and-forth bumping, not useful travel. The fixed robot has the biggest tip
