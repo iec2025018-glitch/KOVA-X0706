@@ -1,0 +1,59 @@
+world up after 8s
+controllers active: 6/6
+MAP ready: 9 maps, 3154 cells, 9 s wall
+START pose -0.02 6.0
+RESULT {"pit": "P60", "trial": 0, "trapped": true, "escaped": false, "time_s": 9.9, "skill": "succeeded: corner on plane (h_rel 0 mm), moved 0.12 m"}
+MAP ready: 9 maps, 5878 cells, 9 s wall
+START pose -0.01 6.0
+RESULT {"pit": "P60", "trial": 1, "trapped": false}
+MAP ready: 9 maps, 2845 cells, 10 s wall
+START pose -0.02 6.0
+RESULT {"pit": "P60", "trial": 2, "trapped": false}
+MAP ready: 9 maps, 5489 cells, 9 s wall
+START pose -0.02 6.0
+RESULT {"pit": "P60", "trial": 3, "trapped": false}
+MAP ready: 8 maps, 2129 cells, 9 s wall
+START pose -0.01 6.01
+RESULT {"pit": "P60", "trial": 4, "trapped": false}
+MAP ready: 8 maps, 2459 cells, 9 s wall
+START pose -0.02 6.0
+RESULT {"pit": "P60", "trial": 5, "trapped": false}
+MAP ready: 9 maps, 4202 cells, 9 s wall
+START pose -0.03 6.01
+RESULT {"pit": "P60", "trial": 6, "trapped": false}
+MAP ready: 8 maps, 4180 cells, 8 s wall
+START pose -0.01 5.99
+RESULT {"pit": "P60", "trial": 7, "trapped": false}
+MAP ready: 8 maps, 1343 cells, 8 s wall
+START pose -0.01 12.01
+RESULT {"pit": "P80", "trial": 0, "trapped": false}
+MAP ready: 9 maps, 4615 cells, 7 s wall
+START pose -0.01 12.0
+RESULT {"pit": "P80", "trial": 1, "trapped": false}
+MAP ready: 9 maps, 1331 cells, 10 s wall
+START pose -0.02 11.99
+RESULT {"pit": "P80", "trial": 2, "trapped": false}
+MAP ready: 9 maps, 1323 cells, 10 s wall
+START pose -0.02 11.99
+RESULT {"pit": "P80", "trial": 3, "trapped": false}
+MAP ready: 9 maps, 1314 cells, 10 s wall
+START pose -0.02 11.99
+RESULT {"pit": "P80", "trial": 4, "trapped": false}
+MAP ready: 10 maps, 1515 cells, 10 s wall
+START pose -0.03 12.0
+RESULT {"pit": "P80", "trial": 5, "trapped": false}
+MAP ready: 8 maps, 2623 cells, 9 s wall
+START pose -0.02 12.01
+RESULT {"pit": "P80", "trial": 6, "trapped": false}
+MAP ready: 9 maps, 1333 cells, 9 s wall
+START pose -0.01 12.0
+RESULT {"pit": "P80", "trial": 7, "trapped": false}
+SCAN {"n": 37, "blind": 11, "maps": 140}
+REPORT {"P60": "0/1", "P80": "0/0"}
+terminate called after throwing an instance of 'pybind11::error_already_set'
+  what():  TypeError: catching classes that do not inherit from BaseException is not allowed
+
+At:
+  /opt/ros/lyrical/opt/gz_transport_vendor/lib/python/gz/transport/__init__.py(116): cb_deserialize
+
+/home/asus_kash/swerve_metrics/masqiller_tests/harness_yos.sh: line 30: 371196 Aborted                    (core dumped) WPID=$W WORLD=$WN python3 "$@"

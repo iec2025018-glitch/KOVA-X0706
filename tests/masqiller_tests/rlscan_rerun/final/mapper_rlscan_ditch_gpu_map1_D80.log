@@ -1,0 +1,53 @@
+[INFO] [1798763646.163729597] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[INFO] [1798763646.190807913] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[INFO] [1798763646.204030974] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[INFO] [1798763646.204707672] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[WARN] [1798763652.863714179] [elevation_mapper]: input /camera/depth/image_raw: no message since start (2 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763666.468170782] [elevation_mapper]: input /camera/depth/image_raw: no message since start (6 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763677.646589487] [elevation_mapper]: input /camera/depth/image_raw: no message since start (9 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763689.177903500] [elevation_mapper]: input /camera/depth/image_raw: no message since start (14 s); depth camera missing? the map comes from the other inputs only
+[ros2run]: Received signal:  Interrupt
+Traceback (most recent call last):
+  File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 1054, in <module>
+    main()
+    ~~~~^^
+  File "/home/asus_kash/ros2_ws/install/masqiller_navigation/lib/masqiller_navigation/elevation_mapper.py", line 1047, in main
+    n.destroy_node()
+    ~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/node.py", line 2702, in destroy_node
+    self.destroy_publisher(self._publishers[0])
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/node.py", line 2609, in destroy_publisher
+    publisher.destroy()
+    ~~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 101, in destroy
+    self._destroy()
+    ~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 189, in _destroy
+    super()._destroy()
+    ~~~~~~~~~~~~~~~~^^
+  File "/opt/ros/lyrical/lib/python3.14/site-packages/rclpy/publisher.py", line 104, in _destroy
+    self.handle.destroy_when_not_in_use()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+KeyboardInterrupt
+[ros2run]: Interrupt
+[INFO] [1798763698.114831884] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[INFO] [1798763698.146190278] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[INFO] [1798763698.158904273] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[INFO] [1798763698.159726020] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[WARN] [1798763698.339782197] [elevation_mapper]: tf (/lidar/points): "odom" passed to lookupTransform argument target_frame does not exist. 
+[WARN] [1798763703.520857706] [elevation_mapper]: input /camera/depth/image_raw: no message since start (3 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763713.570028981] [elevation_mapper]: input /camera/depth/image_raw: no message since start (7 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763723.978719496] [elevation_mapper]: input /camera/depth/image_raw: no message since start (11 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763734.754183914] [elevation_mapper]: input /camera/depth/image_raw: no message since start (15 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763746.069931498] [elevation_mapper]: input /camera/depth/image_raw: no message since start (18 s); depth camera missing? the map comes from the other inputs only
+[ros2run]: Received signal:  Interrupt
+[INFO] [1798763755.250260612] [elevation_mapper]: extra clouds fused at <= 5.0 Hz: ['/lidar/points']
+[INFO] [1798763755.281517429] [elevation_mapper]: vegetation: wheel radius 0.04 m, mass 14.96 kg, motor gm37_555pm_12v_250rpm_enc (/home/asus_kash/ros2_ws/install/swerve_sim_env/share/swerve_sim_env/config/masqiller_models/motor_model.yaml)
+[INFO] [1798763755.291406813] [elevation_mapper]: vegetation layer on: layers on the support surface, extra fields top_z veg_h veg crr
+[INFO] [1798763755.292102199] [elevation_mapper]: elevation map 160x160 @ 0.05 m in odom, depth /camera/depth/image_raw
+[WARN] [1798763763.286462662] [elevation_mapper]: input /camera/depth/image_raw: no message since start (3 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763774.235984479] [elevation_mapper]: input /camera/depth/image_raw: no message since start (6 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763785.209722354] [elevation_mapper]: input /camera/depth/image_raw: no message since start (9 s); depth camera missing? the map comes from the other inputs only
+[WARN] [1798763797.497994438] [elevation_mapper]: input /camera/depth/image_raw: no message since start (13 s); depth camera missing? the map comes from the other inputs only
+[ros2run]: Received signal:  Interrupt

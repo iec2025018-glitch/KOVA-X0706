@@ -2814,3 +2814,8 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 03:57 1 Jan: change 55 (LiDAR/planning). Cause of the blind sector: the L2 hanger post. Opt-in lidar_post:=rear (pole ahead seen; stops for a pole in the gap), MASQ_GAP_DEPTH, far_goals (16 m goal reached). gap, open, maze passed. NOT shown: stop-for-pole with sensor noise (runs stalled, load 25-40).
 - 05:01 1 Jan: change 62, sim motor defaults now 555 (motor model on) + DC lifts + 5:1. Tracking OK; reconf course WORSE with DC lifts (0 of 4 pass, outbound 181 s or never vs 85 s). lift_motor:=stepper restores.
 - 05:15 1 Jan: hardware audit fixes (change 63): current sense, battery estimate, 555+5:1 firmware defaults, 3.7/5.5 A limit, lift seek and safety fixes, parts list. Host tests only; 555 current reading needs a bench check; sim still limits at 6.5 A.
+
+## 1 Jan 07:20 - audit corrections to data claims (change 64)
+- Done: A1-A12 and weak items flagged in place (old text kept). Ditch rerun WITH a height map: 80 mm 3/3 both policies, 150 mm 0/3 both, false "succeeded". IMU speed check was the script, not the IMU.
+- Problems: stuck-wheel rerun inconclusive (1 trapped trial); blind skill scan right after start-up and after a lane change; runner mixes position sources when /odometry/filtered is late.
+- Fixes: none to product code; no sim defaults changed.
