@@ -9,3 +9,8 @@ Sim and code only; nothing built or measured. Old values are kept here.
 | Drive motor model mass | fallback 14.96 kg | 16.31 kg | fallback only: at run time the URDF sum is already used, so this changes no default result |
 
 Tests: `masqiller_reconfig/test/test_rl_scan_odom.py` (new) with the other `test_rl_*.py`.
+
+## 5:1 steering drive (superseding "no 80-tooth pulley or bracket")
+`masqiller_description/tools/make_steer5.py` -> `meshes/cad_new/steer5_pulley80.stl` (drop-in for the CAD 3:1 spur gear: same
+bore and screw holes, measured on the mesh) and `steer5_motor_slots_cutter.stl` (motor moves from 40.0 to 40.9 mm). 16T
+pulley and 188 mm GT2 belt to buy. About 5 teeth in mesh on the 16T pulley: below the usual 6, bench-test. Not printed.

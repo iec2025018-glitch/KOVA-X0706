@@ -42,7 +42,7 @@ colcon build --packages-select masqiller_description && source install/setup.bas
 | `width_right_joint` | prismatic | same | Mimics the left joint. With `sim:=true` it is independent and both are commanded together. |
 | `*_width_stage{1,2,3,5,6}_joint` | prismatic, mimic | k/4 of the arm travel | Six-stage belt cascade (stage k moves k x stage 1). |
 | `{front,rear}_{left,right}_lift_joint` | prismatic | 0 .. 0.080 m | Positive = body up. NEMA17 + T8x2 lead screw per corner. |
-| `*_steer_joint` | revolute | +/-90 deg | NEMA17 through a 5:1 reduction in firmware and sim since 1 Jan 2027 (the CAD still shows the 3:1 gear: no 80-tooth pulley or bracket is modelled yet). 0 = wheel rolls along +x. |
+| `*_steer_joint` | revolute | +/-90 deg | NEMA17 through a 5:1 reduction in firmware and sim since 1 Jan 2027 (the CAD still shows the 3:1 gear: no 80-tooth pulley or bracket is modelled yet; 2 Jan: pulley and motor-slot parts now in `meshes/cad_new/steer5_*`, not fitted). 0 = wheel rolls along +x. |
 | `*_suspension_joint` | prismatic | -25 .. +9.5 mm | Positive = wheel moves up (bump). |
 | `*_upper_arm_joint`, `*_lower_arm_joint` | revolute, mimic | | Visual 4-bar arms that follow the suspension (about 1/0.055 rad/m). |
 | `*_wheel_joint` | continuous | | 80 x 30 mm wheel, radius 0.040 m. Positive = forward. |

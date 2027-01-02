@@ -62,3 +62,13 @@ Updated from the 1 Jan instructions above, because a check of the carrier mesh s
   full-width cut.
 
 Checked: no carrier vertex outside the fork cutter is lower than z -13. Not checked: strength, belt path, assembly.
+
+## Added 2 Jan 2027 (change 70): 5:1 steering drive (`tools/make_steer5.py`)
+| File | What it is | Still open |
+|---|---|---|
+| `steer5_pulley80` | 80T GT2 pulley replacing the CAD 3:1 spur gear: same bore 15, three 3.3 holes at radius 12, 8 mm thick | check tooth fit with a real belt; bought 80T pulleys need the same hub |
+| `steer5_motor_slots_cutter` | solids to subtract from the carriage motor face: motor holes slid 39.5-42.5 mm from the steering axis | CAD edit in Fusion |
+
+Buy per leg: 16T GT2 pulley (5 mm D bore, grub screw), 6 mm GT2 closed belt 188 mm (94 teeth). Centre distance
+40.9 mm (CAD gears: 40.0). Only about 5 teeth of the 16T pulley are in mesh (6 is the usual minimum): belt tension at
+0.38 N m is about 75 N; bench-test at full steering torque. Nothing printed, fitted or interference-checked in CAD.
