@@ -1,0 +1,248 @@
+{
+ "run": "step1",
+ "world": "reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PASS",
+  "no_stall": "PASS",
+  "no_false_stop": "PASS",
+  "reconfig": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "WARN"
+ },
+ "notes": [],
+ "version": {
+  "commit": "d3e0aee4",
+  "commit_time": "2027-01-02 06:11",
+  "src_sha": "00ad90278c02",
+  "src_eq_commit": true,
+  "demo_sha": "8753301a0440",
+  "changed_since_commit": "",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2027-01-02 06:39:57"
+ },
+ "end": {
+  "reason": "legs",
+  "leg": 2,
+  "kind": "end",
+  "t_sim": 164.8,
+  "t_wall": 248.8
+ },
+ "injections": [],
+ "sim_s": 151.5,
+ "wall_s": 245.2,
+ "rtf": 0.618,
+ "legs": 2,
+ "laps": 1.0,
+ "dist_m": 48.2,
+ "x_max": 24.33,
+ "first_move_sim_s": 2.0,
+ "stalls": [],
+ "bt_episodes": [
+  {
+   "branch": "impassable",
+   "x": 18.55,
+   "t0": 63.5,
+   "dur_s": 0.0,
+   "reasons": "gap|lean_settle"
+  },
+  {
+   "branch": "impassable",
+   "x": 22.13,
+   "t0": 85.0,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|gap_memory|grade"
+  },
+  {
+   "branch": "impassable",
+   "x": 12.26,
+   "t0": 120.5,
+   "dur_s": 0.0,
+   "reasons": "ditch|lean_settle|step_down|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 9.82,
+   "t0": 134.0,
+   "dur_s": 0.0,
+   "reasons": "ditch|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 5.44,
+   "t0": 147.5,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 1.52,
+   "t0": 160.5,
+   "dur_s": 0.0,
+   "reasons": "ditch"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate"
+ ],
+ "trace_rows": 1514,
+ "zones": {
+  "passage1": {
+   "reached": true,
+   "rows": 83,
+   "width_min": 250.0,
+   "width_max": 350.0,
+   "lift_mean_max": 42.5,
+   "lean_max_mm": 10.0,
+   "width_before": 259.0,
+   "roll_max_deg": 0.2,
+   "margin_min": 31.5,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 114,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 56.5,
+   "lean_max_mm": 11.0,
+   "width_before": 476.0,
+   "roll_max_deg": 0.5,
+   "margin_min": 33.6,
+   "ok": true
+  },
+  "slope": {
+   "reached": true,
+   "rows": 449,
+   "width_min": 476.0,
+   "width_max": 692.0,
+   "lift_mean_max": 50.2,
+   "lean_max_mm": 80.0,
+   "width_before": 691.0,
+   "roll_max_deg": 15.4,
+   "margin_min": 32.1,
+   "ok": true
+  },
+  "passage2": {
+   "reached": true,
+   "rows": 76,
+   "width_min": 249.0,
+   "width_max": 249.0,
+   "lift_mean_max": 43.5,
+   "lean_max_mm": 13.0,
+   "width_before": 249.0,
+   "roll_max_deg": 0.9,
+   "margin_min": 31.9,
+   "ok": true,
+   "narrowed_before_entry": true
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.025,
+  "yaw_rate_max": 0.13,
+  "v_max": 0.752,
+  "margin_min_deg": 24.43,
+  "yaw_dev_max_deg": 3.0,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 2.84,
+  "i_p99_a": 1.79,
+  "i_mean_a": 0.38,
+  "limited_frac": 0.0,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89917,
+  "soc_end": 0.86036,
+  "drain_pct_per_sim_min": 1.537,
+  "bms_cut": false,
+  "v_min": 11.814
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 156.5,
+   "growth_mb": 15.5,
+   "mb_per_sim_min": 12.5
+  },
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 177.8,
+   "growth_mb": 15.2,
+   "mb_per_sim_min": 12.31
+  },
+  {
+   "name": "terrain_proprioception.py",
+   "rss_mb_end": 135.0,
+   "growth_mb": 11.2,
+   "mb_per_sim_min": 9.07
+  },
+  {
+   "name": "lift_arbiter.py",
+   "rss_mb_end": 120.7,
+   "growth_mb": 10.7,
+   "mb_per_sim_min": 8.68
+  },
+  {
+   "name": "mission_bt.py",
+   "rss_mb_end": 132.4,
+   "growth_mb": 10.7,
+   "mb_per_sim_min": 8.68
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 127.6,
+   "growth_mb": 10.4,
+   "mb_per_sim_min": 8.42
+  },
+  {
+   "name": "demo_reconf.py",
+   "rss_mb_end": 141.3,
+   "growth_mb": 9.1,
+   "mb_per_sim_min": 7.39
+  },
+  {
+   "name": "stability_guard.py",
+   "rss_mb_end": 231.5,
+   "growth_mb": 8.0,
+   "mb_per_sim_min": 6.46
+  }
+ ],
+ "rss_total_mb_end": 3718.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 105,
+   "warn": 8
+  }
+ },
+ "log_spam": [
+  {
+   "log": "world.log",
+   "lines": 574,
+   "lines_per_sim_min": 227
+  }
+ ],
+ "bt_blips": 6,
+ "segv_or_abort_logs": []
+}
+VERDICT step1 started=PASS progress=PASS no_stall=PASS no_false_stop=PASS reconfig=PASS no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=WARN

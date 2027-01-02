@@ -1,0 +1,243 @@
+{
+ "run": "real3",
+ "world": "reconf",
+ "verdict": {
+  "started": "PASS",
+  "progress": "PASS",
+  "no_stall": "PASS",
+  "no_false_stop": "PASS",
+  "reconfig": "PASS",
+  "no_wild_motion": "PASS",
+  "no_crash": "PASS",
+  "no_segv_any_time": "PASS",
+  "no_log_spam": "PASS"
+ },
+ "notes": [],
+ "version": {
+  "commit": "d3e0aee4",
+  "commit_time": "2027-01-02 06:11",
+  "src_sha": "00ad90278c02",
+  "src_eq_commit": true,
+  "demo_sha": "8753301a0440",
+  "changed_since_commit": "",
+  "motor_variant": "gm37_555pm_12v_250rpm_enc",
+  "rtf": {
+   "profile": "lean",
+   "fast_executor": "1",
+   "clock_rate": "200"
+  },
+  "host": "asus-tuf",
+  "stamped": "2027-01-02 06:32:17"
+ },
+ "end": {
+  "reason": "legs",
+  "leg": 2,
+  "kind": "end",
+  "t_sim": 219.2,
+  "t_wall": 426.5
+ },
+ "injections": [],
+ "sim_s": 209.0,
+ "wall_s": 422.8,
+ "rtf": 0.494,
+ "legs": 2,
+ "laps": 1.0,
+ "dist_m": 49.0,
+ "x_max": 24.32,
+ "first_move_sim_s": 2.0,
+ "stalls": [],
+ "bt_episodes": [
+  {
+   "branch": "recovery",
+   "x": 7.42,
+   "t0": 24.5,
+   "dur_s": 0.0,
+   "reasons": "hold|lift_memory|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 22.19,
+   "t0": 117.0,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|gap_memory"
+  },
+  {
+   "branch": "impassable",
+   "x": 12.29,
+   "t0": 171.0,
+   "dur_s": 0.5,
+   "reasons": "ditch|lean_settle"
+  },
+  {
+   "branch": "impassable",
+   "x": 9.62,
+   "t0": 186.5,
+   "dur_s": 0.0,
+   "reasons": "ditch|rough"
+  },
+  {
+   "branch": "impassable",
+   "x": 6.46,
+   "t0": 200.0,
+   "dur_s": 0.5,
+   "reasons": "ditch|step_up"
+  },
+  {
+   "branch": "impassable",
+   "x": 2.06,
+   "t0": 213.5,
+   "dur_s": 0.0,
+   "reasons": "ditch|gap|gap_memory"
+  }
+ ],
+ "branches": [
+  "goal",
+  "impassable",
+  "navigate",
+  "recovery"
+ ],
+ "trace_rows": 2086,
+ "zones": {
+  "passage1": {
+   "reached": true,
+   "rows": 98,
+   "width_min": 250.0,
+   "width_max": 350.0,
+   "lift_mean_max": 43.8,
+   "lean_max_mm": 9.0,
+   "width_before": 350.0,
+   "roll_max_deg": 0.4,
+   "margin_min": 31.5,
+   "ok": true,
+   "narrowed_before_entry": true
+  },
+  "rocks": {
+   "reached": true,
+   "rows": 183,
+   "width_min": 476.0,
+   "width_max": 476.0,
+   "lift_mean_max": 80.0,
+   "lean_max_mm": 9.0,
+   "width_before": 428.0,
+   "roll_max_deg": 0.5,
+   "margin_min": 32.5,
+   "ok": true
+  },
+  "slope": {
+   "reached": true,
+   "rows": 814,
+   "width_min": 476.0,
+   "width_max": 692.0,
+   "lift_mean_max": 45.2,
+   "lean_max_mm": 80.0,
+   "width_before": 692.0,
+   "roll_max_deg": 15.4,
+   "margin_min": 34.9,
+   "ok": true
+  },
+  "passage2": {
+   "reached": true,
+   "rows": 77,
+   "width_min": 250.0,
+   "width_max": 250.0,
+   "lift_mean_max": 43.0,
+   "lean_max_mm": 12.0,
+   "width_before": 250.0,
+   "roll_max_deg": 0.7,
+   "margin_min": 31.9,
+   "ok": true,
+   "narrowed_before_entry": true
+  }
+ },
+ "wild": {
+  "lat_max_m": 0.023,
+  "yaw_rate_max": 0.14,
+  "v_max": 0.756,
+  "margin_min_deg": 24.38,
+  "yaw_dev_max_deg": 2.6,
+  "ok": true
+ },
+ "motor": {
+  "i_peak_a": 5.5,
+  "i_p99_a": 3.11,
+  "i_mean_a": 0.39,
+  "limited_frac": 0.01,
+  "vnh5019_cont_12a_exceeded": false,
+  "vnh5019_peak_30a_exceeded": false
+ },
+ "battery": {
+  "soc_start": 0.89952,
+  "soc_end": 0.84419,
+  "drain_pct_per_sim_min": 1.588,
+  "bms_cut": false,
+  "v_min": 11.461
+ },
+ "attached_exited": [],
+ "died": [],
+ "mem_top": [
+  {
+   "name": "vibration_model.py",
+   "rss_mb_end": 291.7,
+   "growth_mb": 19.0,
+   "mb_per_sim_min": 10.98
+  },
+  {
+   "name": "reconfig_policy.py",
+   "rss_mb_end": 157.8,
+   "growth_mb": 10.5,
+   "mb_per_sim_min": 6.06
+  },
+  {
+   "name": "elevation_mapper.py",
+   "rss_mb_end": 172.8,
+   "growth_mb": 9.4,
+   "mb_per_sim_min": 5.43
+  },
+  {
+   "name": "mission_bt.py",
+   "rss_mb_end": 135.8,
+   "growth_mb": 8.6,
+   "mb_per_sim_min": 4.96
+  },
+  {
+   "name": "corner_leveler.py",
+   "rss_mb_end": 130.1,
+   "growth_mb": 8.3,
+   "mb_per_sim_min": 4.78
+  },
+  {
+   "name": "imu_fusion.py",
+   "rss_mb_end": 137.6,
+   "growth_mb": 8.2,
+   "mb_per_sim_min": 4.75
+  },
+  {
+   "name": "lift_arbiter.py",
+   "rss_mb_end": 124.8,
+   "growth_mb": 7.9,
+   "mb_per_sim_min": 4.55
+  },
+  {
+   "name": "imu_complementary.py",
+   "rss_mb_end": 129.2,
+   "growth_mb": 7.6,
+   "mb_per_sim_min": 4.39
+  }
+ ],
+ "rss_total_mb_end": 4734.0,
+ "log_errors": {
+  "world.log": {
+   "traceback": 0,
+   "shutdown_tb": 0,
+   "died": 0,
+   "died_signal": 0,
+   "segv": 0,
+   "error": 126,
+   "warn": 10
+  }
+ },
+ "log_spam": [],
+ "bt_blips": 6,
+ "segv_or_abort_logs": []
+}
+VERDICT real3 started=PASS progress=PASS no_stall=PASS no_false_stop=PASS reconfig=PASS no_wild_motion=PASS no_crash=PASS no_segv_any_time=PASS no_log_spam=PASS
