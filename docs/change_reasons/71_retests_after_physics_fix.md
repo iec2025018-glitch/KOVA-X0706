@@ -29,4 +29,6 @@ bicycle, car, and about 200 ms per frame.
 | kerb40 fix on / off | 40 mm kerb, scripted drive-over, lift 0 | stops / stops (0.35 m) |
 | real1 | noise + vibration | killed part way by a session end: no result |
 | real1b, real2b, real3 | datasheet noise + vibration, DC lifts | 3/3 all checks PASS, IMU fusion confirmed; max yaw deviation 9.9 / 2.3 / 2.6 deg |
-| step1 | stepper lifts (sim puts no lift load on them) | all checks PASS (log-spam WARN) |
+| step1, step2, step3 | stepper lifts, noise off | 3/3 all checks PASS (log-spam WARN in each). step1/2 at d3e0aee4 (front post, no side guard), step3 at 662c8106 (rear post). Lift load in sim changed with b37375ee, so all three include it |
+
+A reboot at 07:08 killed the queue during the maze run; the remaining runs restarted with `queue3.sh` (rear LiDAR post, side drop guard default on).
