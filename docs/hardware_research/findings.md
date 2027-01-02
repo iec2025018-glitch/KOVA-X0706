@@ -33,3 +33,30 @@ Margins (rating x 0.95 length factor / load), with an 82 mm centre distance (`ch
   Generic 224 mm belts exist on [Amazon.com](https://www.amazon.com/dp/B0G6SN66XC) [SELLER] (bench use only).
 - Pulleys: 30T, 8 mm bore (wheel axle) about ₹118 ([Robocraze](https://robocraze.com/products/gt2-6mm-belt-width-30-teeth-5mm-bore-timing-pulley-1)) [SELLER].
   The motor end needs a **6 mm** bore; no 30T 6 mm-bore listing was found in India (5 and 8 mm are common), so bore out a 5 mm one.
+
+## Task 2. Lift motor: DONE (Indian price seen only in search summaries; confirm variant)
+
+**Answer: buy one Pololu 25D 20.4:1 HP 12 V with 48 CPR encoder (item 4843) for the bench test, then three more if it passes.**
+
+| | Pololu 4843 (20.4:1) | Pololu 4844 (34:1) | Cheap "25GA-370" about 21:1 |
+|---|---|---|---|
+| Source | MAKER | MAKER | SELLER only; listings disagree |
+| No-load speed / current | 500 rpm / 0.30 A | 300 rpm / 0.30 A | 280-300 rpm / about 0.07 A |
+| Stall torque / current | 7.4 kg·cm / 5.0 A | 11 kg·cm / 5.0 A | 1.7-2.7 kg·cm / 1.5-3 A |
+| Rated (continuous) | advised at most 25 % of stall: 1.85 kg·cm | 2.75 kg·cm | not found |
+| Encoder, counts per output turn | 979.6 | about 1632 (48 x 34.014) | not reliable |
+| Meets 400-600 rpm | **yes** | no | no |
+
+- Links: [4843 specs](https://www.pololu.com/product/4843/specs), [4844 specs](https://www.pololu.com/product/4844/specs),
+  [dimension drawing](https://www.pololu.com/file/0J1634/25d-metal-gearmotor-dimension-diagram.pdf) [MAKER]; 25GA-370 listing figures:
+  [NFP](https://precisionminidrives.com/product/25mm-gear-motor-with-encoder-48mm-type-model-nfp-jga25-370-en) [SELLER].
+- Size: 25 mm diameter, 65 mm long with encoder, 98 g, 4 mm D shaft 12.5 mm long (needs a coupler to the T8 screw),
+  two M3 holes 17 mm apart, 6 mm deep [MAKER].
+- Price: US$56.95 each ([maker page](https://www.pololu.com/product/4843)); India about ₹3,816 at
+  [Fab.to.Lab](https://www.fabtolab.com/pololu-4840-4841-4842-4843-4844-4845-4846-4847-metal-gearmotor-25D-hp-12V-48-cpr-encoder-dc-brushed-motor)
+  or ₹3,001 at [The Engineer Store](https://www.theengineerstore.in/products/pololu-4840-4841-4842-4843-4844-4845-4846-4847-metal-gearmotor-25d-hp-12v-with-48-cpr-encoder) (family listings) [DIST/SELLER].
+  Four cost about ₹12,000-15,000.
+- Need is at least 0.7 kg·cm continuous (`LIFT_MOTOR_LOAD.md`): 1.85 gives 2.6 times that.
+- The DRV8871 set to about 2 A caps stall torque well below 7.4 kg·cm (about 2.7), which protects the screw and driver.
+- The design's assumed 2.8 kg·cm, 400 rpm "25GA-370" has **no datasheet**; no 25GA-370 with a maker datasheet in 400-600 rpm was found.
+- Not checked: fit of the 65 mm body in the leg CAD.
