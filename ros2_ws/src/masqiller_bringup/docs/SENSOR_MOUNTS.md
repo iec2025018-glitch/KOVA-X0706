@@ -43,7 +43,9 @@ are rebuilt.
 
 Updated because a test found it: the single 20 x 20 mm hanger post 42 mm in front of the L2 shadows about +-13 deg
 dead ahead (30 mm pole at 0.55-1.5 m: 0 `/scan` points). Opt-in fix `lidar_post:=rear` (two 16 mm tubes behind);
-the default is still the front post. The camera also hides low things ahead (below ~0.4 m at 1 m). Numbers and tests:
+the default is still the front post.
+**2 Jan 2027 (change 70): the default is now `rear`** (the line above is superseded; `lidar_post:=front` restores the
+front post). Reason: the front post blinds the LiDAR dead ahead and has no printable part. The camera also hides low things ahead (below ~0.4 m at 1 m). Numbers and tests:
 `docs/change_reasons/55_lidar_blind_sector_and_far_goals.md`. The older rows below are kept as written.
 
 ## Problems first

@@ -24,7 +24,7 @@
                      deck front edge, 30 deg down) | v1 (the CAD mount: identical to the pre-study URDF with all "auto" args)
        lidar: auto (= l2 since 24 Dec) | 2d (RPLIDAR A1M8 360 deg 2D lidar, /scan, laser_link) | l2 (Unitree L2 3D, /lidar/points)
        lidar_mount: auto (inverted with v2, upright with v1) | inverted (L2 upside down, 100 mm above the CAD body centre,
-                    hanger plate on a front post: sees the ground / low obstacles / wheels all round) | upright (CAD)
+                    hanger plate; post per lidar_post, default rear since 2 Jan 2027, was front: sees the ground / low obstacles / wheels all round) | upright (CAD)
        imu_config: auto (triple with v2, single with v1) | single (imu_link, /imu/data) | triple (3 x BMI088, imu_{a,b,c}_link,
                    /imu/{a,b,c}/data, plus the single /imu/data) | triple_only (the 3 x BMI088 only)
        camera_rear: auto (true with v2) | true | false: rear camera (IMX219, 160 deg lens, Jetson CSI), /camera_rear/image_raw
@@ -39,7 +39,7 @@
   <!-- 31 Dec (change 55, opt-in): posts that hold the plate above the INVERTED L2. front = one 20x20 post 42 mm
        AHEAD of the L2 (default, as before): it blinds /scan for about +-13 deg dead ahead. rear = two 16 mm tubes
        behind it at az +-135 deg: nothing ahead / behind / sideways is shadowed (about +-6 deg at each rear diagonal). -->
-  <xacro:arg name="lidar_post" default="$(optenv MASQILLER_LIDAR_POST front)"/>
+  <xacro:arg name="lidar_post" default="$(optenv MASQILLER_LIDAR_POST rear)"/>
   <xacro:arg name="imu_config" default="$(optenv MASQILLER_IMU_CONFIG auto)"/>
   <xacro:arg name="camera_rear" default="$(optenv MASQILLER_CAMERA_REAR auto)"/>
   <xacro:arg name="electronics" default="$(optenv MASQILLER_ELECTRONICS false)"/>

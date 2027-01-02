@@ -2823,3 +2823,4 @@ The brake and coast rows changed by 3–5 % from the previous run. The agent's f
 - 2 Jan 06:05: change 70 (1/3): RL skill start-up scan and late-odometry frame fixed (unit tests only); stepper lifts now loaded in sim (17 N per leg); motor-model fallback mass 16.31.
 - 06:03 2 Jan: change 67: cutter STLs for fork cut + 555 bore. Finding: a side-plate-only cut gives 17.5 mm clearance, not 27; cut removes the two lower cover screws. CAD carrier itself not edited.
 - 2 Jan 06:10: change 70 (2/3): 5:1 steering parts added (80T GT2 pulley on the CAD hub, motor slot cutters; belt 188 mm). Not printed or fitted.
+- 2 Jan 06:48: change 70 (LiDAR): default is now the rear post (2 course runs; one with a log-volume warning). Notes and stale areas in change_reasons/70.

@@ -25,6 +25,7 @@ The camera cradle needs no new part: it already sits on the CAD yoke.
 | `motor555_strap_v2` | `motor555_strap` | M3 head overlapped the arc; holes now at +-25.5 | move the carrier holes to +-25.5 |
 
 These are for the rear-post LiDAR mount (`lidar_post:=rear`). The model's default is still the front post, which
+**2 Jan 2027 (change 70): the default is now `rear`; the sentence above about the front default is superseded.**
 blocks the view ahead and has **no printable part**: build the rear mount. Not printed, not checked for interference.
 
 ## Fork side plate cut (1 Jan 2027, change 65): REQUIRED before building a leg. Not yet done in Fusion.
