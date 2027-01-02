@@ -164,7 +164,7 @@ Several matrix jobs were killed at their 3.3 GB memory cap after 25–46 trials.
 | g1 30 % SoC | PASS. Warning: a lap-end reversal sagged the pack to 9.89 V at 33 A for under 1 s |
 | Soak | PASS: 29.6 sim-min, 21 legs, 0 died, 0 tracebacks; mapper RSS ≤ 0.42 MB/sim-min |
 | Repeatability R11/R12 | PASS on profile: width 14.6 mm (tol 25), lift 8.4 (tol 10). One leg 27 s slower: a lift spread at the 10 mm lean-settle threshold edge |
-| RTF invariance R4/R5 | PASS |
+| RTF invariance R4/R5 | ~~PASS~~ **[Corrected 1 Jan: NOT SHOWN.** R4 (default speed) failed `no_false_stop` (stopped twice at the rocks, x 9.16, 3 legs against 4), and R4 and R5 ran different code (R5 had the grass fix v5). The width / lift / lean profiles over the first 24.5 m were within tolerance (21.9 / 8.7 / 3.1 mm).] |
 | f1 camera absent | Safe stop. A warning now exists (after the fix) |
 | f2 camera freeze | After the fix: warning, the robot continues on the lidar and finishes the lap. In this test the L2 lidar stayed live, so the new stale-map stop was not exercised in sim (unit-tested 8/8) |
 | f3 noise ×2 | Safe stop but stuck (phantom steps) |
@@ -226,7 +226,7 @@ with the repo links.
 |---|---|---|
 | 34 | RL hand-over: runner no longer crashes after its first skill; recovery cap per obstacle (4) and total (12); a block after an RL success goes back to RL | tests 10/10; Yosemite trial: 0 tracebacks, 2nd RL request served |
 | 35 | Obstacle stop only when 2 of the last 3 maps agree, plus a sigma-discounted stop test | offline, 100 mm rock at map noise 10 mm: 36 → 2 false stops in 60 maps (figure `docs/research/paper_figs/fig_false_stop.png`) |
-| 36 | 0.08 m/s speed cap while the depth camera is silent > 2 s | F2b camera freeze: cap from +2.3 s to the resume; 2.3 m driven blind instead of 5.3 m at full speed |
+| 36 | 0.08 m/s speed cap while the depth camera is silent > 2 s | F2b camera freeze: cap from +2.3 s to the resume; ~~2.3 m driven blind instead of 5.3 m at full speed~~ **[Corrected 1 Jan: unlike periods were compared. Over the whole 30 s freeze: 3.0 m with the cap, 5.3 m without. From the moment the cap acts (2.3 s in): 2.3 m against 4.6 m.]** |
 | 37 | L2 lidar on its own bridge (opt-in) + scored full-freeze test | **F2c full freeze: FREEZE PASS** (below) |
 | 38 | Grass cells the wheels already drove through are never treated as hidden rocks | replay: false stops 17 → 4 (return leg 13 → 0); live: the x 11.3 block is gone |
 | 39 | No bug in the RL obs bridge (160 obs elements = MuJoCo to 5e-8); trial harness switch `CLASS_MAP` | new test test_rl_bridge_path.py |

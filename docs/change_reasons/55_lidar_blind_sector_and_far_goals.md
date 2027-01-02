@@ -44,13 +44,13 @@ Reruns with the final code (1 Jan 02:28-03:57, another sim running, load 25-40):
 |---|---|
 | 0.62 m gap | reached, 0.08 m, clearance 5.9 cm |
 | 0.62 m gap, datasheet noise | reached, 0.09 m: a false opening beside the start was dropped by the retry rule, then the real gap |
-| 0.40 m opening, start 1.3 m from the wall | clean refusal at once, never narrowed (widest route 0.28 m) |
+| 0.40 m opening, start 1.3 m from the wall | ~~clean refusal at once~~ **[Corrected 1 Jan from c_gap40_close.txt: refused after 61 sim s and 11.4 m of driving]**, never narrowed (widest route 0.28 m) |
 | 0.40 m opening, start 3 m away (x2, one with noise) | refused, but at a false spot elsewhere (see limits) |
 | pole in the gap with noise (4 attempts) | NOT TESTED: the run stalled before the pole was due to appear |
 
 ## Limits (read before relying on it)
 - From 3 m away the robot narrowed at a false "opening" in half-mapped space or noise before refusing the 0.40 m goal.
-  The verdict was right both times; only the close start proves the refusal at the gap itself.
+  The verdict was right both times; only the close start proves the refusal at the gap itself. **[Corrected 1 Jan: it does not; that run also drove 11.4 m before refusing. No run shows a refusal made at the gap.]**
 - The goal behind the gap is sometimes approached with a long detour (16-19 m instead of 5.5 m): Nav2 first tries a
   route through unmapped space.
 - With sensor noise and a loaded computer (load 25-40, another sim running) Nav2 stalls ("failed to make progress",

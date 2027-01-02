@@ -24,7 +24,7 @@ Empty = as before: position drive with the URDF limit of 300 N per joint.
 | 15 N | on | full range, within 0.2 mm |
 | 0.5 N | on | full range: **the wheels do the work** |
 | 0.5, 15, 40, 80 N | off | arms do not move |
-| 300 N (default) | off | narrows, **cannot widen back** |
+| 300 N (default) | off | ~~narrows, **cannot widen back**~~ **[Corrected 1 Jan from out_default_false.txt: narrows both arms; on widening only the right arm reached 0.108 m, the left stayed at -0.12 m; both then returned to home.]** |
 | 0.5 N on the normal position drive | off | arms do not move (so that drive obeys URDF limits too) |
 
 With `chassis_feedback:=true`, 15 N and assist off: the supervisor reported "the arms stopped short of the target",
@@ -45,7 +45,7 @@ are too few to say the limit alone caused the failures, but width tracking was c
 
 ## Conclusion and gearing
 - The design **depends on the wheels rolling the arms in and out**. Without that, no realistic stepper does it: even
-  300 N per arm could not widen on flat floor.
+  300 N per arm could not widen ~~on flat floor~~ **[Corrected 1 Jan: one of the two arms; the other did widen]**.
 - With wheel help, 15 N is enough on flat floor but marginal on the course.
 - Recommendation (estimate): add about **3:1 reduction** (second belt stage or geared NEMA17), giving about 45 N per
   arm. The motor then turns 3x faster (about 225 rpm at 0.05 m/s); not checked against a torque curve, and **not

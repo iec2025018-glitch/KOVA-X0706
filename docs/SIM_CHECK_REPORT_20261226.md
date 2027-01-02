@@ -37,8 +37,8 @@ The plate is now an opt-in switch (`fork_collision:=true` / `MASQILLER_FORK_COLL
 | 4 | ros2_control / teleop / twist_mux | PARTIAL | ros2_control and keyboard teleop work; there is **no twist_mux** |
 | 4 | Rough terrain | PARTIAL | 5-20 deg ramps and Yosemite load test pass; 15-25 deg bumps by hand not done |
 | 5 | Soft ground | PARTIAL | sinking at most 0.3 mm on Yosemite soil, so compliance is barely visible |
-| 5 | Wind | PASS | 83 N side force: 0.3 mm drift, 3 deg roll |
-| 5 | Temperature (computed from the motor model) | PARTIAL | peak wheel torque 1.55 N m at 25 C, 1.49 at 45 C, 1.10 with a 120 C winding. 3.5 A held reaches 120 C in 82 s (datasheet rating 1.4 A). Thermal constants are placeholders |
+| 5 | Wind | PASS | 83 N side force: ~~0.3 mm drift~~ **[Corrected 1 Jan: 0.1 mm drift in the logged run (night25/regress_full.log)]**, 3 deg roll. The sim tyres have no sideways give, so real drift will be larger |
+| 5 | Temperature (computed from the motor model) | PARTIAL | peak wheel torque 1.55 N m at 25 C, 1.49 at 45 C, 1.10 with a 120 C winding. 3.5 A held reaches 120 C in 82 s (datasheet rating 1.4 A). Thermal constants are placeholders. **[Checked 1 Jan: 82 s and the 120 C torque (1.10) reproduce from the model. 1.55 / 1.49 N m do NOT: no script was saved, and the model's datasheet stall torque is 1.89 N m at 25 C and 1.68 at 45 C. Since 1 Jan the sim also limits current to 5.5 A for 0.5 s, then 3.7 A, which lowers the usable peak.]** |
 | 6 | IMU | - | already in the sim. Base physics is good enough for flat ground; do not rely on kerb or obstacle results until the fork is settled |
 
 Not this robot: NEMA 17 steering, JGB37-520 drive, `/chassis_width_cmd` (ours is `/track_width_offset`).

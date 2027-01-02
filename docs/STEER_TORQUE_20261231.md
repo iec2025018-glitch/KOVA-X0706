@@ -45,7 +45,7 @@ MuJoCo: a 30 mm wide patch of contact points pressed with 40 N and twisted. Torq
 
 ## The sim is optimistic
 
-- Default sim: steering joint effort limit **1.2 N m**, about the motor's holding torque x 3 with no current or efficiency loss. That is 1.2-2.3 times what the planned 3:1, 1.0-1.4 A setup should give. **Not changed.**
+- Default sim: steering joint effort limit **1.2 N m**, about the motor's holding torque x 3 with no current or efficiency loss. That is 1.2-2.3 times what the planned 3:1, 1.0-1.4 A setup should give. ~~**Not changed.**~~ **[Updated 1 Jan: 5:1 steering became the sim default (change 60), because the margins below are too small at 3:1. The table itself was rerun on 1 Jan and reproduces.]**
 - The opt-in `stepper_model:=true` (pull-out curve, lost steps) assumes 1.2 A and efficiency 0.90, about 0.73 N m. It is closer, but its current differs from the firmware guide's 1.0 A.
 
 ## Not covered

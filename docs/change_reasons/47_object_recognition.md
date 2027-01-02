@@ -28,7 +28,7 @@ objects and pipes, from the camera only, with a decision on whether it may move.
 
 ## Evidence (offline)
 - 7 real photos containing pipes (openly licensed, Wikimedia Commons): pipes found in **5**; both close-up pipe cross
-  sections on a white background were missed. Scores are often low (0.15-0.7), so the pipe threshold is 0.15.
+  sections on a white background were missed. **[Corrected 1 Jan (rerun gave the same detections): one of the five is a museum photo of 19th-century SMOKING pipes. Of the six photos of the kind of pipe the rover could meet, 4 were found.]** Scores are often low (0.15-0.7), so the pipe threshold is 0.15.
 - People, chairs, dog, bicycle, car found on photos. One image of bone/ivory tubes also gave "bottle".
 - About **185 ms per frame** on this laptop's CPU (4 threads). The node runs at most 5 frames/s.
 - YOLO-World s/m/x and YOLOE-11l were compared and did worse on the pipe photos.
