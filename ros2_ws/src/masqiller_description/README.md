@@ -32,6 +32,7 @@ colcon build --packages-select masqiller_description && source install/setup.bas
 * `lidar_link`: Unitree L2 body centre.
 * `camera_link`: front face of the D435i, pitched 30 deg down (v2 default; was 15 deg). `camera_optical_frame` is z forward.
 * `imu_link`
+* `tof_{fl,fr,bl,br}_side_link` (added 2 Jan 2027, change 66): side-drop VL53L1X on the arm ends, 65 deg down and outwards; `camera_front_link`: level front camera for object recognition
 * `tof_{fl,fr,bl,br}_{obstacle,cliff}_link`: VL53L1X boards in the corner pods. The x axis is the beam direction: the obstacle beam points 15 deg down and the cliff beam 60 deg down, both diagonally outward.
 
 ## Joints

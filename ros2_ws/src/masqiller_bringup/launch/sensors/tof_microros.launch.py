@@ -1,4 +1,4 @@
-"""micro-ROS agent for the ESP32 sensor board: 8 x VL53L1X -> /tof/{fl,fr,bl,br}_{obstacle,cliff}
+"""micro-ROS agent for the ESP32 sensor board: 12 x VL53L1X -> /tof/{fl,fr,bl,br}_{obstacle,cliff,side}
 (sensor_msgs/LaserScan, frames tof_*_link, same layout as the sim) and optionally /imu/data.
 
 Firmware outline: masqiller_hardware/firmware/sensor_board/. The agent is not packaged for Lyrical: build it

@@ -109,8 +109,14 @@ def real(context):
     safety_on = arg('safety') == 'true'
     # opt-in: masqiller_calibration calib_merge.py output (wheel_radius, steer_offsets); '' = unchanged
     calp = [arg('calibration_params')] if arg('calibration_params') else []
+    # side-drop guard (change 66): opt-in on the real robot until it has been tried on hardware
+    drop_on = arg('side_drop_guard') == 'true'
+    drop = [Node(package='masqiller_description', executable='side_drop_guard.py', output='screen',
+                 parameters=[no_sim_time])] if drop_on else []
     driver = Node(package='masqiller_description', executable='swerve_driver.py', output='screen',
-                  parameters=[shared] + calp + ([{'speed_scale_topic': '/safety/speed_scale'}] if safety_on else []))
+                  parameters=[shared] + calp + ([{'speed_scale_topic': '/safety/speed_scale'}] if safety_on else []),
+                  remappings=[('/cmd_vel', '/cmd_vel_drop'), ('/track_width_offset', '/track_width_offset_drop')]
+                  if drop_on else [])
     # masqiller_safety: watchdogs (cmd 0.25 s, board heartbeat 0.1 s), latching E-stop, LiPo cut-off, over-current
     safety = [Node(package='masqiller_safety', executable='safety_supervisor.py', name='safety_supervisor',
                    output='screen', parameters=[os.path.join(get_package_share_directory('masqiller_safety'), 'config',
@@ -132,7 +138,7 @@ def real(context):
         launch_arguments={k: arg(k) for k in ('lidar', 'camera', 'imu', 'imu_driver', 'tof')}.items())] \
         if arg('sensors') == 'true' else []
     mode = 'MOCK (loopback, no boards)' if arg('mock') == 'true' else 'REAL hardware'
-    nodes = [driver, odom] if arg('driver') == 'true' else []   # driver:=false: bench tests talk to the controllers
+    nodes = [driver, odom] + drop if arg('driver') == 'true' else []   # driver:=false: bench tests talk to the controllers
     return [LogInfo(msg=f'[masqiller_bringup] {mode}; controllers {names}; URDF -> {OUT}/masqiller_real.urdf'),
             rsp, cm, jsb,
             RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=[others] + nodes + leveler))] \
@@ -162,6 +168,8 @@ def generate_launch_description():
         DeclareLaunchArgument('odom_tf', default_value='true',
                               description='swerve_odometry publishes odom -> base_footprint (false when the EKF runs)'),
         DeclareLaunchArgument('leveler', default_value='false', description='start corner_leveler.py'),
+        DeclareLaunchArgument('side_drop_guard', default_value='false',
+                              description='sim:=false: stop motion towards a drop beside the rover (side ToFs)'),
         DeclareLaunchArgument('safety', default_value='false',
                               description='masqiller_safety supervisor (sim: + teensy_sim; real: board heartbeat from '
                                           'masqiller_hardware); swerve_driver gets speed_scale_topic'),

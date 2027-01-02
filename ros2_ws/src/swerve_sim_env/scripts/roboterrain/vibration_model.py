@@ -153,7 +153,7 @@ def main():
                 s.relay(Image, t, s.image)
             s.relay(PointCloud2, '/lidar/points', s.cloud)
             for c in ('fl', 'fr', 'bl', 'br'):
-                for k in ('obstacle', 'cliff'):
+                for k in ('obstacle', 'cliff', 'side'):
                     s.relay(LaserScan, f'/tof/{c}_{k}', s.scan)
 
         def relay(s, typ, topic, fn):

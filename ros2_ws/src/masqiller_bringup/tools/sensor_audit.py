@@ -155,7 +155,7 @@ def main():
     rob = Robot()
     report = {}
     sensors = ['lidar_link', 'imu_link', 'camera_link', 'camera_optical_frame'] + \
-        [f'tof_{c}_{k}_link' for c in CORNERS for k in ('obstacle', 'cliff')]
+        [f'tof_{c}_{k}_link' for c in CORNERS for k in ('obstacle', 'cliff', 'side')]
     T0 = rob.fk(q_of(0.0, 0.0))
     B = T0['base_link']
     Binv = np.linalg.inv(B)

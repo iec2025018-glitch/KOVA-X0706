@@ -5,7 +5,7 @@
   /camera/image_raw, /camera/camera_info, /camera/depth/image_raw, /camera/points (camera_optical_frame)
                                       RealSense D435i   realsense_d435i.launch.py
   /imu/data (imu_link)                IMU               imu.launch.py (imu_driver:=bno055 | esp32)
-  /tof/{fl,fr,bl,br}_{obstacle,cliff} (tof_*_link)  8 x VL53L1X on the ESP32 sensor board (micro-ROS)
+  /tof/{fl,fr,bl,br}_{obstacle,cliff,side} (tof_*_link)  12 x VL53L1X on the ESP32 sensor board (micro-ROS)
                                                     tof_microros.launch.py
 """
 import os

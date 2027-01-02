@@ -260,3 +260,15 @@ Template (copy per robot / date):
   spawn launch).
 - Limits: a stuck reading is only noticed once the width moves > 5 mm; the sensor measures arm separation, not each
   arm; never run on hardware.
+
+## Added 2 Jan 2027 (change 66): side-drop sensors and level front camera
+
+Updated because nothing sensed a drop beside the rover and furniture was seen too late. Where this file says 8 ToFs, it is now 12.
+
+| Sensor | Frame | Pose (width 0, lift 0) | Notes |
+|---|---|---|---|
+| Side drop ToF x4, VL53L1X, ROI 4 x 4 | `tof_{fl,fr,bl,br}_side_link` on the arms | x +-215 mm, y +-362 mm, 190 mm above ground, 65 deg down, straight out | ground spot about 15 cm outside the outer wheel face at lift 0, more when lifted |
+| Level front camera, IMX219 62 deg | `camera_front_link` | x 214 mm, base z 300 mm, level | Orin Nano second CSI port; sees the floor from about 0.9 m |
+
+No real camera driver is in `sensors.launch.py` for this camera (nor for the rear one). The side guard is opt-in there
+(`bringup.launch.py side_drop_guard:=true`).

@@ -64,7 +64,7 @@ lidar_l2:
     and clamps to [min, max]. No reflectance/intensity dependence, no motion distortion of the 5.55 Hz non-repetitive scan.
 
 tof_vl53l1x:
-  sdf_sensors: ['tof_{fl,fr,bl,br}_obstacle', 'tof_{fl,fr,bl,br}_cliff']   # gpu_lidar 5x5 rays, ROS /tof/<corner>_<role>
+  sdf_sensors: ['tof_{fl,fr,bl,br}_obstacle', 'tof_{fl,fr,bl,br}_cliff', 'tof_{fl,fr,bl,br}_side']   # gpu_lidar 5x5 rays, ROS /tof/<corner>_<role>
   model: ST VL53L1X
   sources:
     - ST DS12385 Rev 8, section 7 'Ranging performance' (tables 17-20), sec. 7.2 accuracy / repeatability definitions
@@ -82,7 +82,7 @@ tof_vl53l1x:
       range_sigma: {value: 0.0125, unit: m, datasheet: 'ranging error +-25 mm (ambient) taken as 2 sigma', uncalibrated: datasheet}
       range_mean: {value: 0.0, unit: m, uncalibrated: datasheet}
     cliff:
-      match: '^tof_(fl|fr|bl|br)_cliff$'
+      match: '^tof_(fl|fr|bl|br)_(cliff|side)$'   # side-drop sensors (change 66): same short mode
       mode: short
       range_sigma: {value: 0.0125, unit: m, datasheet: 'ranging error +-25 mm (200 kcps ambient) taken as 2 sigma', uncalibrated: datasheet}
       range_mean: {value: 0.0, unit: m, uncalibrated: datasheet}
@@ -150,3 +150,7 @@ sensor_delay:
     - /tof/fr_cliff:0.03:sensor_msgs/msg/LaserScan
     - /tof/bl_cliff:0.03:sensor_msgs/msg/LaserScan
     - /tof/br_cliff:0.03:sensor_msgs/msg/LaserScan
+    - /tof/fl_side:0.03:sensor_msgs/msg/LaserScan
+    - /tof/fr_side:0.03:sensor_msgs/msg/LaserScan
+    - /tof/bl_side:0.03:sensor_msgs/msg/LaserScan
+    - /tof/br_side:0.03:sensor_msgs/msg/LaserScan
