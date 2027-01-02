@@ -37,3 +37,12 @@ Wheel carrier, all four legs (drawing frame: wheel axle = origin, x forward on t
   Check its lowest face-plate screw (estimated at about -11 mm) before cutting.
 The simulation has this cut in the COLLISION model only (fork_shape:=trim, now the default; `plate` = uncut). The
 visual meshes and the CAD still show the full plate. Strength after the cut has not been analysed.
+
+## Added 2 Jan 2027 (change 66): level front camera and side-drop sensors
+
+| File | What it is | Still open |
+|---|---|---|
+| `side_tof_bracket_fl/fr/bl/br` | tongue on the lift guide block's outer face holding a VL53L1X board 65 deg down and outwards | all holes; not printed or fitted |
+| `front_camera_bracket` | plate on the chassis front face for a level IMX219 (lens at x 214, height 300 above base_link) | all holes; not printed or fitted |
+
+The side sensors stick out about 10 mm past the arm's outer face (y 362 against 353 at home width).

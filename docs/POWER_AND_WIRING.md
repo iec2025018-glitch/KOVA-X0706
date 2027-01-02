@@ -91,6 +91,19 @@ E-stop sense: 15. Pins 34 to 39 need external 10 kOhm pull-ups. Encoders are pow
 
 Not done: the sketch has not been compiled for ESP32, gains and counts per mm are placeholders, and the ROS hardware plugin does not talk to this board yet.
 
+## 5. Added 2 Jan 2027 (change 66): side-drop sensors and level front camera
+
+Updated because drops beside the rover were not sensed and furniture was seen too late. Section 4's "8 VL53L1X" is superseded: 12.
+
+| Load | Extra estimate | Basis |
+|---|---|---|
+| 4 more VL53L1X on the sensor board | about 0.4 W (80 mA at 5 V) | assumes 20 mA each; not measured |
+| IMX219 on the Jetson's second CSI port | about 1 W, out of the Jetson's supply | estimate, not measured |
+
+Both are small against the existing margin; no fuse or converter changes. Side sensor XSHUT pins: FL 16, FR 17, BL 18, BR 19
+(`firmware/sensor_board/tof_table.h`; 16 and 17 are not available on ESP32-WROVER modules). I2C addresses 0x38 to 0x3B.
+Twelve sensors on one bus with half-metre stubs has not been tried.
+
 ## Sources
 - Jetson: [NVIDIA getting started](https://developer.nvidia.com/embedded/learn/get-started-jetson-orin-nano-devkit), [forum on jack range](https://forums.developer.nvidia.com/t/orin-nano-dev-kit-input-voltage/251158), [RidgeRun wiki](https://developer.ridgerun.com/wiki/index.php/NVIDIA_Jetson_Orin_Nano/Introduction/Carrier_Boards/NVIDIA_developer_kit)
 - L2: [Unitree user manual](https://oss-global-cdn.unitree.com/static/Unilidar%202%20User%20Manual.pdf), [reseller specs](https://rcdrone.top/products/unitree-4d-lidar-l2)

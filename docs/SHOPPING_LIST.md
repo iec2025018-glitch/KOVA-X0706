@@ -109,6 +109,17 @@ Wiring details: `ros2_ws/src/masqiller_hardware/firmware/masqiller_teensy/BRINGU
 
 Lead screw (row 12): buy **single-start, 2 mm lead**. The common "T8" has 2 mm pitch but 8 mm lead.
 
+## Added 2 Jan 2027: side-drop sensing and a level front camera (change 66)
+
+Updated because nothing sensed a drop beside the rover, and the only front camera (tilted 30 degrees down) saw furniture too late.
+
+| No. | Part | Qty | Note |
+|---|---|---|---|
+| S1 | VL53L1X time-of-flight breakout (same as row 19) | 4 more, 12 in all | Row 19's 8 is superseded |
+| S2 | IMX219 CSI camera, about 62 degree lens (standard, not wide) | 1 | Level, second CSI port of the Orin Nano |
+| S3 | CSI cable 15-pin to 22-pin, about 30 cm | 1 | As D5 |
+| S4 | 4-wire cable for each side sensor (3V3, GND, SDA, SCL) plus one XSHUT wire | 4 | Same bus as the other eight; keep the bus short or add an I2C buffer |
+
 ## Not included
 Chassis, arms, brackets and fork parts (made from CAD), screws and fasteners.
 
