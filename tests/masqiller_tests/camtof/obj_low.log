@@ -1,0 +1,11 @@
+world up after 7s
+controllers active: 6/6
+RESULT person: stopped; final gap base->object centre 1.99 m; first stop decision at gap 2.01 m camera=low reason=person 2.0 m ahead; gaps [2.8, 2.05, 1.99, 1.99]
+Traceback (most recent call last):
+  File "~/swerve_metrics/masqiller_tests/camtof/obj_drive.py", line 27, in <module>
+    x = pose()[0]
+        ~~~~^^
+  File "~/swerve_metrics/masqiller_tests/camtof/common.py", line 32, in pose
+    return [float(v) for v in rows[0].strip('[]').split()]
+                              ~~~~^^^
+IndexError: list index out of range
