@@ -60,3 +60,27 @@ Margins (rating x 0.95 length factor / load), with an 82 mm centre distance (`ch
 - The DRV8871 set to about 2 A caps stall torque well below 7.4 kg·cm (about 2.7), which protects the screw and driver.
 - The design's assumed 2.8 kg·cm, 400 rpm "25GA-370" has **no datasheet**; no 25GA-370 with a maker datasheet in 400-600 rpm was found.
 - Not checked: fit of the 65 mm body in the leg CAD.
+
+## Task 3. Missing datasheets: PARTLY (no encoder data and no PR42 maker sheet found)
+
+**Steering motor: PARTLY.** No maker datasheet for PR42HS40-1504; sellers only (4.2 kg·cm at 1.5 A, about 2.4 ohm / 3.7 mH, listings disagree) [SELLER,
+[Robu](https://stg.robu.in/product/42hs40-1504-nema17-4-2-kg-cm-stepper-motor-d-type-shaft/)].
+Replacement with a maker sheet: **StepperOnline 17HS19-2004S1**: 2.0 A/phase, 1.6 ohm, 3.0 mH, 0.59 N·m, rotor 82 g·cm², 42.3 x 42.3 x **48** mm, 5 mm D shaft [MAKER,
+[sheet](https://static.maritex.eu/file/display/5sXxpHH1SP-JwnhJEZ0lhfX-xdYKZRi3/17HS19-2004S1_Full_Datasheet.pdf), distributor copy]. About US$9.62
+([maker page](https://omc-stepperonline.com/nema-17-bipolar-59ncm-84oz-in-2a-42x48mm-4-wires-w-1m-cable-and-connector.html)). At 1.4 A it gives about 0.41 N·m, no stronger than the PR42.
+It is 8 mm longer than the 40 mm motor in the CAD: check fit. Torque-speed curve not retrieved.
+
+**GM37-555PM encoder: PARTLY.** The maker sheet ([TT Motor](https://www.ttmotor.com/uploads/GM37-555PM.pdf)) has **no encoder data**. It confirms 12 V 1:19 = 250 rpm no-load, 225 rpm and 2.7 kg·cm rated,
+motor 1.4 A rated / 8.5 A stall, 37 mm diameter, gearbox 21.5 mm + motor 57 mm, 6 mm D output shaft 7 mm off centre, six M3 on a 31 mm circle, 330 g [MAKER].
+- Pulses per motor turn: 11 in most listings, 17 in one variant. **Verify:** turn the output shaft one revolution and count.
+- Supply 3.3 to 5 V [SELLER, [NFP](https://precisionminidrives.com/product/37mm-metal-dc-brush-encoder-motor-65mm-type-model-nfp-rs-555-en)]. Never 12 V.
+- Wire colours: **listings contradict each other. Do not trust any**; follow the labels on the encoder board (M1, GND, C1, C2, VCC, M2).
+- Extra length from the encoder: **not found**. Measure the real part.
+
+**Unitree L2: DONE.** 12 V DC; 10 W at 25 °C; up to 13 W while self-heating (no point cloud until warm); IP54; 230 g [MAKER,
+[manual](https://oss-global-cdn.unitree.com/static/Unitree%204D%20LiDAR%20L2%20User%20Manual.pdf), spec table and note 8]. Start-up inrush and voltage tolerance: **not stated**.
+Set the buck-boost to 12.0 V; at 13 W the 3 A fuse and 2 A converter are enough.
+
+**Jetson Orin Nano dev kit: DONE.** DC jack 9 to 20 V, 19 V adapter supplied [MAKER, [carrier board specification v1.0](https://cdn-reichelt.de/documents/datenblatt/A300/JETSON_ORIN_NANO_DEVKIT_CARRIER_BOARD_SPECIFICATION_SP-11324-001_V1.0.pdf)].
+Adapter current (19 V / 2.37 A) is the figure already in `POWER_AND_WIRING.md`, not found again in that specification.
+The pack (9.9 to 12.6 V) is inside the range but only 0.9 V above the minimum when empty, so keeping the 19 V boost is sensible.
