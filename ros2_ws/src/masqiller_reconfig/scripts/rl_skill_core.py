@@ -386,6 +386,36 @@ class ElevGrid:
         return np.array([self.cells.get((a, b), np.nan) for a, b in zip(ix.tolist(), iy.tolist())], float)
 
 
+class OdomAnchor:
+    """keeps the position in the frame of /odometry/filtered (= the height map) while that topic is late. Before
+    2 Jan the raw /odom pose was used directly then: another frame, so terrain was sampled in the wrong place."""
+    def __init__(self):
+        self.raw = None; self.off = (0.0, 0.0, 0.0)          # x, y, yaw of the raw frame inside the filtered one
+
+    def filtered(self, x, y, yaw):
+        if self.raw is None:
+            return
+        rx, ry, ryaw = self.raw
+        d = math.atan2(math.sin(yaw - ryaw), math.cos(yaw - ryaw)); c, s = math.cos(d), math.sin(d)
+        self.off = (x - (c * rx - s * ry), y - (s * rx + c * ry), d)
+
+    def from_raw(self, x, y, yaw):
+        self.raw = (x, y, yaw)
+        ox, oy, d = self.off; c, s = math.cos(d), math.sin(d)
+        a = yaw + d
+        return ox + c * x - s * y, oy + s * x + c * y, math.atan2(math.sin(a), math.cos(a))
+
+
+def ground_ref(h, scan_pts, hw, wheel_pts, radius=0.45):
+    """reference height for the scan: median of the map under the wheels; right after start-up nothing there is mapped
+    yet, then the median of the known scan cells within `radius` of a wheel. -> (ref or None, estimated)"""
+    if np.isfinite(hw).any():
+        return float(np.nanmedian(hw)), False
+    d = np.hypot(scan_pts[:, None, 0] - wheel_pts[None, :, 0], scan_pts[:, None, 1] - wheel_pts[None, :, 1]).min(1)
+    near = np.isfinite(h) & (d <= radius)
+    return (float(np.median(h[near])), True) if near.any() else (None, False)
+
+
 class MTObsV2(LiteObs):
     """contract v2 = tasks_env.MultiTaskEnv._obs_now ('deployable-v1', 160):
     prop 28 [roll, pitch, gyro 3, odom vx vy wz, steer 4, wheel w/15 4, abs(I)/8.5 4, lift/0.08 4, width/0.108 2,
@@ -436,12 +466,16 @@ class MTObsV2(LiteObs):
         stk = np.zeros(4)
         if isst:
             stk[self.corner] = 1.0
-        scan = np.zeros(len(self.SCAN)); self.no_scan = True
+        scan = np.zeros(len(self.SCAN)); self.no_scan = True; self.ref_estimated = False
         if self.scan_fn is not None:
-            h = self.scan_fn(self.SCAN); hw = self.scan_fn(self.wheel_points(st))
-            if h is not None and hw is not None and np.isfinite(hw).any():
-                rel = np.asarray(h, float) - float(np.nanmedian(hw))
-                scan = np.where(np.isfinite(rel), np.clip(rel, -0.15, 0.3) / 0.1, 0.0); self.no_scan = False
+            wp = self.wheel_points(st)
+            h = self.scan_fn(self.SCAN); hw = self.scan_fn(wp)
+            if h is not None and hw is not None:
+                h = np.asarray(h, float)
+                ref, self.ref_estimated = ground_ref(h, self.SCAN, np.asarray(hw, float), wp)
+                if ref is not None:
+                    rel = h - ref
+                    scan = np.where(np.isfinite(rel), np.clip(rel, -0.15, 0.3) / 0.1, 0.0); self.no_scan = False
         return np.concatenate([prop, oh, goal, stk, scan])
 
     def margin(self, st):

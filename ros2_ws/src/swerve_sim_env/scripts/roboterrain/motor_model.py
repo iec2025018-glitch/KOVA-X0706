@@ -307,7 +307,7 @@ class Motor:
         self.vb = float(var.get('brush_drop_v', 0.0))                    # brush drop, adds to the driver drop
         r = c.get('wheel_radius', 0.04)
         self.Jw = c.get('wheel_inertia', 1.45e-4)
-        self.Jveh = c.get('vehicle_mass_kg', 14.96) * r * r / 4 + self.Jw
+        self.Jveh = c.get('vehicle_mass_kg', 16.31) * r * r / 4 + self.Jw
         self.Jrot = self.rot_in * self.N ** 2
         self.Jtot = self.Jveh + self.Jrot
         self.c = c
@@ -695,7 +695,7 @@ class MotorModel(Node):
         if fault_topic:      # opt-in fault injection (off by default: nothing below runs without it)
             self.create_subscription(String, fault_topic, self.on_fault, 10)
             self.get_logger().info(f'fault injection input on {fault_topic}')
-        self.mass = c.get('vehicle_mass_kg', 14.96)
+        self.mass = c.get('vehicle_mass_kg', 16.31)
         # gravity_feedforward (opt-in, 11 Dec): the 0.3 s effort filter delayed slope loads 0.3-0.5 s (fastsim:
         # 0.011/0.051/0.093 sensed vs 0.051/0.117/0.128 N m true at 5 deg -> 9-15 cm of free climb). The slope part
         # (m/4) g r (slope along each wheel's rolling direction, from the /imu/data attitude) is added unfiltered;

@@ -139,3 +139,4 @@ First runs on the installed stack: the combined Yosemite out-and-back (all fixes
 | 64 | [Corrections to data and result claims (audit), ditch rerun with a height map](64_audit_data_claims.md) |
 | 65 | [Physics audit fixes: fork plate cut, friction, suspension, leveller, current limit](65_physics_audit_fixes.md) |
 | 67 | [Carrier cutter solids: fork plate cut, 555 bore](67_carrier_cutters_cad.md) |
+| 70 | [Known code faults: RL start-up scan and odometry frame, stepper lift load, motor-model mass](70_known_faults.md) |

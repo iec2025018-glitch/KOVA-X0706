@@ -51,7 +51,8 @@ stepper_model:
     lead_m: 0.002             # T8x2
     screw_efficiency: 0.30    # self-locking trapezoidal screw
     effort_sign: 1.0
-    sim_friction_n: 150.0     # LIFT_SELF_LOCK in spawn_masqiller.launch.py: a sim artefact, taken out of the load
+    sim_friction_n: 0.0       # 2 Jan: was 150. The joint effort is the actuator force and does not contain the 150 N
+                              # LIFT_SELF_LOCK friction; taking it off left the stepper lifts with no load
     effort_filter_s: 0.03
     initial_m: [0.0, 0.0, 0.0, 0.0]
     controller:

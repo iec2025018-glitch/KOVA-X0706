@@ -75,7 +75,8 @@ motor_model:
 
   # --- inertia the model accelerates (vehicle share is in the sim, rotor is not) ---
   wheel_radius: 0.040
-  vehicle_mass_kg: 14.96        # per-wheel share J = m r^2 / 4 (+ wheel + rotor) is the inertia the motor accelerates
+  vehicle_mass_kg: 16.31        # 2 Jan: was 14.96 (fallback only; the URDF sum is used when vehicle_mass_from_urdf)
+                                # per-wheel share J = m r^2 / 4 (+ wheel + rotor) is the inertia the motor accelerates
   vehicle_mass_from_urdf: true  # sum the link masses of /robot_description instead (includes payload_kg)
   wheel_inertia: 1.45e-4        # kg m^2, wheel link iyy in the URDF (0.223 kg)
   rotor_inertia: 1.5e-6         # kg m^2 at the MOTOR shaft, 520-size armature (uncalibrated: placeholder;

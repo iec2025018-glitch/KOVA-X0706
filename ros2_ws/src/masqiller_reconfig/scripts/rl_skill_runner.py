@@ -67,6 +67,7 @@ class RLSkillRunner(Node):
         self.policies = {}
         self.acc_lp = np.zeros(2)
         self.t_filtered = -1e9
+        self.anchor = C.OdomAnchor()
         self.pub_cmd = self.create_publisher(Twist, P('cmd_topic', '/cmd_vel'), 10)
         self.pub_st = self.create_publisher(String, '/rl_skill/status', 10)
         self.pub_mod = self.create_publisher(Float64MultiArray, '/rl_skill/module_cmd', 10)
@@ -128,13 +129,18 @@ class RLSkillRunner(Node):
         if not filtered:                        # contract v2 obs: the wheel-odometry twist as is
             t = m.twist.twist
             self.st.vb_wheel = np.array([t.linear.x, t.linear.y, t.angular.z])
+        st = self.st; q = m.pose.pose.orientation
+        x, y = m.pose.pose.position.x, m.pose.pose.position.y
+        yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
         if filtered:
             self.t_filtered = now
-        elif now - self.t_filtered < 0.3:       # a fresh /odometry/filtered wins (sees slip, unlike wheel odometry)
-            return
-        st = self.st; q = m.pose.pose.orientation
-        st.yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
-        st.odom_xy = np.array([m.pose.pose.position.x, m.pose.pose.position.y])
+            self.anchor.filtered(x, y, yaw)
+        else:
+            x, y, yaw = self.anchor.from_raw(x, y, yaw)    # raw /odom pose moved into the map's frame
+            if now - self.t_filtered < 0.3:     # a fresh /odometry/filtered wins (sees slip, unlike wheel odometry)
+                return
+        st.yaw = yaw
+        st.odom_xy = np.array([x, y])
         st.vb = np.array([m.twist.twist.linear.x, m.twist.twist.linear.y, m.twist.twist.angular.z])
         self.mark('odom')
 
@@ -330,6 +336,8 @@ class RLSkillRunner(Node):
             self.pub_ovr.publish(Float64MultiArray(data=[float(v) for v in lifts]))
             if ob.no_scan:
                 a['flags'].add('no_scan')
+            elif getattr(ob, 'ref_estimated', False):
+                a['flags'].add('map_ref_estimated')
 
 
 def main():
