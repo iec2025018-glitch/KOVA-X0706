@@ -84,3 +84,21 @@ Set the buck-boost to 12.0 V; at 13 W the 3 A fuse and 2 A converter are enough.
 **Jetson Orin Nano dev kit: DONE.** DC jack 9 to 20 V, 19 V adapter supplied [MAKER, [carrier board specification v1.0](https://cdn-reichelt.de/documents/datenblatt/A300/JETSON_ORIN_NANO_DEVKIT_CARRIER_BOARD_SPECIFICATION_SP-11324-001_V1.0.pdf)].
 Adapter current (19 V / 2.37 A) is the figure already in `POWER_AND_WIRING.md`, not found again in that specification.
 The pack (9.9 to 12.6 V) is inside the range but only 0.9 V above the minimum when empty, so keeping the 19 V boost is sensible.
+
+## Task 4. Boards to buy: PARTLY (19 V boost has seller data only; several Indian prices not found)
+
+| Item | Choice | Size, mounting holes | Price | Source |
+|---|---|---|---|---|
+| 12 V buck-boost (LiDAR) | **Pololu S18V20F12** (3-30 V in, 12 V, about 2 A typical) | 21.0 x 43.2 mm; 4 holes 2.18 mm at **16.6 x 38.9 mm** | US$29.95; India not found | [page](https://www.pololu.com/product/2577), [drawing](https://www.pololu.com/file/0J1417/s18v20x-step-up-step-down-voltage-regulator-dimensions.pdf) MAKER |
+| 19 V boost (Jetson) | XL4016 "150 W" module, 10-32 V in, 12-35 V out | about 65 x 56.5 x 23 mm; holes **not published** | price not retrieved | [Robocraze](https://robocraze.com/products/150w-dc-dc-boost-adjustable-power-converter) SELLER |
+| Side sensors (4) | **Pololu 3415 VL53L1X carrier** | 12.7 x 17.8 mm; 2 holes 2.2 mm, **12.7 mm apart** | US$22.95; India ₹2,839 ([MGSL](https://mgsl.in/products/pololu-3415)) | [drawing](https://www.pololu.com/file/0J1194/vl53l0x-vl53l1x-vl53l3cx-vl53l4cd-carrier-dimension-diagram.pdf) MAKER |
+| Level camera | **Raspberry Pi Camera Module 2** (IMX219, 62 degrees) + 15-to-22-pin cable | 25 x 23.86 mm; 4 holes 2.2 mm at **21 x 12.5 mm** | ₹1,439 + GST ([Thingbits](https://www.thingbits.in/products/raspberry-pi-camera-v2-8mp)) | [drawing](https://datasheets.raspberrypi.com/camera/camera-module-2-mechanical-drawing.pdf) MAKER |
+| 40 A relay / contactor | Picker PC792A 12 V socketable automotive relay | not read | ₹187 ([DigiKey India](https://www.digikey.in/en/products/detail/picker-components/PC792A-1AA-C-12S-N-X/12352847)) | DIST |
+| 40 A main fuse + holder | Littelfuse holder 0FHJ1001G (40 A, 58 V) **with the fuse style it is made for** | in-line | about ₹1,104 ([DigiKey India](https://www.digikey.in/en/products/detail/littelfuse-commercial-vehicle-products/0FHJ1001G/3427057)) | DIST |
+
+- **Fuse holder trap:** the common in-line ATO blade holders found are rated **30 A**. A 40 A fuse in one is not acceptable. Confirm the holder's rating and fuse style before ordering.
+- **Relay:** check its DC contact rating at 12.6 V and that the mushroom button only switches its coil.
+- **19 V boost:** at 45 W out from 9.9 V it draws about 5 A; test it under load before trusting the "150 W" label. It has no reverse-polarity protection.
+- Camera cable: the Orin Nano has 22-pin connectors, so a 15-pin module needs the conversion cable
+  ([NVIDIA user guide](https://developer.nvidia.com/embedded/learn/jetson-orin-nano-devkit-user-guide/howto.html)) MAKER.
+- The ToF board takes 2.6 to 5.5 V and includes regulator and level shifting; with VIN at 3.3 V its I2C is safe for the ESP32.
