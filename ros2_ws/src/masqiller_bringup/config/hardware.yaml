@@ -5,7 +5,7 @@
 # Board layout (Stage F, 11 Dec): ONE Teensy 4.1 (firmware/masqiller_teensy, protocol v2), udev symlink
 # /dev/masq_teensy (see firmware/masqiller_teensy/BRINGUP.md):
 #   axes 0..3   4 x JGB37-520 330 rpm + Hall encoders on 2 x Pololu VNH5019, FL FR RL RR (VELOCITY, counts/s)
-#   axes 4..7   4 x NEMA17 steering (STEP/DIR driver, 3:1) + AS5600 absolute encoders (POSITION, microsteps)
+#   axes 4..7   4 x NEMA17 steering (STEP/DIR driver, 5:1; was 3:1 until 1 Jan 2027) + AS5600 absolute encoders (POSITION, microsteps)
 #   axes 8..11  4 x NEMA17 + T8x2 lead-screw lifts + AS5600 (multi-turn, EEPROM-saved turn count / bottom-stop seek)
 #   axis 12     width belt stepper (open loop, EEPROM-saved position)
 #   + 3 x BMI088 (/imu/{a,b,c}/data), INA226 battery (/battery_state), E-stop sense.

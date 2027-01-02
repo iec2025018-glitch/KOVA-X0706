@@ -43,7 +43,7 @@ Opt-in in the sim (`motor_profile:=oneleg`); without it the sim still uses the t
 | L2 | Small H-bridge for each lift motor (2 A or more, with a current limit): DRV8871 (row P8) | 4 | — | 4 lift stepper drivers | Partner's one-leg rig uses a BTS7960 instead |
 | L3 | Extra microcontroller for the lift motors (partner's plan: ESP32) | 1 | — | — | The Teensy has no spare edge pins; lift firmware for our rover is not written |
 | L4 | Bottom limit switch (normally closed) + top hard stop + thrust bearing | 4 sets | — | stall-seek homing | From the partner's plan |
-| L5 | 5:1 steering belt reduction (16 to 80 teeth), **needed for both options since 31 Dec** | 4 | — | 3:1 (row 14) | Real-robot firmware and hardware.yaml still assume 3:1. Sim: 1.72 N·m holding at 1.4 A (computed from 0.41 N·m listing figure) |
+| L5 | 5:1 steering belt reduction (16 to 80 teeth), **needed for both options since 31 Dec** | 4 | — | 3:1 (row 14) | Real-robot firmware and hardware.yaml still assume 3:1. Sim: 1.72 N·m holding at 1.4 A (computed from 0.41 N·m listing figure). **2 Jan (change 70):** firmware and hardware.yaml are 5:1 now, so "still assume 3:1" is out of date. To fit the CAD: 16-tooth GT2 pinion (6 mm D bore), 188 mm 6 mm belt, printed `cad_new/steer5_pulley80.stl`; only about 5 teeth in mesh, not printed or fitted. |
 | L6 | 3:1 reduction for the width stepper | 1 | — | direct belt | About 45 N per arm, estimated, not measured. Firmware `WIDTH_USTEPS_PER_M` must then be 3x |
 
 ## Power and protection (added 31 Dec 2026, from docs/POWER_AND_WIRING.md)
