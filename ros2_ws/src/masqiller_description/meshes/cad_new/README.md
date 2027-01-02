@@ -46,3 +46,19 @@ visual meshes and the CAD still show the full plate. Strength after the cut has 
 | `front_camera_bracket` | plate on the chassis front face for a level IMX219 (lens at x 214, height 300 above base_link) | all holes; not printed or fitted |
 
 The side sensors stick out about 10 mm past the arm's outer face (y 362 against 353 at home width).
+
+## Added 2 Jan 2027 (change 67): cutter solids, and corrections to the fork cut above
+
+`tools/make_cutters.py` writes volumes to **subtract** from the carrier (no Fusion here: the carrier itself is not
+edited): `cutter_fork_front/rear`, `cutter_motorbore_front/rear` (axle-origin frame, mm) and `*_legFL_mesh`
+(frame of `../visual/legFL_carrier_1.stl`).
+
+Updated from the 1 Jan instructions above, because a check of the carrier mesh showed:
+- **Cutting only y +45..+66 is not enough.** Inner-frame material and standoffs reach z -22.5 at y -26..+40, which
+  would leave 17.5 mm ground clearance, not 27 mm. The cutter spans y -30..+68.
+- **The two lower cover screws are at z -17 (x -12 and x +103), and (0, -17) has bosses: the cut removes them.** (Was:
+  "lowest face-plate screw about -11 mm".) New screw positions above -13 must be designed in CAD. NOT done.
+- The simulation's collision model only ever had boxes for the side plate and motor, so its 27 mm assumes this
+  full-width cut.
+
+Checked: no carrier vertex outside the fork cutter is lower than z -13. Not checked: strength, belt path, assembly.
