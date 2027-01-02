@@ -102,3 +102,8 @@ The pack (9.9 to 12.6 V) is inside the range but only 0.9 V above the minimum wh
 - Camera cable: the Orin Nano has 22-pin connectors, so a 15-pin module needs the conversion cable
   ([NVIDIA user guide](https://developer.nvidia.com/embedded/learn/jetson-orin-nano-devkit-user-guide/howto.html)) MAKER.
 - The ToF board takes 2.6 to 5.5 V and includes regulator and level shifting; with VIN at 3.3 V its I2C is safe for the ESP32.
+
+## Task 5. Wiring and manual review: DONE (code not checked line by line)
+
+See [review.md](review.md). Four problems would stop or endanger the one-leg build: the relay contact input, buck input and common ground are
+missing from the wiring table, and the manual mounts the wheel on the motor shaft although the CAD drives it by belt.
