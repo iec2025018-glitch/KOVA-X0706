@@ -111,6 +111,9 @@ def main():
         rclpy.spin(n)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    except Exception:
+        if rclpy.ok():          # shutting down can invalidate the context while waiting: only that is ignored
+            raise
     rclpy.try_shutdown()
 
 

@@ -835,7 +835,7 @@ def generate_launch_description():
                                           'cut-off, over-current); swerve_driver gets speed_scale_topic. Use with motor_model:=true'),
         DeclareLaunchArgument('max_wheel_speed', default_value='',
                               description='swerve_driver wheel speed limit, rad/s (empty = its default 15 = 0.60 m/s; the URDF joint limit is 20)'),
-        DeclareLaunchArgument('side_drop_guard', default_value=os.environ.get('MASQ_SIDE_DROP') or 'false',
+        DeclareLaunchArgument('side_drop_guard', default_value=os.environ.get('MASQ_SIDE_DROP') or 'true',
                               description='true: the side ToFs stop motion towards a drop beside the rover'),
         DeclareLaunchArgument('object_safety', default_value=os.environ.get('MASQ_OBJECT_SAFETY') or 'false',
                               description='true: camera object recognition; stop for people / animals, slow / stop for '
