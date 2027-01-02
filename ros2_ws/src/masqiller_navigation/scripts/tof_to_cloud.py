@@ -8,6 +8,7 @@ Publishes  : ~/obstacle_points -> /tof/obstacle_points (PointCloud2, target_fram
                  obstacle-beam hits higher than obstacle_min_height above the local ground
                  (ground hits are dropped: the obstacle beams point 15 deg down and see the floor)
              ~/cliff_points -> /tof/cliff_points (PointCloud2, target_frame)
+                 (also the <prefix>/{fl,fr,bl,br}_side drop sensors, change 66)
                  for every cliff-beam ray that sees no ground (no return, or a return more than cliff_drop
                  below the ground): the point where the ray crosses the ground plane, raised to
                  cliff_mark_height so costmap / collision-monitor height filters keep it. In the costmap it
@@ -63,6 +64,7 @@ class TofToCloud(Node):
         self.obs_max = p('obstacle_max_height', 1.0)
         self.cliff_drop = p('cliff_drop', 0.05)           # m below ground = cliff
         self.cliff_min_rays = int(p('cliff_min_rays', 3))
+        self.side_drop = p('side_drop', 0.08)             # side ToFs: judged against their own wheel (change 66)
         self.cliff_mark_z = p('cliff_mark_height', 0.10)  # above ground
         self.max_age = p('max_age', 0.3)                  # s, stale sensors are left out
         rate = p('publish_rate', 15.0)
@@ -72,10 +74,11 @@ class TofToCloud(Node):
         self.dirs_cache = {}
         self.tf_cache = {}
         self.ground_z = 0.0
+        self.plane = None
         self.pub_obs = self.create_publisher(PointCloud2, '~/obstacle_points', 10)
         self.pub_cliff = self.create_publisher(PointCloud2, '~/cliff_points', 10)
         for c in CORNERS:
-            for kind in ('obstacle', 'cliff'):
+            for kind in ('obstacle', 'cliff', 'side'):
                 topic = f'{self.prefix}/{c}_{kind}'
                 self.create_subscription(LaserScan, topic, lambda m, t=topic, k=kind: self.on_scan(m, t, k),
                                          qos_profile_sensor_data)
@@ -100,13 +103,17 @@ class TofToCloud(Node):
         return out
 
     def update_ground(self):
-        zs = []
+        zs, pts = [], []
         for f in self.wheel_frames:
             tr = self.lookup(f)
             if tr is not None:
                 zs.append(tr[1][2] - self.wheel_r)
+                pts.append((tr[1][0], tr[1][1], zs[-1]))
         if zs:
             self.ground_z = float(np.mean(zs))
+        if len(pts) == 4:                                # plane through the wheel contacts (side drop sensors)
+            a = np.array(pts)
+            self.plane = np.linalg.lstsq(np.c_[a[:, :2], np.ones(4)], a[:, 2], rcond=None)[0]
 
     def ray_dirs(self, m):
         n = len(m.ranges)
@@ -150,10 +157,16 @@ class TofToCloud(Node):
                 sel = hit & (z >= self.obs_min) & (z <= self.obs_max)
                 obs.extend(pts[sel].tolist())
             else:
+                gk, drop = g, self.cliff_drop
+                if kind == 'side':                       # ground under the hit: right on side slopes too
+                    drop = self.side_drop
+                    if self.plane is not None:
+                        gk = self.plane[0] * pts[:, 0] + self.plane[1] * pts[:, 1] + self.plane[2]
                 down = d[:, 2] < -0.1
-                gone = down & (~hit | (pts[:, 2] < g - self.cliff_drop))
+                gone = down & (~hit | (pts[:, 2] < gk - drop))
                 if gone.sum() >= self.cliff_min_rays:
-                    s = (g - o[2]) / d[gone, 2]              # where the ray crosses the ground plane
+                    gz = gk[gone] if np.ndim(gk) else gk
+                    s = (gz - o[2]) / d[gone, 2]              # where the ray crosses the ground plane
                     q = o + d[gone] * s[:, None]
                     q[:, 2] = g + self.cliff_mark_z
                     cliff.extend(q.tolist())

@@ -33,6 +33,31 @@ DEFAULTS = dict(living_stop_m=2.0, vehicle_stop_m=1.5, vehicle_slow_m=4.0, vehic
                 wheel_half_m=0.04)      # keep-off from the wheel track when straddling
 
 
+def combine(results):
+    """[(limit, reason, nearest stop distance)] from several cameras -> the most restrictive one."""
+    nears = [n for _, _, n in results if n is not None]
+    lims = [(l, w) for l, w, _ in results if l is not None]
+    lim, why = min(lims, key=lambda a: a[0]) if lims else (None, '')
+    return lim, why, min(nears) if nears else None
+
+
+def ground_locate(box, K, cam_x, cam_h, img_h):
+    """Box (x0, y0, x1, y1) in a LEVEL camera (optical axis horizontal, cam_h m above the ground, cam_x m ahead of
+    base_link), flat ground assumed -> x, y_min, y_max (base_link), top (m above ground), clipped.
+    clipped: the foot of the thing is below the picture, so x is only an upper bound. Values that cannot be measured
+    are None (x None: the box does not reach below the horizon, e.g. something off the ground)."""
+    x0, y0, x1, y1 = box
+    fx, cx, fy, cy = K[0], K[2], K[4], K[5]
+    clipped = y1 >= img_h - 3
+    drop = (y1 - cy) / fy
+    if drop <= 0.02:
+        return dict(x=None, y_min=None, y_max=None, top=None, clipped=clipped)
+    d = cam_h / drop
+    up = (cy - y0) / fy
+    top = cam_h + d * up if (up > 0 or not clipped) else None    # below the horizon a clipped d would undershoot it
+    return dict(x=cam_x + d, y_min=-(x1 - cx) / fx * d, y_max=-(x0 - cx) / fx * d, top=top, clipped=clipped)
+
+
 def category(name):
     return 'living' if name in LIVING else 'vehicle' if name in VEHICLE else 'soft' if name in SOFT else 'object'
 

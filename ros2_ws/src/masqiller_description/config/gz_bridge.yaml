@@ -67,3 +67,11 @@
 - {ros_topic_name: /tof/bl_cliff, gz_topic_name: /tof/bl_cliff, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
 - {ros_topic_name: /tof/br_obstacle, gz_topic_name: /tof/br_obstacle, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
 - {ros_topic_name: /tof/br_cliff, gz_topic_name: /tof/br_cliff, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+
+# change 66: level front camera (object recognition) and side-drop ToFs
+- {ros_topic_name: /camera_front/image_raw, gz_topic_name: /camera_front/image, ros_type_name: sensor_msgs/msg/Image, gz_type_name: gz.msgs.Image, direction: GZ_TO_ROS, lazy: true}
+- {ros_topic_name: /camera_front/camera_info, gz_topic_name: /camera_front/camera_info, ros_type_name: sensor_msgs/msg/CameraInfo, gz_type_name: gz.msgs.CameraInfo, direction: GZ_TO_ROS, lazy: true}
+- {ros_topic_name: /tof/fl_side, gz_topic_name: /tof/fl_side, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/fr_side, gz_topic_name: /tof/fr_side, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/bl_side, gz_topic_name: /tof/bl_side, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}
+- {ros_topic_name: /tof/br_side, gz_topic_name: /tof/br_side, ros_type_name: sensor_msgs/msg/LaserScan, gz_type_name: gz.msgs.LaserScan, direction: GZ_TO_ROS}

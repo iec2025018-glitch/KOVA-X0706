@@ -10,6 +10,7 @@ install(PROGRAMS scripts/swerve_driver.py scripts/swerve_odometry.py scripts/cor
   scripts/fault_detector.py scripts/tip_model.py
   scripts/width_sensor_core.py scripts/width_sensor_sim.py scripts/width_check.py
   scripts/chassis_feedback_core.py scripts/chassis_supervisor.py scripts/leg_height_sim.py
+  scripts/side_drop_core.py scripts/side_drop_guard.py
   DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

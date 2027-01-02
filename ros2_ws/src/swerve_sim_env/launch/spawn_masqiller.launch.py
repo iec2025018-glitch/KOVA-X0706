@@ -576,6 +576,7 @@ def setup(context):
     timing_nodes = [Node(package='swerve_sim_env', executable='teensy_emulator.py', output='screen', parameters=tparams),
                     Node(package='swerve_sim_env', executable='timing_relay.py', output='screen', parameters=tparams)
                     ] if timing_on else []
+    tofs_present = tofs
     # Stage D1 stability guard: live tip margin; slows, blocks narrowing and module swings, stops near the limit.
     # Commands still go to /cmd_vel and /track_width_offset; the driver then listens to the *_safe topics.
     guard_on = arg('stability_guard') == 'true'
@@ -586,9 +587,18 @@ def setup(context):
                          parameters=[sim, {'cmd_in': cmd_drv, 'cmd_out': '/cmd_vel_objects'}])] if objects_on else []
     if objects_on:
         cmd_drv = '/cmd_vel_objects'
+    # side-drop guard (change 66, on when the model has the side ToFs; side_drop_guard:=false turns it off): no motion
+    # towards a drop beside the rover, no widening over one
+    drop_on = arg('side_drop_guard') == 'true' and any(n.endswith('_side') for n in tofs_present)
+    width_in0 = '/track_width_offset_safe' if guard_on else '/track_width_offset'
+    drop_node = []
+    if drop_on:
+        drop_node = [Node(package=PKG, executable='side_drop_guard.py', output='screen',
+                          parameters=[sim, {'cmd_in': cmd_drv, 'cmd_out': '/cmd_vel_drop', 'width_in': width_in0}])]
+        cmd_drv = '/cmd_vel_drop'
     # opt-in chassis feedback (width sensor + leg height sensors + stuck reports): last filter before the driver
     chassis_on = arg('chassis_feedback') == 'true'
-    width_drv = '/track_width_offset_safe' if guard_on else '/track_width_offset'
+    width_drv = '/track_width_offset_drop' if drop_on else width_in0
     chassis_nodes = []
     if chassis_on:
         chassis_nodes = [
@@ -688,7 +698,7 @@ def setup(context):
         Node(package='ros_gz_bridge', executable='parameter_bridge', name='bridge_width_force', output='screen',
              arguments=[f'/width_force/{s}@std_msgs/msg/Float64]gz.msgs.Double' for s in ('left', 'right')])]
     return [LogInfo(msg=msg), rsp, spawn, br, jsb] + width_force + br_l2 + br_cloud + cov_fill + timing_nodes + tof_relay + extras + [
-            RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + objects_node + chassis_nodes + motor + stepper + faults))] \
+            RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=others + [lift_act, driver, odom] + follower + imu_filt + leveler + guard + objects_node + drop_node + chassis_nodes + motor + stepper + faults))] \
         + safety_nodes(arg, sim, motor_on) + soil_nodes(arg, sim, js_true)
 
 
@@ -825,6 +835,8 @@ def generate_launch_description():
                                           'cut-off, over-current); swerve_driver gets speed_scale_topic. Use with motor_model:=true'),
         DeclareLaunchArgument('max_wheel_speed', default_value='',
                               description='swerve_driver wheel speed limit, rad/s (empty = its default 15 = 0.60 m/s; the URDF joint limit is 20)'),
+        DeclareLaunchArgument('side_drop_guard', default_value=os.environ.get('MASQ_SIDE_DROP') or 'false',
+                              description='true: the side ToFs stop motion towards a drop beside the rover'),
         DeclareLaunchArgument('object_safety', default_value=os.environ.get('MASQ_OBJECT_SAFETY') or 'false',
                               description='true: camera object recognition; stop for people / animals, slow / stop for '
                                           'vehicles (needs the model: masqiller_perception tools/fetch_object_model.sh)'),

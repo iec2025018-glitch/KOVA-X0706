@@ -78,7 +78,7 @@ class TofConeMin(Node):
 
     def on_cloud(self, m, name):
         r = self.cone_min(cloud_xyz(m))
-        mean, sd = self.noise['cliff' if name.endswith('cliff') else 'obstacle']
+        mean, sd = self.noise['cliff' if name.endswith(('cliff', 'side')) else 'obstacle']
         if math.isfinite(r) and (sd > 0 or mean != 0):
             r = r + mean + (self.rng.gauss(0.0, sd) if sd > 0 else 0.0)
             if r < self.rmin:

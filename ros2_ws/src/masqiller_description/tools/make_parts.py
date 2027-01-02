@@ -129,6 +129,19 @@ def parts():
     # v2 strap: M3 at +-25.5 so that the screw heads clear the arc (v1 at +-24 overlapped it by about 0.65 mm)
     ears2 = [boss(82 + s * 25.5, -6, 4.5, 3, 1.7, 7, 12) for s in (-1, 1)]
     P['motor555_strap_v2'] = np.vstack([arc(82, 7, 18.75, 22.5, 0, 180, -9, -3)] + ears2)
+    # 7 (change 66) side-drop ToF, front-left: tongue under the guide block's outer face (y 353), board 65 deg down-outwards.
+    #   Sensor at (215, 362, 69.7), the model's tof_fl_side_link at home width and lift 0.
+    a = np.radians(65.0)
+    board = box(-9, 9, -6.5, 6.5, -1.25, 1.25)                      # local z = beam axis
+    R = np.array([[1, 0, 0], [0, np.sin(a), np.cos(a)], [0, -np.cos(a), np.sin(a)]])   # local z -> (0, cos a, -sin a)
+    board = board @ R.T + np.array((215, 362 - 2.5 * np.cos(a), 69.7 + 2.5 * np.sin(a)))
+    side = np.vstack([box(206, 224, 353, 356, 68, 92), box(206, 224, 355, 362, 74, 78), board])
+    for n, mx, my in (('fl', 1, 1), ('fr', 1, -1), ('bl', -1, 1), ('br', -1, -1)):
+        P['side_tof_bracket_' + n] = mirror(side, mx, my)
+    # 8 (change 66) level front camera (IMX219, 25 x 24 mm board): plate on the chassis front face (x 200), lens at
+    #   (214, 0, 300 above base_link). Holes for the board and the face: measure the real ones.
+    P['front_camera_bracket'] = np.vstack([box(200, 203, -20, 20, 280, 322), box(203, 208, -13, 13, 286, 289),
+                                           box(206, 209, -13, 13, 286, 313)])
     return P
 
 

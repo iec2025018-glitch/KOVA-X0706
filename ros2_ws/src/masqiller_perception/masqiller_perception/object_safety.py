@@ -4,6 +4,10 @@
 It sits in the velocity chain: cmd_in (what the driver would have received) -> cmd_out (what the driver receives).
 It only reduces commands. Started by spawn_masqiller.launch.py object_safety:=true (default false).
 
+Two cameras (change 66): the D435i (30 deg down, sizes from depth) and, if it publishes, the level front camera
+/camera_front/image_raw, which sees furniture from about 2.5 m; its distances come from where the thing meets the
+ground (flat-ground assumption). The more restrictive answer wins. level_camera:=false ignores it.
+
 Subscribes  /camera/image_raw, /camera/camera_info, /camera/depth/image_raw, /camera/depth/camera_info,
             /joint_states (track width), cmd_in (Twist)
 Publishes   cmd_out (Twist), /perception/objects (String JSON: objects, speed limit, reason),
@@ -69,7 +73,10 @@ class ObjectSafety(Node):
         self.info = self.dinfo = self.depth = self.img = None
         self.new = threading.Event()
         self.lock = threading.Lock()
-        self.hold = oc.Hold(self.hold_s, p('close_m', 1.0).value, p('back_off_m', 0.3).value)
+        self.level = p('level_camera', True).value
+        self.img2 = self.info2 = None
+        self.seen = {}           # camera -> (time, limit, reason, nearest)
+        self.hold = oc.Hold(self.hold_s, p('close_m', 1.3).value, p('back_off_m', 0.3).value)
         self.stop = threading.Event()
         self.thread = None
         self.last_cmd, self.t_cmd = Twist(), 0.0
@@ -87,6 +94,10 @@ class ObjectSafety(Node):
                                  qos_profile_sensor_data)
         self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
         self.create_subscription(JointState, '/joint_states', self.on_js, 10)
+        if self.level:
+            self.create_subscription(CameraInfo, '/camera_front/camera_info', lambda m: setattr(self, 'info2', m),
+                                     qos_profile_sensor_data)
+            self.create_subscription(Image, '/camera_front/image_raw', self.on_image2, qos_profile_sensor_data)
         if self.det:
             self.thread = threading.Thread(target=self.work, daemon=True)
             self.thread.start()
@@ -104,6 +115,10 @@ class ObjectSafety(Node):
 
     def on_image(self, m):
         self.img = m
+        self.new.set()
+
+    def on_image2(self, m):
+        self.img2 = m
         self.new.set()
 
     # ------------------------------------------------------------------ velocity chain
@@ -124,6 +139,7 @@ class ObjectSafety(Node):
 
     # ------------------------------------------------------------------ detection thread
     def work(self):
+        self.done1 = self.done2 = None
         while rclpy.ok() and not self.stop.is_set():
             if not self.new.wait(0.5):
                 with self.lock:
@@ -135,31 +151,49 @@ class ObjectSafety(Node):
             self.new.clear()
             t0 = time.monotonic()
             try:
-                self.process(self.img)
+                done = False
+                if self.img is not None and self.img is not self.done1:
+                    self.done1 = self.img
+                    self.process(self.img, 'low')
+                    done = True
+                if self.img2 is not None and self.img2 is not self.done2:
+                    self.done2 = self.img2
+                    self.process(self.img2, 'level')
+                    done = True
+                if not done:
+                    continue
             except Exception as e:      # a bad frame must not end recognition for the whole run
                 self.get_logger().warning(f'frame failed: {e!r}', throttle_duration_sec=5.0)
             time.sleep(max(0.0, 1.0 / self.rate - (time.monotonic() - t0)))
 
-    def process(self, m):
+    def process(self, m, cam='low'):
         a = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width * 3].reshape(m.height, m.width, 3)
         bgr = a[:, :, ::-1].copy() if m.encoding == 'rgb8' else a.copy()
         dets = self.det(bgr)
-        objs = [self.locate(d, m) for d in dets]
-        lim, why = oc.decide(objs, self.half_base + self.q, self.p, self.lift)
+        params = self.p
+        if cam == 'level':
+            objs, clip_x = self.locate_level(dets, m)
+            if clip_x is not None:      # a foot below the picture is at most clip_x away: stop for it there
+                params = dict(self.p, block_stop_m=max(self.p['block_stop_m'], clip_x + 0.05))
+        else:
+            objs = [self.locate(d, m) for d in dets]
+        lim, why = oc.decide(objs, self.half_base + self.q, params, self.lift)
         t = self.now()
         near = [o['x'] for o in objs if o.get('verdict') in ('stop', 'blocked') and o['x'] is not None]
+        self.seen[cam] = (t, lim, why, min(near) if near else None)
+        lim, why, near = oc.combine([v[1:] for v in self.seen.values() if t - v[0] < 1.0])
         with self.lock:
             was = self.hold.limit
-            cur = self.hold.update(lim, why, min(near) if near else None, t)
+            cur = self.hold.update(lim, why, near, t)
             reason = self.hold.reason
         if cur != was:
             self.get_logger().info(f'limit {was} -> {cur} ({reason})')
             if cur is not None and t - self.t_cmd < 0.5:
                 self.pub.publish(self.filtered(self.last_cmd))
         self.pub_obj.publish(String(data=json.dumps(dict(
-            stamp=m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, speed_limit=cur, reason=reason,
+            stamp=m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, camera=cam, speed_limit=cur, reason=reason,
             objects=[{k: (round(v, 2) if isinstance(v, float) else v) for k, v in o.items()} for o in objs]))))
-        if self.pub_img.get_subscription_count():
+        if cam == 'low' and self.pub_img.get_subscription_count():
             for o, d in zip(objs, dets):
                 x0, y0, x1, y1 = (int(v) for v in d[2:])
                 cv2.rectangle(bgr, (x0, y0), (x1, y1), (0, 255, 255), 2)
@@ -167,6 +201,27 @@ class ObjectSafety(Node):
                             (x0, max(12, y0 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 1)
             self.pub_img.publish(Image(header=m.header, height=m.height, width=m.width, encoding='bgr8',
                                        step=m.width * 3, data=bgr.tobytes()))
+
+    def locate_level(self, dets, m):
+        """Detections of the level camera -> objects placed on the ground, and the nearest distance its foot can be
+        seen at (only when some box is clipped at the bottom, else None)."""
+        objs, clip_x = [], None
+        try:
+            t = self.tf_buf.lookup_transform(self.base, m.header.frame_id, rclpy.time.Time()).transform.translation
+        except tf2_ros.TransformException:
+            t = None
+        for name, score, x0, y0, x1, y1 in dets:
+            o = dict(name=name, score=score, x=None, y_min=None, y_max=None, top=None, width=None,
+                     box_frac_h=(y1 - y0) / m.height, centred=abs((x0 + x1) / 2 - m.width / 2) < m.width / 4)
+            if self.info2 is not None and t is not None:
+                h = t.z + 0.12 + self.lift
+                g = oc.ground_locate((x0, y0, x1, y1), self.info2.k, t.x, h, m.height)
+                if g['x'] is not None:
+                    o.update(x=g['x'], y_min=g['y_min'], y_max=g['y_max'], top=g['top'], width=g['y_max'] - g['y_min'])
+                    if g['clipped']:
+                        clip_x = max(clip_x or 0.0, g['x'])
+            objs.append(o)
+        return objs, clip_x
 
     def locate(self, det, m):
         """Detection box -> position in base_link from the depth image (x = None when it cannot be measured)."""

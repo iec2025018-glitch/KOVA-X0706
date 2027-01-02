@@ -60,3 +60,19 @@ def test_close_stop_stays_until_backed_off_or_seen_far():
     assert h.update(0.0, 'person', 1.8, 0.0) == 0.0
     assert h.update(None, '', None, 1.0) == 0.0           # short flicker
     assert h.update(None, '', None, 2.0) is None          # walked away
+
+
+def test_level_camera_ground_locate():
+    K = [530.5, 0, 320.0, 0, 530.5, 240.0, 0, 0, 1]
+    g = oc.ground_locate((300, 100, 340, 240 + 530.5 * 0.42 / 2.0), K, 0.214, 0.42, 480)
+    assert abs(g['x'] - 2.214) < 0.01 and not g['clipped'] and g['top'] > 0.9
+    assert g['y_min'] < 0 < g['y_max']
+    assert oc.ground_locate((0, 10, 50, 200), K, 0.214, 0.42, 480)['x'] is None     # off the ground
+    g = oc.ground_locate((300, 300, 340, 480), K, 0.214, 0.42, 480)                # foot below the picture, low thing
+    assert g['clipped'] and g['x'] < 1.2 and g['top'] is None
+
+
+def test_combine():
+    assert oc.combine([(None, '', None), (0.0, 'chair', 1.1)]) == (0.0, 'chair', 1.1)
+    assert oc.combine([(0.15, 'car', None), (None, '', None)]) == (0.15, 'car', None)
+    assert oc.combine([(None, '', None)]) == (None, '', None)

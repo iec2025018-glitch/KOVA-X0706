@@ -1,5 +1,6 @@
 // masqiller sensor board OUTLINE (ESP32 + micro_ros_arduino / micro_ros_platformio). NOT TESTED ON HARDWARE.
-// 8 x VL53L1X (Pololu VL53L1X library) -> /tof/{fl,fr,bl,br}_{obstacle,cliff}, sensor_msgs/LaserScan.
+// 12 x VL53L1X (Pololu VL53L1X library) -> /tof/{fl,fr,bl,br}_{obstacle,cliff,side}, sensor_msgs/LaserScan.
+// (8 until 1 Jan 2027; four side-drop sensors added, change 66. Wiring table: tof_table.h.)
 // Optional IMU on the same board (ENABLE_IMU) -> /imu/data, sensor_msgs/Imu in imu_link (bringup imu_driver:=esp32).
 //
 // ROS message mapping (identical to the simulation, see masqiller_bringup/docs/SENSOR_MOUNTS.md):
@@ -17,11 +18,11 @@
 // ROI: full 16x16 SPADs = 27 deg (sim). See SENSOR_MOUNTS.md for why the obstacle sensors may need ROI 8x8.
 //
 // Wiring: one I2C bus (400 kHz), XSHUT of each sensor on its own GPIO; at boot hold all in reset, then release
-// one at a time and give it a new address 0x30..0x37. Cable length to the corner pods ~0.5 m: use twisted
+// one at a time and give it a new address 0x30..0x3B. Cable length to the corner pods ~0.5 m: use twisted
 // SDA/SCL+GND pairs or an I2C buffer (PCA9615) if the bus errors.
 //
 // Transport: micro-ROS serial at 921600 (agent: masqiller_bringup tof_microros.launch.py). Bandwidth:
-// 8 x 30 Hz x ~120 B = ~29 kB/s, fine for 921600 baud. Use best-effort publishers.
+// 12 x 30 Hz x ~120 B = ~43 kB/s, fine for 921600 baud. Use best-effort publishers.
 #include <Arduino.h>
 #include <Wire.h>
 #include <VL53L1X.h>
@@ -33,18 +34,19 @@
 #include <sensor_msgs/msg/imu.h>
 #include <math.h>
 
+#include "tof_table.h"
+
 struct Tof { const char *topic, *frame; uint8_t xshut, addr; bool longmode; VL53L1X dev; rcl_publisher_t pub;
              sensor_msgs__msg__LaserScan msg; float ranges[5], intens[5]; };
-Tof tof[8] = {
-  {"/tof/fl_obstacle", "tof_fl_obstacle_link", 13, 0x30, true}, {"/tof/fl_cliff", "tof_fl_cliff_link", 14, 0x31, false},
-  {"/tof/fr_obstacle", "tof_fr_obstacle_link", 25, 0x32, true}, {"/tof/fr_cliff", "tof_fr_cliff_link", 26, 0x33, false},
-  {"/tof/bl_obstacle", "tof_bl_obstacle_link", 27, 0x34, true}, {"/tof/bl_cliff", "tof_bl_cliff_link", 32, 0x35, false},
-  {"/tof/br_obstacle", "tof_br_obstacle_link", 33, 0x36, true}, {"/tof/br_cliff", "tof_br_cliff_link", 4, 0x37, false},
-};
+Tof tof[TOF_COUNT];
 
 rcl_node_t node; rclc_support_t support; rcl_allocator_t allocator;
 
 void setup_tof() {
+  for (int i = 0; i < TOF_COUNT; i++) {
+    tof[i].topic = TOF_WIRES[i].topic; tof[i].frame = TOF_WIRES[i].frame; tof[i].xshut = TOF_WIRES[i].xshut;
+    tof[i].addr = TOF_WIRES[i].addr; tof[i].longmode = TOF_WIRES[i].longmode;
+  }
   for (auto &t : tof) { pinMode(t.xshut, OUTPUT); digitalWrite(t.xshut, LOW); }
   delay(10);
   for (auto &t : tof) {
